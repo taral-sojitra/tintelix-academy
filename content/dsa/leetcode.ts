@@ -100,6 +100,8 @@ export const LEETCODE: LeetCodeProblem[] = [
   { slug: "pacific-atlantic-water-flow", title: "Pacific Atlantic Water Flow", evidence: "NeetCode 150" },
   { slug: "evaluate-division", title: "Evaluate Division", evidence: "LeetCode 75, Top Interview 150" },
   { slug: "counting-bits", title: "Counting Bits", evidence: "LeetCode 75" },
+  { slug: "word-ladder", title: "Word Ladder", evidence: "Top Interview 150" },
+  { slug: "minimum-genetic-mutation", title: "Minimum Genetic Mutation", evidence: "Top Interview 150" },
 ];
 
 export const leetcodeUrl = (slug: string) => `https://leetcode.com/problems/${slug}/`;

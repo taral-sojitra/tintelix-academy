@@ -309,10 +309,12 @@ export function createStructureScene(root: HTMLElement): StructureScene {
     el("span", "ts-qend", row).textContent = "front";
     const ol = el("ol", "", row);
     if (!snap.items.length) el("li", "ts-empty", ol).textContent = "empty";
-    snap.items.forEach((v, i) => {
+    // A queue that keeps growing (a search with no visited set) shows its front 12 and a count of the rest.
+    snap.items.slice(0, 12).forEach((v, i) => {
       const li = el("li", snap.marks[i] ? `m-${snap.marks[i]}` : "", ol);
       el("b", "", li).textContent = text(v);
     });
+    if (snap.items.length > 12) el("li", "ts-more", ol).textContent = `+${snap.items.length - 12} more`;
     el("span", "ts-qend", row).textContent = "back";
   }
 

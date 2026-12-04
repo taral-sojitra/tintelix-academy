@@ -360,3 +360,13 @@ describe("createStructureScene intervals", () => {
     expect(el.querySelectorAll(".ts-intervals text.ts-tick")).toHaveLength(11);
   });
 });
+
+describe("createStructureScene long queues", () => {
+  it("shows a long queue's first 12 items and how many more wait behind them", () => {
+    const el = document.createElement("div");
+    const items = Array.from({ length: 30 }, (_, i) => `w${i}`);
+    createStructureScene(el).render(frame({ structs: { queue: { kind: "queue", items, marks: items.map(() => null) } }, pointers: [] }));
+    expect(el.querySelectorAll(".ts-queue ol li b")).toHaveLength(12);
+    expect(el.querySelector(".ts-queue .ts-more")!.textContent).toBe("+18 more");
+  });
+});

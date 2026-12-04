@@ -1075,3 +1075,4 @@
 .tx-struct .ts-intervals .ts-bar.m-found rect { fill: var(--green-soft); stroke: var(--green); stroke-width: 2.5; }
 .tx-struct .ts-intervals .ts-bar.m-bad rect { fill: var(--red-soft); stroke: var(--red-ink); }
 .tx-struct .ts-intervals .ts-bar.m-dim { opacity: 0.4; }
+.tx-struct .ts-queue li.ts-more { border: 0; background: none; font: 600 12px var(--mono); color: var(--muted); align-self: center; }

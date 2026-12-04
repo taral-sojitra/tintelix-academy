@@ -48,6 +48,9 @@ import { listings as greedyListings } from "./greedy-intervals/listings";
 import * as spottingAlgos from "./spotting-patterns/algo";
 import { spottingPatterns } from "./spotting-patterns/lesson";
 import { listings as spottingListings } from "./spotting-patterns/listings";
+import * as wordLadderAlgos from "./word-ladder/algo";
+import { wordLadder } from "./word-ladder/lesson";
+import { listings as wordLadderListings } from "./word-ladder/listings";
 import * as triesAlgos from "./tries/algo";
 import { tries } from "./tries/lesson";
 import { listings as triesListings } from "./tries/listings";
@@ -71,7 +74,7 @@ import { strings } from "./strings/lesson";
 import { listings as stringsListings } from "./strings/listings";
 
 /** Every written DSA lesson, in teaching order. */
-export const dsaLessons: DsaLesson[] = [howToSolve, arraysBigO, strings, hashing, twoPointers, slidingWindow, binarySearch, recursion, backtracking, linkedLists, stacksQueues, binaryTrees, bst, heaps, tries, bfsDfs, topologicalSort, dijkstra, unionFind, dp1d, dpTables, greedyIntervals, spottingPatterns];
+export const dsaLessons: DsaLesson[] = [howToSolve, arraysBigO, strings, hashing, twoPointers, slidingWindow, binarySearch, recursion, backtracking, linkedLists, stacksQueues, binaryTrees, bst, heaps, tries, bfsDfs, topologicalSort, dijkstra, unionFind, dp1d, dpTables, greedyIntervals, spottingPatterns, wordLadder];
 
 /** Each lesson's algorithms (by export name) and listings (by key), keyed by lesson slug. */
 export const dsaCode: Record<string, { algos: Record<string, Algo>; listings: Record<string, { ts: string; py: string }> }> = {
@@ -98,6 +101,7 @@ export const dsaCode: Record<string, { algos: Record<string, Algo>; listings: Re
   "dp-tables": { algos: dpTablesAlgos as Record<string, Algo>, listings: dpTablesListings },
   "greedy-intervals": { algos: greedyAlgos as Record<string, Algo>, listings: greedyListings },
   "spotting-patterns": { algos: spottingAlgos as Record<string, Algo>, listings: spottingListings },
+  "word-ladder": { algos: wordLadderAlgos as Record<string, Algo>, listings: wordLadderListings },
 };
 
 export { dsa } from "./subject";

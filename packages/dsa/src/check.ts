@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import ts from "typescript";
-import { quotedOutputs, type DsaLesson } from "@tintelix/schema";
+import { quotedOutputs, type DsaLesson, type DsaRun } from "@tintelix/schema";
 import { argsFor, checkValue, expectedFor } from "./input";
 import { parseListing, siteLiterals } from "./listing";
 import { runCounts, stepSlice } from "./play";
@@ -58,6 +58,9 @@ export function runPyListing(code: string, args: unknown[]): unknown {
   return JSON.parse(r.stdout);
 }
 
+/** Whether a run is meant to loop forever on this preset. */
+export const loopsOn = (run: DsaRun, preset: string) => run.endless === true || (Array.isArray(run.endless) && run.endless.includes(preset));
+
 /**
  * Everything the content build checks for one DSA lesson (LLD §12). `order` is the lesson's place in the
  * subject, counted from 1; it decides the practice and pattern-card rules.
@@ -79,10 +82,14 @@ export function checkDsaLesson(lesson: DsaLesson, code: LessonCode, registry: re
       continue;
     }
     const emitted = new Set(siteLiterals(algo.toString()));
+    if (Array.isArray(run.endless)) for (const id of run.endless) if (!lesson.presets.some((p) => p.id === id)) say(`run ${name} is marked endless on preset ${id}, which doesn't exist`);
+    // Presets whose trace hit the frame limit: their listing would loop too, so it isn't run.
+    const stopped = new Set<string>();
     for (const p of lesson.presets) {
       const t = trace(algo, structuredClone(p.input));
       const want = expectedFor(p, name);
-      if (run.endless) {
+      if (t.stopped) stopped.add(p.id);
+      if (loopsOn(run, p.id)) {
         if (!t.stopped) say(`run ${name} is marked endless but finished on preset ${p.id}`);
       } else if (t.stopped) say(`run ${name} on preset ${p.id} stopped at the frame limit`);
       else if (!ok(p.input, t.result, want)) say(`run ${name} on preset ${p.id} returned ${show(t.result)}, expected ${show(want)}`);
@@ -98,9 +105,8 @@ export function checkDsaLesson(lesson: DsaLesson, code: LessonCode, registry: re
       for (const s of emitted) if (!marked.has(s)) say(`listing ${run.listing} (${lang}) has no line for site ${s}`);
       for (const s of marked) if (!emitted.has(s)) say(`listing ${run.listing} (${lang}) marks site ${s}, which the algorithm never reaches`);
     }
-    // An endless run's listing would never return (or overflow the stack), so only its trace is checked.
-    if (!run.endless)
-      for (const p of lesson.presets) {
+    // An endless run's listing would never return (or overflow the stack), so on those presets only its trace is checked.
+    for (const p of lesson.presets.filter((x) => !loopsOn(run, x.id) && !stopped.has(x.id))) {
         try {
           const want = expectedFor(p, name);
           const got = runTsListing(parseListing(listing.ts, "ts").code, argsFor(lesson.input, p.input, run.args));
