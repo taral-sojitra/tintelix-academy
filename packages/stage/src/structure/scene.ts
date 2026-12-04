@@ -89,6 +89,25 @@ export function createStructureScene(root: HTMLElement): StructureScene {
     else el("span", "ts-empty", b).textContent = "empty";
   }
 
+  /** A forest: each root's tree drawn small, side by side, captioned with the root's second label. */
+  function drawForest(id: string, snap: Extract<Snapshot, { kind: "forest" }>) {
+    const b = box(id, "forest", "ts-tree ts-forest");
+    b.replaceChildren();
+    el("span", "ts-name", b).textContent = id;
+    const row = el("div", "ts-trees", b);
+    const kids = new Map<string, string[]>(snap.nodes.map((n) => [n.id, []]));
+    for (const n of snap.nodes) if (n.parent !== null) kids.get(n.parent)?.push(n.id);
+    const under = (root: string): string[] => [root, ...kids.get(root)!.flatMap(under)];
+    for (const root of snap.nodes.filter((n) => n.parent === null)) {
+      const ids = new Set(under(root.id));
+      const nodes = snap.nodes.filter((n) => ids.has(n.id)).map((n) => ({ id: n.id, label: n.label, children: kids.get(n.id)!, mark: n.mark }));
+      const fig = el("figure", "", row);
+      const svg = treeSvg(`${id} ${root.label}`, { kind: "tree", root: root.id, nodes, compact: true });
+      if (svg) fig.append(svg);
+      if (root.sub) el("figcaption", "", fig).textContent = root.sub;
+    }
+  }
+
   /** A heap: its array as a row of cells, and the same values as a tree beneath. */
   function drawHeap(id: string, snap: Extract<Snapshot, { kind: "heap" }>) {
     const b = box(id, "heap", "ts-heap");
@@ -502,6 +521,7 @@ export function createStructureScene(root: HTMLElement): StructureScene {
         else if (snap.kind === "queue") drawQueue(id, snap);
         else if (snap.kind === "heap") drawHeap(id, snap);
         else if (snap.kind === "graph") drawGraph(id, snap);
+        else if (snap.kind === "forest") drawForest(id, snap);
         else drawTree(id, snap);
       }
       // Keep the stage in the frame's order: a box kept from an earlier frame would otherwise stay where it was first drawn.

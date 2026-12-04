@@ -18,7 +18,17 @@ export type Snapshot =
   | { kind: "stack"; items: Value[]; marks: (Mark | null)[] }
   | { kind: "queue"; items: Value[]; marks: (Mark | null)[] }
   | { kind: "heap"; values: Value[]; marks: (Mark | null)[]; subs?: (string | null)[] }
-  | { kind: "graph"; directed: boolean; nodes: GraphNode[]; edges: GraphEdge[] };
+  | { kind: "graph"; directed: boolean; nodes: GraphNode[]; edges: GraphEdge[] }
+  | { kind: "forest"; nodes: ForestNode[] };
+
+/** A node of a forest (union-find): each points at its parent, and a root's parent is null. A root's `sub` captions its tree. */
+export interface ForestNode {
+  id: string;
+  label: string;
+  parent: string | null;
+  sub?: string;
+  mark: Mark | null;
+}
 
 /** A graph node; x and y (columns and rows) place it, or the renderer lays nodes out in a circle. */
 export interface GraphNode {
