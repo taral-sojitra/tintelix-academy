@@ -75,6 +75,9 @@ export const LEETCODE: LeetCodeProblem[] = [
   { slug: "nearest-exit-from-entrance-in-maze", title: "Nearest Exit from Entrance in Maze", evidence: "LeetCode 75" },
   { slug: "keys-and-rooms", title: "Keys and Rooms", evidence: "LeetCode 75" },
   { slug: "surrounded-regions", title: "Surrounded Regions", evidence: "Top Interview 150" },
+  { slug: "course-schedule", title: "Course Schedule", evidence: "Top Interview 150, Top 100 Liked" },
+  { slug: "course-schedule-ii", title: "Course Schedule II", evidence: "Top Interview 150" },
+  { slug: "reorder-routes-to-make-all-paths-lead-to-the-city-zero", title: "Reorder Routes to Make All Paths Lead to the City Zero", evidence: "LeetCode 75" },
 ];
 
 export const leetcodeUrl = (slug: string) => `https://leetcode.com/problems/${slug}/`;

@@ -248,3 +248,41 @@ describe("createStructureScene order", () => {
     expect([...el.querySelectorAll(".ts-main > [data-id]")].map((e) => e.getAttribute("data-id"))).toEqual(["trie", "matches"]);
   });
 });
+
+describe("createStructureScene graphs", () => {
+  it("draws a circle per node and an arrow per edge, with weights", () => {
+    const el = document.createElement("div");
+    createStructureScene(el).render(
+      frame({
+        structs: {
+          g: {
+            kind: "graph",
+            directed: true,
+            nodes: [
+              { id: "0", label: "0", mark: "done" },
+              { id: "1", label: "1", mark: null },
+              { id: "2", label: "2", mark: null },
+            ],
+            edges: [{ a: "0", b: "1", w: 4, mark: null }, { a: "1", b: "2", mark: "found" }],
+          },
+        },
+        pointers: [],
+      }),
+    );
+    const svg = el.querySelector(".ts-graph[data-id='g'] svg")!;
+    expect([...svg.querySelectorAll("g.ts-gnode text")].map((t) => t.textContent)).toEqual(["0", "1", "2"]);
+    expect(svg.querySelectorAll("line.ts-edge")).toHaveLength(2);
+    expect(svg.querySelectorAll("line.ts-edge[marker-end]")).toHaveLength(2);
+    expect(svg.querySelector("text.ts-w")!.textContent).toBe("4");
+    expect(svg.querySelectorAll("g.ts-gnode.m-done")).toHaveLength(1);
+    expect(svg.querySelectorAll("line.ts-edge.m-found")).toHaveLength(1);
+  });
+});
+
+describe("createStructureScene graph badges", () => {
+  it("shows a node's second label as a badge on its corner", () => {
+    const el = document.createElement("div");
+    createStructureScene(el).render(frame({ structs: { g: { kind: "graph", directed: true, nodes: [{ id: "0", label: "0", sub: "2", mark: null }], edges: [] } }, pointers: [] }));
+    expect(el.querySelector(".ts-graph g.ts-badge text")!.textContent).toBe("2");
+  });
+});
