@@ -382,3 +382,24 @@ describe("trace tables", () => {
     expect((run.frames[1]!.structs.dp as { marks: unknown[][] }).marks[1]![0]).toBe(null);
   });
 });
+
+describe("trace intervals", () => {
+  it("keeps bars on a number line, in their shown order, with marks", () => {
+    const run = trace(
+      (t: Tracer) => {
+        const iv = t.intervals("bookings", { min: 0, max: 10 });
+        iv.add("a", 2, 6);
+        iv.add("b", 1, 3);
+        iv.mark("a", "active");
+        t.at("one", "added");
+        iv.order(["b", "a"]);
+        iv.set("b", 1, 6);
+        iv.remove("a");
+        t.at("two", "merged");
+      },
+      {},
+    );
+    expect(run.frames[0]!.structs.bookings).toEqual({ kind: "intervals", min: 0, max: 10, bars: [{ id: "a", from: 2, to: 6, mark: "active" }, { id: "b", from: 1, to: 3, mark: null }] });
+    expect(run.frames[1]!.structs.bookings).toEqual({ kind: "intervals", min: 0, max: 10, bars: [{ id: "b", from: 1, to: 6, mark: null }] });
+  });
+});

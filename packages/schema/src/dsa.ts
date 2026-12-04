@@ -20,7 +20,16 @@ export type Snapshot =
   | { kind: "heap"; values: Value[]; marks: (Mark | null)[]; subs?: (string | null)[] }
   | { kind: "graph"; directed: boolean; nodes: GraphNode[]; edges: GraphEdge[] }
   | { kind: "forest"; nodes: ForestNode[] }
-  | { kind: "table"; rows: string[]; cols: string[]; cells: Value[][]; marks: (Mark | null)[][] };
+  | { kind: "table"; rows: string[]; cols: string[]; cells: Value[][]; marks: (Mark | null)[][] }
+  | { kind: "intervals"; min: number; max: number; bars: IntervalBar[] };
+
+/** One interval drawn as a bar over a number line, from `from` to `to` inclusive. */
+export interface IntervalBar {
+  id: string;
+  from: number;
+  to: number;
+  mark: Mark | null;
+}
 
 /** A node of a forest (union-find): each points at its parent, and a root's parent is null. A root's `sub` captions its tree. */
 export interface ForestNode {
@@ -112,6 +121,8 @@ export const Field = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("text"), label: z.string().min(1), alphabet: z.enum(["a-z", "brackets"]), length: z.tuple([z.number().int().min(0), z.number().int().positive()]) }),
   /** A graph as edges: "0>1" directed, "0-1" undirected, ":4" a weight; a lone number is a node with no edges. Nodes are 0 to n − 1. Weights go from 1 to 99 unless `weights` says otherwise. */
   z.object({ kind: z.literal("graph"), label: z.string().min(1), nodes: z.tuple([z.number().int().min(0), z.number().int().positive()]), edges: z.tuple([z.number().int().min(0), z.number().int().positive()]), weighted: z.boolean(), directed: z.boolean(), weights: z.tuple([z.number().int(), z.number().int()]).optional() }),
+  /** Intervals as "1-3, 2-6": a start and an end from min to max, start ≤ end, in the order given. */
+  z.object({ kind: z.literal("intervals"), label: z.string().min(1), count: z.tuple([z.number().int().min(0), z.number().int().positive()]), min: z.number().int(), max: z.number().int() }),
   /** A grid of single-character cells, a row per word: "110 011". `cells` lists the characters allowed. */
   z.object({ kind: z.literal("grid"), label: z.string().min(1), rows: z.tuple([z.number().int().min(1), z.number().int().positive()]), cols: z.tuple([z.number().int().min(1), z.number().int().positive()]), cells: z.string().min(1) }),
   /** A list of distinct lowercase words. */

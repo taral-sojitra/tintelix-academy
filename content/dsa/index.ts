@@ -42,6 +42,9 @@ import { listings as dp1dListings } from "./dp-1d/listings";
 import * as dpTablesAlgos from "./dp-tables/algo";
 import { dpTables } from "./dp-tables/lesson";
 import { listings as dpTablesListings } from "./dp-tables/listings";
+import * as greedyAlgos from "./greedy-intervals/algo";
+import { greedyIntervals } from "./greedy-intervals/lesson";
+import { listings as greedyListings } from "./greedy-intervals/listings";
 import * as triesAlgos from "./tries/algo";
 import { tries } from "./tries/lesson";
 import { listings as triesListings } from "./tries/listings";
@@ -65,7 +68,7 @@ import { strings } from "./strings/lesson";
 import { listings as stringsListings } from "./strings/listings";
 
 /** Every written DSA lesson, in teaching order. */
-export const dsaLessons: DsaLesson[] = [howToSolve, arraysBigO, strings, hashing, twoPointers, slidingWindow, binarySearch, recursion, backtracking, linkedLists, stacksQueues, binaryTrees, bst, heaps, tries, bfsDfs, topologicalSort, dijkstra, unionFind, dp1d, dpTables];
+export const dsaLessons: DsaLesson[] = [howToSolve, arraysBigO, strings, hashing, twoPointers, slidingWindow, binarySearch, recursion, backtracking, linkedLists, stacksQueues, binaryTrees, bst, heaps, tries, bfsDfs, topologicalSort, dijkstra, unionFind, dp1d, dpTables, greedyIntervals];
 
 /** Each lesson's algorithms (by export name) and listings (by key), keyed by lesson slug. */
 export const dsaCode: Record<string, { algos: Record<string, Algo>; listings: Record<string, { ts: string; py: string }> }> = {
@@ -90,6 +93,7 @@ export const dsaCode: Record<string, { algos: Record<string, Algo>; listings: Re
   "union-find": { algos: unionFindAlgos as Record<string, Algo>, listings: unionFindListings },
   "dp-1d": { algos: dp1dAlgos as Record<string, Algo>, listings: dp1dListings },
   "dp-tables": { algos: dpTablesAlgos as Record<string, Algo>, listings: dpTablesListings },
+  "greedy-intervals": { algos: greedyAlgos as Record<string, Algo>, listings: greedyListings },
 };
 
 export { dsa } from "./subject";

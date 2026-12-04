@@ -1063,3 +1063,15 @@
 .tx-struct .ts-table td.m-found { background: var(--green-soft); color: var(--green-ink); box-shadow: inset 0 0 0 2px var(--green); }
 .tx-struct .ts-table td.m-bad { background: var(--red-soft); color: var(--red-ink); }
 .tx-struct .ts-table td.m-dim { opacity: 0.4; }
+.tx-struct .ts-intervals { display: grid; gap: 4px; min-width: 0; overflow-x: auto; }
+.tx-struct .ts-intervals svg { width: 100%; max-width: calc(var(--w) * 1px); min-width: calc(var(--w) * 0.6px); height: auto; overflow: visible; }
+.tx-struct .ts-intervals .ts-axis, .tx-struct .ts-intervals .ts-tickmark { stroke: var(--node-stroke); stroke-width: 1.5; }
+.tx-struct .ts-intervals text.ts-tick { font: 500 10px var(--mono); fill: var(--label); text-anchor: middle; }
+.tx-struct .ts-intervals .ts-bar rect { fill: var(--node-bg); stroke: var(--node-stroke); stroke-width: 1.5; transition: fill .2s; }
+.tx-struct .ts-intervals .ts-bar text { font: 600 12px var(--mono); fill: var(--node-ink); text-anchor: middle; paint-order: stroke; stroke: var(--node-bg); stroke-width: 3px; }
+.tx-struct .ts-intervals .ts-bar.m-active rect { fill: var(--primary-soft); stroke: var(--primary); stroke-width: 2.5; }
+.tx-struct .ts-intervals .ts-bar.m-compare rect { fill: var(--primary-soft); }
+.tx-struct .ts-intervals .ts-bar.m-done rect { fill: var(--green-soft); stroke: var(--green); }
+.tx-struct .ts-intervals .ts-bar.m-found rect { fill: var(--green-soft); stroke: var(--green); stroke-width: 2.5; }
+.tx-struct .ts-intervals .ts-bar.m-bad rect { fill: var(--red-soft); stroke: var(--red-ink); }
+.tx-struct .ts-intervals .ts-bar.m-dim { opacity: 0.4; }

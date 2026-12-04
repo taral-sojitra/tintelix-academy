@@ -1,4 +1,4 @@
-import type { CallFrame, ForestNode, Frame, GraphEdge, GraphNode, ListNode, Mark, Pointer, Snapshot, TreeNode, Value } from "@tintelix/schema";
+import type { CallFrame, ForestNode, Frame, GraphEdge, GraphNode, IntervalBar, ListNode, Mark, Pointer, Snapshot, TreeNode, Value } from "@tintelix/schema";
 
 /** The most frames one run may record; a run that reaches it is stopped. */
 export const FRAME_LIMIT = 400;
@@ -100,6 +100,18 @@ export interface THeap {
   clearMarks(): void;
 }
 
+/** Intervals as bars over a number line from min to max; bars keep the order they're shown in. */
+export interface TIntervals {
+  readonly id: string;
+  add(id: string, from: number, to: number): void;
+  set(id: string, from: number, to: number): void;
+  remove(id: string): void;
+  /** Shows the bars in this order (say, once sorted). */
+  order(ids: string[]): void;
+  mark(id: string, m: Mark | null): void;
+  clearMarks(): void;
+}
+
 /** A DP table: cells in labelled rows and columns, empty (null) until filled. */
 export interface TTable {
   readonly id: string;
@@ -150,6 +162,8 @@ export interface Tracer {
   stack(id: string): TStack;
   queue(id: string): TQueue;
   heap(id: string): THeap;
+  /** Bars over a number line from min to max. */
+  intervals(id: string, range: { min: number; max: number }): TIntervals;
   /** A table with these row and column labels, every cell empty. */
   table(id: string, rows: string[], cols: string[]): TTable;
   /** A forest of n nodes, labelled 0 to n − 1, each its own root to begin with. */
@@ -190,6 +204,7 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
   const graphs = new Map<string, { directed: boolean; nodes: GraphNode[]; edges: GraphEdge[] }>();
   const heaps = new Map<string, { values: Value[]; marks: (Mark | null)[]; subs: (string | null)[] }>();
   const forests = new Map<string, ForestNode[]>();
+  const spans = new Map<string, { min: number; max: number; bars: IntervalBar[] }>();
   const tables = new Map<string, { rows: string[]; cols: string[]; cells: Value[][]; marks: (Mark | null)[][] }>();
   const seqs = new Map<string, { kind: "stack" | "queue"; items: Value[]; marks: (Mark | null)[] }>();
   const pointers: { name: string; on: string; at: number; hidden: boolean }[] = [];
@@ -225,6 +240,7 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
       };
     for (const [id, g] of graphs)
       out[id] = { kind: "graph", directed: g.directed, nodes: g.nodes.map((n) => ({ ...n })), edges: g.edges.map((e) => ({ ...e })) };
+    for (const [id, sp] of spans) out[id] = { kind: "intervals", min: sp.min, max: sp.max, bars: sp.bars.map((b) => ({ ...b })) };
     for (const [id, f] of forests) out[id] = { kind: "forest", nodes: f.map((n) => ({ ...n })) };
     for (const [id, h] of heaps) out[id] = { kind: "heap", values: [...h.values], marks: [...h.marks], ...(h.subs.some((x) => x !== null) ? { subs: [...h.subs] } : {}) };
     for (const [id, q] of seqs) out[id] = { kind: q.kind, items: [...q.items], marks: [...q.marks] };
@@ -404,6 +420,26 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
           g.nodes.forEach((n) => (n.mark = null));
           g.edges.forEach((e) => (e.mark = null));
         },
+      };
+    },
+    intervals(id, range) {
+      const sp = { min: range.min, max: range.max, bars: [] as IntervalBar[] };
+      spans.set(id, sp);
+      const bar = (bid: string) => sp.bars.find((b) => b.id === bid);
+      return {
+        id,
+        add: (bid, from, to) => void sp.bars.push({ id: bid, from, to, mark: null }),
+        set: (bid, from, to) => {
+          const b = bar(bid);
+          if (b) Object.assign(b, { from, to });
+        },
+        remove: (bid) => void (sp.bars = sp.bars.filter((b) => b.id !== bid)),
+        order: (ids) => void (sp.bars = [...ids.flatMap((i) => sp.bars.filter((b) => b.id === i)), ...sp.bars.filter((b) => !ids.includes(b.id))]),
+        mark: (bid, m) => {
+          const b = bar(bid);
+          if (b) b.mark = m;
+        },
+        clearMarks: () => sp.bars.forEach((b) => (b.mark = null)),
       };
     },
     table(id, rows, cols) {
