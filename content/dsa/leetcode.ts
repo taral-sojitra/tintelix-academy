@@ -70,6 +70,11 @@ export const LEETCODE: LeetCodeProblem[] = [
   { slug: "search-suggestions-system", title: "Search Suggestions System", evidence: "LeetCode 75" },
   { slug: "design-add-and-search-words-data-structure", title: "Design Add and Search Words Data Structure", evidence: "Top Interview 150" },
   { slug: "word-search-ii", title: "Word Search II", evidence: "Top Interview 150" },
+  { slug: "number-of-islands", title: "Number of Islands", evidence: "Top Interview 150, Top 100 Liked" },
+  { slug: "rotting-oranges", title: "Rotting Oranges", evidence: "LeetCode 75, Top 100 Liked" },
+  { slug: "nearest-exit-from-entrance-in-maze", title: "Nearest Exit from Entrance in Maze", evidence: "LeetCode 75" },
+  { slug: "keys-and-rooms", title: "Keys and Rooms", evidence: "LeetCode 75" },
+  { slug: "surrounded-regions", title: "Surrounded Regions", evidence: "Top Interview 150" },
 ];
 
 export const leetcodeUrl = (slug: string) => `https://leetcode.com/problems/${slug}/`;

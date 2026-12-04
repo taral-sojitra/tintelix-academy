@@ -8,6 +8,20 @@ const WHOLE = /^-?\d+$/;
 
 /** Checks one field's value; returns the plain-words problem, or null. */
 function problem(field: Field, value: unknown): string | null {
+  if (field.kind === "grid") {
+    if (!Array.isArray(value)) return "Give the grid's rows.";
+    const rows = value as string[];
+    const allowed = [...field.cells];
+    const bad = rows.join("").split("").find((ch) => !allowed.includes(ch));
+    if (bad !== undefined) return `Use only ${allowed.slice(0, -1).join(", ")}${allowed.length > 1 ? " and " : ""}${allowed.at(-1)}: “${bad}” isn't one.`;
+    if (rows.length > field.rows[1]) return `Keep it to ${field.rows[1]} rows.`;
+    if (rows.length < field.rows[0]) return `Give at least ${field.rows[0]} row${field.rows[0] === 1 ? "" : "s"}.`;
+    const odd = rows.findIndex((r) => r.length !== rows[0]!.length);
+    if (odd > 0) return `Every row needs the same length: row ${odd + 1} has ${rows[odd]!.length} cell${rows[odd]!.length === 1 ? "" : "s"}, row 1 has ${rows[0]!.length}.`;
+    if (rows[0]!.length > field.cols[1]) return `Keep each row to ${field.cols[1]} cells.`;
+    if (rows[0]!.length < field.cols[0]) return `Give each row at least ${field.cols[0]} cell${field.cols[0] === 1 ? "" : "s"}.`;
+    return null;
+  }
   if (field.kind === "words") {
     if (!Array.isArray(value)) return "Give some words.";
     const words = value as string[];
@@ -80,6 +94,8 @@ export function parseInput(spec: InputSpec, raw: Record<string, string>): Parsed
     const text = (raw[name] ?? "").trim();
     if (field.kind === "text") {
       value[name] = text;
+    } else if (field.kind === "grid") {
+      value[name] = text ? text.split(/[\s,/]+/).filter(Boolean) : [];
     } else if (field.kind === "words") {
       value[name] = text ? text.split(/[\s,]+/).filter(Boolean) : [];
     } else if (field.kind === "tree") {
@@ -116,7 +132,7 @@ export function parseInput(spec: InputSpec, raw: Record<string, string>): Parsed
 /** The form's text for a value, so a preset can open in the custom input form. */
 export function formatInput(spec: InputSpec, value: Record<string, unknown>): Record<string, string> {
   const show = (f: Field, v: unknown) =>
-    f.kind === "ints" || f.kind === "words" ? ((v as unknown[]) ?? []).join(", ") : f.kind === "tree" ? ((v as (number | null)[]) ?? []).map((x) => (x === null ? "null" : String(x))).join(", ") : String(v ?? "");
+    f.kind === "ints" || f.kind === "words" ? ((v as unknown[]) ?? []).join(", ") : f.kind === "grid" ? ((v as string[]) ?? []).join(" ") : f.kind === "tree" ? ((v as (number | null)[]) ?? []).map((x) => (x === null ? "null" : String(x))).join(", ") : String(v ?? "");
   return Object.fromEntries(Object.entries(spec).map(([name, f]) => [name, show(f, value[name])]));
 }
 

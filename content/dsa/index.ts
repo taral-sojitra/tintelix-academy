@@ -3,6 +3,9 @@ import type { DsaLesson } from "@tintelix/schema";
 import * as arraysAlgos from "./arrays-big-o/algo";
 import { arraysBigO } from "./arrays-big-o/lesson";
 import { listings as arraysListings } from "./arrays-big-o/listings";
+import * as bfsDfsAlgos from "./bfs-dfs/algo";
+import { bfsDfs } from "./bfs-dfs/lesson";
+import { listings as bfsDfsListings } from "./bfs-dfs/listings";
 import * as backtrackingAlgos from "./backtracking/algo";
 import { backtracking } from "./backtracking/lesson";
 import { listings as backtrackingListings } from "./backtracking/listings";
@@ -47,7 +50,7 @@ import { strings } from "./strings/lesson";
 import { listings as stringsListings } from "./strings/listings";
 
 /** Every written DSA lesson, in teaching order. */
-export const dsaLessons: DsaLesson[] = [howToSolve, arraysBigO, strings, hashing, twoPointers, slidingWindow, binarySearch, recursion, backtracking, linkedLists, stacksQueues, binaryTrees, bst, heaps, tries];
+export const dsaLessons: DsaLesson[] = [howToSolve, arraysBigO, strings, hashing, twoPointers, slidingWindow, binarySearch, recursion, backtracking, linkedLists, stacksQueues, binaryTrees, bst, heaps, tries, bfsDfs];
 
 /** Each lesson's algorithms (by export name) and listings (by key), keyed by lesson slug. */
 export const dsaCode: Record<string, { algos: Record<string, Algo>; listings: Record<string, { ts: string; py: string }> }> = {
@@ -66,6 +69,7 @@ export const dsaCode: Record<string, { algos: Record<string, Algo>; listings: Re
   "binary-search-trees": { algos: bstAlgos as Record<string, Algo>, listings: bstListings },
   heaps: { algos: heapsAlgos as Record<string, Algo>, listings: heapsListings },
   tries: { algos: triesAlgos as Record<string, Algo>, listings: triesListings },
+  "bfs-dfs": { algos: bfsDfsAlgos as Record<string, Algo>, listings: bfsDfsListings },
 };
 
 export { dsa } from "./subject";

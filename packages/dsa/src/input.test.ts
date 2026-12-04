@@ -109,3 +109,18 @@ describe("word list fields", () => {
     expect(parseInput(spec, { words: "a b c d e f g h i" })).toEqual({ ok: false, errors: { words: "Keep it to 8 words." } });
   });
 });
+
+describe("grid fields", () => {
+  const spec: InputSpec = { grid: { kind: "grid", label: "Grid", rows: [1, 6], cols: [1, 8], cells: "01" } };
+  it("reads rows separated by spaces, commas or slashes", () => {
+    expect(parseInput(spec, { grid: "110 / 011, 001" })).toEqual({ ok: true, value: { grid: ["110", "011", "001"] } });
+    expect(formatInput(spec, { grid: ["110", "011"] })).toEqual({ grid: "110 011" });
+  });
+  it("names what's wrong", () => {
+    expect(parseInput(spec, { grid: "120" })).toEqual({ ok: false, errors: { grid: "Use only 0 and 1: “2” isn't one." } });
+    expect(parseInput(spec, { grid: "110 01" })).toEqual({ ok: false, errors: { grid: "Every row needs the same length: row 2 has 2 cells, row 1 has 3." } });
+    expect(parseInput(spec, { grid: "1 1 1 1 1 1 1" })).toEqual({ ok: false, errors: { grid: "Keep it to 6 rows." } });
+    expect(parseInput(spec, { grid: "111111111" })).toEqual({ ok: false, errors: { grid: "Keep each row to 8 cells." } });
+    expect(parseInput(spec, { grid: "" })).toEqual({ ok: false, errors: { grid: "Give at least 1 row." } });
+  });
+});

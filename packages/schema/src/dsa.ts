@@ -82,6 +82,8 @@ export const Field = z.discriminatedUnion("kind", [
   }),
   z.object({ kind: z.literal("int"), label: z.string().min(1), min: z.number().int(), max: z.number().int() }),
   z.object({ kind: z.literal("text"), label: z.string().min(1), alphabet: z.enum(["a-z", "brackets"]), length: z.tuple([z.number().int().min(0), z.number().int().positive()]) }),
+  /** A grid of single-character cells, a row per word: "110 011". `cells` lists the characters allowed. */
+  z.object({ kind: z.literal("grid"), label: z.string().min(1), rows: z.tuple([z.number().int().min(1), z.number().int().positive()]), cols: z.tuple([z.number().int().min(1), z.number().int().positive()]), cells: z.string().min(1) }),
   /** A list of distinct lowercase words. */
   z.object({ kind: z.literal("words"), label: z.string().min(1), count: z.tuple([z.number().int().min(0), z.number().int().positive()]), wordLength: z.tuple([z.number().int().positive(), z.number().int().positive()]) }),
   /** A binary tree in LeetCode's level order, null for a missing child; `nodes` counts the values that aren't null. */
