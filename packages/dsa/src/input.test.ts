@@ -124,3 +124,23 @@ describe("grid fields", () => {
     expect(parseInput(spec, { grid: "" })).toEqual({ ok: false, errors: { grid: "Give at least 1 row." } });
   });
 });
+
+describe("graph fields", () => {
+  const directed: InputSpec = { g: { kind: "graph", label: "Graph", nodes: [0, 8], edges: [0, 10], weighted: false, directed: true } };
+  const weighted: InputSpec = { g: { kind: "graph", label: "Roads", nodes: [0, 8], edges: [0, 12], weighted: true, directed: false } };
+  it("reads edges like 0>1, with lone node numbers allowed", () => {
+    expect(parseInput(directed, { g: "0>1, 1>2 4" })).toEqual({ ok: true, value: { g: { nodes: 5, edges: [[0, 1], [1, 2]] } } });
+    expect(parseInput(directed, { g: "" })).toEqual({ ok: true, value: { g: { nodes: 0, edges: [] } } });
+    expect(parseInput(weighted, { g: "0-1:4, 1-2:1" })).toEqual({ ok: true, value: { g: { nodes: 3, edges: [[0, 1, 4], [1, 2, 1]] } } });
+    expect(formatInput(directed, { g: { nodes: 5, edges: [[0, 1], [1, 2]] } })).toEqual({ g: "0>1, 1>2, 3, 4" });
+    expect(formatInput(weighted, { g: { nodes: 2, edges: [[0, 1, 4]] } })).toEqual({ g: "0-1:4" });
+  });
+  it("names what's wrong", () => {
+    expect(parseInput(directed, { g: "0>1, 1-2" })).toEqual({ ok: false, errors: { g: "“1-2” isn't an edge like 0>1." } });
+    expect(parseInput(weighted, { g: "0-1" })).toEqual({ ok: false, errors: { g: "“0-1” needs a weight, like 0-1:4." } });
+    expect(parseInput(directed, { g: "2>2" })).toEqual({ ok: false, errors: { g: "An edge needs two different nodes: 2>2." } });
+    expect(parseInput(directed, { g: "0>1, 0>1" })).toEqual({ ok: false, errors: { g: "0>1 appears twice." } });
+    expect(parseInput(directed, { g: "0>9" })).toEqual({ ok: false, errors: { g: "Number the nodes 0 to 7: 9 is too big." } });
+    expect(parseInput(weighted, { g: "0-1:0" })).toEqual({ ok: false, errors: { g: "Weights go from 1 to 99: 0-1:0." } });
+  });
+});

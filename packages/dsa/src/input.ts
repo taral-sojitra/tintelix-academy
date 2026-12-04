@@ -8,6 +8,26 @@ const WHOLE = /^-?\d+$/;
 
 /** Checks one field's value; returns the plain-words problem, or null. */
 function problem(field: Field, value: unknown): string | null {
+  if (field.kind === "graph") {
+    const g = value as { nodes: number; edges: number[][] } | undefined;
+    if (!g || !Array.isArray(g.edges)) return "Give the graph's edges.";
+    const sep = field.directed ? ">" : "-";
+    const name = (e: number[]) => `${e[0]}${sep}${e[1]}${field.weighted ? `:${e[2]}` : ""}`;
+    if (g.nodes > field.nodes[1]) return `Number the nodes 0 to ${field.nodes[1] - 1}: ${g.nodes - 1} is too big.`;
+    const loop = g.edges.find((e) => e[0] === e[1]);
+    if (loop) return `An edge needs two different nodes: ${name(loop)}.`;
+    if (field.weighted) {
+      const bad = g.edges.find((e) => !(e[2]! >= 1 && e[2]! <= 99));
+      if (bad) return `Weights go from 1 to 99: ${name(bad)}.`;
+    }
+    const key = (e: number[]) => (field.directed ? `${e[0]}>${e[1]}` : `${Math.min(e[0]!, e[1]!)}-${Math.max(e[0]!, e[1]!)}`);
+    const twice = g.edges.find((e, i) => g.edges.findIndex((f) => key(f) === key(e)) !== i);
+    if (twice) return `${name(twice).split(":")[0]} appears twice.`;
+    if (g.edges.length > field.edges[1]) return `Keep it to ${field.edges[1]} edges.`;
+    if (g.edges.length < field.edges[0]) return `Give at least ${field.edges[0]} edge${field.edges[0] === 1 ? "" : "s"}.`;
+    if (g.nodes < field.nodes[0]) return `Give at least ${field.nodes[0]} node${field.nodes[0] === 1 ? "" : "s"}.`;
+    return null;
+  }
   if (field.kind === "grid") {
     if (!Array.isArray(value)) return "Give the grid's rows.";
     const rows = value as string[];
@@ -94,6 +114,37 @@ export function parseInput(spec: InputSpec, raw: Record<string, string>): Parsed
     const text = (raw[name] ?? "").trim();
     if (field.kind === "text") {
       value[name] = text;
+    } else if (field.kind === "graph") {
+      const sep = field.directed ? ">" : "-";
+      const edge = new RegExp(`^(\\d+)${sep}(\\d+)(?::(\\d+))?$`);
+      const parts = text ? text.split(/[\s,]+/).filter(Boolean) : [];
+      const edges: number[][] = [];
+      let top = -1;
+      let bad: string | null = null;
+      for (const p of parts) {
+        if (/^\d+$/.test(p)) {
+          top = Math.max(top, Number(p));
+          continue;
+        }
+        const m = edge.exec(p);
+        if (!m) {
+          bad = `“${p}” isn't an edge like 0${sep}1${field.weighted ? ":4" : ""}.`;
+          break;
+        }
+        if (field.weighted && m[3] === undefined) {
+          bad = `“${p}” needs a weight, like ${m[1]}${sep}${m[2]}:4.`;
+          break;
+        }
+        const e = [Number(m[1]), Number(m[2])];
+        if (field.weighted) e.push(Number(m[3]));
+        edges.push(e);
+        top = Math.max(top, e[0]!, e[1]!);
+      }
+      if (bad) {
+        errors[name] = bad;
+        continue;
+      }
+      value[name] = { nodes: top + 1, edges };
     } else if (field.kind === "grid") {
       value[name] = text ? text.split(/[\s,/]+/).filter(Boolean) : [];
     } else if (field.kind === "words") {
@@ -131,7 +182,15 @@ export function parseInput(spec: InputSpec, raw: Record<string, string>): Parsed
 
 /** The form's text for a value, so a preset can open in the custom input form. */
 export function formatInput(spec: InputSpec, value: Record<string, unknown>): Record<string, string> {
-  const show = (f: Field, v: unknown) =>
+  const graph = (f: Extract<Field, { kind: "graph" }>, v: { nodes: number; edges: number[][] } | undefined) => {
+    if (!v) return "";
+    const sep = f.directed ? ">" : "-";
+    const used = new Set(v.edges.flatMap((e) => [e[0], e[1]]));
+    const lone = Array.from({ length: v.nodes }, (_, i) => i).filter((i) => !used.has(i));
+    return [...v.edges.map((e) => `${e[0]}${sep}${e[1]}${f.weighted ? `:${e[2]}` : ""}`), ...lone.map(String)].join(", ");
+  };
+  const show = (f: Field, v: unknown): string =>
+    f.kind === "graph" ? graph(f, v as { nodes: number; edges: number[][] }) :
     f.kind === "ints" || f.kind === "words" ? ((v as unknown[]) ?? []).join(", ") : f.kind === "grid" ? ((v as string[]) ?? []).join(" ") : f.kind === "tree" ? ((v as (number | null)[]) ?? []).map((x) => (x === null ? "null" : String(x))).join(", ") : String(v ?? "");
   return Object.fromEntries(Object.entries(spec).map(([name, f]) => [name, show(f, value[name])]));
 }

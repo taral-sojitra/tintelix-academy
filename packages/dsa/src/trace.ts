@@ -1,4 +1,4 @@
-import type { CallFrame, Frame, ListNode, Mark, Pointer, Snapshot, TreeNode, Value } from "@tintelix/schema";
+import type { CallFrame, Frame, GraphEdge, GraphNode, ListNode, Mark, Pointer, Snapshot, TreeNode, Value } from "@tintelix/schema";
 
 /** The most frames one run may record; a run that reaches it is stopped. */
 export const FRAME_LIMIT = 400;
@@ -99,6 +99,15 @@ export interface THeap {
   clearMarks(): void;
 }
 
+/** A graph: nodes (optionally placed at x, y) and edges, with marks and a small second label per node. */
+export interface TGraph {
+  readonly id: string;
+  mark(node: string, m: Mark | null): void;
+  markEdge(i: number, m: Mark | null): void;
+  sub(node: string, text: string | null): void;
+  clearMarks(): void;
+}
+
 export interface TPointer {
   readonly at: number;
   move(by: number): void;
@@ -122,6 +131,7 @@ export interface Tracer {
   stack(id: string): TStack;
   queue(id: string): TQueue;
   heap(id: string): THeap;
+  graph(id: string, nodes: { id: string; label: string; x?: number; y?: number }[], edges: { a: string; b: string; w?: number }[], opts: { directed: boolean }): TGraph;
   pointer(name: string, on: TArray, at: number): TPointer;
   mark(id: string, index: number, mark: Mark | null): void;
   result(value: unknown): void;
@@ -154,6 +164,7 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
   type Node = { label: string; sub: string | null; children: string[]; left: string | null; right: string | null; mark: Mark | null; end: boolean };
   const trees = new Map<string, { root: string | null; binary: boolean; compact: boolean; nodes: Map<string, Node> }>();
   const lists = new Map<string, { head: string | null; nodes: Map<string, Omit<ListNode, "id">>; tags: Map<string, string> }>();
+  const graphs = new Map<string, { directed: boolean; nodes: GraphNode[]; edges: GraphEdge[] }>();
   const heaps = new Map<string, { values: Value[]; marks: (Mark | null)[] }>();
   const seqs = new Map<string, { kind: "stack" | "queue"; items: Value[]; marks: (Mark | null)[] }>();
   const pointers: { name: string; on: string; at: number; hidden: boolean }[] = [];
@@ -186,6 +197,8 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
         nodes: [...l.nodes].map(([nid, n]) => ({ id: nid, ...n })),
         tags: [...l.tags].map(([name, at]) => ({ name, at })),
       };
+    for (const [id, g] of graphs)
+      out[id] = { kind: "graph", directed: g.directed, nodes: g.nodes.map((n) => ({ ...n })), edges: g.edges.map((e) => ({ ...e })) };
     for (const [id, h] of heaps) out[id] = { kind: "heap", values: [...h.values], marks: [...h.marks] };
     for (const [id, q] of seqs) out[id] = { kind: q.kind, items: [...q.items], marks: [...q.marks] };
     for (const [id, c] of stacks) out[id] = { kind: "calls", frames: c.map((f) => ({ ...f })) };
@@ -334,6 +347,36 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
           if (n) n.mark = m;
         },
         clearMarks: () => l.nodes.forEach((n) => (n.mark = null)),
+      };
+    },
+    graph(id, nodes, edges, opts) {
+      const g = {
+        directed: opts.directed,
+        nodes: nodes.map((n): GraphNode => ({ ...n, mark: null })),
+        edges: edges.map((e): GraphEdge => ({ ...e, mark: null })),
+      };
+      graphs.set(id, g);
+      const node = (nid: string) => g.nodes.find((n) => n.id === nid);
+      return {
+        id,
+        mark: (nid, m) => {
+          const n = node(nid);
+          if (n) n.mark = m;
+        },
+        markEdge: (i, m) => {
+          const e = g.edges[i];
+          if (e) e.mark = m;
+        },
+        sub: (nid, text) => {
+          const n = node(nid);
+          if (!n) return;
+          if (text === null) delete n.sub;
+          else n.sub = text;
+        },
+        clearMarks: () => {
+          g.nodes.forEach((n) => (n.mark = null));
+          g.edges.forEach((e) => (e.mark = null));
+        },
       };
     },
     heap(id) {

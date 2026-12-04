@@ -238,6 +238,85 @@ export function createStructureScene(root: HTMLElement): StructureScene {
     el("span", "ts-qend", row).textContent = "back";
   }
 
+  /** Graph layout, in SVG units: placed nodes sit on a grid of columns and rows; others go round a circle. */
+  const G = { col: 96, row: 72, pad: 30, r: 18 };
+  const gArrow = `ts-garrow-${Math.random().toString(36).slice(2, 8)}`;
+
+  function drawGraph(id: string, snap: Extract<Snapshot, { kind: "graph" }>) {
+    const b = box(id, "graph", "ts-graph");
+    b.replaceChildren();
+    el("span", "ts-name", b).textContent = id;
+    if (!snap.nodes.length) {
+      el("span", "ts-empty", b).textContent = "empty";
+      return;
+    }
+    const NS = "http://www.w3.org/2000/svg";
+    const make = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>, parent: Element, textContent?: string) => {
+      const e = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+      if (textContent !== undefined) e.textContent = textContent;
+      parent.append(e);
+      return e;
+    };
+    const placed = snap.nodes.every((n) => n.x !== undefined && n.y !== undefined);
+    const pos = new Map<string, { x: number; y: number }>();
+    let w: number;
+    let h: number;
+    if (placed) {
+      const maxX = Math.max(...snap.nodes.map((n) => n.x!));
+      const maxY = Math.max(...snap.nodes.map((n) => n.y!));
+      for (const n of snap.nodes) pos.set(n.id, { x: G.pad + n.x! * G.col, y: G.pad + n.y! * G.row });
+      w = G.pad * 2 + maxX * G.col;
+      h = G.pad * 2 + maxY * G.row + 16;
+    } else {
+      const radius = Math.max(70, snap.nodes.length * 16);
+      w = h = radius * 2 + G.pad * 2;
+      snap.nodes.forEach((n, i) => {
+        const a = -Math.PI / 2 + (2 * Math.PI * i) / snap.nodes.length;
+        pos.set(n.id, { x: w / 2 + radius * Math.cos(a), y: h / 2 + radius * Math.sin(a) });
+      });
+    }
+    const svg = make("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": `${id}: ${snap.nodes.length} nodes, ${snap.edges.length} edges` }, b);
+    svg.style.setProperty("--w", String(w));
+    const marker = make("marker", { id: gArrow, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, make("defs", {}, svg));
+    make("path", { d: "M0,0 L10,5 L0,10 z" }, marker);
+    for (const e of snap.edges) {
+      const p = pos.get(e.a);
+      const q = pos.get(e.b);
+      if (!p || !q) continue;
+      const len = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+      const ux = (q.x - p.x) / len;
+      const uy = (q.y - p.y) / len;
+      const end = G.r + (snap.directed ? 3 : 0);
+      make(
+        "line",
+        {
+          class: e.mark ? `ts-edge m-${e.mark}` : "ts-edge",
+          x1: p.x + ux * G.r,
+          y1: p.y + uy * G.r,
+          x2: q.x - ux * end,
+          y2: q.y - uy * end,
+          ...(snap.directed ? { "marker-end": `url(#${gArrow})` } : {}),
+        },
+        svg,
+      );
+      if (e.w !== undefined) make("text", { class: "ts-w", x: (p.x + q.x) / 2 - uy * 11, y: (p.y + q.y) / 2 + ux * 11 + 4 }, svg, String(e.w));
+    }
+    for (const n of snap.nodes) {
+      const c = pos.get(n.id)!;
+      const g = make("g", { class: n.mark ? `ts-gnode m-${n.mark}` : "ts-gnode" }, svg);
+      make("circle", { cx: c.x, cy: c.y, r: G.r }, g);
+      make("text", { x: c.x, y: c.y + 5 }, g, n.label);
+      if (n.sub) {
+        // A badge on the upper-right corner, clear of edges arriving from below or the side.
+        const badge = make("g", { class: "ts-badge" }, g);
+        const bw = Math.max(18, n.sub.length * 7 + 8);
+        make("rect", { x: c.x + G.r * 0.55, y: c.y - G.r - 6, width: bw, height: 16, rx: 8 }, badge);
+        make("text", { x: c.x + G.r * 0.55 + bw / 2, y: c.y - G.r + 6 }, badge, n.sub);
+      }
+    }
+  }
+
   /** List layout, in SVG units. */
   const STEP = 92;
   const BOX = { w: 52, h: 36, top: 30 };
@@ -420,6 +499,7 @@ export function createStructureScene(root: HTMLElement): StructureScene {
         else if (snap.kind === "stack") drawStack(id, snap);
         else if (snap.kind === "queue") drawQueue(id, snap);
         else if (snap.kind === "heap") drawHeap(id, snap);
+        else if (snap.kind === "graph") drawGraph(id, snap);
         else drawTree(id, snap);
       }
       // Keep the stage in the frame's order: a box kept from an earlier frame would otherwise stay where it was first drawn.

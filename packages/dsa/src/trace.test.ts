@@ -273,3 +273,27 @@ describe("trace compact trees and word ends", () => {
     });
   });
 });
+
+describe("trace graphs", () => {
+  it("keeps nodes, edges, marks and sub-labels", () => {
+    const run = trace(
+      (t: Tracer) => {
+        const g = t.graph("g", [{ id: "0", label: "0", x: 0, y: 0 }, { id: "1", label: "1", x: 1, y: 0 }], [{ a: "0", b: "1", w: 4 }], { directed: true });
+        g.mark("1", "active");
+        g.markEdge(0, "found");
+        g.sub("0", "in 0");
+        t.at("one", "drawn");
+      },
+      {},
+    );
+    expect(run.frames[0]!.structs.g).toEqual({
+      kind: "graph",
+      directed: true,
+      nodes: [
+        { id: "0", label: "0", x: 0, y: 0, sub: "in 0", mark: null },
+        { id: "1", label: "1", x: 1, y: 0, mark: "active" },
+      ],
+      edges: [{ a: "0", b: "1", w: 4, mark: "found" }],
+    });
+  });
+});
