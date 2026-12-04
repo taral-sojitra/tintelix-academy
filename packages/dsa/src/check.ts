@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import ts from "typescript";
 import { quotedOutputs, type DsaLesson } from "@tintelix/schema";
-import { argsFor, checkValue } from "./input";
+import { argsFor, checkValue, expectedFor } from "./input";
 import { parseListing, siteLiterals } from "./listing";
 import { runCounts, stepSlice } from "./play";
 
@@ -29,7 +29,10 @@ export function runTsListing(code: string, args: unknown[]): unknown {
   new Function("exports", js)(exports);
   const fns = Object.values(exports).filter((v): v is (...a: unknown[]) => unknown => typeof v === "function");
   if (fns.length !== 1) throw new Error(`a listing must export exactly one function, found ${fns.length}`);
-  return fns[0]!(...args);
+  const fn = fns[0]!;
+  // JavaScript ignores extra arguments, so a run passing the wrong ones would otherwise pass here and fail only in Python.
+  if (fn.length !== args.length) throw new Error(`the listing's function takes ${fn.length} argument${fn.length === 1 ? "" : "s"} but the run passes ${args.length}`);
+  return fn(...args);
 }
 
 const HARNESS = `
@@ -66,6 +69,7 @@ export function checkDsaLesson(lesson: DsaLesson, code: LessonCode, registry: re
 
   if (RESERVED_SLUGS.includes(lesson.slug)) say(`slug ${lesson.slug} is kept for a DSA page`);
   for (const p of lesson.presets) for (const m of checkValue(lesson.input, p.input)) say(`preset ${p.id}: ${m}`);
+  for (const [name, run] of Object.entries(lesson.runs)) for (const a of run.args ?? []) if (!(a in lesson.input)) say(`run ${name} takes ${a}, which isn't an input field`);
   if (!lesson.presets.some((p) => p.edge)) say("no preset is an edge case");
 
   for (const [name, run] of Object.entries(lesson.runs)) {
@@ -76,9 +80,12 @@ export function checkDsaLesson(lesson: DsaLesson, code: LessonCode, registry: re
     }
     const emitted = new Set(siteLiterals(algo.toString()));
     for (const p of lesson.presets) {
-      const t = trace(algo, p.input);
-      if (t.stopped) say(`run ${name} on preset ${p.id} stopped at the frame limit`);
-      else if (!ok(p.input, t.result, p.expect)) say(`run ${name} on preset ${p.id} returned ${show(t.result)}, expected ${show(p.expect)}`);
+      const t = trace(algo, structuredClone(p.input));
+      const want = expectedFor(p, name);
+      if (run.endless) {
+        if (!t.stopped) say(`run ${name} is marked endless but finished on preset ${p.id}`);
+      } else if (t.stopped) say(`run ${name} on preset ${p.id} stopped at the frame limit`);
+      else if (!ok(p.input, t.result, want)) say(`run ${name} on preset ${p.id} returned ${show(t.result)}, expected ${show(want)}`);
       for (const f of t.frames) emitted.add(f.site);
     }
     const listing = code.listings[run.listing];
@@ -91,14 +98,17 @@ export function checkDsaLesson(lesson: DsaLesson, code: LessonCode, registry: re
       for (const s of emitted) if (!marked.has(s)) say(`listing ${run.listing} (${lang}) has no line for site ${s}`);
       for (const s of marked) if (!emitted.has(s)) say(`listing ${run.listing} (${lang}) marks site ${s}, which the algorithm never reaches`);
     }
-    for (const p of lesson.presets) {
-      try {
-        const got = runTsListing(parseListing(listing.ts, "ts").code, argsFor(lesson.input, p.input));
-        if (!ok(p.input, got, p.expect)) say(`listing ${run.listing} (ts) on preset ${p.id} returned ${show(got)}, expected ${show(p.expect)}`);
-      } catch (e) {
-        say(`listing ${run.listing} (ts) on preset ${p.id} failed: ${(e as Error).message}`);
+    // An endless run's listing would never return (or overflow the stack), so only its trace is checked.
+    if (!run.endless)
+      for (const p of lesson.presets) {
+        try {
+          const want = expectedFor(p, name);
+          const got = runTsListing(parseListing(listing.ts, "ts").code, argsFor(lesson.input, p.input, run.args));
+          if (!ok(p.input, got, want)) say(`listing ${run.listing} (ts) on preset ${p.id} returned ${show(got)}, expected ${show(want)}`);
+        } catch (e) {
+          say(`listing ${run.listing} (ts) on preset ${p.id} failed: ${(e as Error).message}`);
+        }
       }
-    }
   }
 
   for (const step of lesson.steps) {

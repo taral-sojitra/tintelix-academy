@@ -119,9 +119,50 @@ describe("checkDsaLesson", () => {
   });
 });
 
+describe("checkDsaLesson with several runs", () => {
+  function countPositive(t: Tracer, { nums }: { nums: number[] }) {
+    let n = 0;
+    for (const x of nums) if (x > 0) n++;
+    t.at("count", `${n} positive`);
+    t.result(n);
+  }
+  const COUNT_TS = `export function countPositive(nums: number[]): number {
+  nums.push(-1);
+  return nums.filter((x) => x > 0).length; // @count
+}`;
+  const COUNT_PY = `def count_positive(nums):
+    return len([x for x in nums if x > 0])  # @count`;
+  const two = (): DsaLesson => {
+    const l = base();
+    l.input = { ...l.input, k: { kind: "int", label: "K", min: 0, max: 9 } };
+    l.runs = { slow: { ...l.runs.slow!, args: ["nums"] }, count: { algo: "countPositive", label: "Count", listing: "count", time: "O(n)", space: "O(1)", args: ["nums"] } };
+    l.presets = [
+      { id: "example", label: "Example", input: { nums: [-2, -1, 3, 4], k: 1 }, expect: null, expectByRun: { slow: 2, count: 2 } },
+      { id: "empty", label: "Empty", input: { nums: [], k: 1 }, expect: null, expectByRun: { slow: -1, count: 0 }, edge: "empty" },
+    ];
+    return l;
+  };
+  const twoCode = { algos: { firstPositive, countPositive }, listings: { scan: { ts: TS, py: PY }, count: { ts: COUNT_TS, py: COUNT_PY } } };
+
+  it("checks each run against its own expected result, with only the arguments it names", () => {
+    expect(checkDsaLesson(two(), twoCode, registry, 1)).toEqual([]);
+  });
+  it("reports a run whose own expected result is wrong", () => {
+    const l = two();
+    l.presets[0]!.expectByRun = { slow: 2, count: 5 };
+    expect(checkDsaLesson(l, twoCode, registry, 1)).toEqual(["dsa-fixture: run count on preset example returned 2, expected 5", "dsa-fixture: listing count (ts) on preset example returned 2, expected 5"]);
+  });
+  it("never lets a listing change a preset's input", () => {
+    const l = two();
+    checkDsaLesson(l, twoCode, registry, 1);
+    expect(l.presets[0]!.input.nums).toEqual([-2, -1, 3, 4]);
+  });
+});
+
 describe("runTsListing, runCounts and stepSlice", () => {
   it("runs a TypeScript listing", () => {
     expect(runTsListing(TS, [[-1, 5]])).toBe(1);
+    expect(() => runTsListing(TS, [[-1, 5], 3])).toThrow("the listing's function takes 1 argument but the run passes 2");
   });
   it("counts each run's steps on a preset", () => {
     expect(runCounts(base(), "example", code.algos)).toEqual({ slowSteps: 3 });
@@ -130,5 +171,25 @@ describe("runTsListing, runCounts and stepSlice", () => {
     const frames = trace(firstPositive, { nums: [-2, -1, 3, 4] }).frames;
     expect(stepSlice(frames, { from: { site: "check", nth: 2 }, to: "end", predict: base().steps[0]!.predict })).toEqual({ start: 1, end: 3, predictAt: 1 });
     expect(stepSlice(frames, {})).toEqual({ start: 0, end: 3, predictAt: null });
+  });
+});
+
+describe("endless runs", () => {
+  const loop = (t: Tracer) => {
+    for (let i = 0; ; i++) {
+      t.count();
+      t.at("spin", `round ${i}`);
+    }
+  };
+  it("must stop at the frame limit, and their listings aren't run", () => {
+    const lesson = base();
+    lesson.runs.spin = { algo: "loop", label: "Forever", listing: "spin", time: "∞", space: "O(1)", endless: true };
+    const withLoop = { algos: { ...code.algos, loop }, listings: { ...code.listings, spin: { ts: "export function f(nums: number[]): number { // @spin\n  throw new Error('never call me');\n}", py: "def f(nums):  # @spin\n    raise SystemExit('never call me')" } } };
+    expect(check(lesson, withLoop)).toEqual([]);
+  });
+  it("is an error when a run marked endless finishes", () => {
+    const lesson = base();
+    lesson.runs.slow = { ...lesson.runs.slow!, endless: true };
+    expect(check(lesson)).toContain("dsa-fixture: run slow is marked endless but finished on preset example");
   });
 });

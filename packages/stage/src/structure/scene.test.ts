@@ -73,3 +73,131 @@ describe("createStructureScene", () => {
     expect(el.innerHTML).toBe("");
   });
 });
+
+describe("createStructureScene grids", () => {
+  it("draws a grid's rows and columns with marks", () => {
+    const el = document.createElement("div");
+    const f = frame({ structs: { g: { kind: "grid", rows: [[1, 2, 3], [4, null, null]], marks: [[null, "active", null], [null, null, null]] } }, pointers: [] });
+    createStructureScene(el).render(f);
+    const rows = el.querySelectorAll(".ts-grid[data-id='g'] tbody tr");
+    expect(rows).toHaveLength(2);
+    expect([...rows[0]!.querySelectorAll("td")].map((c) => c.textContent)).toEqual(["1", "2", "3"]);
+    expect(rows[1]!.querySelectorAll("td")[1]!.textContent).toBe("");
+    expect(rows[0]!.querySelectorAll("td")[1]!.className).toBe("m-active");
+    expect([...el.querySelectorAll(".ts-grid thead th")].map((c) => c.textContent)).toEqual(["", "0", "1", "2"]);
+    expect([...el.querySelectorAll(".ts-grid tbody th")].map((c) => c.textContent)).toEqual(["0", "1"]);
+  });
+});
+
+describe("createStructureScene maps", () => {
+  it("draws a map as key and value rows", () => {
+    const el = document.createElement("div");
+    createStructureScene(el).render(frame({ structs: { counts: { kind: "map", entries: [["r", 2], ["a", 0]], marks: ["active", null] } }, pointers: [] }));
+    const rows = el.querySelectorAll(".ts-map[data-id='counts'] tbody tr");
+    expect([...rows].map((r) => [...r.children].map((c) => c.textContent))).toEqual([["r", "2"], ["a", "0"]]);
+    expect(rows[0]!.className).toBe("m-active");
+  });
+  it("says an empty map is empty", () => {
+    const el = document.createElement("div");
+    createStructureScene(el).render(frame({ structs: { counts: { kind: "map", entries: [], marks: [] } }, pointers: [] }));
+    expect(el.querySelector(".ts-map .ts-empty")!.textContent).toBe("empty");
+  });
+});
+
+describe("createStructureScene long maps", () => {
+  it("splits a map into columns of at most 8 rows, in order", () => {
+    const el = document.createElement("div");
+    const entries = Array.from({ length: 11 }, (_, i) => [String(i), i] as [string, number]);
+    createStructureScene(el).render(frame({ structs: { seen: { kind: "map", entries, marks: entries.map(() => null) } }, pointers: [] }));
+    const tables = el.querySelectorAll(".ts-map[data-id='seen'] table");
+    expect([...tables].map((t) => t.querySelectorAll("tr").length)).toEqual([8, 3]);
+    expect([...el.querySelectorAll(".ts-map td:first-child")].map((c) => c.textContent)).toEqual(entries.map(([k]) => k));
+  });
+});
+
+describe("createStructureScene calls and trees", () => {
+  it("draws the call stack newest on top, with return values", () => {
+    const el = document.createElement("div");
+    createStructureScene(el).render(frame({ structs: { calls: { kind: "calls", frames: [{ fn: "f", args: "3" }, { fn: "f", args: "2", ret: 1 }] } }, pointers: [] }));
+    expect([...el.querySelectorAll(".ts-calls li")].map((li) => li.textContent)).toEqual(["f(2)= 1", "f(3)"]);
+  });
+  it("shows the newest 6 calls and counts the rest", () => {
+    const el = document.createElement("div");
+    const frames = Array.from({ length: 9 }, (_, i) => ({ fn: "f", args: String(9 - i) }));
+    createStructureScene(el).render(frame({ structs: { calls: { kind: "calls", frames } }, pointers: [] }));
+    const items = [...el.querySelectorAll(".ts-calls li")].map((li) => li.textContent);
+    expect(items).toEqual(["f(1)", "f(2)", "f(3)", "f(4)", "f(5)", "f(6)", "3 more calls below"]);
+  });
+  it("draws a tree top down: one group per node, one line per parent link", () => {
+    const el = document.createElement("div");
+    createStructureScene(el).render(
+      frame({
+        structs: {
+          calls: {
+            kind: "tree",
+            root: "a",
+            nodes: [
+              { id: "a", label: "f(2)", children: ["b", "c"], mark: null },
+              { id: "b", label: "f(1)", sub: "= 1", children: [], mark: "done" },
+              { id: "c", label: "f(0)", children: [], mark: "bad" },
+            ],
+          },
+        },
+        pointers: [],
+      }),
+    );
+    const svg = el.querySelector(".ts-tree[data-id='calls'] svg")!;
+    expect([...svg.querySelectorAll("g.ts-node")].map((g) => [g.getAttribute("class"), g.querySelector("text")!.textContent])).toEqual([
+      ["ts-node", "f(2)"],
+      ["ts-node m-done", "f(1)"],
+      ["ts-node m-bad", "f(0)"],
+    ]);
+    expect(svg.querySelectorAll("line")).toHaveLength(2);
+    expect(svg.querySelector("g.ts-node.m-done .ts-sub")!.textContent).toBe("= 1");
+    // The parent sits midway over its two children.
+    const x = (i: number) => Number(svg.querySelectorAll("g.ts-node")[i]!.getAttribute("data-x"));
+    expect(x(0)).toBe((x(1) + x(2)) / 2);
+  });
+});
+
+describe("createStructureScene lists", () => {
+  const list = (nodes: { id: string; value: number; next: string | null }[], head: string | null, tags: { name: string; at: string }[] = []) =>
+    frame({ structs: { list: { kind: "list", head, nodes: nodes.map((n) => ({ ...n, mark: null })), tags } }, pointers: [] });
+  it("draws a box per node in the order made, an arrow per link, and the head", () => {
+    const el = document.createElement("div");
+    createStructureScene(el).render(list([{ id: "a", value: 1, next: "b" }, { id: "b", value: 2, next: null }], "a", [{ name: "curr", at: "b" }]));
+    const svg = el.querySelector(".ts-list[data-id='list'] svg")!;
+    expect([...svg.querySelectorAll("g.ts-lnode text.v")].map((t) => t.textContent)).toEqual(["1", "2"]);
+    expect(svg.querySelectorAll("path.ts-link")).toHaveLength(1);
+    expect(svg.querySelector("path.ts-link")!.getAttribute("class")).toBe("ts-link");
+    expect([...svg.querySelectorAll("text.ts-tag")].map((t) => t.textContent)).toEqual(["head", "curr"]);
+  });
+  it("bends a link that points back to an earlier node", () => {
+    const el = document.createElement("div");
+    createStructureScene(el).render(list([{ id: "a", value: 1, next: null }, { id: "b", value: 2, next: "a" }], "b"));
+    expect(el.querySelector("path.ts-link")!.getAttribute("class")).toBe("ts-link back");
+  });
+});
+
+describe("createStructureScene stacks and queues", () => {
+  it("draws a stack top first and a queue front first, labelled", () => {
+    const el = document.createElement("div");
+    createStructureScene(el).render(
+      frame({
+        structs: { stack: { kind: "stack", items: ["(", "["], marks: [null, "active"] }, queue: { kind: "queue", items: [1, 2, 3], marks: [null, null, null] } },
+        pointers: [],
+      }),
+    );
+    expect([...el.querySelectorAll(".ts-stack li")].map((li) => [li.textContent, li.className])).toEqual([
+      ["[", "m-active"],
+      ["(", ""],
+    ]);
+    expect([...el.querySelectorAll(".ts-queue li b")].map((b) => b.textContent)).toEqual(["1", "2", "3"]);
+    expect(el.querySelector(".ts-queue")!.textContent).toContain("front");
+  });
+  it("says an empty stack is empty", () => {
+    const el = document.createElement("div");
+    createStructureScene(el).render(frame({ structs: { stack: { kind: "stack", items: [], marks: [] } }, pointers: [] }));
+    expect(el.querySelector(".ts-stack .ts-empty")!.textContent).toBe("empty");
+  });
+});

@@ -8,7 +8,41 @@ export const MARKS = ["active", "compare", "done", "visited", "queued", "found",
 export type Mark = (typeof MARKS)[number];
 
 /** One structure's state in a frame. More kinds arrive with the lessons that first need them (LLD §12). */
-export type Snapshot = { kind: "array"; values: Value[]; marks: (Mark | null)[] };
+export type Snapshot =
+  | { kind: "array"; values: Value[]; marks: (Mark | null)[] }
+  | { kind: "grid"; rows: Value[][]; marks: (Mark | null)[][] }
+  | { kind: "map"; entries: [string, Value][]; marks: (Mark | null)[] }
+  | { kind: "calls"; frames: CallFrame[] }
+  | { kind: "tree"; root: string | null; nodes: TreeNode[] }
+  | { kind: "list"; head: string | null; nodes: ListNode[]; tags: { name: string; at: string }[] }
+  | { kind: "stack"; items: Value[]; marks: (Mark | null)[] }
+  | { kind: "queue"; items: Value[]; marks: (Mark | null)[] };
+
+/** A linked-list node; nodes keep the order they were made in, so a re-pointed arrow shows. */
+export interface ListNode {
+  id: string;
+  value: Value;
+  next: string | null;
+  mark: Mark | null;
+}
+
+/** One waiting call on the call stack: `fn(args)`, and what it returned once it has. */
+export interface CallFrame {
+  fn: string;
+  args: string;
+  ret?: Value;
+}
+
+/** A node of a call tree (children) or a binary tree (left and right); `sub` is a small second label. */
+export interface TreeNode {
+  id: string;
+  label: string;
+  sub?: string;
+  children?: string[];
+  left?: string | null;
+  right?: string | null;
+  mark: Mark | null;
+}
 
 /** A named index shown under a structure, such as `left` under cell 3. */
 export interface Pointer {
@@ -44,6 +78,7 @@ export const Field = z.discriminatedUnion("kind", [
     distinct: z.boolean().optional(),
   }),
   z.object({ kind: z.literal("int"), label: z.string().min(1), min: z.number().int(), max: z.number().int() }),
+  z.object({ kind: z.literal("text"), label: z.string().min(1), alphabet: z.enum(["a-z", "brackets"]), length: z.tuple([z.number().int().min(0), z.number().int().positive()]) }),
 ]);
 export type Field = z.infer<typeof Field>;
 export const InputSpec = z.record(z.string(), Field);
@@ -57,6 +92,10 @@ export const DsaRun = z.object({
   listing: z.string().min(1),
   time: z.string().min(1),
   space: z.string().min(1),
+  /** The input fields the listing takes, in order; all of them when absent. */
+  args: z.array(z.string().min(1)).optional(),
+  /** A run that never finishes on purpose (no base case): the build checks it reaches the frame limit and doesn't run its listings. */
+  endless: z.literal(true).optional(),
 });
 export type DsaRun = z.infer<typeof DsaRun>;
 
@@ -65,6 +104,8 @@ export const DsaPreset = z.object({
   label: z.string().min(1),
   input: z.record(z.string(), z.unknown()),
   expect: z.unknown(),
+  /** Per-run expected results, for a lesson whose runs answer different questions. */
+  expectByRun: z.record(z.string(), z.unknown()).optional(),
   edge: z.enum(["empty", "one", "dupes", "none", "worst"]).optional(),
 });
 export type DsaPreset = z.infer<typeof DsaPreset>;

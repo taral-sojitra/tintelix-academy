@@ -5,11 +5,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dsaCode, getDsaLesson } from "@tintelix/content";
 import { parseListing, runCounts, stepSlice, trace, type Slice } from "@tintelix/dsa";
 import { createStructureScene, type StructureScene } from "@tintelix/stage";
+import type { Frame } from "@tintelix/schema";
 import { getStore } from "../store";
 import { Icon } from "../Icon";
 import { CodePanel, type Lang } from "./CodePanel";
 import { DsaNarrative, DsaTrack } from "./DsaNarrative";
 import { InputPanel } from "./InputPanel";
+import { PatternCard } from "./PatternCard";
 import { PracticeList } from "./PracticeList";
 import { PredictCard } from "./PredictCard";
 
@@ -54,6 +56,9 @@ export function DsaLessonView({ slug }: { slug: string }) {
   const frame = frames[Math.min(frameIndex, frames.length - 1)];
   const asking = pending && frameIndex === slice.predictAt;
   const outputs = useMemo(() => runCounts(lesson, preset.id, code.algos), [lesson, preset.id, code.algos]);
+  // The form shows and checks only the fields this run takes; the rest come from the step's preset.
+  const fields = run.args ?? Object.keys(lesson.input);
+  const runSpec = useMemo(() => Object.fromEntries(fields.map((f) => [f, lesson.input[f]!])), [fields, lesson.input]);
   const listing = useMemo(() => parseListing(code.listings[run.listing]![lang], lang), [code, run.listing, lang]);
 
   // Saved step, language, predictions and ticks, read once.
@@ -95,11 +100,14 @@ export function DsaLessonView({ slug }: { slug: string }) {
     if (frame) sceneRef.current?.render(frame, { counter: lesson.counter });
   }, [frame, lesson.counter]);
 
-  // A new step, preset or custom input starts at the slice's first frame and plays.
-  useEffect(() => {
+  // A new step, preset or custom input starts at the slice's first frame and plays. This is set while
+  // rendering, not in an effect, so the play loop never weighs the old step's frame against the new step's stop.
+  const [shown, setShown] = useState<{ frames: Frame[]; start: number; end: number } | null>(null);
+  if (!shown || shown.frames !== frames || shown.start !== slice.start || shown.end !== slice.end) {
+    setShown({ frames, start: slice.start, end: slice.end });
     setFrameIndex(slice.start);
     setPlaying(true);
-  }, [slice.start, slice.end, frames]);
+  }
 
   useEffect(() => {
     if (!playing || !ready) return;
@@ -226,6 +234,7 @@ export function DsaLessonView({ slug }: { slug: string }) {
             ))}
           </div>
         )}
+        {step.part === "spot" && lesson.card && <PatternCard card={lesson.card} />}
         {step.part === "practice" && <PracticeList practice={lesson.practice} done={ticks} onToggle={toggleTick} />}
         <div className="nav-btns">
           <button type="button" className="btn" onClick={() => go(stepIndex - 1)} disabled={stepIndex === 0}>
@@ -248,11 +257,13 @@ export function DsaLessonView({ slug }: { slug: string }) {
           <kbd>←</kbd> <kbd>→</kbd> step · <kbd>,</kbd> <kbd>.</kbd> one move · <kbd>Space</kbd> play or pause
         </p>
         <InputPanel
+          key={fields.join(",")}
           presets={lesson.presets}
-          spec={lesson.input}
+          spec={runSpec}
+          initial={preset.input}
           active={source.kind === "other" ? source.preset : null}
           onPreset={(p) => setSource({ kind: "other", input: p.input, label: p.label, preset: p.id })}
-          onCustom={(value) => setSource({ kind: "other", input: value, label: "your input", preset: null })}
+          onCustom={(value) => setSource({ kind: "other", input: { ...preset.input, ...value }, label: "your input", preset: null })}
         />
       </div>
     </div>

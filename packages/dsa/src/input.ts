@@ -8,6 +8,16 @@ const WHOLE = /^-?\d+$/;
 
 /** Checks one field's value; returns the plain-words problem, or null. */
 function problem(field: Field, value: unknown): string | null {
+  if (field.kind === "text") {
+    const brackets = field.alphabet === "brackets";
+    const unit = brackets ? "bracket" : "letter";
+    if (typeof value !== "string") return `Give some ${unit}s.`;
+    const bad = [...value].find((ch) => (brackets ? !"()[]{}".includes(ch) : ch < "a" || ch > "z"));
+    if (bad !== undefined) return brackets ? `Use only the brackets ( ) [ ] { }: “${bad}” isn't one.` : `Use the letters a to z only: “${bad}” isn't one.`;
+    if (value.length > field.length[1]) return `Keep it to ${field.length[1]} ${unit}s so every cell fits.`;
+    if (value.length < field.length[0]) return `Give at least ${field.length[0]} ${unit}${field.length[0] === 1 ? "" : "s"}.`;
+    return null;
+  }
   if (field.kind === "int") {
     if (typeof value !== "number" || !Number.isInteger(value)) return "Give a whole number.";
     return value < field.min || value > field.max ? `Keep it between ${num(field.min)} and ${num(field.max)}.` : null;
@@ -36,7 +46,9 @@ export function parseInput(spec: InputSpec, raw: Record<string, string>): Parsed
   const errors: Record<string, string> = {};
   for (const [name, field] of Object.entries(spec)) {
     const text = (raw[name] ?? "").trim();
-    if (field.kind === "int") {
+    if (field.kind === "text") {
+      value[name] = text;
+    } else if (field.kind === "int") {
       if (!WHOLE.test(text)) {
         errors[name] = text ? `“${text}” isn't a whole number.` : "Give a whole number.";
         continue;
@@ -62,9 +74,14 @@ export function formatInput(spec: InputSpec, value: Record<string, unknown>): Re
   return Object.fromEntries(Object.entries(spec).map(([name, f]) => [name, f.kind === "ints" ? ((value[name] as number[]) ?? []).join(", ") : String(value[name] ?? "")]));
 }
 
-/** The input's fields as arguments, in the order the spec lists them. */
-export function argsFor(spec: InputSpec, value: Record<string, unknown>): unknown[] {
-  return Object.keys(spec).map((name) => value[name]);
+/** The input's fields as arguments: the run's own `args`, or every field in the order the spec lists them. Copies, so a listing can't change a preset. */
+export function argsFor(spec: InputSpec, value: Record<string, unknown>, only?: string[]): unknown[] {
+  return (only ?? Object.keys(spec)).map((name) => structuredClone(value[name]));
+}
+
+/** What a run should return on a preset: its own `expectByRun` entry, or the preset's `expect`. */
+export function expectedFor(preset: { expect?: unknown; expectByRun?: Record<string, unknown> }, run: string): unknown {
+  return preset.expectByRun && run in preset.expectByRun ? preset.expectByRun[run] : preset.expect;
 }
 
 /** A preset's problems against the spec, as "field: message". */
