@@ -19,7 +19,8 @@ export type Snapshot =
   | { kind: "queue"; items: Value[]; marks: (Mark | null)[] }
   | { kind: "heap"; values: Value[]; marks: (Mark | null)[]; subs?: (string | null)[] }
   | { kind: "graph"; directed: boolean; nodes: GraphNode[]; edges: GraphEdge[] }
-  | { kind: "forest"; nodes: ForestNode[] };
+  | { kind: "forest"; nodes: ForestNode[] }
+  | { kind: "table"; rows: string[]; cols: string[]; cells: Value[][]; marks: (Mark | null)[][] };
 
 /** A node of a forest (union-find): each points at its parent, and a root's parent is null. A root's `sub` captions its tree. */
 export interface ForestNode {

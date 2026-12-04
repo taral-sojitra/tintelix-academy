@@ -100,6 +100,15 @@ export interface THeap {
   clearMarks(): void;
 }
 
+/** A DP table: cells in labelled rows and columns, empty (null) until filled. */
+export interface TTable {
+  readonly id: string;
+  get(r: number, c: number): Value;
+  put(r: number, c: number, v: Value): void;
+  mark(r: number, c: number, m: Mark | null): void;
+  clearMarks(): void;
+}
+
 /** A forest, for union-find: a parent per node; a root has none. A root's second label captions its tree. */
 export interface TForest {
   readonly id: string;
@@ -141,6 +150,8 @@ export interface Tracer {
   stack(id: string): TStack;
   queue(id: string): TQueue;
   heap(id: string): THeap;
+  /** A table with these row and column labels, every cell empty. */
+  table(id: string, rows: string[], cols: string[]): TTable;
   /** A forest of n nodes, labelled 0 to n − 1, each its own root to begin with. */
   forest(id: string, n: number): TForest;
   graph(id: string, nodes: { id: string; label: string; x?: number; y?: number }[], edges: { a: string; b: string; w?: number }[], opts: { directed: boolean }): TGraph;
@@ -179,6 +190,7 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
   const graphs = new Map<string, { directed: boolean; nodes: GraphNode[]; edges: GraphEdge[] }>();
   const heaps = new Map<string, { values: Value[]; marks: (Mark | null)[]; subs: (string | null)[] }>();
   const forests = new Map<string, ForestNode[]>();
+  const tables = new Map<string, { rows: string[]; cols: string[]; cells: Value[][]; marks: (Mark | null)[][] }>();
   const seqs = new Map<string, { kind: "stack" | "queue"; items: Value[]; marks: (Mark | null)[] }>();
   const pointers: { name: string; on: string; at: number; hidden: boolean }[] = [];
   const vars: Record<string, Value> = {};
@@ -189,6 +201,7 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
     const out: Record<string, Snapshot> = {};
     for (const [id, a] of arrays) out[id] = { kind: "array", values: [...a.values], marks: [...a.marks] };
     for (const [id, g] of grids) out[id] = { kind: "grid", rows: g.rows.map((r) => [...r]), marks: g.marks.map((r) => [...r]) };
+    for (const [id, tb] of tables) out[id] = { kind: "table", rows: [...tb.rows], cols: [...tb.cols], cells: tb.cells.map((r) => [...r]), marks: tb.marks.map((r) => [...r]) };
     for (const [id, tr] of trees)
       out[id] = {
         kind: "tree",
@@ -391,6 +404,18 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
           g.nodes.forEach((n) => (n.mark = null));
           g.edges.forEach((e) => (e.mark = null));
         },
+      };
+    },
+    table(id, rows, cols) {
+      const tb = { rows: [...rows], cols: [...cols], cells: rows.map(() => cols.map((): Value => null)), marks: rows.map(() => cols.map((): Mark | null => null)) };
+      tables.set(id, tb);
+      const ok = (r: number, c: number) => r >= 0 && r < rows.length && c >= 0 && c < cols.length;
+      return {
+        id,
+        get: (r, c) => (ok(r, c) ? tb.cells[r]![c]! : null),
+        put: (r, c, v) => void (ok(r, c) && (tb.cells[r]![c] = v)),
+        mark: (r, c, m) => void (ok(r, c) && (tb.marks[r]![c] = m)),
+        clearMarks: () => tb.marks.forEach((r) => r.fill(null)),
       };
     },
     forest(id, n) {

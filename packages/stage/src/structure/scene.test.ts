@@ -333,3 +333,16 @@ describe("createStructureScene forests", () => {
     expect(figs[0]!.querySelectorAll("g.ts-node.m-active")).toHaveLength(1);
   });
 });
+
+describe("createStructureScene tables", () => {
+  it("draws a table with column labels on top, row labels down the side and marked cells", () => {
+    const el = document.createElement("div");
+    createStructureScene(el).render(
+      frame({ structs: { dp: { kind: "table", rows: ["money", "best"], cols: ["0", "1"], cells: [[2, 7], [2, null]], marks: [[null, null], [null, "active"]] } }, pointers: [] }),
+    );
+    expect([...el.querySelectorAll(".ts-table thead th")].map((th) => th.textContent)).toEqual(["", "0", "1"]);
+    expect([...el.querySelectorAll(".ts-table tbody th")].map((th) => th.textContent)).toEqual(["money", "best"]);
+    expect([...el.querySelectorAll(".ts-table tbody td")].map((td) => td.textContent)).toEqual(["2", "7", "2", ""]);
+    expect(el.querySelectorAll(".ts-table td.m-active")).toHaveLength(1);
+  });
+});

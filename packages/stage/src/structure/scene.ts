@@ -89,6 +89,27 @@ export function createStructureScene(root: HTMLElement): StructureScene {
     else el("span", "ts-empty", b).textContent = "empty";
   }
 
+  /** A DP table: column labels across the top, row labels down the side. */
+  function drawTable(id: string, snap: Extract<Snapshot, { kind: "table" }>) {
+    const b = box(id, "table", "ts-table");
+    b.replaceChildren();
+    el("span", "ts-name", b).textContent = id;
+    const wrap = el("div", "ts-tscroll", b);
+    const table = el("table", "", wrap);
+    const head = el("tr", "", el("thead", "", table));
+    el("th", "", head);
+    for (const c of snap.cols) el("th", "", head).textContent = c;
+    const body = el("tbody", "", table);
+    snap.cells.forEach((row, r) => {
+      const tr = el("tr", "", body);
+      el("th", "", tr).textContent = snap.rows[r] ?? "";
+      row.forEach((v, c) => {
+        const m = snap.marks[r]?.[c];
+        el("td", m ? `m-${m}` : "", tr).textContent = v === null ? "" : text(v);
+      });
+    });
+  }
+
   /** A forest: each root's tree drawn small, side by side, captioned with the root's second label. */
   function drawForest(id: string, snap: Extract<Snapshot, { kind: "forest" }>) {
     const b = box(id, "forest", "ts-tree ts-forest");
@@ -522,6 +543,7 @@ export function createStructureScene(root: HTMLElement): StructureScene {
         else if (snap.kind === "heap") drawHeap(id, snap);
         else if (snap.kind === "graph") drawGraph(id, snap);
         else if (snap.kind === "forest") drawForest(id, snap);
+        else if (snap.kind === "table") drawTable(id, snap);
         else drawTree(id, snap);
       }
       // Keep the stage in the frame's order: a box kept from an earlier frame would otherwise stay where it was first drawn.

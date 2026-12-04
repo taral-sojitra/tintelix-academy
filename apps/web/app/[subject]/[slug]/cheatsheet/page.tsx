@@ -150,7 +150,8 @@ const CARD: [keyof NonNullable<DsaLesson["card"]>, string][] = [
 function DsaCheatsheet({ lesson, subject }: { lesson: DsaLesson; subject: { id: string; title: string } }) {
   const code = dsaCode[lesson.slug]!;
   const runs = Object.values(lesson.runs);
-  const main = runs.at(-1)!;
+  // The pattern run is the lesson's answer; a lesson that names none shows its last run.
+  const main = lesson.runs.pattern ?? runs.at(-1)!;
   const listing = parseListing(code.listings[main.listing]!.ts, "ts");
   return (
     <main className="page narrow sheet">

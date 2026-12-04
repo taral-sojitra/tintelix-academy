@@ -1050,3 +1050,16 @@
 .tx-struct .ts-forest figure { display: grid; justify-items: center; gap: 2px; margin: 0; }
 .tx-struct .ts-forest figure svg { width: calc(var(--w) * 1px); min-width: 0; max-width: 100%; }
 .tx-struct .ts-forest figcaption { font: 600 11px/1 var(--mono); color: var(--muted); }
+.tx-struct .ts-table { display: grid; gap: 4px; min-width: 0; }
+.tx-struct .ts-table .ts-tscroll { overflow-x: auto; max-width: 100%; }
+.tx-struct .ts-table table { border-collapse: collapse; font: 600 15px var(--mono); }
+.tx-struct .ts-table th { font: 500 11px var(--mono); color: var(--label); padding: 2px 6px; text-align: center; white-space: nowrap; }
+.tx-struct .ts-table tbody th { text-align: right; }
+.tx-struct .ts-table td { min-width: 38px; height: 38px; padding: 0 4px; text-align: center; background: var(--node-bg); border: 1px solid var(--node-stroke); color: var(--node-ink); transition: background-color .2s, box-shadow .2s; }
+@media (max-width: 640px) { .tx-struct .ts-table td { min-width: 26px; height: 32px; padding: 0 2px; font-size: 13px; } .tx-struct .ts-table th { padding: 2px 3px; } }
+.tx-struct .ts-table td.m-active { background: var(--primary-soft); box-shadow: inset 0 0 0 2px var(--primary); }
+.tx-struct .ts-table td.m-compare { background: var(--primary-soft); }
+.tx-struct .ts-table td.m-done { background: var(--green-soft); color: var(--green-ink); }
+.tx-struct .ts-table td.m-found { background: var(--green-soft); color: var(--green-ink); box-shadow: inset 0 0 0 2px var(--green); }
+.tx-struct .ts-table td.m-bad { background: var(--red-soft); color: var(--red-ink); }
+.tx-struct .ts-table td.m-dim { opacity: 0.4; }

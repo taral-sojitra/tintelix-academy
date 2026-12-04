@@ -355,3 +355,30 @@ describe("trace forests", () => {
     });
   });
 });
+
+describe("trace tables", () => {
+  it("keeps a labelled grid of cells that start empty, with marks", () => {
+    const run = trace(
+      (t: Tracer) => {
+        const tb = t.table("dp", ["money", "best"], ["0", "1", "2"]);
+        tb.put(0, 0, 2);
+        tb.put(1, 0, 2);
+        tb.mark(1, 0, "active");
+        expect(tb.get(0, 0)).toBe(2);
+        expect(tb.get(1, 2)).toBe(null);
+        t.at("one", "filled");
+        tb.clearMarks();
+        t.at("two", "cleared");
+      },
+      {},
+    );
+    expect(run.frames[0]!.structs.dp).toEqual({
+      kind: "table",
+      rows: ["money", "best"],
+      cols: ["0", "1", "2"],
+      cells: [[2, null, null], [2, null, null]],
+      marks: [[null, null, null], ["active", null, null]],
+    });
+    expect((run.frames[1]!.structs.dp as { marks: unknown[][] }).marks[1]![0]).toBe(null);
+  });
+});
