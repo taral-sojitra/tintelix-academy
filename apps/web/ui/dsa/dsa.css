@@ -25,6 +25,9 @@
 .dsa-predict .eyebrow { display: inline-flex; align-items: center; gap: 6px; color: var(--primary-ink); }
 .dsa-predict .q { margin: 0; font-weight: 600; }
 .dsa-predict .opts { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Long answers wrap inside the box: a one-line button would push the box past its column. */
+.dsa-predict { min-width: 0; }
+.dsa-predict .opts .btn { white-space: normal; text-align: left; justify-content: flex-start; height: auto; min-height: 38px; padding: 8px 14px; max-width: 100%; }
 .dsa-predict .opts .btn.ans { border-color: var(--green); color: var(--green-ink); background: var(--green-soft); }
 .dsa-predict .opts .btn.miss { border-color: var(--red); color: var(--red-ink); background: var(--red-soft); }
 .dsa-predict .verdict { margin: 0; font-size: 14px; }
