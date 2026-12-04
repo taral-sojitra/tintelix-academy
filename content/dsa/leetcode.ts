@@ -89,6 +89,10 @@ export const LEETCODE: LeetCodeProblem[] = [
   { slug: "word-break", title: "Word Break", evidence: "Top Interview 150, Top 100 Liked" },
   { slug: "decode-ways", title: "Decode Ways", evidence: "NeetCode 150" },
   { slug: "longest-increasing-subsequence", title: "Longest Increasing Subsequence", evidence: "Top Interview 150, Top 100 Liked" },
+  { slug: "unique-paths", title: "Unique Paths", evidence: "LeetCode 75, Top 100 Liked" },
+  { slug: "longest-common-subsequence", title: "Longest Common Subsequence", evidence: "LeetCode 75, Top 100 Liked" },
+  { slug: "edit-distance", title: "Edit Distance", evidence: "LeetCode 75, Top Interview 150, Top 100 Liked" },
+  { slug: "maximal-square", title: "Maximal Square", evidence: "Top Interview 150" },
 ];
 
 export const leetcodeUrl = (slug: string) => `https://leetcode.com/problems/${slug}/`;
