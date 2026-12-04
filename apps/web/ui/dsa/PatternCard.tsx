@@ -10,12 +10,12 @@ const ROWS: [keyof Card, string][] = [
 ];
 
 /** When to reach for this lesson's pattern: the signal, the tool, the question, why it works and the trap. */
-export function PatternCard({ card }: { card: Card }) {
+export function PatternCard({ card, title = "When to reach for it", id = "dsa-card-h" }: { card: Card; title?: string; id?: string }) {
   return (
-    <section className="dsa-card" aria-labelledby="dsa-card-h">
-      <h3 id="dsa-card-h">
+    <section className="dsa-card" aria-labelledby={id}>
+      <h3 id={id}>
         <Icon name="target" />
-        When to reach for it
+        {title}
       </h3>
       <dl>
         {ROWS.map(([k, label]) => (

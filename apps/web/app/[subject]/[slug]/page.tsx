@@ -1,11 +1,13 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { dsaLessons, getDsaLesson, getLesson, getSqlLesson, getSubject, lessonFacts, lessonSummaries, lessons, sqlLessons } from "@tintelix/content";
+import { DSA_PAGES, dsaLessons, getDsaLesson, getLesson, getSqlLesson, getSubject, isDsaPage, lessonFacts, lessonSummaries, lessons, sqlLessons } from "@tintelix/content";
 import { Icon } from "../../../ui/Icon";
 import { LessonList } from "../../../ui/lesson/LessonList";
 import { LessonPlayer } from "../../../ui/lesson/LessonPlayer";
 import { DsaLessonView } from "../../../ui/dsa/DsaLessonView";
+import { FiftyTable, PatternsSheet } from "../../../ui/dsa/DsaGuides";
+import { WhichPattern } from "../../../ui/dsa/WhichPattern";
 import { SqlLessonView } from "../../../ui/sql/SqlLessonView";
 import "../../../ui/lesson/lesson.css";
 import "../../../ui/sql/sql.css";
@@ -14,19 +16,22 @@ import "../../../ui/dsa/dsa.css";
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return [...lessons, ...sqlLessons, ...dsaLessons].map((l) => ({ subject: l.home, slug: l.slug }));
+  return [...[...lessons, ...sqlLessons, ...dsaLessons].map((l) => ({ subject: l.home, slug: l.slug })), ...DSA_PAGES.map((p) => ({ subject: "dsa", slug: p.slug }))];
 }
 
 type Params = Promise<{ subject: string; slug: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { subject, slug } = await params;
+  const page = subject === "dsa" ? DSA_PAGES.find((p) => p.slug === slug) : undefined;
+  if (page) return { title: `${page.title} (DSA)`, description: page.blurb };
   const lesson = lessonFacts(subject, slug);
   return lesson ? { title: `${lesson.title} (${lesson.topic})`, description: lesson.promise } : {};
 }
 
 export default async function LessonPage({ params }: { params: Params }) {
   const { subject: subjectId, slug } = await params;
+  if (subjectId === "dsa" && isDsaPage(slug)) return <DsaGuidePage slug={slug} />;
   const sqlLesson = subjectId === "sql" ? getSqlLesson(slug) : undefined;
   const dsaLesson = subjectId === "dsa" ? getDsaLesson(slug) : undefined;
   const lesson = sqlLesson ?? dsaLesson ?? getLesson(subjectId, slug);
@@ -59,6 +64,31 @@ export default async function LessonPage({ params }: { params: Params }) {
           <p className="promise">{lesson.promise}</p>
         </header>
         {sqlLesson ? <SqlLessonView key={lesson.id} slug={slug} /> : dsaLesson ? <DsaLessonView key={lesson.id} slug={slug} /> : <LessonPlayer key={lesson.id} subject={subjectId} slug={slug} />}
+      </main>
+    </div>
+  );
+}
+
+/** One of the three DSA pages that sit beside the lessons: Which pattern?, the Tintelix 50 and the pattern cheatsheet. */
+function DsaGuidePage({ slug }: { slug: (typeof DSA_PAGES)[number]["slug"] }) {
+  const page = DSA_PAGES.find((p) => p.slug === slug)!;
+  const subject = getSubject("dsa")!;
+  return (
+    <div className="lesson-page dsa-page dsa-guide">
+      <LessonList subject="dsa" title={subject.title} lessons={lessonSummaries("dsa")} current="" />
+      <main className="lesson-content">
+        <header className="lesson-head">
+          <nav className="crumb" aria-label="Breadcrumb">
+            <Link href="/dsa">{subject.title}</Link>
+            <Icon name="arrowRight" />
+            <span>Guides</span>
+          </nav>
+          <div className="title-row">
+            <h1>{page.title}</h1>
+          </div>
+          <p className="promise">{page.blurb}</p>
+        </header>
+        {slug === "which-pattern" ? <WhichPattern /> : slug === "tintelix-50" ? <FiftyTable /> : <PatternsSheet />}
       </main>
     </div>
   );

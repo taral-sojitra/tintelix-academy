@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { getSubject, lessonSummaries, subjects } from "@tintelix/content";
+import { DSA_PAGES, getSubject, lessonSummaries, subjects } from "@tintelix/content";
 import { Icon } from "../../ui/Icon";
 
 export const dynamicParams = false;
@@ -34,6 +34,16 @@ export default async function SubjectPage({ params }: { params: Promise<{ subjec
           </p>
         )}
       </header>
+      {id === "dsa" && (
+        <nav className="guides" aria-label="DSA guides">
+          {DSA_PAGES.map((p) => (
+            <Link key={p.slug} className="guide-link" href={`/dsa/${p.slug}`}>
+              <b>{p.title}</b>
+              <span>{p.blurb}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
       {subject.modules.length === 0 ? (
         <div className="empty">
           <h2>Coming in Phase {subject.phase}</h2>
