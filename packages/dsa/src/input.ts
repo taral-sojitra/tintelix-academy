@@ -8,6 +8,23 @@ const WHOLE = /^-?\d+$/;
 
 /** Checks one field's value; returns the plain-words problem, or null. */
 function problem(field: Field, value: unknown): string | null {
+  if (field.kind === "tree") {
+    if (!Array.isArray(value)) return "Give the tree's values in level order.";
+    const tokens = value as (number | null)[];
+    if (tokens.length && tokens[0] === null) return "The first value is the root, so it can't be null.";
+    const out = tokens.find((v) => v !== null && (v < field.min || v > field.max));
+    if (out !== undefined && out !== null) return `Keep each value between ${num(field.min)} and ${num(field.max)}: ${num(out)} is outside.`;
+    const count = tokens.filter((v) => v !== null).length;
+    if (count > field.nodes[1]) return `Keep it to ${field.nodes[1]} nodes so the tree fits.`;
+    if (count < field.nodes[0]) return `Give at least ${field.nodes[0]} node${field.nodes[0] === 1 ? "" : "s"}.`;
+    // Each value fills a free child slot under a node above it; every node that isn't null opens two more.
+    let open = 1;
+    for (const v of tokens) {
+      if (open === 0) return v === null ? "A null has no node above it to hang from." : `${v} has no node above it to hang from.`;
+      open += v === null ? -1 : 1;
+    }
+    return null;
+  }
   if (field.kind === "text") {
     const brackets = field.alphabet === "brackets";
     const unit = brackets ? "bracket" : "letter";
@@ -48,6 +65,16 @@ export function parseInput(spec: InputSpec, raw: Record<string, string>): Parsed
     const text = (raw[name] ?? "").trim();
     if (field.kind === "text") {
       value[name] = text;
+    } else if (field.kind === "tree") {
+      const parts = text ? text.split(/[\s,]+/).filter(Boolean) : [];
+      const bad = parts.find((p) => p.toLowerCase() !== "null" && !WHOLE.test(p));
+      if (bad !== undefined) {
+        errors[name] = `“${bad}” isn't a whole number or null.`;
+        continue;
+      }
+      const tokens = parts.map((p) => (p.toLowerCase() === "null" ? null : Number(p)));
+      while (tokens.length && tokens.at(-1) === null) tokens.pop();
+      value[name] = tokens;
     } else if (field.kind === "int") {
       if (!WHOLE.test(text)) {
         errors[name] = text ? `“${text}” isn't a whole number.` : "Give a whole number.";
@@ -71,7 +98,9 @@ export function parseInput(spec: InputSpec, raw: Record<string, string>): Parsed
 
 /** The form's text for a value, so a preset can open in the custom input form. */
 export function formatInput(spec: InputSpec, value: Record<string, unknown>): Record<string, string> {
-  return Object.fromEntries(Object.entries(spec).map(([name, f]) => [name, f.kind === "ints" ? ((value[name] as number[]) ?? []).join(", ") : String(value[name] ?? "")]));
+  const show = (f: Field, v: unknown) =>
+    f.kind === "ints" ? ((v as number[]) ?? []).join(", ") : f.kind === "tree" ? ((v as (number | null)[]) ?? []).map((x) => (x === null ? "null" : String(x))).join(", ") : String(v ?? "");
+  return Object.fromEntries(Object.entries(spec).map(([name, f]) => [name, show(f, value[name])]));
 }
 
 /** The input's fields as arguments: the run's own `args`, or every field in the order the spec lists them. Copies, so a listing can't change a preset. */

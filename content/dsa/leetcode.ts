@@ -52,6 +52,10 @@ export const LEETCODE: LeetCodeProblem[] = [
   { slug: "daily-temperatures", title: "Daily Temperatures", evidence: "LeetCode 75, Top 100 Liked" },
   { slug: "number-of-recent-calls", title: "Number of Recent Calls", evidence: "LeetCode 75" },
   { slug: "asteroid-collision", title: "Asteroid Collision", evidence: "LeetCode 75" },
+  { slug: "binary-tree-inorder-traversal", title: "Binary Tree Inorder Traversal", evidence: "Top 100 Liked" },
+  { slug: "binary-tree-level-order-traversal", title: "Binary Tree Level Order Traversal", evidence: "Top Interview 150, Top 100 Liked" },
+  { slug: "binary-tree-right-side-view", title: "Binary Tree Right Side View", evidence: "LeetCode 75, Top Interview 150" },
+  { slug: "invert-binary-tree", title: "Invert Binary Tree", evidence: "Top Interview 150, Top 100 Liked" },
 ];
 
 export const leetcodeUrl = (slug: string) => `https://leetcode.com/problems/${slug}/`;
