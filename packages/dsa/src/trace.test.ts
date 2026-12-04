@@ -250,6 +250,29 @@ describe("trace heaps", () => {
   });
 });
 
+describe("trace heap second labels", () => {
+  it("keeps a small second label with each value as it moves, and leaves it out when none is given", () => {
+    const run = trace(
+      (t: Tracer) => {
+        const h = t.heap("frontier");
+        h.push(7, "to 1");
+        h.push(2, "to 2");
+        h.swap(0, 1);
+        t.at("one", "pushed");
+        h.removeLast();
+        h.put(0, 5, "to 3");
+        t.at("two", "moved");
+        t.heap("plain").push(1);
+        t.at("three", "plain");
+      },
+      {},
+    );
+    expect(run.frames[0]!.structs.frontier).toEqual({ kind: "heap", values: [2, 7], marks: [null, null], subs: ["to 2", "to 1"] });
+    expect(run.frames[1]!.structs.frontier).toEqual({ kind: "heap", values: [5], marks: [null], subs: ["to 3"] });
+    expect(run.frames[2]!.structs.plain).toEqual({ kind: "heap", values: [1], marks: [null] });
+  });
+});
+
 describe("trace compact trees and word ends", () => {
   it("records a compact tree and which nodes end a word", () => {
     const run = trace(

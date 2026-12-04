@@ -143,4 +143,10 @@ describe("graph fields", () => {
     expect(parseInput(directed, { g: "0>9" })).toEqual({ ok: false, errors: { g: "Number the nodes 0 to 7: 9 is too big." } });
     expect(parseInput(weighted, { g: "0-1:0" })).toEqual({ ok: false, errors: { g: "Weights go from 1 to 99: 0-1:0." } });
   });
+  it("takes the weight range a field sets, negatives included, and writes a minus sign back", () => {
+    const signed: InputSpec = { g: { kind: "graph", label: "Roads", nodes: [1, 8], edges: [0, 12], weighted: true, directed: true, weights: [-9, 99] } };
+    expect(parseInput(signed, { g: "0>1:2, 2>1:-4" })).toEqual({ ok: true, value: { g: { nodes: 3, edges: [[0, 1, 2], [2, 1, -4]] } } });
+    expect(parseInput(signed, { g: "0>1:-10" })).toEqual({ ok: false, errors: { g: "Weights go from −9 to 99: 0>1:−10." } });
+    expect(formatInput(signed, { g: { nodes: 3, edges: [[2, 1, -4]] } })).toEqual({ g: "2>1:-4, 0" });
+  });
 });

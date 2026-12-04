@@ -1044,3 +1044,5 @@
 .tx-struct .ts-graph .m-dim { opacity: 0.4; }
 .tx-struct .ts-graph .ts-badge rect { fill: var(--surface); stroke: var(--primary); stroke-width: 1.5; }
 .tx-struct .ts-graph .ts-badge text { font: 700 11px var(--mono); fill: var(--primary-ink); }
+.tx-struct .ts-heap .ts-hcells small { font: 600 10px/1 var(--mono); color: var(--muted); }
+.tx-struct .ts-heap text.ts-sub { font-size: 11px; font-weight: 600; fill: var(--muted); paint-order: stroke; stroke: var(--stage); stroke-width: 4px; }

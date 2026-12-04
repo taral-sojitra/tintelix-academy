@@ -17,7 +17,7 @@ export type Snapshot =
   | { kind: "list"; head: string | null; nodes: ListNode[]; tags: { name: string; at: string }[] }
   | { kind: "stack"; items: Value[]; marks: (Mark | null)[] }
   | { kind: "queue"; items: Value[]; marks: (Mark | null)[] }
-  | { kind: "heap"; values: Value[]; marks: (Mark | null)[] }
+  | { kind: "heap"; values: Value[]; marks: (Mark | null)[]; subs?: (string | null)[] }
   | { kind: "graph"; directed: boolean; nodes: GraphNode[]; edges: GraphEdge[] };
 
 /** A graph node; x and y (columns and rows) place it, or the renderer lays nodes out in a circle. */
@@ -99,8 +99,8 @@ export const Field = z.discriminatedUnion("kind", [
   }),
   z.object({ kind: z.literal("int"), label: z.string().min(1), min: z.number().int(), max: z.number().int() }),
   z.object({ kind: z.literal("text"), label: z.string().min(1), alphabet: z.enum(["a-z", "brackets"]), length: z.tuple([z.number().int().min(0), z.number().int().positive()]) }),
-  /** A graph as edges: "0>1" directed, "0-1" undirected, ":4" a weight; a lone number is a node with no edges. Nodes are 0 to n − 1. */
-  z.object({ kind: z.literal("graph"), label: z.string().min(1), nodes: z.tuple([z.number().int().min(0), z.number().int().positive()]), edges: z.tuple([z.number().int().min(0), z.number().int().positive()]), weighted: z.boolean(), directed: z.boolean() }),
+  /** A graph as edges: "0>1" directed, "0-1" undirected, ":4" a weight; a lone number is a node with no edges. Nodes are 0 to n − 1. Weights go from 1 to 99 unless `weights` says otherwise. */
+  z.object({ kind: z.literal("graph"), label: z.string().min(1), nodes: z.tuple([z.number().int().min(0), z.number().int().positive()]), edges: z.tuple([z.number().int().min(0), z.number().int().positive()]), weighted: z.boolean(), directed: z.boolean(), weights: z.tuple([z.number().int(), z.number().int()]).optional() }),
   /** A grid of single-character cells, a row per word: "110 011". `cells` lists the characters allowed. */
   z.object({ kind: z.literal("grid"), label: z.string().min(1), rows: z.tuple([z.number().int().min(1), z.number().int().positive()]), cols: z.tuple([z.number().int().min(1), z.number().int().positive()]), cells: z.string().min(1) }),
   /** A list of distinct lowercase words. */

@@ -286,3 +286,22 @@ describe("createStructureScene graph badges", () => {
     expect(el.querySelector(".ts-graph g.ts-badge text")!.textContent).toBe("2");
   });
 });
+
+describe("createStructureScene heap second labels", () => {
+  it("writes each value's second label in its cell and under its tree node", () => {
+    const el = document.createElement("div");
+    createStructureScene(el).render(frame({ structs: { frontier: { kind: "heap", values: [2, 7], marks: [null, null], subs: ["to 2", "to 1"] } }, pointers: [] }));
+    expect([...el.querySelectorAll(".ts-heap .ts-hcells small")].map((s) => s.textContent)).toEqual(["to 2", "to 1"]);
+    expect([...el.querySelectorAll(".ts-heap svg text.ts-sub")].map((s) => s.textContent)).toEqual(["to 2", "to 1"]);
+  });
+});
+
+describe("createStructureScene negative weights", () => {
+  it("writes a negative weight with a minus sign", () => {
+    const el = document.createElement("div");
+    createStructureScene(el).render(
+      frame({ structs: { g: { kind: "graph", directed: true, nodes: [{ id: "0", label: "0", mark: null }, { id: "1", label: "1", mark: null }], edges: [{ a: "0", b: "1", w: -4, mark: null }] } }, pointers: [] }),
+    );
+    expect(el.querySelector(".ts-graph text.ts-w")!.textContent).toBe("−4");
+  });
+});
