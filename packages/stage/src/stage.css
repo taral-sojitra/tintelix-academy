@@ -1014,3 +1014,5 @@
 .tx-struct .ts-heap .m-active rect, .tx-struct .ts-heap .m-compare rect { fill: var(--primary-soft); stroke: var(--primary); stroke-width: 3; }
 .tx-struct .ts-heap .m-found rect, .tx-struct .ts-heap .m-done rect { fill: var(--green-soft); }
 .tx-struct .ts-heap .m-bad rect { fill: var(--red-soft); stroke: var(--red-ink); }
+/* A trie's word ends: a second outline around the letter. */
+.tx-struct .ts-tree rect.ring { fill: none; stroke: var(--green); stroke-width: 2; }

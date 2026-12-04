@@ -78,9 +78,7 @@ export function createStructureScene(root: HTMLElement): StructureScene {
     if (!snap.frames.length) el("li", "ts-empty", ol).textContent = "empty";
   }
 
-  /** Tree layout, in SVG units: a slot per leaf, a level per depth. */
-  const SLOT = 64;
-  const LEVEL = 72;
+  /** Tree layout, in SVG units: a slot per leaf, a level per depth (set per tree in treeSvg). */
 
   function drawTree(id: string, snap: Extract<Snapshot, { kind: "tree" }>) {
     const b = box(id, "tree", "ts-tree");
@@ -120,6 +118,10 @@ export function createStructureScene(root: HTMLElement): StructureScene {
 
   /** The SVG for a tree, or null when it has no nodes to draw. */
   function treeSvg(id: string, snap: Extract<Snapshot, { kind: "tree" }>): SVGSVGElement | null {
+    // Compact trees (tries: a letter per node) pack tighter, since they run deep.
+    const SLOT = snap.compact ? 40 : 64;
+    const LEVEL = snap.compact ? 52 : 72;
+    const W = snap.compact ? 30 : 52;
     const nodes = new Map(snap.nodes.map((n) => [n.id, n]));
     const pos = new Map<string, { x: number; y: number }>();
     let next = 0;
@@ -170,12 +172,23 @@ export function createStructureScene(root: HTMLElement): StructureScene {
       if (!p) continue;
       const { cx, cy } = at(p);
       const g = document.createElementNS(NS, "g");
-      g.setAttribute("class", n.mark ? `ts-node m-${n.mark}` : "ts-node");
+      g.setAttribute("class", ["ts-node", n.mark ? `m-${n.mark}` : "", n.end ? "end" : ""].filter(Boolean).join(" "));
       g.setAttribute("data-x", String(p.x));
+      if (n.end) {
+        // A second outline marks the last letter of a word.
+        const ring = document.createElementNS(NS, "rect");
+        ring.setAttribute("class", "ring");
+        ring.setAttribute("x", String(cx - W / 2 - 3));
+        ring.setAttribute("y", String(cy - 18));
+        ring.setAttribute("width", String(W + 6));
+        ring.setAttribute("height", "36");
+        ring.setAttribute("rx", "11");
+        g.append(ring);
+      }
       const rect = document.createElementNS(NS, "rect");
-      rect.setAttribute("x", String(cx - 26));
+      rect.setAttribute("x", String(cx - W / 2));
       rect.setAttribute("y", String(cy - 15));
-      rect.setAttribute("width", "52");
+      rect.setAttribute("width", String(W));
       rect.setAttribute("height", "30");
       rect.setAttribute("rx", "8");
       const label = document.createElementNS(NS, "text");
@@ -408,6 +421,12 @@ export function createStructureScene(root: HTMLElement): StructureScene {
         else if (snap.kind === "queue") drawQueue(id, snap);
         else if (snap.kind === "heap") drawHeap(id, snap);
         else drawTree(id, snap);
+      }
+      // Keep the stage in the frame's order: a box kept from an earlier frame would otherwise stay where it was first drawn.
+      const placed = new Map([...main.querySelectorAll<HTMLElement>(":scope > [data-id]")].map((e) => [e.dataset.id!, e]));
+      for (const id of Object.keys(frame.structs)) {
+        const e = placed.get(id);
+        if (e) main.append(e);
       }
 
       side.replaceChildren();

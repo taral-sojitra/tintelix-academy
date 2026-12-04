@@ -66,6 +66,10 @@ export const LEETCODE: LeetCodeProblem[] = [
   { slug: "merge-k-sorted-lists", title: "Merge k Sorted Lists", evidence: "Top Interview 150, Top 100 Liked" },
   { slug: "find-median-from-data-stream", title: "Find Median from Data Stream", evidence: "Top Interview 150, Top 100 Liked" },
   { slug: "total-cost-to-hire-k-workers", title: "Total Cost to Hire K Workers", evidence: "LeetCode 75" },
+  { slug: "implement-trie-prefix-tree", title: "Implement Trie (Prefix Tree)", evidence: "LeetCode 75, Top Interview 150, Top 100 Liked" },
+  { slug: "search-suggestions-system", title: "Search Suggestions System", evidence: "LeetCode 75" },
+  { slug: "design-add-and-search-words-data-structure", title: "Design Add and Search Words Data Structure", evidence: "Top Interview 150" },
+  { slug: "word-search-ii", title: "Word Search II", evidence: "Top Interview 150" },
 ];
 
 export const leetcodeUrl = (slug: string) => `https://leetcode.com/problems/${slug}/`;

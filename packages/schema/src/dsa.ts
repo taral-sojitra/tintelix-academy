@@ -13,7 +13,7 @@ export type Snapshot =
   | { kind: "grid"; rows: Value[][]; marks: (Mark | null)[][] }
   | { kind: "map"; entries: [string, Value][]; marks: (Mark | null)[] }
   | { kind: "calls"; frames: CallFrame[] }
-  | { kind: "tree"; root: string | null; nodes: TreeNode[] }
+  | { kind: "tree"; root: string | null; nodes: TreeNode[]; compact?: true }
   | { kind: "list"; head: string | null; nodes: ListNode[]; tags: { name: string; at: string }[] }
   | { kind: "stack"; items: Value[]; marks: (Mark | null)[] }
   | { kind: "queue"; items: Value[]; marks: (Mark | null)[] }
@@ -43,6 +43,8 @@ export interface TreeNode {
   left?: string | null;
   right?: string | null;
   mark: Mark | null;
+  /** The last letter of a word, in a trie. */
+  end?: true;
 }
 
 /** A named index shown under a structure, such as `left` under cell 3. */
@@ -80,6 +82,8 @@ export const Field = z.discriminatedUnion("kind", [
   }),
   z.object({ kind: z.literal("int"), label: z.string().min(1), min: z.number().int(), max: z.number().int() }),
   z.object({ kind: z.literal("text"), label: z.string().min(1), alphabet: z.enum(["a-z", "brackets"]), length: z.tuple([z.number().int().min(0), z.number().int().positive()]) }),
+  /** A list of distinct lowercase words. */
+  z.object({ kind: z.literal("words"), label: z.string().min(1), count: z.tuple([z.number().int().min(0), z.number().int().positive()]), wordLength: z.tuple([z.number().int().positive(), z.number().int().positive()]) }),
   /** A binary tree in LeetCode's level order, null for a missing child; `nodes` counts the values that aren't null. */
   z.object({ kind: z.literal("tree"), label: z.string().min(1), nodes: z.tuple([z.number().int().min(0), z.number().int().positive()]), min: z.number().int(), max: z.number().int() }),
 ]);

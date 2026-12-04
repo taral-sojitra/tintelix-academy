@@ -213,3 +213,38 @@ describe("createStructureScene heaps", () => {
     expect(svg.querySelectorAll("g.ts-node.m-active")).toHaveLength(1);
   });
 });
+
+describe("createStructureScene compact trees", () => {
+  it("draws compact nodes narrower, and a word's last letter with a second outline", () => {
+    const el = document.createElement("div");
+    createStructureScene(el).render(
+      frame({
+        structs: {
+          trie: { kind: "tree", root: "^", compact: true, nodes: [{ id: "^", label: "·", children: ["a"], mark: null }, { id: "a", label: "a", children: [], mark: null, end: true }] },
+        },
+        pointers: [],
+      }),
+    );
+    const rects = el.querySelectorAll(".ts-tree g.ts-node rect");
+    expect(rects[0]!.getAttribute("width")).toBe("30");
+    expect(el.querySelectorAll(".ts-tree g.ts-node.end rect")).toHaveLength(2);
+  });
+});
+
+describe("createStructureScene order", () => {
+  it("lays structures out in the frame's order, whatever earlier frames drew first", () => {
+    const el = document.createElement("div");
+    const scene = createStructureScene(el);
+    scene.render(frame({ structs: { matches: { kind: "map", entries: [], marks: [] } }, pointers: [] }));
+    scene.render(
+      frame({
+        structs: {
+          trie: { kind: "tree", root: "^", nodes: [{ id: "^", label: "·", children: [], mark: null }] },
+          matches: { kind: "map", entries: [], marks: [] },
+        },
+        pointers: [],
+      }),
+    );
+    expect([...el.querySelectorAll(".ts-main > [data-id]")].map((e) => e.getAttribute("data-id"))).toEqual(["trie", "matches"]);
+  });
+});

@@ -249,3 +249,27 @@ describe("trace heaps", () => {
     expect(run.frames[1]!.structs.heap).toEqual({ kind: "heap", values: [9], marks: ["active"] });
   });
 });
+
+describe("trace compact trees and word ends", () => {
+  it("records a compact tree and which nodes end a word", () => {
+    const run = trace(
+      (t: Tracer) => {
+        const tr = t.tree("trie", { compact: true });
+        tr.node("^", "·");
+        tr.node("a", "a", "^");
+        tr.end("a", true);
+        t.at("one", "built");
+      },
+      {},
+    );
+    expect(run.frames[0]!.structs.trie).toEqual({
+      kind: "tree",
+      root: "^",
+      compact: true,
+      nodes: [
+        { id: "^", label: "·", children: ["a"], mark: null },
+        { id: "a", label: "a", children: [], mark: null, end: true },
+      ],
+    });
+  });
+});
