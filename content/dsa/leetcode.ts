@@ -84,6 +84,11 @@ export const LEETCODE: LeetCodeProblem[] = [
   { slug: "cheapest-flights-within-k-stops", title: "Cheapest Flights Within K Stops", evidence: "NeetCode 150" },
   { slug: "number-of-provinces", title: "Number of Provinces", evidence: "LeetCode 75" },
   { slug: "redundant-connection", title: "Redundant Connection", evidence: "NeetCode 150" },
+  { slug: "house-robber", title: "House Robber", evidence: "LeetCode 75, Top Interview 150, Top 100 Liked" },
+  { slug: "coin-change", title: "Coin Change", evidence: "Top Interview 150, Top 100 Liked" },
+  { slug: "word-break", title: "Word Break", evidence: "Top Interview 150, Top 100 Liked" },
+  { slug: "decode-ways", title: "Decode Ways", evidence: "NeetCode 150" },
+  { slug: "longest-increasing-subsequence", title: "Longest Increasing Subsequence", evidence: "Top Interview 150, Top 100 Liked" },
 ];
 
 export const leetcodeUrl = (slug: string) => `https://leetcode.com/problems/${slug}/`;

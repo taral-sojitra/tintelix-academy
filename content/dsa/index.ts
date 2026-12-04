@@ -36,6 +36,9 @@ import { listings as dijkstraListings } from "./dijkstra/listings";
 import * as unionFindAlgos from "./union-find/algo";
 import { unionFind } from "./union-find/lesson";
 import { listings as unionFindListings } from "./union-find/listings";
+import * as dp1dAlgos from "./dp-1d/algo";
+import { dp1d } from "./dp-1d/lesson";
+import { listings as dp1dListings } from "./dp-1d/listings";
 import * as triesAlgos from "./tries/algo";
 import { tries } from "./tries/lesson";
 import { listings as triesListings } from "./tries/listings";
@@ -59,7 +62,7 @@ import { strings } from "./strings/lesson";
 import { listings as stringsListings } from "./strings/listings";
 
 /** Every written DSA lesson, in teaching order. */
-export const dsaLessons: DsaLesson[] = [howToSolve, arraysBigO, strings, hashing, twoPointers, slidingWindow, binarySearch, recursion, backtracking, linkedLists, stacksQueues, binaryTrees, bst, heaps, tries, bfsDfs, topologicalSort, dijkstra, unionFind];
+export const dsaLessons: DsaLesson[] = [howToSolve, arraysBigO, strings, hashing, twoPointers, slidingWindow, binarySearch, recursion, backtracking, linkedLists, stacksQueues, binaryTrees, bst, heaps, tries, bfsDfs, topologicalSort, dijkstra, unionFind, dp1d];
 
 /** Each lesson's algorithms (by export name) and listings (by key), keyed by lesson slug. */
 export const dsaCode: Record<string, { algos: Record<string, Algo>; listings: Record<string, { ts: string; py: string }> }> = {
@@ -82,6 +85,7 @@ export const dsaCode: Record<string, { algos: Record<string, Algo>; listings: Re
   "topological-sort": { algos: topoAlgos as Record<string, Algo>, listings: topoListings },
   dijkstra: { algos: dijkstraAlgos as Record<string, Algo>, listings: dijkstraListings },
   "union-find": { algos: unionFindAlgos as Record<string, Algo>, listings: unionFindListings },
+  "dp-1d": { algos: dp1dAlgos as Record<string, Algo>, listings: dp1dListings },
 };
 
 export { dsa } from "./subject";
