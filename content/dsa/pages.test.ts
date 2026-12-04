@@ -60,7 +60,8 @@ describe("the three DSA pages", () => {
   });
 
   it("put every lesson's card, the input-size table and the bits card on the patterns page", () => {
-    expect(taught).toHaveLength(dsaLessons.filter((l) => l.slug !== "how-to-solve").length);
+    // Lessons 2–22 carry a card; lesson 1 (the method), 23 (spotting) and 24 (one hard problem) don't.
+    expect(taught).toHaveLength(dsaLessons.filter((l) => !["how-to-solve", "spotting-patterns", "word-ladder"].includes(l.slug)).length);
     expect(INPUT_SIZES.map((r) => r.speed)).toEqual(["n!", "2ⁿ", "n³", "n²", "n log n or n", "log n or 1"]);
     for (const v of Object.values(BITS_CARD)) expect(v.length).toBeLessThan(140);
   });

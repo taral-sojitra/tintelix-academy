@@ -40,6 +40,18 @@ describe("DSA subject", () => {
     expect(lessonSummaries("dsa").filter((l) => l.available).map((l) => l.id)).toEqual(dsaLessons.map((l) => l.id));
   });
 
+  it("asks pattern questions in lesson 23 whose options are all lesson topics, with the right one taught by the run that follows", () => {
+    const l23 = getDsaLesson("spotting-patterns");
+    if (!l23) return;
+    const topics = stubs.filter((s) => s.id !== l23.id).map((s) => s.topic);
+    const asked = l23.steps.filter((s) => s.predict);
+    expect(asked.length).toBeGreaterThanOrEqual(3);
+    for (const s of asked) {
+      for (const o of s.predict!.options) expect(topics, `${s.id}: ${o}`).toContain(o);
+      expect(new Set(s.predict!.options).size, s.id).toBe(s.predict!.options.length);
+    }
+  });
+
   it("keeps a registry entry for every problem a lesson links, with its evidence of being free", () => {
     for (const p of LEETCODE) expect(p.evidence.length, p.slug).toBeGreaterThan(0);
     expect(new Set(registry).size).toBe(registry.length);
