@@ -52,6 +52,8 @@ export interface TTree {
   node(id: string, label: string, parent?: string, side?: "left" | "right"): void;
   sub(id: string, text: string | null): void;
   mark(id: string, m: Mark | null): void;
+  /** Marks a node as the last letter of a word (tries). */
+  end(id: string, on: boolean): void;
   clearMarks(): void;
 }
 
@@ -115,7 +117,7 @@ export interface Tracer {
   grid(id: string, rows: number, cols: number): TGrid;
   map(id: string): TMap;
   calls(id: string): TCalls;
-  tree(id: string): TTree;
+  tree(id: string, opts?: { compact?: boolean }): TTree;
   list(id: string): TList;
   stack(id: string): TStack;
   queue(id: string): TQueue;
@@ -149,8 +151,8 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
   const grids = new Map<string, { rows: Value[][]; marks: (Mark | null)[][] }>();
   const maps = new Map<string, { entries: Map<string, Value>; marks: Map<string, Mark> }>();
   const stacks = new Map<string, CallFrame[]>();
-  type Node = { label: string; sub: string | null; children: string[]; left: string | null; right: string | null; mark: Mark | null };
-  const trees = new Map<string, { root: string | null; binary: boolean; nodes: Map<string, Node> }>();
+  type Node = { label: string; sub: string | null; children: string[]; left: string | null; right: string | null; mark: Mark | null; end: boolean };
+  const trees = new Map<string, { root: string | null; binary: boolean; compact: boolean; nodes: Map<string, Node> }>();
   const lists = new Map<string, { head: string | null; nodes: Map<string, Omit<ListNode, "id">>; tags: Map<string, string> }>();
   const heaps = new Map<string, { values: Value[]; marks: (Mark | null)[] }>();
   const seqs = new Map<string, { kind: "stack" | "queue"; items: Value[]; marks: (Mark | null)[] }>();
@@ -167,12 +169,14 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
       out[id] = {
         kind: "tree",
         root: tr.root,
+        ...(tr.compact ? { compact: true as const } : {}),
         nodes: [...tr.nodes].map(([nid, n]): TreeNode => ({
           id: nid,
           label: n.label,
           ...(n.sub !== null ? { sub: n.sub } : {}),
           ...(tr.binary ? { left: n.left, right: n.right } : { children: [...n.children] }),
           mark: n.mark,
+          ...(n.end ? { end: true as const } : {}),
         })),
       };
     for (const [id, l] of lists)
@@ -273,13 +277,13 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
         pop: () => void frames.pop(),
       };
     },
-    tree(id) {
-      const tr = { root: null as string | null, binary: false, nodes: new Map<string, Node>() };
+    tree(id, opts) {
+      const tr = { root: null as string | null, binary: false, compact: !!opts?.compact, nodes: new Map<string, Node>() };
       trees.set(id, tr);
       return {
         id,
         node: (nid, label, parent, side) => {
-          tr.nodes.set(nid, { label, sub: null, children: [], left: null, right: null, mark: null });
+          tr.nodes.set(nid, { label, sub: null, children: [], left: null, right: null, mark: null, end: false });
           const p = parent === undefined ? undefined : tr.nodes.get(parent);
           if (!p) {
             tr.root ??= nid;
@@ -297,6 +301,10 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
         mark: (nid, m) => {
           const n = tr.nodes.get(nid);
           if (n) n.mark = m;
+        },
+        end: (nid, on) => {
+          const n = tr.nodes.get(nid);
+          if (n) n.end = on;
         },
         clearMarks: () => tr.nodes.forEach((n) => (n.mark = null)),
       };

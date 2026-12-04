@@ -8,6 +8,21 @@ const WHOLE = /^-?\d+$/;
 
 /** Checks one field's value; returns the plain-words problem, or null. */
 function problem(field: Field, value: unknown): string | null {
+  if (field.kind === "words") {
+    if (!Array.isArray(value)) return "Give some words.";
+    const words = value as string[];
+    const bad = words.find((w) => !/^[a-z]+$/.test(w));
+    if (bad !== undefined) return `Use the letters a to z only: “${bad}” has something else.`;
+    const long = words.find((w) => w.length > field.wordLength[1]);
+    if (long !== undefined) return `Keep each word to ${field.wordLength[1]} letters: “${long}” has ${long.length}.`;
+    const short = words.find((w) => w.length < field.wordLength[0]);
+    if (short !== undefined) return `Make each word at least ${field.wordLength[0]} letters: “${short}” is shorter.`;
+    const twice = words.find((w, i) => words.indexOf(w) !== i);
+    if (twice !== undefined) return `“${twice}” appears twice.`;
+    if (words.length > field.count[1]) return `Keep it to ${field.count[1]} words.`;
+    if (words.length < field.count[0]) return `Give at least ${field.count[0]} word${field.count[0] === 1 ? "" : "s"}.`;
+    return null;
+  }
   if (field.kind === "tree") {
     if (!Array.isArray(value)) return "Give the tree's values in level order.";
     const tokens = value as (number | null)[];
@@ -65,6 +80,8 @@ export function parseInput(spec: InputSpec, raw: Record<string, string>): Parsed
     const text = (raw[name] ?? "").trim();
     if (field.kind === "text") {
       value[name] = text;
+    } else if (field.kind === "words") {
+      value[name] = text ? text.split(/[\s,]+/).filter(Boolean) : [];
     } else if (field.kind === "tree") {
       const parts = text ? text.split(/[\s,]+/).filter(Boolean) : [];
       const bad = parts.find((p) => p.toLowerCase() !== "null" && !WHOLE.test(p));
@@ -99,7 +116,7 @@ export function parseInput(spec: InputSpec, raw: Record<string, string>): Parsed
 /** The form's text for a value, so a preset can open in the custom input form. */
 export function formatInput(spec: InputSpec, value: Record<string, unknown>): Record<string, string> {
   const show = (f: Field, v: unknown) =>
-    f.kind === "ints" ? ((v as number[]) ?? []).join(", ") : f.kind === "tree" ? ((v as (number | null)[]) ?? []).map((x) => (x === null ? "null" : String(x))).join(", ") : String(v ?? "");
+    f.kind === "ints" || f.kind === "words" ? ((v as unknown[]) ?? []).join(", ") : f.kind === "tree" ? ((v as (number | null)[]) ?? []).map((x) => (x === null ? "null" : String(x))).join(", ") : String(v ?? "");
   return Object.fromEntries(Object.entries(spec).map(([name, f]) => [name, show(f, value[name])]));
 }
 

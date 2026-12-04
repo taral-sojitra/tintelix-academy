@@ -94,3 +94,18 @@ describe("tree fields", () => {
     expect(checkValue(spec, { tree: [1, null, null, 4] })).toEqual(["tree: 4 has no node above it to hang from."]);
   });
 });
+
+describe("word list fields", () => {
+  const spec: InputSpec = { words: { kind: "words", label: "Words", count: [0, 8], wordLength: [1, 8] } };
+  it("reads lowercase words separated by commas or spaces", () => {
+    expect(parseInput(spec, { words: " car, cat  dog " })).toEqual({ ok: true, value: { words: ["car", "cat", "dog"] } });
+    expect(parseInput(spec, { words: "" })).toEqual({ ok: true, value: { words: [] } });
+    expect(formatInput(spec, { words: ["car", "cat"] })).toEqual({ words: "car, cat" });
+  });
+  it("names what's wrong", () => {
+    expect(parseInput(spec, { words: "car, Cat" })).toEqual({ ok: false, errors: { words: "Use the letters a to z only: “Cat” has something else." } });
+    expect(parseInput(spec, { words: "car, car" })).toEqual({ ok: false, errors: { words: "“car” appears twice." } });
+    expect(parseInput(spec, { words: "internals" })).toEqual({ ok: false, errors: { words: "Keep each word to 8 letters: “internals” has 9." } });
+    expect(parseInput(spec, { words: "a b c d e f g h i" })).toEqual({ ok: false, errors: { words: "Keep it to 8 words." } });
+  });
+});
