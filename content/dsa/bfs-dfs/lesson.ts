@@ -184,7 +184,7 @@ export const bfsDfs: DsaLesson = {
       title: "Your turn",
       short: "Practice",
       text: [
-        "Number of Islands is this lesson's flood. Rotting Oranges floods from many cells at once, ring by ring. Nearest Exit from Entrance in Maze is fewest steps. Keys and Rooms is a flood over rooms instead of cells.",
+        "Number of Islands is this lesson's flood. Rotting Oranges floods from many cells at once, ring by ring. Clone Graph walks every node once, with a map from each node to its copy. Pacific Atlantic Water Flow floods uphill from each ocean and keeps the cells both reach. Evaluate Division is a graph of ratios: walk from one variable to the other, multiplying as you go.",
       ],
       run: "steps",
       preset: "maze",
@@ -211,9 +211,9 @@ export const bfsDfs: DsaLesson = {
   practice: [
     { slug: "number-of-islands", core: true },
     { slug: "rotting-oranges", core: true },
-    { slug: "nearest-exit-from-entrance-in-maze", core: true },
-    { slug: "keys-and-rooms", core: true },
-    { slug: "surrounded-regions", core: false },
+    { slug: "clone-graph", core: true },
+    { slug: "pacific-atlantic-water-flow", core: true },
+    { slug: "evaluate-division", core: true },
   ],
   ask: ["Do diagonal neighbours count?", "May I change the grid to mark visited cells?", "How big can the grid get?"],
   buildsOn: ["dsa-stacks-queues"],

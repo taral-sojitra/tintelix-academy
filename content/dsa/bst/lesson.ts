@@ -224,10 +224,10 @@ export const bst: DsaLesson = {
     trap: "Check each node against the whole range from above, not just its parent; sorted inserts make a chain",
   },
   practice: [
-    { slug: "search-in-a-binary-search-tree", core: true },
+    { slug: "search-in-a-binary-search-tree", core: false },
     { slug: "validate-binary-search-tree", core: true },
-    { slug: "kth-smallest-element-in-a-bst", core: true },
-    { slug: "delete-node-in-a-bst", core: true },
+    { slug: "kth-smallest-element-in-a-bst", core: false },
+    { slug: "delete-node-in-a-bst", core: false },
     { slug: "minimum-absolute-difference-in-bst", core: false },
   ],
   ask: ["Can values repeat? If so, which side do equal values go?", "Is the tree balanced?", "Can I change the tree, or must it stay as it is?"],

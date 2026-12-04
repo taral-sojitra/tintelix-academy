@@ -186,7 +186,7 @@ export const stacksQueues: DsaLesson = {
       title: "Your turn",
       short: "Practice",
       text: [
-        "Valid Parentheses is this lesson's stack. Removing Stars From a String pops on every star. Daily Temperatures is the monotonic stack, and Number of Recent Calls the queue.",
+        "Valid Parentheses is this lesson's stack. Decode String pushes a count and the text so far at every open bracket, and pops them at the close. Daily Temperatures is the monotonic stack, and Number of Recent Calls the queue. Removing Stars From a String pops on every star.",
       ],
       run: "mono",
       preset: "example",
@@ -212,10 +212,10 @@ export const stacksQueues: DsaLesson = {
   },
   practice: [
     { slug: "valid-parentheses", core: true },
-    { slug: "removing-stars-from-a-string", core: true },
-    { slug: "daily-temperatures", core: true },
-    { slug: "number-of-recent-calls", core: true },
-    { slug: "asteroid-collision", core: false },
+    { slug: "decode-string", core: true },
+    { slug: "daily-temperatures", core: false },
+    { slug: "number-of-recent-calls", core: false },
+    { slug: "removing-stars-from-a-string", core: false },
   ],
   ask: ["Can the input be empty?", "Which characters can appear?", "Do I need the answer for every item, or just one?"],
   buildsOn: ["dsa-linked-lists"],

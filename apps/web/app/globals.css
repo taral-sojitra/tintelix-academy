@@ -227,3 +227,10 @@ svg.i { width: 16px; height: 16px; flex: none; }
 .sheet-syntax { grid-column: 1 / -1; }
 .sheet-syntax pre { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); overflow-x: auto; font-family: var(--mono); font-size: 13.5px; line-height: 1.55; }
 .sheet-syntax pre code { padding: 0; border: 0; background: none; }
+
+/* The DSA guides, linked from the subject page. */
+.guides { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 0 0 28px; }
+.guide-link { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--ink); }
+.guide-link:hover { border-color: var(--primary); text-decoration: none; }
+.guide-link b { font-weight: 650; }
+.guide-link span { font-size: 13px; color: var(--muted); line-height: 1.4; }

@@ -72,7 +72,9 @@ export function DsaLessonView({ slug }: { slug: string }) {
       store.getPref<string[]>("dsa.leetcode", []),
     ]).then(([saved, l, a, t]) => {
       if (cancelled) return;
-      const at = Math.min(saved?.lastStep ?? 0, steps.length - 1);
+      // A link like /dsa/hashing#spot opens that step; otherwise pick up where the learner left off.
+      const named = steps.findIndex((st) => st.id === decodeURIComponent(window.location.hash.slice(1)));
+      const at = named >= 0 ? named : Math.min(saved?.lastStep ?? 0, steps.length - 1);
       setStepIndex(at);
       setLang(l === "py" ? "py" : "ts");
       setAnswers(a);
@@ -83,7 +85,7 @@ export function DsaLessonView({ slug }: { slug: string }) {
     return () => {
       cancelled = true;
     };
-  }, [lesson.id, steps.length]);
+  }, [lesson.id, steps]);
 
   useEffect(() => {
     const el = stageRef.current;

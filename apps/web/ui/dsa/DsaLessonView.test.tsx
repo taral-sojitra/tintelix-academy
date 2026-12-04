@@ -38,3 +38,15 @@ describe("DsaLessonView input form", () => {
     await waitFor(() => expect([...container.querySelectorAll(".ts-array[data-id='wait'] .ts-cell b")].map((b) => b.textContent)).toEqual(["1", "1", "0"]), { timeout: 20000 });
   }, 60000);
 });
+
+describe("DsaLessonView links to a step", () => {
+  afterEach(() => {
+    window.location.hash = "";
+  });
+  it("opens at the step the address names, like #spot, instead of the saved one", async () => {
+    window.location.hash = "#spot";
+    const { container } = render(<DsaLessonView slug="hashing" />);
+    await waitFor(() => expect(scene(container).dataset.ready).toBe("true"));
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("When to reach for a map");
+  });
+});

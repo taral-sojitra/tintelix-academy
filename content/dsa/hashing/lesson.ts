@@ -195,9 +195,9 @@ export const hashing: DsaLesson = {
   },
   practice: [
     { slug: "two-sum", core: true },
-    { slug: "group-anagrams", core: true },
-    { slug: "longest-consecutive-sequence", core: true },
-    { slug: "subarray-sum-equals-k", core: true },
+    { slug: "group-anagrams", core: false },
+    { slug: "longest-consecutive-sequence", core: false },
+    { slug: "subarray-sum-equals-k", core: false },
   ],
   ask: ["Is there always exactly one answer?", "Can I use the same element twice?", "Can the numbers be negative?"],
   buildsOn: ["dsa-arrays-big-o"],

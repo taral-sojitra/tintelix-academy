@@ -200,9 +200,9 @@ export const strings: DsaLesson = {
     trap: "Check lengths first for anagrams, and settle case, spaces and punctuation before you start",
   },
   practice: [
-    { slug: "valid-palindrome", core: true },
-    { slug: "valid-anagram", core: true },
-    { slug: "reverse-vowels-of-a-string", core: true },
+    { slug: "valid-palindrome", core: false },
+    { slug: "valid-anagram", core: false },
+    { slug: "reverse-vowels-of-a-string", core: false },
     { slug: "ransom-note", core: false },
   ],
   ask: ["Does case matter, and do spaces and punctuation count?", "Only the letters a to z, or any character?", "Can a string be empty?"],

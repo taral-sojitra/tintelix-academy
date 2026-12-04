@@ -169,7 +169,7 @@ export const slidingWindow: DsaLesson = {
       title: "Your turn",
       short: "Practice",
       text: [
-        "Longest Substring Without Repeating Characters is this lesson's grow and shrink. Maximum Number of Vowels is the fixed slide. Minimum Size Subarray Sum shrinks while the sum is big enough. Max Consecutive Ones III allows k bad items inside the window.",
+        "Longest Substring Without Repeating Characters is this lesson's grow and shrink. Minimum Window Substring grows until every letter is covered, then shrinks while it still is. Longest Repeating Character Replacement keeps a window where all but k letters match the commonest one. Maximum Number of Vowels is the fixed slide, and Minimum Size Subarray Sum shrinks while the sum is big enough.",
       ],
       run: "fixed",
       preset: "vowels",
@@ -195,10 +195,10 @@ export const slidingWindow: DsaLesson = {
   },
   practice: [
     { slug: "longest-substring-without-repeating-characters", core: true },
-    { slug: "maximum-number-of-vowels-in-a-substring-of-given-length", core: true },
-    { slug: "minimum-size-subarray-sum", core: true },
-    { slug: "max-consecutive-ones-iii", core: true },
-    { slug: "minimum-window-substring", core: false },
+    { slug: "minimum-window-substring", core: true },
+    { slug: "longest-repeating-character-replacement", core: false },
+    { slug: "maximum-number-of-vowels-in-a-substring-of-given-length", core: false },
+    { slug: "minimum-size-subarray-sum", core: false },
   ],
   ask: ["Must the run be neighbouring items, or any subset?", "A fixed length, or any length?", "Can the numbers be negative?"],
   buildsOn: ["dsa-hashing", "dsa-two-pointers"],

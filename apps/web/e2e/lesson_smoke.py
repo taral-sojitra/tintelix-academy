@@ -2891,11 +2891,56 @@ async def dsa_greedy_flow(page):
     await expect(page.locator(".sheet-code div.chg")).to_have_count(1)
     return "DSA lesson 22: 5 bookings as bars; every pair merges to 1–6, 8–10, 15–18; inside-the-block prediction right; the sweep gives the same; 6-2 refused; 1-4 and 4-5 touch and merge; 11 is 5 + 5 + 1; 67 vs 20; 6 from 1, 3, 4 takes 3 coins greedily; card; 5 problems; cheatsheet"
 
+async def dsa_guides_flow(page):
+    await page.goto(BASE + "/dsa", wait_until="load")
+    await expect(page.locator(".guides a")).to_have_count(3)
+    await page.locator(".guides a", has_text="Which pattern?").click()
+    await expect(page).to_have_url(BASE + "/dsa/which-pattern")
+    await expect(page.get_by_role("heading", level=1)).to_have_text("Which pattern?")
+    q = page.locator(".which-q h2")
+    yes = page.locator(".which-q").get_by_role("button", name="Yes", exact=True)
+    no = page.locator(".which-q").get_by_role("button", name="No", exact=True)
+    await expect(q).to_have_text("Can each state be a node and each move an edge?")
+    await yes.click()
+    await no.click()
+    await no.click()
+    await expect(q).to_have_text("Do edges arrive one at a time, while you keep asking whether two nodes are joined yet?")
+    await yes.click()
+    await expect(page.locator(".which-a h2")).to_have_text("Union-find")
+    await expect(page.locator(".which-trail li")).to_have_count(4)
+    await page.get_by_role("button", name="Change your answer to: Do the moves cost different amounts?").click()
+    await expect(q).to_have_text("Do the moves cost different amounts?")
+    await expect(page.locator(".which-trail li")).to_have_count(1)
+    await yes.click()
+    await no.click()
+    await expect(page.locator(".which-a h2")).to_have_text("Dijkstra's shortest path")
+    await page.locator(".which-a a").click()
+    await expect(page).to_have_url(BASE + "/dsa/dijkstra#spot")
+    await page.wait_for_selector(DSA_READY, timeout=10000)
+    await expect(page.get_by_role("heading", name="When to reach for Dijkstra", exact=True)).to_be_visible()
+    await page.goto(BASE + "/dsa/tintelix-50", wait_until="load")
+    rows = page.locator("table.fifty tbody tr")
+    await expect(rows).to_have_count(50)
+    await expect(page.locator("table.fifty tbody tr", has_text="Container With Most Water").locator(".lists")).to_have_text("5 of 5")
+    await expect(page.locator("table.fifty tbody tr", has_text="Counting Bits").get_by_role("link", name="The bits card")).to_have_attribute("href", "/dsa/patterns#bits")
+    two = page.locator("table.fifty tbody tr", has_text="Two Sum")
+    await expect(two.get_by_role("link", name="Two Sum")).to_have_attribute("href", "https://leetcode.com/problems/two-sum/")
+    await two.get_by_role("link", name="4. Hashing").click()
+    await expect(page).to_have_url(re.compile(r"/dsa/hashing#"))
+    await page.wait_for_selector(DSA_READY, timeout=10000)
+    await expect(page.locator(".track .st").nth(2)).to_have_attribute("aria-current", "step")
+    await page.goto(BASE + "/dsa/patterns", wait_until="load")
+    await expect(page.locator("table.sizes tbody tr")).to_have_count(6)
+    await expect(page.locator(".guide-card")).to_have_count(22)
+    await expect(page.locator("#card-two-pointers")).to_have_text("Two pointers")
+    await expect(page.locator("#bits .dsa-card dd").first).to_have_text("Counting 1 bits, a number that appears once among pairs, subsets written as masks, powers of two")
+    return "DSA guides: 3 links on the subject page; Which pattern? walks to union-find, a changed answer leads to Dijkstra and opens its spot step; the Tintelix 50 lists 50 rows, Container With Most Water in 5 of 5, Counting Bits to the bits card, Two Sum to hashing's pattern step; the cheatsheet has 6 size rows, 21 lesson cards and the bits card"
+
 async def main() -> None:
     failed = 0
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
-        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_flow, sql_timeout, sql_cheatsheet, sql_lessons, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow]:
+        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_flow, sql_timeout, sql_cheatsheet, sql_lessons, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow]:
             ctx = await browser.new_context(viewport={"width": 1440, "height": 900})
             page = await ctx.new_page()
             errors: list[str] = []
