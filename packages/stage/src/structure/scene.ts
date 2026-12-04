@@ -89,6 +89,42 @@ export function createStructureScene(root: HTMLElement): StructureScene {
     else el("span", "ts-empty", b).textContent = "empty";
   }
 
+  /** Intervals: a bar per interval, each on its own row, over a number line with a tick per whole number. */
+  function drawIntervals(id: string, snap: Extract<Snapshot, { kind: "intervals" }>) {
+    const b = box(id, "intervals", "ts-intervals");
+    b.replaceChildren();
+    el("span", "ts-name", b).textContent = id;
+    const NS = "http://www.w3.org/2000/svg";
+    const make = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>, parent: Element, textContent?: string) => {
+      const e = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+      if (textContent !== undefined) e.textContent = textContent;
+      parent.append(e);
+      return e;
+    };
+    const UNIT = 26;
+    const ROW = 30;
+    const PAD = 14;
+    const x = (v: number) => PAD + (v - snap.min) * UNIT;
+    const w = PAD * 2 + (snap.max - snap.min) * UNIT;
+    const h = Math.max(snap.bars.length, 1) * ROW + 30;
+    const svg = make("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": `${id}: ${snap.bars.map((s) => `${s.from} to ${s.to}`).join(", ") || "none"}` }, b);
+    svg.style.setProperty("--w", String(w));
+    const axis = h - 22;
+    make("line", { class: "ts-axis", x1: x(snap.min), y1: axis, x2: x(snap.max), y2: axis }, svg);
+    for (let v = snap.min; v <= snap.max; v++) {
+      make("line", { class: "ts-tickmark", x1: x(v), y1: axis - 3, x2: x(v), y2: axis + 3 }, svg);
+      make("text", { class: "ts-tick", x: x(v), y: axis + 16 }, svg, String(v));
+    }
+    snap.bars.forEach((s, i) => {
+      const g = make("g", { class: s.mark ? `ts-bar m-${s.mark}` : "ts-bar" }, svg);
+      const y = 4 + i * ROW;
+      const bw = Math.max((s.to - s.from) * UNIT, 8);
+      make("rect", { x: x(s.from) - (s.to === s.from ? 4 : 0), y, width: bw, height: 20, rx: 6 }, g);
+      make("text", { x: x(s.from) + (s.to - s.from) * UNIT / 2, y: y + 14 }, g, s.from === s.to ? String(s.from) : `${s.from}–${s.to}`);
+    });
+  }
+
   /** A DP table: column labels across the top, row labels down the side. */
   function drawTable(id: string, snap: Extract<Snapshot, { kind: "table" }>) {
     const b = box(id, "table", "ts-table");
@@ -544,6 +580,7 @@ export function createStructureScene(root: HTMLElement): StructureScene {
         else if (snap.kind === "graph") drawGraph(id, snap);
         else if (snap.kind === "forest") drawForest(id, snap);
         else if (snap.kind === "table") drawTable(id, snap);
+        else if (snap.kind === "intervals") drawIntervals(id, snap);
         else drawTree(id, snap);
       }
       // Keep the stage in the frame's order: a box kept from an earlier frame would otherwise stay where it was first drawn.

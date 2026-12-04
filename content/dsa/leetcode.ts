@@ -93,6 +93,11 @@ export const LEETCODE: LeetCodeProblem[] = [
   { slug: "longest-common-subsequence", title: "Longest Common Subsequence", evidence: "LeetCode 75, Top 100 Liked" },
   { slug: "edit-distance", title: "Edit Distance", evidence: "LeetCode 75, Top Interview 150, Top 100 Liked" },
   { slug: "maximal-square", title: "Maximal Square", evidence: "Top Interview 150" },
+  { slug: "jump-game", title: "Jump Game", evidence: "Top Interview 150, Top 100 Liked" },
+  { slug: "gas-station", title: "Gas Station", evidence: "Top Interview 150" },
+  { slug: "merge-intervals", title: "Merge Intervals", evidence: "Top Interview 150, Top 100 Liked" },
+  { slug: "insert-interval", title: "Insert Interval", evidence: "Top Interview 150" },
+  { slug: "non-overlapping-intervals", title: "Non-overlapping Intervals", evidence: "LeetCode 75" },
 ];
 
 export const leetcodeUrl = (slug: string) => `https://leetcode.com/problems/${slug}/`;

@@ -346,3 +346,17 @@ describe("createStructureScene tables", () => {
     expect(el.querySelectorAll(".ts-table td.m-active")).toHaveLength(1);
   });
 });
+
+describe("createStructureScene intervals", () => {
+  it("draws a bar per interval over a number line, each labelled with its ends", () => {
+    const el = document.createElement("div");
+    createStructureScene(el).render(
+      frame({ structs: { bookings: { kind: "intervals", min: 0, max: 10, bars: [{ id: "a", from: 1, to: 3, mark: "active" }, { id: "b", from: 9, to: 9, mark: null }] } }, pointers: [] }),
+    );
+    const bars = [...el.querySelectorAll(".ts-intervals g.ts-bar")];
+    expect(bars).toHaveLength(2);
+    expect(bars.map((b) => b.querySelector("text")!.textContent)).toEqual(["1–3", "9"]);
+    expect(el.querySelectorAll(".ts-intervals g.ts-bar.m-active")).toHaveLength(1);
+    expect(el.querySelectorAll(".ts-intervals text.ts-tick")).toHaveLength(11);
+  });
+});

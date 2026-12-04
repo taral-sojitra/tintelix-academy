@@ -8,6 +8,18 @@ const WHOLE = /^-?\d+$/;
 
 /** Checks one field's value; returns the plain-words problem, or null. */
 function problem(field: Field, value: unknown): string | null {
+  if (field.kind === "intervals") {
+    if (!Array.isArray(value)) return "Give some intervals.";
+    const iv = value as number[][];
+    const name = (p: number[]) => `${p[0]}-${p[1]}`;
+    const back = iv.find((p) => p[0]! > p[1]!);
+    if (back) return `An interval can't end before it starts: ${name(back)}.`;
+    const out = iv.find((p) => p[0]! < field.min || p[1]! > field.max);
+    if (out) return `Keep the numbers from ${num(field.min)} to ${num(field.max)}: ${name(out)}.`;
+    if (iv.length > field.count[1]) return `Keep it to ${field.count[1]} intervals.`;
+    if (iv.length < field.count[0]) return `Give at least ${field.count[0]} interval${field.count[0] === 1 ? "" : "s"}.`;
+    return null;
+  }
   if (field.kind === "graph") {
     const g = value as { nodes: number; edges: number[][] } | undefined;
     if (!g || !Array.isArray(g.edges)) return "Give the graph's edges.";
@@ -146,6 +158,14 @@ export function parseInput(spec: InputSpec, raw: Record<string, string>): Parsed
         continue;
       }
       value[name] = { nodes: top + 1, edges };
+    } else if (field.kind === "intervals") {
+      const parts = text ? text.split(/[\s,]+/).filter(Boolean) : [];
+      const bad = parts.find((p) => !/^\d+-\d+$/.test(p));
+      if (bad !== undefined) {
+        errors[name] = `“${bad}” isn't an interval like 1-3.`;
+        continue;
+      }
+      value[name] = parts.map((p) => p.split("-").map(Number));
     } else if (field.kind === "grid") {
       value[name] = text ? text.split(/[\s,/]+/).filter(Boolean) : [];
     } else if (field.kind === "words") {
@@ -192,6 +212,7 @@ export function formatInput(spec: InputSpec, value: Record<string, unknown>): Re
   };
   const show = (f: Field, v: unknown): string =>
     f.kind === "graph" ? graph(f, v as { nodes: number; edges: number[][] }) :
+    f.kind === "intervals" ? ((v as number[][]) ?? []).map((p) => `${p[0]}-${p[1]}`).join(", ") :
     f.kind === "ints" || f.kind === "words" ? ((v as unknown[]) ?? []).join(", ") : f.kind === "grid" ? ((v as string[]) ?? []).join(" ") : f.kind === "tree" ? ((v as (number | null)[]) ?? []).map((x) => (x === null ? "null" : String(x))).join(", ") : String(v ?? "");
   return Object.fromEntries(Object.entries(spec).map(([name, f]) => [name, show(f, value[name])]));
 }

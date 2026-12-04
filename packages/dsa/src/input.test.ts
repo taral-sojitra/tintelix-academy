@@ -150,3 +150,18 @@ describe("graph fields", () => {
     expect(formatInput(signed, { g: { nodes: 3, edges: [[2, 1, -4]] } })).toEqual({ g: "2>1:-4, 0" });
   });
 });
+
+describe("intervals fields", () => {
+  const spec: InputSpec = { iv: { kind: "intervals", label: "Bookings", count: [0, 4], min: 0, max: 20 } };
+  it("reads intervals like 1-3, in the order given", () => {
+    expect(parseInput(spec, { iv: "2-6, 1-3, 9-9" })).toEqual({ ok: true, value: { iv: [[2, 6], [1, 3], [9, 9]] } });
+    expect(parseInput(spec, { iv: "" })).toEqual({ ok: true, value: { iv: [] } });
+    expect(formatInput(spec, { iv: [[2, 6], [1, 3]] })).toEqual({ iv: "2-6, 1-3" });
+  });
+  it("names what's wrong", () => {
+    expect(parseInput(spec, { iv: "1-3, 4" })).toEqual({ ok: false, errors: { iv: "“4” isn't an interval like 1-3." } });
+    expect(parseInput(spec, { iv: "6-2" })).toEqual({ ok: false, errors: { iv: "An interval can't end before it starts: 6-2." } });
+    expect(parseInput(spec, { iv: "1-30" })).toEqual({ ok: false, errors: { iv: "Keep the numbers from 0 to 20: 1-30." } });
+    expect(parseInput(spec, { iv: "1-2, 3-4, 5-6, 7-8, 9-10" })).toEqual({ ok: false, errors: { iv: "Keep it to 4 intervals." } });
+  });
+});
