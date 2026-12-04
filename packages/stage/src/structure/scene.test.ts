@@ -305,3 +305,31 @@ describe("createStructureScene negative weights", () => {
     expect(el.querySelector(".ts-graph text.ts-w")!.textContent).toBe("−4");
   });
 });
+
+describe("createStructureScene forests", () => {
+  it("draws each root's tree side by side, captioned with the root's second label", () => {
+    const el = document.createElement("div");
+    createStructureScene(el).render(
+      frame({
+        structs: {
+          groups: {
+            kind: "forest",
+            nodes: [
+              { id: "0", label: "0", parent: null, sub: "size 3", mark: null },
+              { id: "1", label: "1", parent: "0", mark: "active" },
+              { id: "2", label: "2", parent: "1", mark: null },
+              { id: "3", label: "3", parent: null, sub: "size 1", mark: null },
+            ],
+          },
+        },
+        pointers: [],
+      }),
+    );
+    const figs = [...el.querySelectorAll(".ts-forest figure")];
+    expect(figs).toHaveLength(2);
+    expect(figs.map((f) => f.querySelector("figcaption")!.textContent)).toEqual(["size 3", "size 1"]);
+    expect([...figs[0]!.querySelectorAll("g.ts-node text")].map((t) => t.textContent)).toEqual(["0", "1", "2"]);
+    expect(figs[0]!.querySelectorAll("line")).toHaveLength(2);
+    expect(figs[0]!.querySelectorAll("g.ts-node.m-active")).toHaveLength(1);
+  });
+});

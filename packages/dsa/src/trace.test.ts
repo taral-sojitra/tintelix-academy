@@ -320,3 +320,38 @@ describe("trace graphs", () => {
     });
   });
 });
+
+describe("trace forests", () => {
+  it("keeps a parent per node, with marks and a second label", () => {
+    const run = trace(
+      (t: Tracer) => {
+        const f = t.forest("groups", 3);
+        f.link("1", "0");
+        f.mark("1", "active");
+        f.sub("0", "size 2");
+        t.at("one", "linked");
+        f.link("2", "0");
+        f.sub("0", null);
+        f.clearMarks();
+        t.at("two", "again");
+      },
+      {},
+    );
+    expect(run.frames[0]!.structs.groups).toEqual({
+      kind: "forest",
+      nodes: [
+        { id: "0", label: "0", parent: null, sub: "size 2", mark: null },
+        { id: "1", label: "1", parent: "0", mark: "active" },
+        { id: "2", label: "2", parent: null, mark: null },
+      ],
+    });
+    expect(run.frames[1]!.structs.groups).toEqual({
+      kind: "forest",
+      nodes: [
+        { id: "0", label: "0", parent: null, mark: null },
+        { id: "1", label: "1", parent: "0", mark: null },
+        { id: "2", label: "2", parent: "0", mark: null },
+      ],
+    });
+  });
+});

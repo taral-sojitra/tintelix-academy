@@ -82,6 +82,8 @@ export const LEETCODE: LeetCodeProblem[] = [
   { slug: "network-delay-time", title: "Network Delay Time", evidence: "NeetCode 150" },
   { slug: "swim-in-rising-water", title: "Swim in Rising Water", evidence: "NeetCode 150" },
   { slug: "cheapest-flights-within-k-stops", title: "Cheapest Flights Within K Stops", evidence: "NeetCode 150" },
+  { slug: "number-of-provinces", title: "Number of Provinces", evidence: "LeetCode 75" },
+  { slug: "redundant-connection", title: "Redundant Connection", evidence: "NeetCode 150" },
 ];
 
 export const leetcodeUrl = (slug: string) => `https://leetcode.com/problems/${slug}/`;

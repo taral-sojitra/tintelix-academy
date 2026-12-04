@@ -1,4 +1,4 @@
-import type { CallFrame, Frame, GraphEdge, GraphNode, ListNode, Mark, Pointer, Snapshot, TreeNode, Value } from "@tintelix/schema";
+import type { CallFrame, ForestNode, Frame, GraphEdge, GraphNode, ListNode, Mark, Pointer, Snapshot, TreeNode, Value } from "@tintelix/schema";
 
 /** The most frames one run may record; a run that reaches it is stopped. */
 export const FRAME_LIMIT = 400;
@@ -100,6 +100,15 @@ export interface THeap {
   clearMarks(): void;
 }
 
+/** A forest, for union-find: a parent per node; a root has none. A root's second label captions its tree. */
+export interface TForest {
+  readonly id: string;
+  link(node: string, parent: string | null): void;
+  mark(node: string, m: Mark | null): void;
+  sub(node: string, text: string | null): void;
+  clearMarks(): void;
+}
+
 /** A graph: nodes (optionally placed at x, y) and edges, with marks and a small second label per node. */
 export interface TGraph {
   readonly id: string;
@@ -132,6 +141,8 @@ export interface Tracer {
   stack(id: string): TStack;
   queue(id: string): TQueue;
   heap(id: string): THeap;
+  /** A forest of n nodes, labelled 0 to n − 1, each its own root to begin with. */
+  forest(id: string, n: number): TForest;
   graph(id: string, nodes: { id: string; label: string; x?: number; y?: number }[], edges: { a: string; b: string; w?: number }[], opts: { directed: boolean }): TGraph;
   pointer(name: string, on: TArray, at: number): TPointer;
   mark(id: string, index: number, mark: Mark | null): void;
@@ -167,6 +178,7 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
   const lists = new Map<string, { head: string | null; nodes: Map<string, Omit<ListNode, "id">>; tags: Map<string, string> }>();
   const graphs = new Map<string, { directed: boolean; nodes: GraphNode[]; edges: GraphEdge[] }>();
   const heaps = new Map<string, { values: Value[]; marks: (Mark | null)[]; subs: (string | null)[] }>();
+  const forests = new Map<string, ForestNode[]>();
   const seqs = new Map<string, { kind: "stack" | "queue"; items: Value[]; marks: (Mark | null)[] }>();
   const pointers: { name: string; on: string; at: number; hidden: boolean }[] = [];
   const vars: Record<string, Value> = {};
@@ -200,6 +212,7 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
       };
     for (const [id, g] of graphs)
       out[id] = { kind: "graph", directed: g.directed, nodes: g.nodes.map((n) => ({ ...n })), edges: g.edges.map((e) => ({ ...e })) };
+    for (const [id, f] of forests) out[id] = { kind: "forest", nodes: f.map((n) => ({ ...n })) };
     for (const [id, h] of heaps) out[id] = { kind: "heap", values: [...h.values], marks: [...h.marks], ...(h.subs.some((x) => x !== null) ? { subs: [...h.subs] } : {}) };
     for (const [id, q] of seqs) out[id] = { kind: q.kind, items: [...q.items], marks: [...q.marks] };
     for (const [id, c] of stacks) out[id] = { kind: "calls", frames: c.map((f) => ({ ...f })) };
@@ -378,6 +391,29 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
           g.nodes.forEach((n) => (n.mark = null));
           g.edges.forEach((e) => (e.mark = null));
         },
+      };
+    },
+    forest(id, n) {
+      const f = Array.from({ length: n }, (_, i): ForestNode => ({ id: String(i), label: String(i), parent: null, mark: null }));
+      forests.set(id, f);
+      const node = (nid: string) => f.find((x) => x.id === nid);
+      return {
+        id,
+        link: (nid, parent) => {
+          const x = node(nid);
+          if (x) x.parent = parent;
+        },
+        mark: (nid, m) => {
+          const x = node(nid);
+          if (x) x.mark = m;
+        },
+        sub: (nid, text) => {
+          const x = node(nid);
+          if (!x) return;
+          if (text === null) delete x.sub;
+          else x.sub = text;
+        },
+        clearMarks: () => f.forEach((x) => (x.mark = null)),
       };
     },
     heap(id) {
