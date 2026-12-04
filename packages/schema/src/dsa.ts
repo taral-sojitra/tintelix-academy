@@ -16,7 +16,8 @@ export type Snapshot =
   | { kind: "tree"; root: string | null; nodes: TreeNode[] }
   | { kind: "list"; head: string | null; nodes: ListNode[]; tags: { name: string; at: string }[] }
   | { kind: "stack"; items: Value[]; marks: (Mark | null)[] }
-  | { kind: "queue"; items: Value[]; marks: (Mark | null)[] };
+  | { kind: "queue"; items: Value[]; marks: (Mark | null)[] }
+  | { kind: "heap"; values: Value[]; marks: (Mark | null)[] };
 
 /** A linked-list node; nodes keep the order they were made in, so a re-pointed arrow shows. */
 export interface ListNode {
