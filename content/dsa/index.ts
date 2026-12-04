@@ -3,18 +3,33 @@ import type { DsaLesson } from "@tintelix/schema";
 import * as arraysAlgos from "./arrays-big-o/algo";
 import { arraysBigO } from "./arrays-big-o/lesson";
 import { listings as arraysListings } from "./arrays-big-o/listings";
+import * as bfsDfsAlgos from "./bfs-dfs/algo";
+import { bfsDfs } from "./bfs-dfs/lesson";
+import { listings as bfsDfsListings } from "./bfs-dfs/listings";
 import * as backtrackingAlgos from "./backtracking/algo";
 import { backtracking } from "./backtracking/lesson";
 import { listings as backtrackingListings } from "./backtracking/listings";
+import * as bstAlgos from "./bst/algo";
+import { bst } from "./bst/lesson";
+import { listings as bstListings } from "./bst/listings";
 import * as binarySearchAlgos from "./binary-search/algo";
 import { binarySearch } from "./binary-search/lesson";
 import { listings as binarySearchListings } from "./binary-search/listings";
+import * as binaryTreesAlgos from "./binary-trees/algo";
+import { binaryTrees } from "./binary-trees/lesson";
+import { listings as binaryTreesListings } from "./binary-trees/listings";
 import * as hashingAlgos from "./hashing/algo";
 import { hashing } from "./hashing/lesson";
 import { listings as hashingListings } from "./hashing/listings";
+import * as heapsAlgos from "./heaps/algo";
+import { heaps } from "./heaps/lesson";
+import { listings as heapsListings } from "./heaps/listings";
 import * as howToSolveAlgos from "./how-to-solve/algo";
 import { howToSolve } from "./how-to-solve/lesson";
 import { listings as howToSolveListings } from "./how-to-solve/listings";
+import * as triesAlgos from "./tries/algo";
+import { tries } from "./tries/lesson";
+import { listings as triesListings } from "./tries/listings";
 import * as twoPointersAlgos from "./two-pointers/algo";
 import { twoPointers } from "./two-pointers/lesson";
 import { listings as twoPointersListings } from "./two-pointers/listings";
@@ -35,7 +50,7 @@ import { strings } from "./strings/lesson";
 import { listings as stringsListings } from "./strings/listings";
 
 /** Every written DSA lesson, in teaching order. */
-export const dsaLessons: DsaLesson[] = [howToSolve, arraysBigO, strings, hashing, twoPointers, slidingWindow, binarySearch, recursion, backtracking, linkedLists, stacksQueues];
+export const dsaLessons: DsaLesson[] = [howToSolve, arraysBigO, strings, hashing, twoPointers, slidingWindow, binarySearch, recursion, backtracking, linkedLists, stacksQueues, binaryTrees, bst, heaps, tries, bfsDfs];
 
 /** Each lesson's algorithms (by export name) and listings (by key), keyed by lesson slug. */
 export const dsaCode: Record<string, { algos: Record<string, Algo>; listings: Record<string, { ts: string; py: string }> }> = {
@@ -50,6 +65,11 @@ export const dsaCode: Record<string, { algos: Record<string, Algo>; listings: Re
   backtracking: { algos: backtrackingAlgos as Record<string, Algo>, listings: backtrackingListings },
   "linked-lists": { algos: linkedListsAlgos as Record<string, Algo>, listings: linkedListsListings },
   "stacks-queues": { algos: stacksQueuesAlgos as Record<string, Algo>, listings: stacksQueuesListings },
+  "binary-trees": { algos: binaryTreesAlgos as Record<string, Algo>, listings: binaryTreesListings },
+  "binary-search-trees": { algos: bstAlgos as Record<string, Algo>, listings: bstListings },
+  heaps: { algos: heapsAlgos as Record<string, Algo>, listings: heapsListings },
+  tries: { algos: triesAlgos as Record<string, Algo>, listings: triesListings },
+  "bfs-dfs": { algos: bfsDfsAlgos as Record<string, Algo>, listings: bfsDfsListings },
 };
 
 export { dsa } from "./subject";

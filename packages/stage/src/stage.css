@@ -997,3 +997,29 @@
 .tx-struct .ts-stack li.m-found, .tx-struct .ts-queue li.m-found, .tx-struct .ts-stack li.m-done, .tx-struct .ts-queue li.m-done { background: var(--green-soft); color: var(--green-ink); }
 .tx-struct .ts-stack li.m-bad, .tx-struct .ts-queue li.m-bad { background: var(--red-soft); color: var(--red-ink); }
 .tx-struct .ts-stack li.m-dim, .tx-struct .ts-queue li.m-dim { opacity: 0.4; }
+/* Heaps: the array as a row, the same values as a tree beneath. */
+.tx-struct .ts-heap { display: grid; gap: 6px; min-width: 0; overflow-x: auto; }
+.tx-struct .ts-heap .ts-hcells { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.tx-struct .ts-heap .ts-hcells li { display: grid; justify-items: center; gap: 2px; min-width: 38px; padding: 3px 6px 6px; background: var(--node-bg); border: 1px solid var(--node-stroke); border-radius: 8px; transition: background-color .2s; }
+.tx-struct .ts-heap .ts-hcells i { font: 500 10px/1 var(--mono); color: var(--label); font-style: normal; }
+.tx-struct .ts-heap .ts-hcells b { font: 600 15px/1 var(--mono); color: var(--node-ink); }
+.tx-struct .ts-heap .ts-hcells li.m-active, .tx-struct .ts-heap .ts-hcells li.m-compare { background: var(--primary-soft); box-shadow: inset 0 0 0 2px var(--primary); }
+.tx-struct .ts-heap .ts-hcells li.m-found, .tx-struct .ts-heap .ts-hcells li.m-done { background: var(--green-soft); }
+.tx-struct .ts-heap .ts-hcells li.m-bad { background: var(--red-soft); }
+.tx-struct .ts-heap .ts-hcells li.m-dim { opacity: 0.4; }
+.tx-struct .ts-heap svg { width: 100%; max-width: calc(var(--w) * 1px); min-width: calc(var(--w) * 0.62px); height: auto; overflow: visible; }
+.tx-struct .ts-heap line { stroke: var(--node-stroke); stroke-width: 2; }
+.tx-struct .ts-heap rect { fill: var(--node-bg); stroke: var(--node-stroke); stroke-width: 1.5; }
+.tx-struct .ts-heap text { font: 600 15px var(--mono); fill: var(--node-ink); text-anchor: middle; }
+.tx-struct .ts-heap .m-active rect, .tx-struct .ts-heap .m-compare rect { fill: var(--primary-soft); stroke: var(--primary); stroke-width: 3; }
+.tx-struct .ts-heap .m-found rect, .tx-struct .ts-heap .m-done rect { fill: var(--green-soft); }
+.tx-struct .ts-heap .m-bad rect { fill: var(--red-soft); stroke: var(--red-ink); }
+/* A trie's word ends: a second outline around the letter. */
+.tx-struct .ts-tree rect.ring { fill: none; stroke: var(--green); stroke-width: 2; }
+/* Grid marks (missing since the grid first appeared): the same language as array cells. */
+.tx-struct .ts-grid td.m-active { background: var(--primary-soft); box-shadow: inset 0 0 0 2px var(--primary); }
+.tx-struct .ts-grid td.m-compare { background: var(--primary-soft); }
+.tx-struct .ts-grid td.m-done { background: var(--green-soft); color: var(--green-ink); }
+.tx-struct .ts-grid td.m-found { background: var(--green-soft); color: var(--green-ink); box-shadow: inset 0 0 0 2px var(--green); }
+.tx-struct .ts-grid td.m-bad { background: var(--red-soft); color: var(--red-ink); }
+.tx-struct .ts-grid td.m-dim { background: var(--border); color: var(--faint); }

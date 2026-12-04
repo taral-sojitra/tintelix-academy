@@ -227,3 +227,49 @@ describe("trace stacks and queues", () => {
     expect(run.frames[1]!.structs).toEqual({ stack: { kind: "stack", items: ["("], marks: [null] }, queue: { kind: "queue", items: [2], marks: [null] } });
   });
 });
+
+describe("trace heaps", () => {
+  it("keeps the heap's array with marks as values move", () => {
+    const run = trace(
+      (t: Tracer) => {
+        const h = t.heap("heap");
+        h.push(5);
+        h.push(3);
+        h.mark(1, "active");
+        t.at("one", "pushed");
+        h.swap(0, 1);
+        expect(h.get(0)).toBe(3);
+        expect(h.removeLast()).toBe(5);
+        h.put(0, 9);
+        t.at("two", "moved");
+      },
+      {},
+    );
+    expect(run.frames[0]!.structs.heap).toEqual({ kind: "heap", values: [5, 3], marks: [null, "active"] });
+    expect(run.frames[1]!.structs.heap).toEqual({ kind: "heap", values: [9], marks: ["active"] });
+  });
+});
+
+describe("trace compact trees and word ends", () => {
+  it("records a compact tree and which nodes end a word", () => {
+    const run = trace(
+      (t: Tracer) => {
+        const tr = t.tree("trie", { compact: true });
+        tr.node("^", "·");
+        tr.node("a", "a", "^");
+        tr.end("a", true);
+        t.at("one", "built");
+      },
+      {},
+    );
+    expect(run.frames[0]!.structs.trie).toEqual({
+      kind: "tree",
+      root: "^",
+      compact: true,
+      nodes: [
+        { id: "^", label: "·", children: ["a"], mark: null },
+        { id: "a", label: "a", children: [], mark: null, end: true },
+      ],
+    });
+  });
+});

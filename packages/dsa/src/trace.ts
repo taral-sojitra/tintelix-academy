@@ -52,6 +52,8 @@ export interface TTree {
   node(id: string, label: string, parent?: string, side?: "left" | "right"): void;
   sub(id: string, text: string | null): void;
   mark(id: string, m: Mark | null): void;
+  /** Marks a node as the last letter of a word (tries). */
+  end(id: string, on: boolean): void;
   clearMarks(): void;
 }
 
@@ -84,6 +86,19 @@ export interface TQueue extends TSeq {
   front(): Value;
 }
 
+/** A binary heap kept in an array: the children of i are 2i + 1 and 2i + 2. A swap moves marks with the values. */
+export interface THeap {
+  readonly id: string;
+  readonly size: number;
+  get(i: number): Value;
+  push(v: Value): void;
+  put(i: number, v: Value): void;
+  swap(i: number, j: number): void;
+  removeLast(): Value;
+  mark(i: number, m: Mark | null): void;
+  clearMarks(): void;
+}
+
 export interface TPointer {
   readonly at: number;
   move(by: number): void;
@@ -102,10 +117,11 @@ export interface Tracer {
   grid(id: string, rows: number, cols: number): TGrid;
   map(id: string): TMap;
   calls(id: string): TCalls;
-  tree(id: string): TTree;
+  tree(id: string, opts?: { compact?: boolean }): TTree;
   list(id: string): TList;
   stack(id: string): TStack;
   queue(id: string): TQueue;
+  heap(id: string): THeap;
   pointer(name: string, on: TArray, at: number): TPointer;
   mark(id: string, index: number, mark: Mark | null): void;
   result(value: unknown): void;
@@ -135,9 +151,10 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
   const grids = new Map<string, { rows: Value[][]; marks: (Mark | null)[][] }>();
   const maps = new Map<string, { entries: Map<string, Value>; marks: Map<string, Mark> }>();
   const stacks = new Map<string, CallFrame[]>();
-  type Node = { label: string; sub: string | null; children: string[]; left: string | null; right: string | null; mark: Mark | null };
-  const trees = new Map<string, { root: string | null; binary: boolean; nodes: Map<string, Node> }>();
+  type Node = { label: string; sub: string | null; children: string[]; left: string | null; right: string | null; mark: Mark | null; end: boolean };
+  const trees = new Map<string, { root: string | null; binary: boolean; compact: boolean; nodes: Map<string, Node> }>();
   const lists = new Map<string, { head: string | null; nodes: Map<string, Omit<ListNode, "id">>; tags: Map<string, string> }>();
+  const heaps = new Map<string, { values: Value[]; marks: (Mark | null)[] }>();
   const seqs = new Map<string, { kind: "stack" | "queue"; items: Value[]; marks: (Mark | null)[] }>();
   const pointers: { name: string; on: string; at: number; hidden: boolean }[] = [];
   const vars: Record<string, Value> = {};
@@ -152,12 +169,14 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
       out[id] = {
         kind: "tree",
         root: tr.root,
+        ...(tr.compact ? { compact: true as const } : {}),
         nodes: [...tr.nodes].map(([nid, n]): TreeNode => ({
           id: nid,
           label: n.label,
           ...(n.sub !== null ? { sub: n.sub } : {}),
           ...(tr.binary ? { left: n.left, right: n.right } : { children: [...n.children] }),
           mark: n.mark,
+          ...(n.end ? { end: true as const } : {}),
         })),
       };
     for (const [id, l] of lists)
@@ -167,6 +186,7 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
         nodes: [...l.nodes].map(([nid, n]) => ({ id: nid, ...n })),
         tags: [...l.tags].map(([name, at]) => ({ name, at })),
       };
+    for (const [id, h] of heaps) out[id] = { kind: "heap", values: [...h.values], marks: [...h.marks] };
     for (const [id, q] of seqs) out[id] = { kind: q.kind, items: [...q.items], marks: [...q.marks] };
     for (const [id, c] of stacks) out[id] = { kind: "calls", frames: c.map((f) => ({ ...f })) };
     for (const [id, m] of maps) out[id] = { kind: "map", entries: [...m.entries], marks: [...m.entries.keys()].map((k) => m.marks.get(k) ?? null) };
@@ -257,13 +277,13 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
         pop: () => void frames.pop(),
       };
     },
-    tree(id) {
-      const tr = { root: null as string | null, binary: false, nodes: new Map<string, Node>() };
+    tree(id, opts) {
+      const tr = { root: null as string | null, binary: false, compact: !!opts?.compact, nodes: new Map<string, Node>() };
       trees.set(id, tr);
       return {
         id,
         node: (nid, label, parent, side) => {
-          tr.nodes.set(nid, { label, sub: null, children: [], left: null, right: null, mark: null });
+          tr.nodes.set(nid, { label, sub: null, children: [], left: null, right: null, mark: null, end: false });
           const p = parent === undefined ? undefined : tr.nodes.get(parent);
           if (!p) {
             tr.root ??= nid;
@@ -281,6 +301,10 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
         mark: (nid, m) => {
           const n = tr.nodes.get(nid);
           if (n) n.mark = m;
+        },
+        end: (nid, on) => {
+          const n = tr.nodes.get(nid);
+          if (n) n.end = on;
         },
         clearMarks: () => tr.nodes.forEach((n) => (n.mark = null)),
       };
@@ -310,6 +334,34 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
           if (n) n.mark = m;
         },
         clearMarks: () => l.nodes.forEach((n) => (n.mark = null)),
+      };
+    },
+    heap(id) {
+      const h = { values: [] as Value[], marks: [] as (Mark | null)[] };
+      heaps.set(id, h);
+      const ok = (i: number) => i >= 0 && i < h.values.length;
+      return {
+        id,
+        get size() {
+          return h.values.length;
+        },
+        get: (i) => (ok(i) ? h.values[i]! : null),
+        push: (v) => {
+          h.values.push(v);
+          h.marks.push(null);
+        },
+        put: (i, v) => void (ok(i) && (h.values[i] = v)),
+        swap: (i, j) => {
+          if (!ok(i) || !ok(j)) return;
+          [h.values[i], h.values[j]] = [h.values[j]!, h.values[i]!];
+          [h.marks[i], h.marks[j]] = [h.marks[j]!, h.marks[i]!];
+        },
+        removeLast: () => {
+          h.marks.pop();
+          return h.values.pop() ?? null;
+        },
+        mark: (i, m) => void (ok(i) && (h.marks[i] = m)),
+        clearMarks: () => h.marks.fill(null),
       };
     },
     stack(id) {

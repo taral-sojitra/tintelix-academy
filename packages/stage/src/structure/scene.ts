@@ -78,14 +78,50 @@ export function createStructureScene(root: HTMLElement): StructureScene {
     if (!snap.frames.length) el("li", "ts-empty", ol).textContent = "empty";
   }
 
-  /** Tree layout, in SVG units: a slot per leaf, a level per depth. */
-  const SLOT = 64;
-  const LEVEL = 72;
+  /** Tree layout, in SVG units: a slot per leaf, a level per depth (set per tree in treeSvg). */
 
   function drawTree(id: string, snap: Extract<Snapshot, { kind: "tree" }>) {
     const b = box(id, "tree", "ts-tree");
     b.replaceChildren();
     el("span", "ts-name", b).textContent = id;
+    const svg = treeSvg(id, snap);
+    if (svg) b.append(svg);
+    else el("span", "ts-empty", b).textContent = "empty";
+  }
+
+  /** A heap: its array as a row of cells, and the same values as a tree beneath. */
+  function drawHeap(id: string, snap: Extract<Snapshot, { kind: "heap" }>) {
+    const b = box(id, "heap", "ts-heap");
+    b.replaceChildren();
+    el("span", "ts-name", b).textContent = `${id} · smallest on top`;
+    if (!snap.values.length) {
+      el("span", "ts-empty", b).textContent = "empty";
+      return;
+    }
+    const row = el("ol", "ts-hcells", b);
+    snap.values.forEach((v, i) => {
+      const li = el("li", snap.marks[i] ? `m-${snap.marks[i]}` : "", row);
+      el("i", "", li).textContent = String(i);
+      el("b", "", li).textContent = text(v);
+    });
+    const id2 = (i: number) => `h${i}`;
+    const nodes = snap.values.map((v, i) => ({
+      id: id2(i),
+      label: text(v),
+      left: 2 * i + 1 < snap.values.length ? id2(2 * i + 1) : null,
+      right: 2 * i + 2 < snap.values.length ? id2(2 * i + 2) : null,
+      mark: snap.marks[i] ?? null,
+    }));
+    const svg = treeSvg(id, { kind: "tree", root: id2(0), nodes });
+    if (svg) b.append(svg);
+  }
+
+  /** The SVG for a tree, or null when it has no nodes to draw. */
+  function treeSvg(id: string, snap: Extract<Snapshot, { kind: "tree" }>): SVGSVGElement | null {
+    // Compact trees (tries: a letter per node) pack tighter, since they run deep.
+    const SLOT = snap.compact ? 40 : 64;
+    const LEVEL = snap.compact ? 52 : 72;
+    const W = snap.compact ? 30 : 52;
     const nodes = new Map(snap.nodes.map((n) => [n.id, n]));
     const pos = new Map<string, { x: number; y: number }>();
     let next = 0;
@@ -105,10 +141,7 @@ export function createStructureScene(root: HTMLElement): StructureScene {
       return x;
     };
     if (snap.root !== null && nodes.has(snap.root)) place(snap.root, 0);
-    if (!pos.size) {
-      el("span", "ts-empty", b).textContent = "empty";
-      return;
-    }
+    if (!pos.size) return null;
     const NS = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(NS, "svg");
     const w = Math.max(next, 1) * SLOT;
@@ -139,12 +172,23 @@ export function createStructureScene(root: HTMLElement): StructureScene {
       if (!p) continue;
       const { cx, cy } = at(p);
       const g = document.createElementNS(NS, "g");
-      g.setAttribute("class", n.mark ? `ts-node m-${n.mark}` : "ts-node");
+      g.setAttribute("class", ["ts-node", n.mark ? `m-${n.mark}` : "", n.end ? "end" : ""].filter(Boolean).join(" "));
       g.setAttribute("data-x", String(p.x));
+      if (n.end) {
+        // A second outline marks the last letter of a word.
+        const ring = document.createElementNS(NS, "rect");
+        ring.setAttribute("class", "ring");
+        ring.setAttribute("x", String(cx - W / 2 - 3));
+        ring.setAttribute("y", String(cy - 18));
+        ring.setAttribute("width", String(W + 6));
+        ring.setAttribute("height", "36");
+        ring.setAttribute("rx", "11");
+        g.append(ring);
+      }
       const rect = document.createElementNS(NS, "rect");
-      rect.setAttribute("x", String(cx - 26));
+      rect.setAttribute("x", String(cx - W / 2));
       rect.setAttribute("y", String(cy - 15));
-      rect.setAttribute("width", "52");
+      rect.setAttribute("width", String(W));
       rect.setAttribute("height", "30");
       rect.setAttribute("rx", "8");
       const label = document.createElementNS(NS, "text");
@@ -162,7 +206,7 @@ export function createStructureScene(root: HTMLElement): StructureScene {
       }
       svg.append(g);
     }
-    b.append(svg);
+    return svg;
   }
 
   /** The newest stack items shown; the rest are counted. */
@@ -375,7 +419,14 @@ export function createStructureScene(root: HTMLElement): StructureScene {
         else if (snap.kind === "list") drawList(id, snap);
         else if (snap.kind === "stack") drawStack(id, snap);
         else if (snap.kind === "queue") drawQueue(id, snap);
+        else if (snap.kind === "heap") drawHeap(id, snap);
         else drawTree(id, snap);
+      }
+      // Keep the stage in the frame's order: a box kept from an earlier frame would otherwise stay where it was first drawn.
+      const placed = new Map([...main.querySelectorAll<HTMLElement>(":scope > [data-id]")].map((e) => [e.dataset.id!, e]));
+      for (const id of Object.keys(frame.structs)) {
+        const e = placed.get(id);
+        if (e) main.append(e);
       }
 
       side.replaceChildren();
