@@ -169,7 +169,7 @@ export const tries: DsaLesson = {
   },
   practice: [
     { slug: "implement-trie-prefix-tree", core: true },
-    { slug: "search-suggestions-system", core: true },
+    { slug: "search-suggestions-system", core: false },
     { slug: "design-add-and-search-words-data-structure", core: true },
     { slug: "word-search-ii", core: false },
   ],

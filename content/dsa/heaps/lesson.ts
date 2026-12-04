@@ -171,7 +171,7 @@ export const heaps: DsaLesson = {
       title: "Your turn",
       short: "Practice",
       text: [
-        "Kth Largest Element is this lesson's heap of k. Smallest Number in Infinite Set pops the smallest again and again. Merge k Sorted Lists keeps one head from each list in a heap. Find Median from Data Stream balances two heaps, one for each half.",
+        "Kth Largest Element is this lesson's heap of k. Merge k Sorted Lists keeps one head from each list in a heap. Find Median from Data Stream balances two heaps, one for each half. Top K Frequent Elements counts first, then keeps a heap of the k most frequent. Smallest Number in Infinite Set pops the smallest again and again.",
       ],
       run: "pop",
       preset: "example",
@@ -197,10 +197,10 @@ export const heaps: DsaLesson = {
   },
   practice: [
     { slug: "kth-largest-element-in-an-array", core: true },
-    { slug: "smallest-number-in-infinite-set", core: true },
     { slug: "merge-k-sorted-lists", core: true },
     { slug: "find-median-from-data-stream", core: true },
-    { slug: "total-cost-to-hire-k-workers", core: false },
+    { slug: "top-k-frequent-elements", core: false },
+    { slug: "smallest-number-in-infinite-set", core: false },
   ],
   ask: ["Smallest first or largest first?", "Is k small compared with n?", "Do new items keep arriving while I answer?"],
   buildsOn: ["dsa-linked-lists", "dsa-binary-trees"],

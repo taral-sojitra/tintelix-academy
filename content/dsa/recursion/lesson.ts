@@ -170,9 +170,9 @@ export const recursion: DsaLesson = {
     trap: "No base case never ends; and the same smaller question asked twice needs a memo",
   },
   practice: [
-    { slug: "n-th-tribonacci-number", core: true },
-    { slug: "climbing-stairs", core: true },
-    { slug: "powx-n", core: true },
+    { slug: "n-th-tribonacci-number", core: false },
+    { slug: "climbing-stairs", core: false },
+    { slug: "powx-n", core: false },
     { slug: "maximum-depth-of-binary-tree", core: false },
   ],
   ask: ["How deep can the recursion go?", "Is the same smaller question asked more than once?", "What should the smallest input return?"],

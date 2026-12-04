@@ -187,7 +187,7 @@ export const binaryTrees: DsaLesson = {
       title: "Your turn",
       short: "Practice",
       text: [
-        "Binary Tree Inorder Traversal is this lesson's inorder. Maximum Depth is postorder: a node's depth comes from its children's. Level Order Traversal and Right Side View use the queue, one level at a time.",
+        "Maximum Depth of Binary Tree is postorder: a node's depth comes from its children's. Level Order Traversal and Right Side View use the queue, one level at a time. Lowest Common Ancestor asks each subtree whether it holds p or q. Binary Tree Maximum Path Sum is postorder too: each node returns its best path down and checks the path that bends through it.",
       ],
       run: "level",
       preset: "example",
@@ -212,11 +212,11 @@ export const binaryTrees: DsaLesson = {
     trap: "Check for a missing child before going down; a very deep tree can overflow the recursion",
   },
   practice: [
-    { slug: "binary-tree-inorder-traversal", core: true },
     { slug: "maximum-depth-of-binary-tree", core: true },
     { slug: "binary-tree-level-order-traversal", core: true },
     { slug: "binary-tree-right-side-view", core: true },
-    { slug: "invert-binary-tree", core: false },
+    { slug: "lowest-common-ancestor-of-a-binary-tree", core: true },
+    { slug: "binary-tree-maximum-path-sum", core: true },
   ],
   ask: ["Can the tree be empty?", "Do you need the nodes in a particular order?", "How deep can the tree get?"],
   buildsOn: ["dsa-recursion", "dsa-stacks-queues"],

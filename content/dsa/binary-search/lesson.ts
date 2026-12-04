@@ -190,10 +190,10 @@ export const binarySearch: DsaLesson = {
     trap: "Off by one: decide whether hi is inside the range, then move lo to mid + 1 and hi to mid − 1",
   },
   practice: [
-    { slug: "search-insert-position", core: true },
+    { slug: "search-insert-position", core: false },
     { slug: "search-in-rotated-sorted-array", core: true },
-    { slug: "sqrtx", core: true },
-    { slug: "koko-eating-bananas", core: true },
+    { slug: "sqrtx", core: false },
+    { slug: "koko-eating-bananas", core: false },
     { slug: "find-minimum-in-rotated-sorted-array", core: false },
   ],
   ask: ["Is the data sorted, and which way?", "Can values repeat, and which copy do you want?", "If the target is missing, what should come back?"],

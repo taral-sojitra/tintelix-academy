@@ -153,7 +153,7 @@ export const linkedLists: DsaLesson = {
       title: "Your turn",
       short: "Practice",
       text: [
-        "Reverse Linked List is this lesson's prev and curr. Linked List Cycle is fast and slow. Delete the Middle Node stops slow at the middle when fast reaches the end. Merge Two Sorted Lists re-points arrows from two lists into one.",
+        "Reverse Linked List is this lesson's prev and curr. Linked List Cycle is fast and slow. Remove Nth Node From End of List starts fast n nodes ahead, so slow stops just before the node to remove. Delete the Middle Node stops slow at the middle when fast reaches the end. Merge Two Sorted Lists re-points arrows from two lists into one.",
       ],
       run: "floyd",
       preset: "loop",
@@ -180,9 +180,9 @@ export const linkedLists: DsaLesson = {
   practice: [
     { slug: "reverse-linked-list", core: true },
     { slug: "linked-list-cycle", core: true },
-    { slug: "delete-the-middle-node-of-a-linked-list", core: true },
-    { slug: "merge-two-sorted-lists", core: true },
-    { slug: "odd-even-linked-list", core: false },
+    { slug: "remove-nth-node-from-end-of-list", core: true },
+    { slug: "delete-the-middle-node-of-a-linked-list", core: false },
+    { slug: "merge-two-sorted-lists", core: false },
   ],
   ask: ["Can the list be empty, or have one node?", "May I change the list, or must it stay as it is?", "Could it contain a loop?"],
   buildsOn: ["dsa-arrays-big-o"],
