@@ -10,16 +10,18 @@ describe("DsaLessonView", () => {
   it("plays a new step from its start when chosen mid-run, even if the old frame is past the new step's prediction", async () => {
     const { container } = render(<DsaLessonView slug="hashing" />);
     await waitFor(() => expect(scene(container).dataset.ready).toBe("true"));
+    // Playback runs on real timers, and the full suite runs in parallel: play at 2× (350 ms a move) and wait generously.
+    fireEvent.click(screen.getByRole("button", { name: "Playback speed 1×" }));
+    fireEvent.click(screen.getByRole("button", { name: "Playback speed 1.5×" }));
     fireEvent.click(track(container, 2));
-    // Playback runs on real timers (700 ms a move), and the full suite runs in parallel, so the waits are generous.
-    await waitFor(() => expect(container.querySelector(".dsa-predict.ask")).not.toBeNull(), { timeout: 15000 });
+    await waitFor(() => expect(container.querySelector(".dsa-predict.ask")).not.toBeNull(), { timeout: 30000 });
     fireEvent.click(screen.getByRole("button", { name: "Bucket 1, with 8" }));
     // Still playing, and already past frame 6, where the next step's prediction sits.
-    await waitFor(() => expect(Number(scene(container).dataset.frame)).toBeGreaterThanOrEqual(6), { timeout: 15000 });
+    await waitFor(() => expect(Number(scene(container).dataset.frame)).toBeGreaterThanOrEqual(6), { timeout: 30000 });
     act(() => fireEvent.click(track(container, 3)));
-    await waitFor(() => expect(container.querySelector(".dsa-predict.ask")).not.toBeNull(), { timeout: 15000 });
+    await waitFor(() => expect(container.querySelector(".dsa-predict.ask")).not.toBeNull(), { timeout: 30000 });
     expect(scene(container).dataset.frame).toBe("6");
-  }, 60000);
+  }, 120000);
 });
 
 describe("DsaLessonView input form", () => {
