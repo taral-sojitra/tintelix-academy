@@ -201,3 +201,15 @@ describe("createStructureScene stacks and queues", () => {
     expect(el.querySelector(".ts-stack .ts-empty")!.textContent).toBe("empty");
   });
 });
+
+describe("createStructureScene heaps", () => {
+  it("draws the array and the same values as a tree, children of i at 2i + 1 and 2i + 2", () => {
+    const el = document.createElement("div");
+    createStructureScene(el).render(frame({ structs: { heap: { kind: "heap", values: [1, 3, 2, 7], marks: [null, "active", null, null] } }, pointers: [] }));
+    expect([...el.querySelectorAll(".ts-heap .ts-hcells b")].map((b) => b.textContent)).toEqual(["1", "3", "2", "7"]);
+    const svg = el.querySelector(".ts-heap svg")!;
+    expect([...svg.querySelectorAll("g.ts-node text")].map((t) => t.textContent)).toEqual(["1", "3", "2", "7"]);
+    expect(svg.querySelectorAll("line")).toHaveLength(3);
+    expect(svg.querySelectorAll("g.ts-node.m-active")).toHaveLength(1);
+  });
+});

@@ -61,6 +61,11 @@ export const LEETCODE: LeetCodeProblem[] = [
   { slug: "kth-smallest-element-in-a-bst", title: "Kth Smallest Element in a BST", evidence: "Top Interview 150, Top 100 Liked" },
   { slug: "delete-node-in-a-bst", title: "Delete Node in a BST", evidence: "LeetCode 75" },
   { slug: "minimum-absolute-difference-in-bst", title: "Minimum Absolute Difference in BST", evidence: "Top Interview 150" },
+  { slug: "kth-largest-element-in-an-array", title: "Kth Largest Element in an Array", evidence: "LeetCode 75, Top Interview 150, Top 100 Liked" },
+  { slug: "smallest-number-in-infinite-set", title: "Smallest Number in Infinite Set", evidence: "LeetCode 75" },
+  { slug: "merge-k-sorted-lists", title: "Merge k Sorted Lists", evidence: "Top Interview 150, Top 100 Liked" },
+  { slug: "find-median-from-data-stream", title: "Find Median from Data Stream", evidence: "Top Interview 150, Top 100 Liked" },
+  { slug: "total-cost-to-hire-k-workers", title: "Total Cost to Hire K Workers", evidence: "LeetCode 75" },
 ];
 
 export const leetcodeUrl = (slug: string) => `https://leetcode.com/problems/${slug}/`;
