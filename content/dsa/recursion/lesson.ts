@@ -61,7 +61,7 @@ export const recursion: DsaLesson = {
       short: "Call stack",
       text: [
         "Each call waits on the **call stack** for the call it made. factorial(1) is the **base case**: it answers straight away, without calling anything.",
-        "That's {stackSteps} calls, 5 deep. Then the answers flow back down the stack: 1, 2, 6, 24, 120.",
+        "That's {stackSteps} calls, 5 deep. Then the answers flow back down the stack, each call finishing its own multiplication.",
       ],
       run: "stack",
       preset: "example",

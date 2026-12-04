@@ -6,6 +6,9 @@ import { listings as arraysListings } from "./arrays-big-o/listings";
 import * as backtrackingAlgos from "./backtracking/algo";
 import { backtracking } from "./backtracking/lesson";
 import { listings as backtrackingListings } from "./backtracking/listings";
+import * as bstAlgos from "./bst/algo";
+import { bst } from "./bst/lesson";
+import { listings as bstListings } from "./bst/listings";
 import * as binarySearchAlgos from "./binary-search/algo";
 import { binarySearch } from "./binary-search/lesson";
 import { listings as binarySearchListings } from "./binary-search/listings";
@@ -38,7 +41,7 @@ import { strings } from "./strings/lesson";
 import { listings as stringsListings } from "./strings/listings";
 
 /** Every written DSA lesson, in teaching order. */
-export const dsaLessons: DsaLesson[] = [howToSolve, arraysBigO, strings, hashing, twoPointers, slidingWindow, binarySearch, recursion, backtracking, linkedLists, stacksQueues, binaryTrees];
+export const dsaLessons: DsaLesson[] = [howToSolve, arraysBigO, strings, hashing, twoPointers, slidingWindow, binarySearch, recursion, backtracking, linkedLists, stacksQueues, binaryTrees, bst];
 
 /** Each lesson's algorithms (by export name) and listings (by key), keyed by lesson slug. */
 export const dsaCode: Record<string, { algos: Record<string, Algo>; listings: Record<string, { ts: string; py: string }> }> = {
@@ -54,6 +57,7 @@ export const dsaCode: Record<string, { algos: Record<string, Algo>; listings: Re
   "linked-lists": { algos: linkedListsAlgos as Record<string, Algo>, listings: linkedListsListings },
   "stacks-queues": { algos: stacksQueuesAlgos as Record<string, Algo>, listings: stacksQueuesListings },
   "binary-trees": { algos: binaryTreesAlgos as Record<string, Algo>, listings: binaryTreesListings },
+  "binary-search-trees": { algos: bstAlgos as Record<string, Algo>, listings: bstListings },
 };
 
 export { dsa } from "./subject";

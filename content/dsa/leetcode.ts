@@ -56,6 +56,11 @@ export const LEETCODE: LeetCodeProblem[] = [
   { slug: "binary-tree-level-order-traversal", title: "Binary Tree Level Order Traversal", evidence: "Top Interview 150, Top 100 Liked" },
   { slug: "binary-tree-right-side-view", title: "Binary Tree Right Side View", evidence: "LeetCode 75, Top Interview 150" },
   { slug: "invert-binary-tree", title: "Invert Binary Tree", evidence: "Top Interview 150, Top 100 Liked" },
+  { slug: "search-in-a-binary-search-tree", title: "Search in a Binary Search Tree", evidence: "LeetCode 75" },
+  { slug: "validate-binary-search-tree", title: "Validate Binary Search Tree", evidence: "Top Interview 150, Top 100 Liked" },
+  { slug: "kth-smallest-element-in-a-bst", title: "Kth Smallest Element in a BST", evidence: "Top Interview 150, Top 100 Liked" },
+  { slug: "delete-node-in-a-bst", title: "Delete Node in a BST", evidence: "LeetCode 75" },
+  { slug: "minimum-absolute-difference-in-bst", title: "Minimum Absolute Difference in BST", evidence: "Top Interview 150" },
 ];
 
 export const leetcodeUrl = (slug: string) => `https://leetcode.com/problems/${slug}/`;

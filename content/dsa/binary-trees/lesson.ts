@@ -81,7 +81,7 @@ export const binaryTrees: DsaLesson = {
       title: "Preorder: the node first",
       short: "Preorder",
       text: [
-        "Visit the node, then walk its left subtree, then its right. On this tree that gives 4 2 1 3 6 5 7.",
+        "Visit the node, then walk its whole left subtree, then its right.",
         "Every parent comes before its children, so preorder is how you copy a tree or write it out.",
       ],
       run: "pre",

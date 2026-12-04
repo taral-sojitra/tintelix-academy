@@ -1,32 +1,4 @@
-const tsNode = `class TreeNode {
-  constructor(public val: number, public left: TreeNode | null = null, public right: TreeNode | null = null) {}
-}
-`;
-const pyNode = `class TreeNode:
-    def __init__(self, val, left=None, right=None):
-        self.val = val
-        self.left = left
-        self.right = right
-`;
-const tsBuild = `  // LeetCode hands you root; here the tree is built from its level order.
-  const nodes = values.map((v) => (v === null ? null : new TreeNode(v)));
-  let next = 1;
-  for (const node of nodes) {
-    if (!node) continue;
-    node.left = nodes[next++] ?? null;
-    node.right = nodes[next++] ?? null;
-  }
-  const root = nodes[0] ?? null;
-`;
-const pyBuild = `    # LeetCode hands you root; here the tree is built from its level order.
-    nodes = [None if v is None else TreeNode(v) for v in values]
-    kids = iter(nodes[1:])
-    for node in nodes:
-        if node:
-            node.left = next(kids, None)
-            node.right = next(kids, None)
-    root = nodes[0] if nodes else None
-`;
+import { pyBuild, pyNode, tsBuild, tsNode } from "../shared/tree-listing";
 
 /** A depth-first walk; `at` is where the visit goes among the two recursive calls. */
 function depthFirst(name: string, pyName: string, at: 0 | 1 | 2) {
