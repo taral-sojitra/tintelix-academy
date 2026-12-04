@@ -79,6 +79,8 @@ export const Field = z.discriminatedUnion("kind", [
   }),
   z.object({ kind: z.literal("int"), label: z.string().min(1), min: z.number().int(), max: z.number().int() }),
   z.object({ kind: z.literal("text"), label: z.string().min(1), alphabet: z.enum(["a-z", "brackets"]), length: z.tuple([z.number().int().min(0), z.number().int().positive()]) }),
+  /** A binary tree in LeetCode's level order, null for a missing child; `nodes` counts the values that aren't null. */
+  z.object({ kind: z.literal("tree"), label: z.string().min(1), nodes: z.tuple([z.number().int().min(0), z.number().int().positive()]), min: z.number().int(), max: z.number().int() }),
 ]);
 export type Field = z.infer<typeof Field>;
 export const InputSpec = z.record(z.string(), Field);

@@ -76,3 +76,21 @@ describe("bracket text fields", () => {
     expect(parseInput(spec, { s: "()".repeat(9) })).toEqual({ ok: false, errors: { s: "Keep it to 16 brackets so every cell fits." } });
   });
 });
+
+describe("tree fields", () => {
+  const spec: InputSpec = { tree: { kind: "tree", label: "Tree", nodes: [0, 15], min: -99, max: 99 } };
+  it("reads LeetCode's level order, with null for a missing child", () => {
+    expect(parseInput(spec, { tree: "4, 2, 6, null, 3" })).toEqual({ ok: true, value: { tree: [4, 2, 6, null, 3] } });
+    expect(parseInput(spec, { tree: "" })).toEqual({ ok: true, value: { tree: [] } });
+    expect(parseInput(spec, { tree: "1, null, 2, null, null" })).toEqual({ ok: true, value: { tree: [1, null, 2] } });
+    expect(formatInput(spec, { tree: [1, null, 2] })).toEqual({ tree: "1, null, 2" });
+  });
+  it("names what's wrong", () => {
+    expect(parseInput(spec, { tree: "1, x" })).toEqual({ ok: false, errors: { tree: "“x” isn't a whole number or null." } });
+    expect(parseInput(spec, { tree: "null, 1" })).toEqual({ ok: false, errors: { tree: "The first value is the root, so it can't be null." } });
+    expect(parseInput(spec, { tree: "1, null, null, 4" })).toEqual({ ok: false, errors: { tree: "4 has no node above it to hang from." } });
+    expect(parseInput(spec, { tree: "1, 200" })).toEqual({ ok: false, errors: { tree: "Keep each value between −99 and 99: 200 is outside." } });
+    expect(parseInput(spec, { tree: Array.from({ length: 16 }, (_, i) => i).join(", ") })).toEqual({ ok: false, errors: { tree: "Keep it to 15 nodes so the tree fits." } });
+    expect(checkValue(spec, { tree: [1, null, null, 4] })).toEqual(["tree: 4 has no node above it to hang from."]);
+  });
+});
