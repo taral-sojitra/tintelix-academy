@@ -91,8 +91,9 @@ export interface THeap {
   readonly id: string;
   readonly size: number;
   get(i: number): Value;
-  push(v: Value): void;
-  put(i: number, v: Value): void;
+  /** `sub` is a small second label that travels with the value, such as which place a distance is for. */
+  push(v: Value, sub?: string): void;
+  put(i: number, v: Value, sub?: string): void;
   swap(i: number, j: number): void;
   removeLast(): Value;
   mark(i: number, m: Mark | null): void;
@@ -165,7 +166,7 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
   const trees = new Map<string, { root: string | null; binary: boolean; compact: boolean; nodes: Map<string, Node> }>();
   const lists = new Map<string, { head: string | null; nodes: Map<string, Omit<ListNode, "id">>; tags: Map<string, string> }>();
   const graphs = new Map<string, { directed: boolean; nodes: GraphNode[]; edges: GraphEdge[] }>();
-  const heaps = new Map<string, { values: Value[]; marks: (Mark | null)[] }>();
+  const heaps = new Map<string, { values: Value[]; marks: (Mark | null)[]; subs: (string | null)[] }>();
   const seqs = new Map<string, { kind: "stack" | "queue"; items: Value[]; marks: (Mark | null)[] }>();
   const pointers: { name: string; on: string; at: number; hidden: boolean }[] = [];
   const vars: Record<string, Value> = {};
@@ -199,7 +200,7 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
       };
     for (const [id, g] of graphs)
       out[id] = { kind: "graph", directed: g.directed, nodes: g.nodes.map((n) => ({ ...n })), edges: g.edges.map((e) => ({ ...e })) };
-    for (const [id, h] of heaps) out[id] = { kind: "heap", values: [...h.values], marks: [...h.marks] };
+    for (const [id, h] of heaps) out[id] = { kind: "heap", values: [...h.values], marks: [...h.marks], ...(h.subs.some((x) => x !== null) ? { subs: [...h.subs] } : {}) };
     for (const [id, q] of seqs) out[id] = { kind: q.kind, items: [...q.items], marks: [...q.marks] };
     for (const [id, c] of stacks) out[id] = { kind: "calls", frames: c.map((f) => ({ ...f })) };
     for (const [id, m] of maps) out[id] = { kind: "map", entries: [...m.entries], marks: [...m.entries.keys()].map((k) => m.marks.get(k) ?? null) };
@@ -380,7 +381,7 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
       };
     },
     heap(id) {
-      const h = { values: [] as Value[], marks: [] as (Mark | null)[] };
+      const h = { values: [] as Value[], marks: [] as (Mark | null)[], subs: [] as (string | null)[] };
       heaps.set(id, h);
       const ok = (i: number) => i >= 0 && i < h.values.length;
       return {
@@ -389,18 +390,25 @@ export function trace<I>(algo: (t: Tracer, input: I) => void, input: I, limit = 
           return h.values.length;
         },
         get: (i) => (ok(i) ? h.values[i]! : null),
-        push: (v) => {
+        push: (v, sub) => {
           h.values.push(v);
           h.marks.push(null);
+          h.subs.push(sub ?? null);
         },
-        put: (i, v) => void (ok(i) && (h.values[i] = v)),
+        put: (i, v, sub) => {
+          if (!ok(i)) return;
+          h.values[i] = v;
+          if (sub !== undefined) h.subs[i] = sub;
+        },
         swap: (i, j) => {
           if (!ok(i) || !ok(j)) return;
           [h.values[i], h.values[j]] = [h.values[j]!, h.values[i]!];
           [h.marks[i], h.marks[j]] = [h.marks[j]!, h.marks[i]!];
+          [h.subs[i], h.subs[j]] = [h.subs[j]!, h.subs[i]!];
         },
         removeLast: () => {
           h.marks.pop();
+          h.subs.pop();
           return h.values.pop() ?? null;
         },
         mark: (i, m) => void (ok(i) && (h.marks[i] = m)),

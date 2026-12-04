@@ -12,13 +12,14 @@ function problem(field: Field, value: unknown): string | null {
     const g = value as { nodes: number; edges: number[][] } | undefined;
     if (!g || !Array.isArray(g.edges)) return "Give the graph's edges.";
     const sep = field.directed ? ">" : "-";
-    const name = (e: number[]) => `${e[0]}${sep}${e[1]}${field.weighted ? `:${e[2]}` : ""}`;
+    const name = (e: number[]) => `${e[0]}${sep}${e[1]}${field.weighted ? `:${num(e[2]!)}` : ""}`;
     if (g.nodes > field.nodes[1]) return `Number the nodes 0 to ${field.nodes[1] - 1}: ${g.nodes - 1} is too big.`;
     const loop = g.edges.find((e) => e[0] === e[1]);
     if (loop) return `An edge needs two different nodes: ${name(loop)}.`;
     if (field.weighted) {
-      const bad = g.edges.find((e) => !(e[2]! >= 1 && e[2]! <= 99));
-      if (bad) return `Weights go from 1 to 99: ${name(bad)}.`;
+      const [lo, hi] = field.weights ?? [1, 99];
+      const bad = g.edges.find((e) => !(e[2]! >= lo && e[2]! <= hi));
+      if (bad) return `Weights go from ${num(lo)} to ${num(hi)}: ${name(bad)}.`;
     }
     const key = (e: number[]) => (field.directed ? `${e[0]}>${e[1]}` : `${Math.min(e[0]!, e[1]!)}-${Math.max(e[0]!, e[1]!)}`);
     const twice = g.edges.find((e, i) => g.edges.findIndex((f) => key(f) === key(e)) !== i);
@@ -116,7 +117,7 @@ export function parseInput(spec: InputSpec, raw: Record<string, string>): Parsed
       value[name] = text;
     } else if (field.kind === "graph") {
       const sep = field.directed ? ">" : "-";
-      const edge = new RegExp(`^(\\d+)${sep}(\\d+)(?::(\\d+))?$`);
+      const edge = new RegExp(`^(\\d+)${sep}(\\d+)(?::(-?\\d+))?$`);
       const parts = text ? text.split(/[\s,]+/).filter(Boolean) : [];
       const edges: number[][] = [];
       let top = -1;

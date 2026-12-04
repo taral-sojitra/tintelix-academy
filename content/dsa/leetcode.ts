@@ -78,6 +78,10 @@ export const LEETCODE: LeetCodeProblem[] = [
   { slug: "course-schedule", title: "Course Schedule", evidence: "Top Interview 150, Top 100 Liked" },
   { slug: "course-schedule-ii", title: "Course Schedule II", evidence: "Top Interview 150" },
   { slug: "reorder-routes-to-make-all-paths-lead-to-the-city-zero", title: "Reorder Routes to Make All Paths Lead to the City Zero", evidence: "LeetCode 75" },
+  // None of the three LeetCode plans covers weighted shortest paths; these are free problems in NeetCode 150's Advanced Graphs.
+  { slug: "network-delay-time", title: "Network Delay Time", evidence: "NeetCode 150" },
+  { slug: "swim-in-rising-water", title: "Swim in Rising Water", evidence: "NeetCode 150" },
+  { slug: "cheapest-flights-within-k-stops", title: "Cheapest Flights Within K Stops", evidence: "NeetCode 150" },
 ];
 
 export const leetcodeUrl = (slug: string) => `https://leetcode.com/problems/${slug}/`;

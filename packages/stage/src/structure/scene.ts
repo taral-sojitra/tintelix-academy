@@ -103,11 +103,13 @@ export function createStructureScene(root: HTMLElement): StructureScene {
       const li = el("li", snap.marks[i] ? `m-${snap.marks[i]}` : "", row);
       el("i", "", li).textContent = String(i);
       el("b", "", li).textContent = text(v);
+      if (snap.subs?.[i]) el("small", "", li).textContent = snap.subs[i]!;
     });
     const id2 = (i: number) => `h${i}`;
     const nodes = snap.values.map((v, i) => ({
       id: id2(i),
       label: text(v),
+      ...(snap.subs?.[i] ? { sub: snap.subs[i]! } : {}),
       left: 2 * i + 1 < snap.values.length ? id2(2 * i + 1) : null,
       right: 2 * i + 2 < snap.values.length ? id2(2 * i + 2) : null,
       mark: snap.marks[i] ?? null,
@@ -300,7 +302,7 @@ export function createStructureScene(root: HTMLElement): StructureScene {
         },
         svg,
       );
-      if (e.w !== undefined) make("text", { class: "ts-w", x: (p.x + q.x) / 2 - uy * 11, y: (p.y + q.y) / 2 + ux * 11 + 4 }, svg, String(e.w));
+      if (e.w !== undefined) make("text", { class: "ts-w", x: (p.x + q.x) / 2 - uy * 11, y: (p.y + q.y) / 2 + ux * 11 + 4 }, svg, e.w < 0 ? `−${-e.w}` : String(e.w));
     }
     for (const n of snap.nodes) {
       const c = pos.get(n.id)!;
