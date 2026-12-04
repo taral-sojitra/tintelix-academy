@@ -144,8 +144,12 @@ export const DsaRun = z.object({
   space: z.string().min(1),
   /** The input fields the listing takes, in order; all of them when absent. */
   args: z.array(z.string().min(1)).optional(),
-  /** A run that never finishes on purpose (no base case): the build checks it reaches the frame limit and doesn't run its listings. */
-  endless: z.literal(true).optional(),
+  /**
+   * A run that never finishes on purpose: on every preset (true, as with no base case), or only on the presets it names
+   * (a search with no visited set, when the target can't be reached). The build checks those reach the frame limit
+   * and doesn't run their listings.
+   */
+  endless: z.union([z.literal(true), z.array(z.string().min(1)).min(1)]).optional(),
 });
 export type DsaRun = z.infer<typeof DsaRun>;
 

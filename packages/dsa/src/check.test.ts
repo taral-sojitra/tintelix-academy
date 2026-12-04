@@ -187,6 +187,42 @@ describe("endless runs", () => {
     const withLoop = { algos: { ...code.algos, loop }, listings: { ...code.listings, spin: { ts: "export function f(nums: number[]): number { // @spin\n  throw new Error('never call me');\n}", py: "def f(nums):  # @spin\n    raise SystemExit('never call me')" } } };
     expect(check(lesson, withLoop)).toEqual([]);
   });
+  // Loops when there's no positive number to find, like a search with no visited set when the target can't be reached.
+  const loopIfNone = (t: Tracer, { nums }: { nums: number[] }) => {
+    for (let i = 0; ; i++) {
+      t.count();
+      t.at("check", `look at ${i}`);
+      if (nums[i % Math.max(nums.length, 1)]! > 0) {
+        t.at("found", "found it");
+        return t.result(i);
+      }
+    }
+  };
+  const someTimes = {
+    algos: { ...code.algos, loopIfNone },
+    listings: {
+      ...code.listings,
+      some: {
+        ts: "export function f(nums: number[]): number {\n  if (!nums.some((x) => x > 0)) throw new Error('never call me');\n  return nums.findIndex((x) => x > 0); // @check @found\n}",
+        py: "def f(nums):\n    if not any(x > 0 for x in nums):\n        raise SystemExit('never call me')\n    return next(i for i, x in enumerate(nums) if x > 0)  # @check @found",
+      },
+    },
+  };
+  it("may loop on the presets it names only: those must stop, the rest must finish, and only those skip the listing", () => {
+    const lesson = base();
+    lesson.runs.some = { algo: "loopIfNone", label: "Sometimes forever", listing: "some", time: "∞", space: "O(1)", endless: ["empty"] };
+    lesson.presets[0]!.expectByRun = { some: 2 };
+    expect(check(lesson, someTimes)).toEqual([]);
+  });
+  it("is an error when a run loops on a preset it doesn't name, or names a preset that isn't there", () => {
+    const lesson = base();
+    lesson.runs.some = { algo: "loopIfNone", label: "Sometimes forever", listing: "some", time: "∞", space: "O(1)", endless: ["nope"] };
+    lesson.presets[0]!.expectByRun = { some: 2 };
+    expect(check(lesson, someTimes)).toEqual([
+      "dsa-fixture: run some is marked endless on preset nope, which doesn't exist",
+      "dsa-fixture: run some on preset empty stopped at the frame limit",
+    ]);
+  });
   it("is an error when a run marked endless finishes", () => {
     const lesson = base();
     lesson.runs.slow = { ...lesson.runs.slow!, endless: true };

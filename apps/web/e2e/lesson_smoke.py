@@ -2013,7 +2013,7 @@ async def pref_saved(page, key):
 
 async def dsa_subject(page):
     await page.goto(BASE + "/dsa", wait_until="load")
-    await expect(page.get_by_text("24 lessons in 8 modules · 23 open now")).to_be_visible()
+    await expect(page.get_by_text("24 lessons in 8 modules · 24 open now")).to_be_visible()
     await expect(page.locator("main a[href='/dsa/how-to-solve']").first).to_be_visible()
     return "DSA subject page lists 24 lessons in 8 modules with the written ones open"
 
@@ -2967,11 +2967,47 @@ async def dsa_spotting_flow(page):
     await expect(page.locator(".sheet-code")).to_contain_text("seen")
     return "DSA lesson 23: the keyword guess misses 1 + 4 and 2 + 3 on an unsorted list; four pattern predictions right (hashing, sliding window, heaps, binary search), each run confirms; a custom search; 45 vs 10; no practice links; cheatsheet"
 
+async def dsa_ladder_flow(page):
+    await page.goto(BASE + "/dsa/word-ladder", wait_until="load")
+    await expect(page.get_by_role("heading", level=1)).to_have_text("From hit to cog, a letter at a time")
+    await page.wait_for_selector(DSA_READY, timeout=10000)
+    note = page.locator(".dsa-note")
+    await expect(page.locator(".dsa-scene .ts-graph g.ts-gnode")).to_have_count(7)
+    await expect(page.locator(".dsa-scene .ts-graph line.ts-edge")).to_have_count(9)
+    await page.locator(".track .st").nth(4).click()
+    # 33 moves at 700 ms each.
+    await expect(page.locator(".dsa-scene")).to_have_attribute("data-site", "done", timeout=40000)
+    await expect(note).to_have_text("Every ladder tried: the shortest has 5 words")
+    await page.locator(".track .st").nth(5).click()
+    await expect(page.locator(".dsa-predict.ask")).to_be_visible(timeout=15000)
+    await expect(page.locator(".dsa-scene .ts-queue ol li b")).to_have_text(["lot"])
+    await page.locator(".dsa-predict").get_by_role("button", name="Only dog", exact=True).click()
+    await expect(page.locator(".dsa-scene")).to_have_attribute("data-site", "found", timeout=20000)
+    await expect(note).to_have_text("cog comes off the queue: it's the end word, 5 words from hit")
+    await page.locator(".track .st").nth(6).click()
+    await expect(page.locator(".dsa-scene")).to_have_attribute("data-site", "pop", timeout=25000)
+    await expect(page.locator(".dsa-scene .ts-graph g.ts-badge text", has_text="×")).not_to_have_count(0)
+    await page.locator(".track .st").nth(8).click()
+    await expect(page.locator(".dsa-scene")).to_have_attribute("data-site", "none", timeout=20000)
+    await expect(note).to_have_text("The queue is empty and cog never came off it: 0")
+    await page.locator(".dsa-form input[name='begin']").fill("cat")
+    await page.locator(".dsa-form input[name='end']").fill("dog")
+    await page.locator(".dsa-form input[name='words']").fill("cot, cog, dog")
+    await page.locator(".dsa-form").get_by_role("button", name="Run it").click()
+    await expect(note).to_have_text("dog comes off the queue: it's the end word, 4 words from cat", timeout=10000)
+    await page.locator(".track .st").nth(9).click()
+    await expect(page.locator(".dsa-compare b")).to_have_text(["238", "57"])
+    await page.locator(".track .st").nth(10).click()
+    await expect(page.locator(".dsa-practice a")).to_have_count(2)
+    await page.goto(BASE + "/dsa/word-ladder/cheatsheet", wait_until="load")
+    await expect(page.locator(".sheet-code div.chg")).to_have_count(1)
+    return "DSA lesson 24: 7 words and 9 edges; every ladder finds 5; seen-set prediction right, BFS finds cog at 5; the first version re-queues words (× badges); with no cog the fix answers 0; cat → dog is 4; 238 vs 57; 2 problems; cheatsheet"
+
 async def main() -> None:
     failed = 0
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
-        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_flow, sql_timeout, sql_cheatsheet, sql_lessons, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow]:
+        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_flow, sql_timeout, sql_cheatsheet, sql_lessons, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow]:
             ctx = await browser.new_context(viewport={"width": 1440, "height": 900})
             page = await ctx.new_page()
             errors: list[str] = []
