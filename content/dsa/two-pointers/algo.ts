@@ -53,7 +53,8 @@ export function dedupe(t: Tracer, { nums }: In) {
   const w = t.pointer("w", a, 1);
   const r = t.pointer("r", a, 1);
   a.mark(0, "done");
-  t.at("start", "The first number is always kept; w is where the next new number goes");
+  const sorted = nums.every((x, i) => i === 0 || nums[i - 1]! <= x);
+  t.at("start", sorted ? "The first number is always kept; w is where the next new number goes" : "These numbers aren't sorted, so a repeat that isn't next to its twin is kept twice");
   for (; r.at < nums.length; r.move(1)) {
     t.count();
     const x = a.get(r.at) as number;

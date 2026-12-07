@@ -56,7 +56,8 @@ export function InputPanel({
             <input
               name={name}
               value={raw[name] ?? ""}
-              inputMode={f.kind === "int" ? "numeric" : "text"}
+              // A phone's number pad has no minus key, so a number that can go negative gets the full keyboard.
+              inputMode={f.kind === "int" && f.min >= 0 ? "numeric" : "text"}
               autoComplete="off"
               autoCapitalize="none"
               spellCheck={false}

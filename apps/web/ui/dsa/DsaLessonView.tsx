@@ -14,9 +14,19 @@ import { InputPanel } from "./InputPanel";
 import { PatternCard } from "./PatternCard";
 import { PracticeList } from "./PracticeList";
 import { PredictCard } from "./PredictCard";
+import { stopNote } from "./stopNote";
 
 const FRAME_MS = 700;
 const SPEEDS = [0.5, 1, 1.5, 2] as const;
+
+/** The step a link names after #, or "" when the address holds a broken escape like #100%. */
+function stepFromHash(hash: string): string {
+  try {
+    return decodeURIComponent(hash.slice(1));
+  } catch {
+    return "";
+  }
+}
 
 /** What the stage plays: the step's own example, or a preset or custom input the learner picked. */
 type Source = { kind: "step" } | { kind: "other"; input: Record<string, unknown>; label: string; preset: string | null };
@@ -75,7 +85,7 @@ export function DsaLessonView({ slug }: { slug: string }) {
     ]).then(([saved, l, a, t]) => {
       if (cancelled) return;
       // A link like /dsa/hashing#spot opens that step; otherwise pick up where the learner left off.
-      const named = steps.findIndex((st) => st.id === decodeURIComponent(window.location.hash.slice(1)));
+      const named = steps.findIndex((st) => st.id === stepFromHash(window.location.hash));
       // The link has done its job: drop it, so a reload goes back to the saved step rather than this one.
       if (window.location.hash) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
       const at = named >= 0 ? named : Math.min(saved?.lastStep ?? 0, steps.length - 1);
@@ -109,9 +119,10 @@ export function DsaLessonView({ slug }: { slug: string }) {
 
   // A new step, preset or custom input starts at the slice's first frame and plays. This is set while
   // rendering, not in an effect, so the play loop never weighs the old step's frame against the new step's stop.
-  const [shown, setShown] = useState<{ frames: Frame[]; start: number; end: number } | null>(null);
-  if (!shown || shown.frames !== frames || shown.start !== slice.start || shown.end !== slice.end) {
-    setShown({ frames, start: slice.start, end: slice.end });
+  // The step id counts too: two steps can share a run and frames (BST's Search and Compare) and still each start over.
+  const [shown, setShown] = useState<{ frames: Frame[]; start: number; end: number; step: string } | null>(null);
+  if (!shown || shown.frames !== frames || shown.start !== slice.start || shown.end !== slice.end || shown.step !== step.id) {
+    setShown({ frames, start: slice.start, end: slice.end, step: step.id });
     setFrameIndex(slice.start);
     setPlaying(true);
   }
@@ -162,6 +173,8 @@ export function DsaLessonView({ slug }: { slug: string }) {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      // Space presses a focused button or link; only elsewhere does it play or pause.
+      if (e.key === " " && t?.closest?.("button, a, select, summary, [role='button']")) return;
       if (e.key === "ArrowRight" && !asking) go(stepIndex + 1);
       else if (e.key === "ArrowLeft") go(stepIndex - 1);
       else if (e.key === ",") frameStep(-1);
@@ -195,14 +208,15 @@ export function DsaLessonView({ slug }: { slug: string }) {
           )}
         </div>
         <div className="dsa-bar">
-          <button type="button" className="ctrl" onClick={() => frameStep(-1)} disabled={frameIndex <= slice.start} aria-label="One move back" title="One move back (,)">
+          <button type="button" className="ctrl" onClick={() => frameIndex > slice.start && frameStep(-1)} aria-disabled={frameIndex <= slice.start || undefined} aria-label="One move back" title="One move back (,)">
             <Icon name="arrowLeft" />
           </button>
           <button
             type="button"
             className="ctrl primary"
-            disabled={asking}
+            aria-disabled={asking || undefined}
             onClick={() => {
+              if (asking) return;
               if (atEnd && !pending) setFrameIndex(slice.start);
               setPlaying(atEnd && !pending ? true : !playing);
             }}
@@ -211,7 +225,7 @@ export function DsaLessonView({ slug }: { slug: string }) {
           >
             <Icon name={playing ? "pause" : atEnd && !pending ? "replay" : "play"} />
           </button>
-          <button type="button" className="ctrl" onClick={() => frameStep(1)} disabled={frameIndex >= stopAt} aria-label="One move forward" title="One move forward (.)">
+          <button type="button" className="ctrl" onClick={() => frameIndex < stopAt && frameStep(1)} aria-disabled={frameIndex >= stopAt || undefined} aria-label="One move forward" title="One move forward (.)">
             <Icon name="arrowRight" />
           </button>
           <button type="button" className="ctrl" onClick={() => setSpeed(SPEEDS[((SPEEDS as readonly number[]).indexOf(speed) + 1) % SPEEDS.length]!)} aria-label={`Playback speed ${speed}×`} title="Speed">
@@ -220,7 +234,7 @@ export function DsaLessonView({ slug }: { slug: string }) {
           {/* Quiet while playing, so a screen reader isn't read every move; it speaks when paused or stepped. */}
           <p className="dsa-note" aria-live={playing ? "off" : "polite"}>
             {frame?.note}
-            {traced.stopped && frameIndex === frames.length - 1 && <b> Stopped after {frames.length} moves: this would never finish.</b>}
+            {traced.stopped && frameIndex === frames.length - 1 && <b> {stopNote(run, source.kind === "step" ? preset.id : source.preset, frames.length)}</b>}
           </p>
           <span className="dsa-move">
             Move {frameIndex - slice.start + 1} of {slice.end - slice.start + 1}
@@ -250,7 +264,7 @@ export function DsaLessonView({ slug }: { slug: string }) {
             Back
           </button>
           {stepIndex < last ? (
-            <button type="button" className="btn primary" onClick={() => go(stepIndex + 1)} disabled={asking}>
+            <button type="button" className="btn primary" onClick={() => !asking && go(stepIndex + 1)} aria-disabled={asking || undefined}>
               Next: {steps[stepIndex + 1]!.short}
               <Icon name="arrowRight" />
             </button>
@@ -265,7 +279,7 @@ export function DsaLessonView({ slug }: { slug: string }) {
           <kbd>←</kbd> <kbd>→</kbd> step · <kbd>,</kbd> <kbd>.</kbd> one move · <kbd>Space</kbd> play or pause
         </p>
         <InputPanel
-          key={fields.join(",")}
+          key={`${fields.join(",")}:${preset.id}`}
           presets={lesson.presets}
           spec={runSpec}
           initial={preset.input}

@@ -70,7 +70,7 @@ export const dijkstra: DsaLesson = {
       title: "Check every road, round after round",
       short: "Rounds",
       text: [
-        "Start place 0 at 0 minutes and every other place at ∞. Go through every road: if it gets you somewhere quicker, keep the new time. Repeat until a round improves nothing; n − 1 rounds always do.",
+        "Start place 0 at 0 minutes and every other place at ∞. Go through every road: if it gets you somewhere quicker, keep the new time. Repeat until a round improves nothing. Without a loop of roads that saves time, n − 1 rounds always get there; if round n would still improve something, there is such a loop, and no time is ever quickest.",
         "The roads here are listed from the far end, so each round pushes good times only one road further: {slowSteps} checks. This is the Bellman-Ford algorithm.",
       ],
       run: "slow",
@@ -135,7 +135,7 @@ export const dijkstra: DsaLesson = {
       part: "practice",
       title: "Your turn",
       short: "Practice",
-      text: ["Network Delay Time is this lesson's problem: the answer is the slowest of the quickest times. In Swim in Rising Water, a route costs its highest step, not the sum. Cheapest Flights Within K Stops limits the stops, so go round every road k + 1 times instead."],
+      text: ["Network Delay Time is this lesson's problem: the answer is the slowest of the quickest times. In Swim in Rising Water, a route costs its highest step, not the sum. Cheapest Flights Within K Stops limits the stops, so go round every road k + 1 times instead, working each round from a copy of the last round's prices so one round can't chain two flights."],
       run: "pattern",
       preset: "cut",
       from: "end",
@@ -168,7 +168,7 @@ export const dijkstra: DsaLesson = {
   questions: [],
   cheatsheet: [
     { heading: "Dijkstra", text: ["Push (0, start). Pop the smallest; skip it if that node has settled; otherwise settle it and push (d + w, next) for every edge that improves next's time."] },
-    { heading: "Negative edges", text: ["One negative edge can beat a settled time. Bellman-Ford checks every edge for n − 1 rounds instead: O(n · e), and it copes."] },
+    { heading: "Negative edges", text: ["One negative edge can beat a settled time. Bellman-Ford checks every edge for n − 1 rounds instead: O(n · e). One more round that still improves means a loop that saves time, so no shortest time exists."] },
     { heading: "Cost", text: ["O((n + e) log n) time with a binary heap, O(n + e) space. If every edge costs the same, BFS gives the same answer in O(n + e)."] },
   ],
 };
