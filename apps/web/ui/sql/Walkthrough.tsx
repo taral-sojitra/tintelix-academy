@@ -21,11 +21,11 @@ const TAGS: Record<SqlStep["tag"], string> = {
 type Fetched = StepRun | { error: string };
 const failed = (r: Fetched | undefined): r is { error: string } => !!r && "error" in r;
 
-/** The step a ?step= link names, or 0. A name that isn't a step opens step 1. */
-function linkedStep(walk: SqlStep[]): number {
+/** The step a ?step= link names, or null when there's no link or it names no step. */
+function linkedStep(walk: SqlStep[]): number | null {
   const id = new URLSearchParams(window.location.search).get("step");
   const i = id === null ? -1 : walk.findIndex((s) => s.id === id);
-  return i < 0 ? 0 : i;
+  return i < 0 ? null : i;
 }
 
 /** Drops ?step= from the address once it has opened its step, so a reload starts at step 1 again. */
@@ -52,9 +52,11 @@ export function Walkthrough({ lesson, client }: { lesson: SqlLesson; client: Pic
   const asked = useRef<{ client: unknown; steps: Set<number> }>({ client: null, steps: new Set() });
   const [reduced] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
-  // The address is read after hydration, so the server's page and the first client render agree.
+  // The address is read after hydration, so the server's page and the first client render agree. Only a link
+  // moves the step: when effects run twice (strict mode), the second run finds the link gone and leaves it be.
   useEffect(() => {
-    setAt(linkedStep(walk));
+    const linked = linkedStep(walk);
+    if (linked !== null) setAt(linked);
     dropStepLink();
     setOpened(true);
   }, [walk]);

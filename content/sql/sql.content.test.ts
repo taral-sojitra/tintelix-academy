@@ -29,7 +29,10 @@ describe("the SQL subject", () => {
   });
 
   it("gives every lesson a hook title of 40 characters or fewer", () => {
-    for (const l of lessonSummaries("sql")) expect(l.title?.length ?? 0, l.slug).toBeGreaterThan(0), expect(l.title!.length, l.slug).toBeLessThanOrEqual(40);
+    for (const l of lessonSummaries("sql")) {
+      expect(l.title?.length ?? 0, l.slug).toBeGreaterThan(0);
+      expect(l.title!.length, l.slug).toBeLessThanOrEqual(40);
+    }
   });
 
   it("opens the written lessons", () => {

@@ -17,6 +17,13 @@ describe("AppScreen", () => {
     expect(container.querySelectorAll(".app-amount")[1]!.textContent).toBe("₹2,49,900");
   });
 
+  it("names its kind on the screen with a class of its own, not the card grid's or the list's", () => {
+    const { container } = render(<AppScreen view={cards} result={result(2)} />);
+    const root = container.firstElementChild!;
+    expect([...root.classList]).toEqual(["app-screen", "app-kind-cards"]);
+    expect(container.querySelectorAll(".app-cards")).toHaveLength(1);
+  });
+
   it("shows 12 items, then says how many more", () => {
     const { container } = render(<AppScreen view={cards} result={result(15)} />);
     expect(container.querySelectorAll(".app-card")).toHaveLength(12);

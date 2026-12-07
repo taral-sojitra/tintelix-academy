@@ -32,7 +32,7 @@ export function AppScreen({ view, result }: { view: AppView; result: { columns: 
     </>
   );
   return (
-    <div className={`app-screen app-${view.kind}`}>
+    <div className={`app-screen app-kind-${view.kind}`}>
       <div className="app-bar">
         <span className="app-dots" aria-hidden="true">
           <i />

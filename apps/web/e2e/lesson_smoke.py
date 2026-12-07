@@ -1872,6 +1872,7 @@ SQL_READY = ".sql-clauses, .sql-stage.empty .sql-stage-msg"
 # Every written SQL lesson: slug, hook title, and what the stage says for the first task's starter.
 SQL_LESSONS = [
     ("select", "Pick the columns you need", "FROM starts with every row of products: 15 rows."),
+    ("app-and-database", "Ask, and the database answers", "FROM starts with every row of products: 15 rows."),
     ("where", "Only the rows that match", "FROM starts with every row of products: 15 rows."),
     ("order-by", "Who comes first?", "FROM starts with every row of products: 15 rows."),
     ("distinct", "Every city, once", "FROM starts with every row of products: 15 rows."),
@@ -1910,11 +1911,42 @@ async def type_sql(page, sql):
 async def sql_subject(page):
     await page.goto(BASE + "/sql", wait_until="load")
     n = len(SQL_LESSONS)
-    await expect(page.get_by_text(f"21 lessons in 5 modules · {n} open now")).to_be_visible()
+    await expect(page.get_by_text(f"51 lessons in 10 modules · {n} open now")).to_be_visible()
     await page.goto(BASE + "/", wait_until="load")
     card = page.locator("article.s-sql")
-    await expect(card.get_by_role("link", name=f"{n} of 21 open")).to_be_visible()
-    return f"SQL lists 21 lessons in 5 modules, {n} open; its Home card links in"
+    await expect(card.get_by_role("link", name=f"{n} of 51 open")).to_be_visible()
+    return f"SQL lists 51 lessons in 10 modules, {n} open; its Home card links in"
+
+
+async def sql_walkthrough(page):
+    """Lesson 1's walkthrough: steps, the App panel, the requests scene, a prediction, a failing step, skipping, phone tabs."""
+    await page.goto(BASE + "/sql/app-and-database", wait_until="load")
+    await expect(page.get_by_role("heading", level=1)).to_have_text("Ask, and the database answers")
+    walk = page.locator(".walk")
+    await expect(walk.locator(".walk-count")).to_have_text("Step 1 of 8")
+    await expect(walk.locator("[data-panel='database']")).to_contain_text("Wireless Earbuds", timeout=30000)
+    await page.keyboard.press("ArrowRight")
+    await expect(walk.locator("h3")).to_have_text("One request, one answer")
+    await expect(walk.locator(".app-card")).to_have_count(12, timeout=15000)
+    await expect(walk.locator(".app-more")).to_have_text("and 3 more")
+    await expect(walk.locator(".req-count")).to_have_text("1 request sent")
+    await walk.get_by_role("button", name="Step 5: An order points at its customer").click()
+    await expect(walk.locator("[data-panel='result'] .walk-cover")).to_be_visible()
+    await walk.get_by_role("button", name="1", exact=True).click()
+    await expect(walk.locator(".walk-verdict")).to_contain_text("Right.")
+    await expect(walk.locator("[data-panel='result']")).to_contain_text("Ishita Nair", timeout=15000)
+    await walk.get_by_role("button", name="Next", exact=True).click()
+    await expect(walk.locator("[data-panel='result'] .walk-fail")).to_contain_text("There's no column called nmae", timeout=15000)
+    await walk.get_by_role("link", name="Skip to tasks").click()
+    await expect(page).to_have_url(re.compile(r"#tasks$"))
+    await page.set_viewport_size({"width": 390, "height": 844})
+    await walk.get_by_role("button", name="Step 2: One request, one answer").click()
+    await expect(walk.get_by_role("tab", name="Result")).to_have_attribute("aria-selected", "true")
+    await expect(walk.locator("[data-panel='app']")).to_be_hidden()
+    await walk.get_by_role("tab", name="App").click()
+    await expect(walk.locator("[data-panel='app']")).to_be_visible()
+    await expect(walk.locator("[data-panel='result']")).to_be_hidden()
+    return "SQL lesson 1 walkthrough: → steps; 12 of 15 product cards and 1 request; the prediction covers the result until 1 is picked; the typo step shows the plain error; Skip to tasks; phone tabs switch panels"
 
 
 async def sql_lessons(page):
@@ -3007,7 +3039,7 @@ async def main() -> None:
     failed = 0
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
-        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_flow, sql_timeout, sql_cheatsheet, sql_lessons, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow]:
+        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_flow, sql_timeout, sql_cheatsheet, sql_lessons, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow]:
             ctx = await browser.new_context(viewport={"width": 1440, "height": 900})
             page = await ctx.new_page()
             errors: list[str] = []

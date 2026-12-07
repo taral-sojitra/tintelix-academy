@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { StrictMode } from "react";
 import type { SqlLesson, SqlStep } from "@tintelix/schema";
 import type { StepRun } from "@tintelix/sql";
 import { vi } from "vitest";
@@ -72,6 +73,16 @@ describe("Walkthrough", () => {
     expect(title()).toBe("A typo");
     expect(window.location.search).toBe("");
     expect(window.location.hash).toBe("#top");
+  });
+
+  it("keeps the linked step when effects run twice, as React's strict mode does in development", () => {
+    window.history.replaceState(null, "", "/sql/x?step=typo");
+    render(
+      <StrictMode>
+        <Walkthrough lesson={lesson} client={client()} />
+      </StrictMode>,
+    );
+    expect(title()).toBe("A typo");
   });
 
   it.each([["nope"], ["100%"]])("opens at step 1 when the link names no step (?step=%s)", (id) => {
