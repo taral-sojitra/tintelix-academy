@@ -1,5 +1,5 @@
 import { SqlLesson } from "@tintelix/schema";
-import { buildReplay, checkSqlTask, openShop, runInRollback, sortTies, type Db } from "@tintelix/sql";
+import { buildReplay, checkSqlTask, normalise, openShop, runInRollback, runStep, sortTies, type Db } from "@tintelix/sql";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getSqlLesson, getSubject, lessonSummaries, sqlLessons } from "../index";
 
@@ -7,18 +7,34 @@ let db: Db;
 beforeAll(async () => { db = await openShop(); }, 30000);
 afterAll(async () => { await db.close?.(); });
 
-const HLD_ORDER = ["select", "where", "order-by", "distinct", "limit-offset", "aggregates", "group-by", "having", "case-when", "inner-join", "left-join", "cte", "row-number", "insert", "update", "delete", "create-table", "alter-table", "create-index", "drop-table", "truncate"];
+/** The HLD's SQL expansion: 51 lessons in 10 modules, in teaching order. */
+const HLD_MODULES: [string, string[]][] = [
+  ["Reading rows", ["app-and-database", "select", "where", "null", "order-by", "distinct", "limit-offset"]],
+  ["Summarising", ["aggregates", "group-by", "having", "case-when", "dates", "query-order"]],
+  ["Combining tables", ["inner-join", "left-join", "left-join-where", "other-joins", "row-explosion"]],
+  ["Subqueries and sets", ["subqueries", "correlated-exists", "cte", "recursive-cte", "set-operations"]],
+  ["Window functions", ["window-basics", "row-number", "rank", "running-totals", "lag-lead"]],
+  ["Changing data", ["insert", "update", "delete", "upsert", "transactions"]],
+  ["Defining tables", ["create-table", "constraints", "foreign-keys", "alter-table", "drop-table", "truncate"]],
+  ["Indexes and performance", ["create-index", "query-plan", "composite-index", "index-cost"]],
+  ["Databases in real apps", ["sql-injection", "n-plus-one", "two-users", "live-schema"]],
+  ["Designing tables", ["normalization", "many-to-many", "choosing-keys", "views"]],
+];
 
 describe("the SQL subject", () => {
-  it("lists 21 lessons in five modules, in the HLD's order", () => {
+  it("lists 51 lessons in ten modules, in the HLD's order", () => {
     const sql = getSubject("sql")!;
-    expect(sql.modules.map((m) => m.title)).toEqual(["Reading rows", "Summarising", "Combining tables", "Changing data", "Defining tables"]);
-    expect(lessonSummaries("sql").map((l) => l.slug)).toEqual(HLD_ORDER);
+    expect(sql.modules.map((m) => m.title)).toEqual(HLD_MODULES.map(([t]) => t));
+    expect(lessonSummaries("sql").map((l) => l.slug)).toEqual(HLD_MODULES.flatMap(([, slugs]) => slugs));
+  });
+
+  it("gives every lesson a hook title of 40 characters or fewer", () => {
+    for (const l of lessonSummaries("sql")) expect(l.title?.length ?? 0, l.slug).toBeGreaterThan(0), expect(l.title!.length, l.slug).toBeLessThanOrEqual(40);
   });
 
   it("opens the written lessons", () => {
     const all = lessonSummaries("sql");
-    expect(all[0]).toMatchObject({ id: "sql-select", order: 1, available: true, title: "Pick the columns you need" });
+    expect(all[0]).toMatchObject({ id: "sql-app-and-database", order: 1, available: true, title: "Ask, and the database answers" });
     expect(all.filter((l) => l.available).map((l) => l.id)).toEqual(sqlLessons.map((l) => l.id));
   });
 
@@ -43,6 +59,41 @@ describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, 
     expect(stub, "listed in the SQL subject").toBeDefined();
     expect({ slug: lesson.slug, topic: lesson.topic, title: lesson.title, buildsOn: lesson.buildsOn })
       .toEqual({ slug: stub!.slug, topic: stub!.topic, title: stub!.title, buildsOn: stub!.buildsOn });
+  });
+
+  it.each((lesson.walk ?? []).map((st, i) => [st.id, i] as const))("walk step %s runs and shows what it says", async (_, i) => {
+    const walk = lesson.walk!;
+    const step = walk[i]!;
+    const t0 = performance.now();
+    const run = await runStep(db, walk, i);
+    expect(performance.now() - t0, "runs within 500 ms").toBeLessThan(500);
+    const out = run.outcome;
+    if (!step.sql) {
+      expect(out).toBeNull();
+      for (const t of step.tables ?? []) expect(run.snapshot?.map((x) => x.table), `snapshot of ${t}`).toContain(t);
+    } else if (step.expect?.error !== undefined) {
+      expect(out?.ok, "fails on purpose").toBe(false);
+      if (out && !out.ok) expect(out.message).toContain(step.expect.error);
+    } else {
+      expect(out?.ok ? "" : out?.message, "runs").toBe("");
+      if (!out?.ok) return;
+      const rows = out.result.columns.length ? out.result.rows.length : out.rowCount;
+      expect(rows, "expect.rows").toBe(step.expect!.rows);
+      if (step.expect?.first) expect(out.result.rows[0]?.map(normalise), "expect.first").toEqual(step.expect.first.map(normalise));
+      if (step.predict?.of === "rows") expect(step.predict.options[step.predict.answer], "the right option is the row count").toBe(String(rows));
+      if (step.predict?.of === "first") expect(step.predict.options[step.predict.answer], "the right option is the first value").toBe(normalise(out.result.rows[0]?.[0]));
+      const view = step.app === null ? null : (step.app ?? lesson.app);
+      if (view) for (const f of Object.values(view.fields)) if (f) expect(out.result.columns, `app field ${f}`).toContain(f);
+      if (step.expect?.requests !== undefined) expect(run.scene?.kind === "requests" ? run.scene.sent.length : 0, "requests sent").toBe(step.expect.requests);
+    }
+    for (const c of step.callouts ?? []) {
+      const tables = c.on.panel === "result"
+        ? out?.ok ? [{ columns: out.result.columns, rows: out.result.rows }] : []
+        : run.snapshot ?? (run.replay?.supported ? [run.replay.frames.at(-1)!] : []);
+      expect(tables.length, `callout "${c.text}" has a panel to sit in`).toBeGreaterThan(0);
+      if (c.on.column) expect(tables.some((t) => t.columns.includes(c.on.column!)), `callout column ${c.on.column}`).toBe(true);
+      if (c.on.row !== undefined) expect(tables.some((t) => t.rows.length > c.on.row!), `callout row ${c.on.row}`).toBe(true);
+    }
   });
 
   it.each(lesson.tasks.map((t) => [t.id, t] as const))("task %s: starter runs, solution passes, answer is sound", async (_, task) => {
