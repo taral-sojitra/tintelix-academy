@@ -1,0 +1,103 @@
+"use client";
+
+import type { AppView, SqlStep } from "@tintelix/schema";
+import type { StepRun } from "@tintelix/sql";
+import { AppScreen } from "./AppScreen";
+import { ReplayStage } from "./Replay";
+import { Requests } from "./Requests";
+import { ResultTable, type Pin } from "./ResultTable";
+
+export type Panel = "database" | "result" | "app";
+const NAMES: Record<Panel, string> = { database: "Database", result: "Result", app: "App" };
+
+/** Which panel a phone opens first: the result for steps that run a query, the tables for the rest. */
+export const firstTab = (tag: SqlStep["tag"]): Panel => (tag === "concept" || tag === "data-change" ? "database" : "result");
+
+/** The panels a step has: App only when it has a view and runs a query. */
+export const panelsFor = (step: SqlStep, view: AppView | null): Panel[] => (view && step.sql ? ["database", "result", "app"] : ["database", "result"]);
+
+/** Numbered callouts, split by the panel they're pinned in. */
+function pinsFor(step: SqlStep, panel: "database" | "result", table?: string): Pin[] {
+  return (step.callouts ?? []).flatMap((c, i) =>
+    c.on.panel === panel && (!table || !c.on.table || c.on.table === table) ? [{ n: i + 1, column: c.on.column, row: c.on.row }] : [],
+  );
+}
+
+/**
+ * Database, Result and App side by side; below 960 px, one at a time behind tabs (LLD §13). A prediction that
+ * hasn't been answered covers Result and App, so the answer can't be read off them.
+ */
+export function StepPanels({
+  step,
+  view,
+  run,
+  waiting,
+  covered,
+  tab,
+  onTab,
+  reduced,
+}: {
+  step: SqlStep;
+  view: AppView | null;
+  run: StepRun | undefined;
+  /** Shown in Database while there's no run yet. */
+  waiting: string;
+  covered: boolean;
+  tab: Panel;
+  onTab: (p: Panel) => void;
+  reduced: boolean;
+}) {
+  const panels = panelsFor(step, view);
+  const current = panels.includes(tab) ? tab : "result";
+  const outcome = run?.outcome ?? null;
+  const cover = <p className="walk-cover">Answer the question above to see the result.</p>;
+
+  const database = !run ? (
+    <p className="walk-wait">{waiting}</p>
+  ) : run.scene?.kind === "requests" ? (
+    <Requests scene={run.scene} />
+  ) : run.replay?.supported ? (
+    <ReplayStage replay={run.replay} label="Database" quiet autoplay={!reduced} startAtEnd={reduced} pins={pinsFor(step, "database")} />
+  ) : run.snapshot?.length ? (
+    run.snapshot.map((t) => (
+      <div key={t.table} className="walk-table">
+        <span className="walk-table-name">{t.table}</span>
+        <ResultTable columns={t.columns} rows={t.rows} total={t.total} caption={`The ${t.table} table`} pins={pinsFor(step, "database", t.table)} />
+      </div>
+    ))
+  ) : (
+    <p className="walk-wait">{run.replay && !run.replay.supported ? run.replay.reason : "Nothing to show for the tables in this step."}</p>
+  );
+
+  const result =
+    covered ? cover
+    : !run ? <p className="walk-wait">The result shows here.</p>
+    : !outcome ? <p className="walk-wait">Nothing runs in this step: it's about the idea.</p>
+    : !outcome.ok ? <p className="walk-fail">{outcome.message}</p>
+    : outcome.result.columns.length ? <ResultTable columns={outcome.result.columns} rows={outcome.result.rows} caption="Result" pins={pinsFor(step, "result")} />
+    : <p className="walk-wait">{outcome.rowCount} {outcome.rowCount === 1 ? "row" : "rows"} changed.</p>;
+
+  const app =
+    covered ? cover
+    : outcome?.ok && outcome.result.columns.length && view ? <AppScreen view={view} result={outcome.result} />
+    : <p className="walk-wait">{outcome && !outcome.ok ? "The query failed, so the page has nothing to show." : "The page shows here."}</p>;
+
+  const body: Record<Panel, React.ReactNode> = { database, result, app };
+  return (
+    <div className="walk-panels" data-count={panels.length}>
+      <div className="walk-tabs" role="tablist" aria-label="Panels">
+        {panels.map((p) => (
+          <button key={p} type="button" role="tab" id={`walk-tab-${p}`} aria-selected={p === current} aria-controls={`walk-panel-${p}`} onClick={() => onTab(p)}>
+            {NAMES[p]}
+          </button>
+        ))}
+      </div>
+      {panels.map((p) => (
+        <section key={p} id={`walk-panel-${p}`} data-panel={p} className={`walk-panel${p === current ? " on" : ""}`} aria-labelledby={`walk-h-${p}`}>
+          <h4 id={`walk-h-${p}`}>{NAMES[p]}</h4>
+          {body[p]}
+        </section>
+      ))}
+    </div>
+  );
+}

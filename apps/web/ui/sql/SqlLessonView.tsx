@@ -12,6 +12,7 @@ import { FeedbackCard } from "./FeedbackCard";
 import { Md } from "./Md";
 import { QueryEditor } from "./QueryEditor";
 import { ReplayStage } from "./Replay";
+import { Walkthrough } from "./Walkthrough";
 import { ResultTable } from "./ResultTable";
 import { runStatus } from "./status";
 
@@ -26,6 +27,8 @@ export function SqlLessonView({ slug, makeClient = workerClient }: { slug: strin
   const lesson = getSqlLesson(slug)!;
   const prefKey = `sql-tasks:${lesson.id}`;
   const client = useRef<SqlClient | null>(null);
+  /** The same client, as state, for the walkthrough: it fetches steps as soon as the worker exists. */
+  const [walkClient, setWalkClient] = useState<SqlClient | null>(null);
   const [current, setCurrent] = useState(0);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [solved, setSolved] = useState<string[]>([]);
@@ -49,6 +52,7 @@ export function SqlLessonView({ slug, makeClient = workerClient }: { slug: strin
   useEffect(() => {
     const c = makeClient();
     client.current = c;
+    setWalkClient(c);
     let live = true;
     const store = getStore();
     void (async () => {
@@ -137,170 +141,175 @@ export function SqlLessonView({ slug, makeClient = workerClient }: { slug: strin
   const result = checked?.run.ok ? checked.run : null;
 
   return (
-    <div className="sql-grid">
-      <div className="sql-learn">
-        <div className="sql-intro">
-          <section className="sql-explain">
-            {(lesson.explain ?? []).map((p, i) => (
-              <p key={i}>
-                <Md text={p} />
-              </p>
-            ))}
-          </section>
-          <section className="sql-syntax" aria-labelledby="syntax-title">
-            <h3 id="syntax-title" className="eyebrow">
-              Syntax
-            </h3>
-            <pre>
-              <code>{lesson.syntax.code}</code>
-            </pre>
-            <ul>
-              {lesson.syntax.notes.map((n, i) => (
-                <li key={i}>
-                  <Md text={n} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        </div>
-        <div className="sql-taskside">
-          <section className="sql-tasks" aria-labelledby="tasks-title">
-            <h3 id="tasks-title">
-              Tasks
-              <small>
-                {solved.length} of {lesson.tasks.length} solved
-              </small>
-            </h3>
-            <ol>
-              {lesson.tasks.map((t, i) => {
-                const done = solved.includes(t.id);
-                return (
-                  <li key={t.id} className={`${i === current ? "cur" : ""}${done ? " done" : ""}`}>
-                    <button type="button" onClick={() => pick(i)} aria-current={i === current ? "step" : undefined}>
-                      <span className="tk-no" aria-label={done ? "Solved" : undefined}>
-                        {done ? <Icon name="check" /> : i + 1}
-                      </span>
-                      <span className="tk-text">
-                        <Md text={t.prompt} />
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
-          <aside className="note n-watch">
-            <Icon name="alert" />
-            <div>
-              <span className="eyebrow">Common mistake</span>
-              <Md text={lesson.mistake} />
-            </div>
-          </aside>
-        </div>
-      </div>
-
-      <div className="sql-work">
-        <div className="sql-now">
-          <span className="eyebrow">
-            Task {current + 1} of {lesson.tasks.length}
-          </span>
-          <p>
-            <Md text={task.prompt} />
-          </p>
-          <div className="tk-help">
-            <div className="tk-btns">
-              <button type="button" className="btn sm" aria-expanded={help.hint} onClick={() => setHelp((h) => ({ ...h, hint: !h.hint }))}>
-                <Icon name="bulb" />
-                Hint
-              </button>
-              <button
-                type="button"
-                className="btn sm"
-                aria-expanded={help.solution}
-                disabled={!ran.includes(task.id) && !solved.includes(task.id)}
-                title={!ran.includes(task.id) && !solved.includes(task.id) ? "Run the query once first" : undefined}
-                onClick={() => setHelp((h) => ({ ...h, solution: !h.solution }))}
-              >
-                <Icon name="sheet" />
-                Show solution
-              </button>
-            </div>
-            {help.hint && (
-              <p className="tk-hint">
-                <Md text={task.hint} />
-              </p>
+    <>
+      {lesson.walk && <Walkthrough lesson={lesson} client={walkClient} />}
+      <div className="sql-grid" id="tasks">
+        <div className="sql-learn">
+          <div className="sql-intro">
+            {lesson.explain && (
+              <section className="sql-explain">
+                {lesson.explain.map((p, i) => (
+                  <p key={i}>
+                    <Md text={p} />
+                  </p>
+                ))}
+              </section>
             )}
-            {help.solution && (
-              <div className="tk-sol">
-                <pre>
-                  <code>{task.solution}</code>
-                </pre>
-                <button type="button" className="btn sm" onClick={() => setDraft(task.solution)}>
-                  Put it in the editor
+            <section className="sql-syntax" aria-labelledby="syntax-title">
+              <h3 id="syntax-title" className="eyebrow">
+                Syntax
+              </h3>
+              <pre>
+                <code>{lesson.syntax.code}</code>
+              </pre>
+              <ul>
+                {lesson.syntax.notes.map((n, i) => (
+                  <li key={i}>
+                    <Md text={n} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+          <div className="sql-taskside">
+            <section className="sql-tasks" aria-labelledby="tasks-title">
+              <h3 id="tasks-title">
+                Tasks
+                <small>
+                  {solved.length} of {lesson.tasks.length} solved
+                </small>
+              </h3>
+              <ol>
+                {lesson.tasks.map((t, i) => {
+                  const done = solved.includes(t.id);
+                  return (
+                    <li key={t.id} className={`${i === current ? "cur" : ""}${done ? " done" : ""}`}>
+                      <button type="button" onClick={() => pick(i)} aria-current={i === current ? "step" : undefined}>
+                        <span className="tk-no" aria-label={done ? "Solved" : undefined}>
+                          {done ? <Icon name="check" /> : i + 1}
+                        </span>
+                        <span className="tk-text">
+                          <Md text={t.prompt} />
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+            <aside className="note n-watch">
+              <Icon name="alert" />
+              <div>
+                <span className="eyebrow">Common mistake</span>
+                <Md text={lesson.mistake} />
+              </div>
+            </aside>
+          </div>
+        </div>
+
+        <div className="sql-work">
+          <div className="sql-now">
+            <span className="eyebrow">
+              Task {current + 1} of {lesson.tasks.length}
+            </span>
+            <p>
+              <Md text={task.prompt} />
+            </p>
+            <div className="tk-help">
+              <div className="tk-btns">
+                <button type="button" className="btn sm" aria-expanded={help.hint} onClick={() => setHelp((h) => ({ ...h, hint: !h.hint }))}>
+                  <Icon name="bulb" />
+                  Hint
+                </button>
+                <button
+                  type="button"
+                  className="btn sm"
+                  aria-expanded={help.solution}
+                  disabled={!ran.includes(task.id) && !solved.includes(task.id)}
+                  title={!ran.includes(task.id) && !solved.includes(task.id) ? "Run the query once first" : undefined}
+                  onClick={() => setHelp((h) => ({ ...h, solution: !h.solution }))}
+                >
+                  <Icon name="sheet" />
+                  Show solution
                 </button>
               </div>
+              {help.hint && (
+                <p className="tk-hint">
+                  <Md text={task.hint} />
+                </p>
+              )}
+              {help.solution && (
+                <div className="tk-sol">
+                  <pre>
+                    <code>{task.solution}</code>
+                  </pre>
+                  <button type="button" className="btn sm" onClick={() => setDraft(task.solution)}>
+                    Put it in the editor
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+          <ReplayStage replay={replay} waiting={booted ? undefined : "Starting Postgres in your browser…"} />
+          <p className="sql-status" role="status">
+            {runStatus(checked, busy, booted, queued)}
+          </p>
+          <QueryEditor value={draft} onChange={setDraft} onRun={() => void run()} />
+          <div className="sql-runbar">
+            <button type="button" className="btn primary" onClick={() => void run()} disabled={busy && booted}>
+              <Icon name="play" />
+              Run
+            </button>
+            <button type="button" className="btn ghost sm" onClick={() => setDraft(task.starter)} disabled={draft === task.starter}>
+              <Icon name="replay" />
+              Reset to the starter
+            </button>
+            <span className="hint">
+              <kbd>Ctrl</kbd> + <kbd>Enter</kbd> runs
+            </span>
+          </div>
+        </div>
+
+        <div className="sql-check">
+          <FeedbackCard
+            feedback={checked?.feedback ?? null}
+            onNext={nextIndex >= 0 ? () => pick(nextIndex) : undefined}
+          />
+          <section className="sql-result" aria-labelledby="result-title">
+            <h3 id="result-title">Result</h3>
+            {!checked ? (
+              <p className="sql-more">Your result shows here after a run.</p>
+            ) : !result ? (
+              <p className="sql-more">No result: the query didn't run.</p>
+            ) : result.result.columns.length ? (
+              <ResultTable
+                columns={result.result.columns}
+                rows={result.result.rows}
+                ranks={checked.feedback.ok || checked.feedback.kind !== "order" ? undefined : checked.feedback.shouldBe}
+                caption="Your result"
+              />
+            ) : (
+              <p className="sql-more">
+                {result.command} changed {result.rowCount} {result.rowCount === 1 ? "row" : "rows"}. Every run starts from a fresh shop.
+              </p>
+            )}
+          </section>
+          <DatasetCard />
+          <div className="nav-btns">
+            {nextIndex >= 0 ? (
+              <button type="button" className="btn primary" onClick={() => pick(nextIndex)}>
+                Next task
+                <Icon name="arrowRight" />
+              </button>
+            ) : (
+              <Link className="btn primary" href={`/sql/${slug}/cheatsheet`}>
+                Open the cheatsheet
+                <Icon name="sheet" />
+              </Link>
             )}
           </div>
         </div>
-        <ReplayStage replay={replay} waiting={booted ? undefined : "Starting Postgres in your browser…"} />
-        <p className="sql-status" role="status">
-          {runStatus(checked, busy, booted, queued)}
-        </p>
-        <QueryEditor value={draft} onChange={setDraft} onRun={() => void run()} />
-        <div className="sql-runbar">
-          <button type="button" className="btn primary" onClick={() => void run()} disabled={busy && booted}>
-            <Icon name="play" />
-            Run
-          </button>
-          <button type="button" className="btn ghost sm" onClick={() => setDraft(task.starter)} disabled={draft === task.starter}>
-            <Icon name="replay" />
-            Reset to the starter
-          </button>
-          <span className="hint">
-            <kbd>Ctrl</kbd> + <kbd>Enter</kbd> runs
-          </span>
-        </div>
       </div>
-
-      <div className="sql-check">
-        <FeedbackCard
-          feedback={checked?.feedback ?? null}
-          onNext={nextIndex >= 0 ? () => pick(nextIndex) : undefined}
-        />
-        <section className="sql-result" aria-labelledby="result-title">
-          <h3 id="result-title">Result</h3>
-          {!checked ? (
-            <p className="sql-more">Your result shows here after a run.</p>
-          ) : !result ? (
-            <p className="sql-more">No result: the query didn't run.</p>
-          ) : result.result.columns.length ? (
-            <ResultTable
-              columns={result.result.columns}
-              rows={result.result.rows}
-              ranks={checked.feedback.ok || checked.feedback.kind !== "order" ? undefined : checked.feedback.shouldBe}
-              caption="Your result"
-            />
-          ) : (
-            <p className="sql-more">
-              {result.command} changed {result.rowCount} {result.rowCount === 1 ? "row" : "rows"}. Every run starts from a fresh shop.
-            </p>
-          )}
-        </section>
-        <DatasetCard />
-        <div className="nav-btns">
-          {nextIndex >= 0 ? (
-            <button type="button" className="btn primary" onClick={() => pick(nextIndex)}>
-              Next task
-              <Icon name="arrowRight" />
-            </button>
-          ) : (
-            <Link className="btn primary" href={`/sql/${slug}/cheatsheet`}>
-              Open the cheatsheet
-              <Icon name="sheet" />
-            </Link>
-          )}
-        </div>
-      </div>
-    </div>
+    </>
   );
 }

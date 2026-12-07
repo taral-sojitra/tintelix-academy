@@ -22,7 +22,22 @@ interface Props {
   ranks?: number[];
   max?: number;
   caption?: string;
+  /** Numbered callout markers on a column's header or at the start of a row. */
+  pins?: Pin[];
 }
+
+/** A callout's number, pinned to a column (by name) or a row (counted from 0). */
+export interface Pin {
+  n: number;
+  column?: string;
+  row?: number;
+}
+
+const marker = (n: number) => (
+  <sup key={`pin-${n}`} className="pin">
+    {n}
+  </sup>
+);
 
 function rowClass(i: number, marks?: Mark[], groups?: number[]): string {
   if (marks?.[i]) return `m-${marks[i]}`;
@@ -30,7 +45,7 @@ function rowClass(i: number, marks?: Mark[], groups?: number[]): string {
   return "";
 }
 
-export function ResultTable({ columns, rows, total = rows.length, marks, groups, ranks, max = 200, caption }: Props) {
+export function ResultTable({ columns, rows, total = rows.length, marks, groups, ranks, max = 200, caption, pins = [] }: Props) {
   const shown = rows.slice(0, max);
   const more = total - shown.length;
   return (
@@ -43,6 +58,7 @@ export function ResultTable({ columns, rows, total = rows.length, marks, groups,
             {columns.map((c, i) => (
               <th key={i} scope="col">
                 {c}
+                {pins.filter((p) => p.column === c && p.row === undefined).map((p) => marker(p.n))}
               </th>
             ))}
           </tr>
@@ -53,6 +69,7 @@ export function ResultTable({ columns, rows, total = rows.length, marks, groups,
               {ranks && <td className="rank">#{ranks[i]}</td>}
               {row.map((v, j) => (
                 <td key={j}>
+                  {j === 0 && pins.filter((p) => p.row === i).map((p) => marker(p.n))}
                   <Cell value={v} />
                 </td>
               ))}
