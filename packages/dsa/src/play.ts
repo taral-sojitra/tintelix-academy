@@ -30,6 +30,11 @@ export function stepSlice(frames: Frame[], step: Pick<DsaStep, "from" | "to" | "
 }
 
 /** Each run's final step count on a preset, as the outputs step text quotes: `{slowSteps}`. */
+/** The counts a cheatsheet may quote, like {slowSteps}: each run's moves on the lesson's first preset. */
+export function cheatsheetCounts(lesson: DsaLesson, algos: Record<string, Algo>): Record<string, number> {
+  return runCounts(lesson, lesson.presets[0]?.id ?? "", algos);
+}
+
 export function runCounts(lesson: DsaLesson, presetId: string, algos: Record<string, Algo>): Record<string, number> {
   const preset = lesson.presets.find((p) => p.id === presetId);
   const out: Record<string, number> = {};

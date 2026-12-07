@@ -35,6 +35,8 @@ export function DsaLessonView({ slug }: { slug: string }) {
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [ticks, setTicks] = useState<string[]>([]);
   const [ready, setReady] = useState(false);
+  /** The step whose prediction the learner chose to answer with the code showing. */
+  const [peeked, setPeeked] = useState<string | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<StructureScene | null>(null);
 
@@ -74,6 +76,8 @@ export function DsaLessonView({ slug }: { slug: string }) {
       if (cancelled) return;
       // A link like /dsa/hashing#spot opens that step; otherwise pick up where the learner left off.
       const named = steps.findIndex((st) => st.id === decodeURIComponent(window.location.hash.slice(1)));
+      // The link has done its job: drop it, so a reload goes back to the saved step rather than this one.
+      if (window.location.hash) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
       const at = named >= 0 ? named : Math.min(saved?.lastStep ?? 0, steps.length - 1);
       setStepIndex(at);
       setLang(l === "py" ? "py" : "ts");
@@ -98,9 +102,10 @@ export function DsaLessonView({ slug }: { slug: string }) {
     };
   }, []);
 
+  // Nothing is drawn until the saved step is known, so step 1's first frame never flashes on the way to it.
   useEffect(() => {
-    if (frame) sceneRef.current?.render(frame, { counter: lesson.counter });
-  }, [frame, lesson.counter]);
+    if (frame && ready) sceneRef.current?.render(frame, { counter: lesson.counter });
+  }, [frame, ready, lesson.counter]);
 
   // A new step, preset or custom input starts at the slice's first frame and plays. This is set while
   // rendering, not in an effect, so the play loop never weighs the old step's frame against the new step's stop.
@@ -212,7 +217,8 @@ export function DsaLessonView({ slug }: { slug: string }) {
           <button type="button" className="ctrl" onClick={() => setSpeed(SPEEDS[((SPEEDS as readonly number[]).indexOf(speed) + 1) % SPEEDS.length]!)} aria-label={`Playback speed ${speed}×`} title="Speed">
             {speed}×
           </button>
-          <p className="dsa-note" aria-live="polite">
+          {/* Quiet while playing, so a screen reader isn't read every move; it speaks when paused or stepped. */}
+          <p className="dsa-note" aria-live={playing ? "off" : "polite"}>
             {frame?.note}
             {traced.stopped && frameIndex === frames.length - 1 && <b> Stopped after {frames.length} moves: this would never finish.</b>}
           </p>
@@ -220,7 +226,7 @@ export function DsaLessonView({ slug }: { slug: string }) {
             Move {frameIndex - slice.start + 1} of {slice.end - slice.start + 1}
           </span>
         </div>
-        <CodePanel listing={listing} lit={lit} lang={lang} onLang={chooseLang} />
+        <CodePanel listing={listing} lit={lit} lang={lang} onLang={chooseLang} covered={asking && peeked !== step.id} onReveal={() => setPeeked(step.id)} />
         <DsaTrack steps={steps} current={stepIndex} onGo={go} />
       </div>
       <div className="lesson-right">

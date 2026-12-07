@@ -29,8 +29,9 @@ export function WhichPattern() {
             <li key={a.id}>
               <span>{byId.get(a.id)!.ask}</span>
               <b>{a.yes ? "Yes" : "No"}</b>
-              <button type="button" className="btn ghost sm" onClick={() => setAnswers((xs) => xs.slice(0, i))} aria-label={`Change your answer to: ${byId.get(a.id)!.ask}`}>
-                Change
+              <button type="button" className="btn ghost sm which-change" onClick={() => setAnswers((xs) => xs.slice(0, i))} aria-label={`Change your answer to: ${byId.get(a.id)!.ask}`}>
+                <Icon name="replay" />
+                <span className="lbl">Change</span>
               </button>
             </li>
           ))}

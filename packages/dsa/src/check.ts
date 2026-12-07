@@ -3,7 +3,7 @@ import ts from "typescript";
 import { quotedOutputs, type DsaLesson, type DsaRun } from "@tintelix/schema";
 import { argsFor, checkValue, expectedFor } from "./input";
 import { parseListing, siteLiterals } from "./listing";
-import { runCounts, stepSlice } from "./play";
+import { cheatsheetCounts, runCounts, stepSlice } from "./play";
 
 export { runCounts };
 import { trace, type Algo } from "./trace";
@@ -115,6 +115,12 @@ export function checkDsaLesson(lesson: DsaLesson, code: LessonCode, registry: re
           say(`listing ${run.listing} (ts) on preset ${p.id} failed: ${(e as Error).message}`);
         }
       }
+  }
+
+  // A cheatsheet quotes counts like {slowSteps}; other braces are text, such as the set {begin} in a sketch.
+  const sheetCounts = cheatsheetCounts(lesson, code.algos);
+  for (const sec of lesson.cheatsheet) {
+    for (const q of sec.text.flatMap(quotedOutputs)) if (q.endsWith("Steps") && !(q in sheetCounts)) say(`cheatsheet "${sec.heading}" quotes {${q}}, which no run makes`);
   }
 
   for (const step of lesson.steps) {

@@ -106,6 +106,16 @@ describe("checkDsaLesson", () => {
     l.steps[0]!.text = ["{fastSteps} checks."];
     expect(check(l)).toEqual(["dsa-fixture: step scan quotes {fastSteps}, which no run makes"]);
   });
+  it("reports a cheatsheet that quotes a count no run makes on the first preset", () => {
+    const l = base();
+    l.cheatsheet = [{ heading: "Cost", text: ["{slowSteps} checks, not {fastSteps}."] }];
+    expect(check(l)).toEqual(["dsa-fixture: cheatsheet \"Cost\" quotes {fastSteps}, which no run makes"]);
+  });
+  it("leaves braces in a cheatsheet alone when they aren't a count, like the set {begin}", () => {
+    const l = base();
+    l.cheatsheet = [{ heading: "Sketch", text: ["seen = {begin}; it checks {slowSteps} numbers."] }];
+    expect(check(l)).toEqual([]);
+  });
   it("reports practice that breaks the lesson's rules or isn't in the registry", () => {
     const l = base();
     l.practice = [{ slug: "made-up", core: false }];

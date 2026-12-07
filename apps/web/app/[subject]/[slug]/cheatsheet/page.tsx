@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { components, dsaCode, dsaLessons, getDsaLesson, getLesson, getSqlLesson, getSubject, lessonFacts, lessons, sqlLessons, type LessonFacts } from "@tintelix/content";
-import { parseListing } from "@tintelix/dsa";
+import { cheatsheetCounts, parseListing } from "@tintelix/dsa";
 import type { DsaLesson, SqlLesson } from "@tintelix/schema";
 import { Icon } from "../../../../ui/Icon";
 import { RichText } from "../../../../ui/lesson/StepNarrative";
@@ -153,6 +153,7 @@ function DsaCheatsheet({ lesson, subject }: { lesson: DsaLesson; subject: { id: 
   // The pattern run is the lesson's answer; a lesson that names none shows its last run.
   const main = lesson.runs.pattern ?? runs.at(-1)!;
   const listing = parseListing(code.listings[main.listing]!.ts, "ts");
+  const counts = cheatsheetCounts(lesson, code.algos);
   return (
     <main className="page narrow sheet">
       <SheetHead subjectId={subject.id} subjectTitle={subject.title} slug={lesson.slug} lesson={lesson} />
@@ -188,7 +189,7 @@ function DsaCheatsheet({ lesson, subject }: { lesson: DsaLesson; subject: { id: 
             <h2>{s.heading}</h2>
             {s.text.map((t, i) => (
               <p key={i}>
-                <RichText text={t} outputs={{}} />
+                <RichText text={t} outputs={counts} />
               </p>
             ))}
           </section>

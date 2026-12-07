@@ -1,6 +1,9 @@
 import type { DsaPredict } from "@tintelix/schema";
 import { Icon } from "../Icon";
 
+/** Glues a dash between numbers to them with word joiners, so "8–10" never breaks across two lines. */
+const keepRanges = (text: string) => text.replace(/(\d)–(?=\d)/g, "$1\u2060–\u2060");
+
 /** Asks before the move plays. Until the learner picks, playback and Next stay locked. */
 export function PredictCard({ predict, chosen, open, onPick }: { predict: DsaPredict; chosen: number | undefined; open: boolean; onPick: (i: number) => void }) {
   if (chosen === undefined && !open) return null;
@@ -11,7 +14,7 @@ export function PredictCard({ predict, chosen, open, onPick }: { predict: DsaPre
         <Icon name="target" />
         Predict the next move
       </span>
-      <p className="q">{predict.ask}</p>
+      <p className="q">{keepRanges(predict.ask)}</p>
       <div className="opts">
         {predict.options.map((o, i) => (
           <button
@@ -20,8 +23,9 @@ export function PredictCard({ predict, chosen, open, onPick }: { predict: DsaPre
             className={`btn sm${chosen !== undefined && i === predict.answer ? " ans" : ""}${chosen === i && !right ? " miss" : ""}`}
             disabled={chosen !== undefined}
             onClick={() => onPick(i)}
+            aria-label={o}
           >
-            {o}
+            {keepRanges(o)}
           </button>
         ))}
       </div>

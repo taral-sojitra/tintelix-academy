@@ -386,7 +386,8 @@ export function createStructureScene(root: HTMLElement): StructureScene {
       const c = pos.get(n.id)!;
       const g = make("g", { class: n.mark ? `ts-gnode m-${n.mark}` : "ts-gnode" }, svg);
       make("circle", { cx: c.x, cy: c.y, r: G.r }, g);
-      make("text", { x: c.x, y: c.y + 5 }, g, n.label);
+      // Four letters or more would fill the circle at the normal size, so they're set smaller.
+      make("text", { x: c.x, y: c.y + 5, ...(n.label.length >= 4 ? { class: "ts-long" } : {}) }, g, n.label);
       if (n.sub) {
         // A badge on the upper-right corner, clear of edges arriving from below or the side.
         const badge = make("g", { class: "ts-badge" }, g);
