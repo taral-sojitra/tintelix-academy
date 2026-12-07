@@ -204,5 +204,6 @@ export const arraysBigO: DsaLesson = {
     { heading: "Array costs", text: ["Read or write a cell by index: O(1). Insert or delete at the front or middle: O(n), everything after it moves. Append at the end: O(1) on average."] },
     { heading: "Input size tells you the speed", text: ["Up to 12: n! is fine. Up to 20–25: 2ⁿ. Up to 500: n³. Up to 5,000: n². Up to a million: n log n or n. Larger: log n or 1."] },
     { heading: "Grids", text: ["Stored row after row: index i is row i ÷ k, column i mod k for rows k wide."] },
+    { heading: "Sliding a window", text: ["Summing every window of k from scratch is about n × k work: {slowSteps} additions for 8 numbers and windows of 3. Slide the window instead, adding the number that enters and subtracting the one that leaves: {patternSteps} steps."] },
   ],
 };

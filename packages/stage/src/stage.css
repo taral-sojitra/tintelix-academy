@@ -1028,6 +1028,7 @@
 .tx-struct .ts-graph svg { width: 100%; max-width: calc(var(--w) * 1px); min-width: calc(var(--w) * 0.6px); height: auto; overflow: visible; }
 .tx-struct .ts-graph circle { fill: var(--node-bg); stroke: var(--node-stroke); stroke-width: 1.5; transition: fill .2s; }
 .tx-struct .ts-graph text { font: 600 14px var(--mono); fill: var(--node-ink); text-anchor: middle; }
+.tx-struct .ts-graph text.ts-long { font-size: 10.5px; }
 .tx-struct .ts-graph text.ts-sub { font-size: 11px; font-weight: 600; fill: var(--muted); paint-order: stroke; stroke: var(--stage); stroke-width: 4px; }
 .tx-struct .ts-graph text.ts-w { font-size: 12px; fill: var(--muted); paint-order: stroke; stroke: var(--stage); stroke-width: 4px; }
 .tx-struct .ts-graph .ts-edge { stroke: var(--node-stroke); stroke-width: 2; }

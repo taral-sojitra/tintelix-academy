@@ -49,4 +49,24 @@ describe("DsaLessonView links to a step", () => {
     await waitFor(() => expect(scene(container).dataset.ready).toBe("true"));
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("When to reach for a map");
   });
+
+  it("drops the step from the address once it's open, so a reload goes back to the saved step", async () => {
+    window.location.hash = "#spot";
+    const { container } = render(<DsaLessonView slug="hashing" />);
+    await waitFor(() => expect(scene(container).dataset.ready).toBe("true"));
+    expect(window.location.hash).toBe("");
+  });
+});
+
+describe("DsaLessonView frame note", () => {
+  it("stays quiet for screen readers while playing, and speaks when paused", async () => {
+    const { container } = render(<DsaLessonView slug="hashing" />);
+    await waitFor(() => expect(scene(container).dataset.ready).toBe("true"));
+    const note = container.querySelector(".dsa-note")!;
+    screen.getByRole("button", { name: "Pause" });
+    expect(note.getAttribute("aria-live")).toBe("off");
+    // "," steps back one move and always pauses; a click on Pause could land just as the step ends and replay it.
+    fireEvent.keyDown(window, { key: "," });
+    expect(note.getAttribute("aria-live")).toBe("polite");
+  });
 });

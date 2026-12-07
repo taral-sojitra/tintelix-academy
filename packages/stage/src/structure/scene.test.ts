@@ -279,6 +279,16 @@ describe("createStructureScene graphs", () => {
   });
 });
 
+describe("createStructureScene graph labels", () => {
+  it("sets labels of four or more letters smaller, so a word like cold sits inside its circle", () => {
+    const el = document.createElement("div");
+    const nodes = [{ id: "a", label: "cog", mark: null }, { id: "b", label: "cold", mark: null }];
+    createStructureScene(el).render(frame({ structs: { g: { kind: "graph", directed: false, nodes, edges: [] } }, pointers: [] }));
+    const texts = [...el.querySelectorAll<SVGTextElement>(".ts-graph g.ts-gnode > text")];
+    expect(texts.map((t) => t.classList.contains("ts-long"))).toEqual([false, true]);
+  });
+});
+
 describe("createStructureScene graph badges", () => {
   it("shows a node's second label as a badge on its corner", () => {
     const el = document.createElement("div");
