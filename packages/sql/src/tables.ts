@@ -52,6 +52,16 @@ export const SHOP_TABLES: ShopTable[] = [
       { name: "unit_price", type: "numeric(10,2)" },
     ],
   },
+  {
+    name: "staff",
+    blurb: "The people who run the shop, each with a manager except the founder.",
+    columns: [
+      { name: "id", type: "integer", note: "primary key" },
+      { name: "name", type: "text" },
+      { name: "role", type: "text" },
+      { name: "manager_id", type: "integer", note: "→ staff.id, NULL for the founder" },
+    ],
+  },
 ];
 
 const quote = (s: string) => `'${s.replace(/'/g, "''")}'`;
