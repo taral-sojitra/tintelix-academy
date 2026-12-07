@@ -20,6 +20,87 @@ export const SqlTask = z
   .refine((t) => (t.kind ?? "read") === "read" || !!t.verify, { message: "change and define tasks need a verify query" });
 export type SqlTask = z.infer<typeof SqlTask>;
 
+/** What kind of moment a walkthrough step is (LLD §13). */
+export const StepTag = z.enum(["concept", "query", "predict", "watch-out", "data-change", "pattern"]);
+export type StepTag = z.infer<typeof StepTag>;
+
+/** A numbered note pinned to a table, row or column in the Database or Result panel. */
+export const SqlCallout = z.object({
+  on: z.object({ panel: z.enum(["database", "result"]), table: z.string().optional(), row: z.number().int().min(0).optional(), column: z.string().optional() }),
+  text: z.string().min(1),
+});
+export type SqlCallout = z.infer<typeof SqlCallout>;
+
+/** The screen a shop app would build from a step's result. Each field names a result column. */
+export const AppView = z.object({
+  kind: z.enum(["cards", "list"]),
+  url: z.string().min(1),
+  title: z.string().min(1),
+  fields: z.object({ title: z.string(), meta: z.string().optional(), amount: z.string().optional(), badge: z.string().optional() }),
+});
+export type AppView = z.infer<typeof AppView>;
+
+/** A scene that takes the Database panel's place. requests: the app's calls to the database, counted. */
+export const SqlScene = z.object({ kind: z.literal("requests") });
+export type SqlScene = z.infer<typeof SqlScene>;
+
+export const SqlStep = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  tag: StepTag,
+  title: z.string().min(1),
+  /** Markdown, one to three sentences. */
+  body: z.string().min(1),
+  sql: z.string().min(1).optional(),
+  /** Lines of sql to highlight, counted from 1. */
+  hl: z.array(z.number().int().positive()).optional(),
+  /** A data-change step's DML, run before sql; it stays for every later step. */
+  change: z.string().min(1).optional(),
+  /** What the Database panel shows when there's no replay; by default the tables sql reads. */
+  tables: z.array(z.string()).optional(),
+  /** What the body claims, checked against the real run. */
+  expect: z
+    .object({ rows: z.number().int().min(0).optional(), first: z.array(z.unknown()).optional(), error: z.string().optional(), requests: z.number().int().positive().optional() })
+    .optional(),
+  predict: z
+    .object({ ask: z.string().min(1), options: z.array(z.string().min(1)).min(2).max(4), answer: z.number().int().min(0), of: z.enum(["rows", "first", "free"]), why: z.string().min(1) })
+    .optional(),
+  callouts: z.array(SqlCallout).optional(),
+  /** Overrides the lesson's app view; null hides the App panel. */
+  app: AppView.nullable().optional(),
+  scene: SqlScene.optional(),
+  /** What the panels show, in words, for screen readers and "Describe this step". */
+  summary: z.string().min(1),
+});
+export type SqlStep = z.infer<typeof SqlStep>;
+
+const MAX_STEP_TITLE = 60;
+const MAX_CALLOUT = 90;
+
+/** The rules a walk keeps, beyond each step's shape (LLD §13, "The step file"). */
+function walkProblems(walk: SqlStep[]): string[] {
+  const out: string[] = [];
+  if (walk.length < 6 || walk.length > 12) out.push("a walk has 6 to 12 steps");
+  if (walk[0] && walk[0].tag !== "concept" && walk[0].tag !== "query") out.push("a walk starts with a concept or query step");
+  if (!walk.some((s) => s.tag === "predict")) out.push("a walk needs a predict step");
+  if (!walk.some((s) => s.tag === "watch-out")) out.push("a walk needs a watch-out step");
+  const seen = new Set<string>();
+  for (const s of walk) {
+    const say = (m: string) => out.push(`step ${s.id}: ${m}`);
+    if (seen.has(s.id)) out.push(`step id ${s.id} is used twice`);
+    seen.add(s.id);
+    if (s.tag === "concept" && s.sql) say("a concept step has no sql");
+    if (s.tag !== "concept" && !s.sql) say(`a ${s.tag} step needs sql`);
+    if (s.sql && s.expect?.rows === undefined && s.expect?.error === undefined) say("a step with sql needs expect.rows or expect.error");
+    if (s.tag === "predict" && !s.predict) say("a predict step needs predict");
+    if (s.predict && s.predict.answer >= s.predict.options.length) say("the answer must be one of the options");
+    if (s.tag === "data-change" && !s.change) say("a data-change step needs change");
+    if (s.title.length > MAX_STEP_TITLE) say(`keep the title to ${MAX_STEP_TITLE} characters`);
+    if (s.callouts && s.callouts.length > 3) say("at most 3 callouts");
+    if (s.callouts?.some((c) => c.text.length > MAX_CALLOUT)) say(`keep each callout to ${MAX_CALLOUT} characters`);
+  }
+  return out;
+}
+
 export const SqlLesson = z.object({
   id: z.string().regex(/^sql-[a-z0-9-]+$/),
   home: z.literal("sql"),
@@ -29,11 +110,19 @@ export const SqlLesson = z.object({
   promise: z.string().min(1),
   minutes: z.number().int().positive(),
   level: z.union([z.literal(1), z.literal(2), z.literal(3)]),
-  explain: z.array(z.string().min(1)).min(1),
+  /** Prose before the tasks; a lesson with a walk doesn't show it (LLD §13). */
+  explain: z.array(z.string().min(1)).min(1).optional(),
   syntax: z.object({ code: z.string().min(1), notes: z.array(z.string()) }),
   mistake: z.string().min(1),
   tasks: z.array(SqlTask).min(3).max(5),
   buildsOn: z.array(z.string()),
   cheatsheet: z.array(z.object({ heading: z.string(), text: z.array(z.string()) })).min(1),
+  /** The guided walkthrough before the tasks: 6 to 12 steps. */
+  walk: z.array(SqlStep).optional(),
+  /** The App panel's default view for the walk's steps. */
+  app: AppView.optional(),
+}).superRefine((l, ctx) => {
+  if (!l.explain && !l.walk) ctx.addIssue({ code: "custom", message: "a lesson needs explain or a walk" });
+  for (const message of l.walk ? walkProblems(l.walk) : []) ctx.addIssue({ code: "custom", message, path: ["walk"] });
 });
 export type SqlLesson = z.infer<typeof SqlLesson>;

@@ -141,7 +141,7 @@ export function SqlLessonView({ slug, makeClient = workerClient }: { slug: strin
       <div className="sql-learn">
         <div className="sql-intro">
           <section className="sql-explain">
-            {lesson.explain.map((p, i) => (
+            {(lesson.explain ?? []).map((p, i) => (
               <p key={i}>
                 <Md text={p} />
               </p>
