@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
 import type { DsaPredict } from "@tintelix/schema";
 import { Icon } from "../Icon";
 
@@ -6,6 +9,13 @@ const keepRanges = (text: string) => text.replace(/(\d)–(?=\d)/g, "$1\u2060–
 
 /** Asks before the move plays. Until the learner picks, playback and Next stay locked. */
 export function PredictCard({ predict, chosen, open, onPick }: { predict: DsaPredict; chosen: number | undefined; open: boolean; onPick: (i: number) => void }) {
+  const verdict = useRef<HTMLParagraphElement>(null);
+  /** Set by a pick here, so a card that opens already answered (a step visited before) leaves focus alone. */
+  const [picked, setPicked] = useState(false);
+  // The picked button turns itself off, which would drop keyboard focus; hand it to the verdict instead.
+  useEffect(() => {
+    if (picked && chosen !== undefined) verdict.current?.focus();
+  }, [picked, chosen]);
   if (chosen === undefined && !open) return null;
   const right = chosen === predict.answer;
   return (
@@ -22,14 +32,17 @@ export function PredictCard({ predict, chosen, open, onPick }: { predict: DsaPre
             type="button"
             className={`btn sm${chosen !== undefined && i === predict.answer ? " ans" : ""}${chosen === i && !right ? " miss" : ""}`}
             disabled={chosen !== undefined}
-            onClick={() => onPick(i)}
+            onClick={() => {
+              setPicked(true);
+              onPick(i);
+            }}
             aria-label={o}
           >
             {keepRanges(o)}
           </button>
         ))}
       </div>
-      {chosen !== undefined && <p className="verdict">{right ? `Right: ${predict.options[predict.answer]}.` : `Not quite: it's ${predict.options[predict.answer]}. Watch it play.`}</p>}
+      {chosen !== undefined && <p className="verdict" ref={verdict} tabIndex={-1}>{right ? `Right: ${predict.options[predict.answer]}.` : `Not quite: it's ${predict.options[predict.answer]}. Watch it play.`}</p>}
     </section>
   );
 }

@@ -80,7 +80,14 @@ export function rotated(t: Tracer, { nums, target }: In) {
   const hi = t.pointer("hi", a, nums.length - 1);
   const mid = t.pointer("mid", a, -1);
   t.set("target", target);
-  t.at("start", !nums.length ? "No numbers at all" : isRotated(nums) ? `Sorted, then turned: look for ${target}` : "These numbers aren't a sorted list turned at one point, so this can miss");
+  const start = !nums.length
+    ? "No numbers at all"
+    : new Set(nums).size < nums.length
+      ? "Repeated numbers can hide which half is sorted, so this can miss"
+      : isRotated(nums)
+        ? `Sorted, then turned: look for ${target}`
+        : "These numbers aren't a sorted list turned at one point, so this can miss";
+  t.at("start", start);
   while (lo.at <= hi.at) {
     t.count();
     const md = Math.floor((lo.at + hi.at) / 2);

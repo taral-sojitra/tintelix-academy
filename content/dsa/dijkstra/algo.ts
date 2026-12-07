@@ -31,7 +31,10 @@ function draw(t: Tracer, { nodes: n, edges }: Graph): TGraph {
   return g;
 }
 
-/** The slow way (Bellman-Ford): check every road, round after round, until a round improves nothing. At most n − 1 rounds. */
+/**
+ * The slow way (Bellman-Ford): check every road, round after round, until a round improves nothing. Without a loop
+ * of roads that saves time, n − 1 rounds always get there; if round n − 1 still improved, one more round checks for such a loop.
+ */
 export function everyRoad(t: Tracer, { roads }: In) {
   const { nodes: n, edges } = roads;
   const g = draw(t, roads);
@@ -40,6 +43,7 @@ export function everyRoad(t: Tracer, { roads }: In) {
   if (n) best[0] = 0;
   if (n) g.mark("0", "done");
   t.at("start", n ? "Place 0 is 0 minutes away; every other place starts at ∞" : "No places");
+  let settled = false;
   for (let round = 1; round < n; round++) {
     let changed = 0;
     t.set("round", round);
@@ -57,8 +61,20 @@ export function everyRoad(t: Tracer, { roads }: In) {
       }
     });
     t.at("round", changed ? `Round ${round} improved ${changed} time${changed === 1 ? "" : "s"}: go round again` : `Round ${round} improved nothing, so every time is final`);
-    if (!changed) break;
+    if (!changed) {
+      settled = true;
+      break;
+    }
   }
+  // Every round improved something: one more round tells a slow chain from a loop that saves time forever.
+  if (!settled)
+    for (const [a, b, w] of edges) {
+      t.count();
+      if (best[a!]! + w! < best[b!]!) {
+        t.at("loop", "A loop of roads saves time on every pass, so no time is ever quickest");
+        return t.result(null);
+      }
+    }
   t.at("done", "Every road checked until nothing improves");
   t.result(answer(best));
 }
