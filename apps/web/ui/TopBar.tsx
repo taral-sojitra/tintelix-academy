@@ -8,12 +8,15 @@ import { ThemeToggle } from "./ThemeToggle";
 
 type Tab = { label: string; icon: IconName; href?: string; match?: (p: string) => boolean };
 
+/** The cheatsheets index, a lesson's cheatsheet, or DSA's page of every pattern card. */
+const isSheet = (p: string) => p === "/cheatsheets" || p.endsWith("/cheatsheet") || p === "/dsa/patterns";
+
 const TABS: Tab[] = [
-  { label: "Learn", icon: "learn", href: "/", match: (p) => p === "/" || (/^\/[a-z-]+(\/[a-z0-9-]+)?$/.test(p) && !p.startsWith("/components") && !p.endsWith("/cheatsheet")) },
+  { label: "Learn", icon: "learn", href: "/", match: (p) => p === "/" || (/^\/[a-z-]+(\/[a-z0-9-]+)?$/.test(p) && !p.startsWith("/components") && !isSheet(p)) },
   { label: "Practice", icon: "practice" },
   { label: "Design Lab", icon: "lab" },
   { label: "Components", icon: "blocks", href: "/components", match: (p) => p.startsWith("/components") },
-  { label: "Cheatsheets", icon: "sheet", href: "/system-design/caching/cheatsheet", match: (p) => p.endsWith("/cheatsheet") },
+  { label: "Cheatsheets", icon: "sheet", href: "/cheatsheets", match: isSheet },
 ];
 
 export function TopBar() {
