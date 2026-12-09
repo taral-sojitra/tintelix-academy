@@ -60,6 +60,21 @@ describe("the SQL subject", () => {
   });
 });
 
+describe("module 2's dates lesson", () => {
+  it("stores the same moments, and runs on UTC, whatever time zone the session started in", async () => {
+    const lesson = getSqlLesson("dates");
+    expect(lesson?.setup, "dates has a setup").toBeDefined();
+    const shop = await openShop();
+    await shop.exec("SET TimeZone = 'Asia/Kolkata'");
+    await shop.exec(lesson!.setup!);
+    const placed = await shop.query("SELECT placed_at, current_setting('TimeZone') FROM orders WHERE id = 18");
+    expect(placed.rows[0]!.map(normalise)).toEqual(["2026-03-31T14:54:00.000Z", "UTC"]);
+    const march = await shop.query("SELECT count(*) FROM orders WHERE placed_at >= '2026-03-01' AND placed_at < '2026-04-01'");
+    expect(normalise(march.rows[0]![0])).toBe("7");
+    await shop.close?.();
+  });
+});
+
 describe("module 2's pivot task", () => {
   it("accepts FILTER and both CASE forms, which agree on counts", async () => {
     const task = getSqlLesson("case-when")!.tasks.find((t) => t.id === "status-columns");
