@@ -170,6 +170,7 @@ export function Walkthrough({ lesson, client }: { lesson: SqlLesson; client: Pic
         tab={tabs[at] ?? firstTab(step.tag)}
         onTab={(p) => setTabs((t) => ({ ...t, [at]: p }))}
         reduced={reduced}
+        numberOf={(id) => walk.findIndex((x) => x.id === id) + 1}
       />
       {step.callouts && step.callouts.length > 0 && (
         <ol className="walk-callouts" aria-label="Notes on this step">

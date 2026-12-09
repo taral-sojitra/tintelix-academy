@@ -60,6 +60,58 @@ describe("the SQL subject", () => {
   });
 });
 
+describe("module 3's other-joins lesson", () => {
+  it("builds warehouses in its own shop, and the shared shop never sees it", async () => {
+    const setup = getSqlLesson("other-joins")?.setup;
+    expect(setup, "other-joins has a setup").toBeDefined();
+    const shop = await openShop();
+    await shop.exec(setup!);
+    expect((await shop.query("SELECT city FROM warehouses ORDER BY city")).rows.flat()).toEqual(["Ahmedabad", "Delhi", "Jaipur", "Mumbai"]);
+    await shop.close?.();
+    expect((await db.query("SELECT to_regclass('warehouses')")).rows[0]![0]).toBeNull();
+  });
+});
+
+describe("module 3's row-explosion lesson", () => {
+  it("true-revenue rejects the join that repeats totals, and accepts summing the orders or their lines", async () => {
+    const task = getSqlLesson("row-explosion")?.tasks.find((t) => t.id === "true-revenue");
+    expect(task, "row-explosion has a true-revenue task").toBeDefined();
+    const ok = async (sql: string) => (await checkSqlTask(db, task!, sql)).feedback.ok;
+    expect(await ok("SELECT sum(o.total) FROM orders o JOIN order_items i ON i.order_id = o.id WHERE o.status = 'delivered'")).toBe(false);
+    expect(await ok("SELECT sum(total) FROM orders WHERE status = 'delivered'")).toBe(true);
+    expect(await ok("SELECT sum(i.quantity * i.unit_price) FROM orders o JOIN order_items i ON i.order_id = o.id WHERE o.status = 'delivered'")).toBe(true);
+  });
+});
+
+describe("module 3's checkers", () => {
+  const task = (slug: string, id: string) => getSqlLesson(slug)!.tasks.find((t) => t.id === id)!;
+  const ok = async (slug: string, id: string, sql: string) => (await checkSqlTask(db, task(slug, id), sql)).feedback.ok;
+
+  it("lesson 16's tasks reject the WHERE that lets NULL rows through, the workaround the lesson corrects", async () => {
+    expect(await ok("left-join-where", "on-not-where", "SELECT c.name, o.id FROM customers c LEFT JOIN orders o ON o.customer_id = c.id WHERE o.status = 'shipped' OR o.id IS NULL")).toBe(false);
+    expect(await ok("left-join-where", "shipped-count", "SELECT c.name, count(o.id) AS shipped FROM customers c LEFT JOIN orders o ON o.customer_id = c.id WHERE o.status = 'shipped' OR o.id IS NULL GROUP BY c.id, c.name")).toBe(false);
+  });
+
+  it("big-baskets rejects an exact count where the task asks for at least", async () => {
+    for (const n of [3, 4]) expect(await ok("row-explosion", "big-baskets", `SELECT o.id, o.total FROM orders o JOIN order_items i ON i.order_id = o.id GROUP BY o.id, o.total HAVING count(*) = ${n}`), `= ${n}`).toBe(false);
+  });
+});
+
+describe("module 3's text", () => {
+  const text = (slug: string) => JSON.stringify(getSqlLesson(slug));
+  it("makes no claim the shop contradicts", () => {
+    expect(text("inner-join")).not.toContain("20 rows, all wrong");
+    expect(text("row-explosion")).not.toContain("the real revenue");
+    expect(text("row-explosion")).not.toContain("the real ₹3,11,297");
+    expect(text("other-joins")).not.toContain("14 don't");
+    expect(text("left-join")).not.toContain("because their o.status is NULL");
+  });
+
+  it("asks orders-and-lines for the customers who ordered, the rows its answer has", () => {
+    expect(getSqlLesson("row-explosion")!.tasks.find((t) => t.id === "orders-and-lines")!.prompt).toContain("who has ordered");
+  });
+});
+
 describe("walk steps and tasks", () => {
   it.each(sqlLessons.filter((l) => l.walk).map((l) => [l.slug, l] as const))("no step of %s's walk passes one of its tasks", async (_, lesson) => {
     const shop = lesson.setup ? await openShop() : db;
@@ -217,6 +269,16 @@ describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, 
       if (view) for (const f of Object.values(view.fields)) if (f) expect(out.result.columns, `app field ${f}`).toContain(f);
       if (step.scene?.kind === "meter") expect(run.scene?.kind === "meter" ? run.scene.rowsRead : -1, "expect.read: rows the query read").toBe(step.expect!.read);
       if (step.expect?.requests !== undefined) expect(run.scene?.kind === "requests" ? run.scene.sent.length : 0, "requests sent").toBe(step.expect.requests);
+      if (step.scene?.kind === "rewind") {
+        const sc = run.scene?.kind === "rewind" ? run.scene : null;
+        const now = run.outcome;
+        const differ =
+          !!sc &&
+          (sc.before.ok !== !!now?.ok ||
+            [...sc.beforeMarks, ...sc.afterMarks].some((m) => m !== "plain") ||
+            (sc.before.ok && !!now?.ok && sc.before.result.columns.length !== now.result.columns.length));
+        expect(differ, "a rewind's two runs return different results").toBe(true);
+      }
     }
     for (const c of step.callouts ?? []) {
       const tables = c.on.panel === "result"

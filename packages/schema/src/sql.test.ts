@@ -64,6 +64,15 @@ describe("SqlLesson walkthroughs", () => {
     expect(problems(withStep(5, { id: "all" }))).toContain("step id all is used twice");
   });
 
+  it("takes a rewind scene that names an earlier step with sql", () => {
+    const rule = (id: string) => `step ${id}: a rewind names an earlier step that has sql`;
+    expect(problems(withStep(5, { scene: { kind: "rewind", of: "all" } }))).toEqual([]);
+    expect(problems(withStep(1, { scene: { kind: "rewind", of: "all" } }))).toContain(rule("all"));
+    expect(problems(withStep(1, { scene: { kind: "rewind", of: "only" } }))).toContain(rule("all"));
+    expect(problems(withStep(5, { scene: { kind: "rewind", of: "nope" } }))).toContain(rule("only"));
+    expect(problems(withStep(5, { scene: { kind: "rewind", of: "intro" } }))).toContain(rule("only"));
+  });
+
   it("takes a report view, with a unit for its amounts, as the lesson's app or a step's", () => {
     const report = { kind: "report", url: "admin.tintelix.app/reports", title: "Orders by status", fields: { title: "status", amount: "orders" }, unit: "number" };
     expect(problems(lesson({ app: report }))).toEqual([]);

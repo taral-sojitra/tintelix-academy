@@ -1,6 +1,7 @@
 import type { SqlStep } from "@tintelix/schema";
 import type { Db } from "./db";
-import { buildReplay, MAX_FRAME_ROWS, type Replay } from "./frames";
+import { normalise } from "./compare";
+import { buildReplay, MAX_FRAME_ROWS, type Mark, type Replay } from "./frames";
 import { runInRollback, type RunOutcome } from "./run";
 
 /** One table as the Database panel shows it when there's no replay. */
@@ -12,10 +13,45 @@ export interface TableSnapshot {
   total: number;
 }
 
-/** What a scene adds to a step. requests: each call the app sent the database. meter: what the query cost. */
+/**
+ * What a scene adds to a step. requests: each call the app sent the database. meter: what the query cost. rewind: the
+ * earlier step's run on this step's data, with its rows that this step's result lacks marked gone, and this step's rows
+ * the earlier result lacked marked new. Marks are empty when either run failed or their columns differ.
+ */
 export type SceneRun =
   | { kind: "requests"; sent: { sql: string; rows: number; ms: number }[] }
-  | { kind: "meter"; rowsRead: number; pages: number; returned: number };
+  | { kind: "meter"; rowsRead: number; pages: number; returned: number }
+  | { kind: "rewind"; of: string; title: string; before: RunOutcome; beforeMarks: Mark[]; afterMarks: Mark[] };
+
+const rowKey = (row: unknown[]) => JSON.stringify(row.map(normalise));
+
+/** Marks each row of `rows` that has no partner left in `other`, as a multiset: two equal rows need two partners. */
+function unmatched(rows: unknown[][], other: unknown[][], mark: Mark): Mark[] {
+  const left = new Map<string, number>();
+  for (const r of other) left.set(rowKey(r), (left.get(rowKey(r)) ?? 0) + 1);
+  return rows.map((r) => {
+    const k = rowKey(r);
+    const n = left.get(k) ?? 0;
+    if (n === 0) return mark;
+    left.set(k, n - 1);
+    return "plain";
+  });
+}
+
+async function rewind(db: Db, walk: SqlStep[], of: string, prelude: string, after: RunOutcome): Promise<SceneRun> {
+  const earlier = walk.find((s) => s.id === of)!;
+  await resetSequences(db);
+  const { outcome: before } = await runInRollback(db, prelude ? `${prelude};\n${earlier.sql}` : earlier.sql!);
+  const comparable = before.ok && after.ok && before.result.columns.length === after.result.columns.length;
+  return {
+    kind: "rewind",
+    of,
+    title: earlier.title,
+    before,
+    beforeMarks: comparable ? unmatched(before.result.rows, after.result.rows, "gone") : [],
+    afterMarks: comparable ? unmatched(after.result.rows, before.result.rows, "new") : [],
+  };
+}
 
 type PlanNode = Record<string, unknown> & { Plans?: PlanNode[] };
 
@@ -118,6 +154,7 @@ export async function runStep(db: Db, walk: SqlStep[], i: number): Promise<StepR
   }
   else if (step.tables) run.snapshot = await snapshot(db, prelude, step.tables);
   if (step.scene?.kind === "meter" && outcome.ok) run.scene = { kind: "meter", ...(await meter(db, prelude, step.sql)), returned: outcome.rowCount };
+  if (step.scene?.kind === "rewind") run.scene = await rewind(db, walk, step.scene.of, prelude, outcome);
   if (step.scene?.kind === "requests") run.scene = { kind: "requests", sent: [{ sql: step.sql, rows: outcome.ok ? outcome.rowCount : 0, ms: outcome.ok ? outcome.ms : 0 }] };
   return run;
 }

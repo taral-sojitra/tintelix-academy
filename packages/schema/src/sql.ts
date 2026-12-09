@@ -46,9 +46,14 @@ export type AppView = z.infer<typeof AppView>;
 
 /**
  * A scene that takes the Database panel's place. requests: the app's calls to the database, counted.
- * meter: the rows the query read and the pages it touched, from EXPLAIN ANALYZE.
+ * meter: the rows the query read and the pages it touched, from EXPLAIN ANALYZE. rewind: an earlier step's query run
+ * again beside this step's own sql, the fix.
  */
-export const SqlScene = z.discriminatedUnion("kind", [z.object({ kind: z.literal("requests") }), z.object({ kind: z.literal("meter") })]);
+export const SqlScene = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("requests") }),
+  z.object({ kind: z.literal("meter") }),
+  z.object({ kind: z.literal("rewind"), of: z.string().min(1) }),
+]);
 export type SqlScene = z.infer<typeof SqlScene>;
 
 export const SqlStep = z.object({
@@ -109,6 +114,8 @@ function walkProblems(walk: SqlStep[]): string[] {
     if (s.predict && s.predict.answer >= s.predict.options.length) say("the answer must be one of the options");
     if (s.tag === "data-change" && !s.change) say("a data-change step needs change");
     if (s.scene?.kind === "meter" && s.expect?.read === undefined) say("a meter step needs expect.read");
+    const scene = s.scene;
+    if (scene?.kind === "rewind" && !walk.slice(0, walk.indexOf(s)).some((e) => e.id === scene.of && e.sql)) say("a rewind names an earlier step that has sql");
     if (s.title.length > MAX_STEP_TITLE) say(`keep the title to ${MAX_STEP_TITLE} characters`);
     if (s.callouts && s.callouts.length > 3) say("at most 3 callouts");
     if (s.callouts?.some((c) => c.text.length > MAX_CALLOUT)) say(`keep each callout to ${MAX_CALLOUT} characters`);
