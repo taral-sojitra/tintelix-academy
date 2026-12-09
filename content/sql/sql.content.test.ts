@@ -60,6 +60,15 @@ describe("the SQL subject", () => {
   });
 });
 
+describe("module 2's query-order lesson", () => {
+  it("replays its full query clause by clause, in the order Postgres runs them", async () => {
+    const step = getSqlLesson("query-order")?.walk?.find((st) => st.id === "run-order");
+    expect(step, "query-order has a run-order step").toBeDefined();
+    const replay = await buildReplay(db, step!.sql!);
+    expect(replay.supported ? replay.frames.map((f) => f.clause) : replay.reason).toEqual(["FROM", "WHERE", "GROUP BY", "HAVING", "SELECT", "ORDER BY", "LIMIT"]);
+  });
+});
+
 describe("module 2's dates lesson", () => {
   it("stores the same moments, and runs on UTC, whatever time zone the session started in", async () => {
     const lesson = getSqlLesson("dates");
