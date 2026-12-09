@@ -235,3 +235,10 @@ td > .pin:first-child { margin: 0 6px 0 0; }
   .walk-panel:not(.on) { display: none; }
   .walk-panel > h4 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
+/* The cost meter scene: rows read against rows returned. */
+.walk-meter { display: grid; gap: 8px; padding: 14px; border-radius: 12px; background: var(--stage); border: 1px solid var(--border); }
+.meter-line { margin: 0; font-size: 14px; color: var(--hud-ink); }
+.meter-line b { font: 700 24px/1.1 var(--mono); color: var(--ink); margin-right: 6px; }
+.meter-bar { height: 10px; border-radius: 5px; background: var(--red-soft); overflow: hidden; }
+.meter-bar span { display: block; height: 100%; background: var(--green); }
+.meter-note { margin: 0; font-size: 13px; color: var(--muted); }

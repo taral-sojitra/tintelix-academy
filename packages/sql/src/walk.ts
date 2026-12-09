@@ -12,8 +12,40 @@ export interface TableSnapshot {
   total: number;
 }
 
-/** What a scene adds to a step. requests: each call the app sent the database. */
-export type SceneRun = { kind: "requests"; sent: { sql: string; rows: number; ms: number }[] };
+/** What a scene adds to a step. requests: each call the app sent the database. meter: what the query cost. */
+export type SceneRun =
+  | { kind: "requests"; sent: { sql: string; rows: number; ms: number }[] }
+  | { kind: "meter"; rowsRead: number; pages: number; returned: number };
+
+type PlanNode = Record<string, unknown> & { Plans?: PlanNode[] };
+
+/** Rows read: what each scan returned plus what its filter threw away, over every loop. Pages: the top node's buffers. */
+function cost(plan: PlanNode): { rowsRead: number; pages: number } {
+  let rowsRead = 0;
+  const walk = (n: PlanNode) => {
+    if (String(n["Node Type"]).includes("Scan")) {
+      const loops = Number(n["Actual Loops"] ?? 1);
+      rowsRead += (Number(n["Actual Rows"] ?? 0) + Number(n["Rows Removed by Filter"] ?? 0)) * loops;
+    }
+    for (const c of n.Plans ?? []) walk(c);
+  };
+  walk(plan);
+  return { rowsRead, pages: Number(plan["Shared Hit Blocks"] ?? 0) + Number(plan["Shared Read Blocks"] ?? 0) };
+}
+
+/** EXPLAIN ANALYZE runs the query for real, so it goes after the prelude, inside a rollback. */
+async function meter(db: Db, prelude: string, sql: string) {
+  await resetSequences(db);
+  await db.exec("BEGIN");
+  try {
+    if (prelude) await db.exec(prelude);
+    const raw = (await db.query(`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${sql}`)).rows[0]![0];
+    const json = (typeof raw === "string" ? JSON.parse(raw) : raw) as { Plan: PlanNode }[];
+    return cost(json[0]!.Plan);
+  } finally {
+    await db.exec("ROLLBACK");
+  }
+}
 
 /** Everything the walkthrough's panels need for one step (LLD §13). */
 export interface StepRun {
@@ -85,6 +117,7 @@ export async function runStep(db: Db, walk: SqlStep[], i: number): Promise<StepR
     run.replay = await buildReplay(db, text);
   }
   else if (step.tables) run.snapshot = await snapshot(db, prelude, step.tables);
+  if (step.scene?.kind === "meter" && outcome.ok) run.scene = { kind: "meter", ...(await meter(db, prelude, step.sql)), returned: outcome.rowCount };
   if (step.scene?.kind === "requests") run.scene = { kind: "requests", sent: [{ sql: step.sql, rows: outcome.ok ? outcome.rowCount : 0, ms: outcome.ok ? outcome.ms : 0 }] };
   return run;
 }

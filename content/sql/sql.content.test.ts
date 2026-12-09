@@ -61,6 +61,16 @@ describe("the SQL subject", () => {
 });
 
 describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, lesson) => {
+  /** A lesson with a setup gets its own shop, so its extra tables never reach another lesson's checks. */
+  let own: Db | undefined;
+  beforeAll(async () => {
+    if (!lesson.setup) return;
+    own = await openShop();
+    await own.exec(lesson.setup);
+  }, 30000);
+  afterAll(async () => { await own?.close?.(); });
+  const shop = () => own ?? db;
+
   const stub = getSubject("sql")!.modules.flatMap((m) => m.lessons).find((s) => s.id === lesson.id);
 
   it("matches the schema and its listing", () => {
@@ -74,7 +84,7 @@ describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, 
     const walk = lesson.walk!;
     const step = walk[i]!;
     const t0 = performance.now();
-    const run = await runStep(db, walk, i);
+    const run = await runStep(shop(), walk, i);
     expect(performance.now() - t0, "runs within 500 ms").toBeLessThan(500);
     const out = run.outcome;
     if (!step.sql) {
@@ -93,6 +103,7 @@ describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, 
       if (step.predict?.of === "first") expect(step.predict.options[step.predict.answer], "the right option is the first value").toBe(normalise(out.result.rows[0]?.[0]));
       const view = step.app === null ? null : (step.app ?? lesson.app);
       if (view) for (const f of Object.values(view.fields)) if (f) expect(out.result.columns, `app field ${f}`).toContain(f);
+      if (step.scene?.kind === "meter") expect(run.scene?.kind === "meter" ? run.scene.rowsRead : -1, "expect.read: rows the query read").toBe(step.expect!.read);
       if (step.expect?.requests !== undefined) expect(run.scene?.kind === "requests" ? run.scene.sent.length : 0, "requests sent").toBe(step.expect.requests);
     }
     for (const c of step.callouts ?? []) {
@@ -106,17 +117,17 @@ describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, 
   });
 
   it.each(lesson.tasks.map((t) => [t.id, t] as const))("task %s: starter runs, solution passes, answer is sound", async (_, task) => {
-    const starter = await runInRollback(db, task.starter);
+    const starter = await runInRollback(shop(), task.starter);
     expect(starter.outcome.ok ? "" : starter.outcome.message, "the starter runs").toBe("");
-    expect((await checkSqlTask(db, task, task.starter)).feedback.ok, "the starter doesn't already pass").toBe(false);
-    const solved = await checkSqlTask(db, task, task.solution);
+    expect((await checkSqlTask(shop(), task, task.starter)).feedback.ok, "the starter doesn't already pass").toBe(false);
+    const solved = await checkSqlTask(shop(), task, task.solution);
     expect(solved.feedback, "the solution passes its own check").toEqual({ ok: true });
     if (task.ordered && (task.kind ?? "read") === "read") {
       expect(task.answer ?? task.solution, "an ordered task's answer sorts").toMatch(/ORDER\s+BY/i);
-      expect(await sortTies(db, task.answer ?? task.solution), "an ordered task's answer sorts to one order only").toBe(0);
+      expect(await sortTies(shop(), task.answer ?? task.solution), "an ordered task's answer sorts to one order only").toBe(0);
     }
     {
-      const replay = await buildReplay(db, task.solution);
+      const replay = await buildReplay(shop(), task.solution);
       expect(replay.supported ? "" : replay.reason, "the solution can be replayed").toBe("");
     }
   }, 20000);

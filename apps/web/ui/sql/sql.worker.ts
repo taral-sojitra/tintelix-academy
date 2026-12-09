@@ -5,17 +5,19 @@ import { buildReplay, checkSqlTask, pgliteDb, runInRollback, runStep, SHOP_SQL, 
 
 /** Runs PGlite off the main thread: one shop database, one request at a time. */
 
-type Request = { id: number; op: "warm" | "run" | "check" | "replay" | "step"; sql?: string; task?: SqlTask; walk?: SqlStep[]; i?: number };
+type Request = { id: number; op: "warm" | "run" | "check" | "replay" | "step"; sql?: string; task?: SqlTask; walk?: SqlStep[]; i?: number; setup?: string };
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 let db: Promise<Db> | null = null;
-const open = () => (db ??= PGlite.create().then(async (pg) => {
+/** The shop, plus the lesson's setup (committed) the first time; warm is always the worker's first request. */
+const open = (setup?: string) => (db ??= PGlite.create().then(async (pg) => {
   await pg.exec(SHOP_SQL);
+  if (setup) await pg.exec(setup);
   return pgliteDb(pg);
 }));
 
-async function handle({ op, sql = "", task, walk, i = 0 }: Request): Promise<unknown> {
-  const shop = await open();
+async function handle({ op, sql = "", task, walk, i = 0, setup }: Request): Promise<unknown> {
+  const shop = await open(setup);
   if (op === "warm") return true;
   if (op === "step") return runStep(shop, walk ?? [], i);
   if (op === "run") return (await runInRollback(shop, sql)).outcome;

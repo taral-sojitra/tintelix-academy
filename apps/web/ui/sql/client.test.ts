@@ -69,6 +69,28 @@ describe("SqlClient", () => {
     expect(done).toEqual({ error: "That step took too long to work out. Try it again." });
   });
 
+  it("sends the lesson's setup with warm", async () => {
+    const { make, made } = fakeWorkers((m) => (m.op === "warm" ? true : result));
+    const client = new SqlClient(make);
+    client.setSetup("CREATE TABLE t (id int)");
+    await client.run("SELECT 1");
+    expect(made[0]!.posted[0]).toMatchObject({ op: "warm", setup: "CREATE TABLE t (id int)" });
+  });
+
+  it("runs the lesson's setup again after a restart", async () => {
+    vi.useFakeTimers();
+    const { make, made } = fakeWorkers((m, n) => (m.op === "warm" ? true : n === 0 ? undefined : result));
+    const client = new SqlClient(make, 3000);
+    client.setSetup("CREATE TABLE t (id int)");
+    const slow = client.run("SELECT pg_sleep(10)");
+    await vi.advanceTimersByTimeAsync(3000);
+    await slow;
+    const next = client.run("SELECT 1");
+    await vi.advanceTimersByTimeAsync(10);
+    await next;
+    expect(made[1]!.posted[0]).toMatchObject({ op: "warm", setup: "CREATE TABLE t (id int)" });
+  });
+
   it("sends one request at a time", async () => {
     const { make, made } = fakeWorkers((m) => (m.op === "warm" ? true : result));
     const client = new SqlClient(make);

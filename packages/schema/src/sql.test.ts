@@ -64,6 +64,12 @@ describe("SqlLesson walkthroughs", () => {
     expect(problems(withStep(5, { id: "all" }))).toContain("step id all is used twice");
   });
 
+  it("takes a lesson setup and a meter scene, which needs expect.read", () => {
+    expect(problems(lesson({ setup: "CREATE TABLE t (id int)" }))).toEqual([]);
+    expect(problems(withStep(5, { scene: { kind: "meter" }, expect: { rows: 3, read: 15 } }))).toEqual([]);
+    expect(problems(withStep(5, { scene: { kind: "meter" } }))).toContain("step only: a meter step needs expect.read");
+  });
+
   it("keeps titles and callouts short, and callouts few", () => {
     expect(problems(withStep(1, { title: "x".repeat(61) }))).toContain("step all: keep the title to 60 characters");
     const callout = (text: string) => ({ on: { panel: "result", column: "name" }, text });
