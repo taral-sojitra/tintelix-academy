@@ -51,6 +51,18 @@ const PRODUCTS: [string, string, number, number][] = [
   ["Skipping Rope", "Fitness", 499, 150],
 ];
 
+/** The people who run the shop, for self joins and recursive CTEs: name, role, manager's id (row order is id order). */
+const STAFF: [string, string, number | null][] = [
+  ["Neha Kapoor", "Founder", null],
+  ["Raj Iyer", "Head of Operations", 1],
+  ["Sana Qureshi", "Head of Engineering", 1],
+  ["Kunal Shah", "Warehouse Lead", 2],
+  ["Anita Das", "Support Lead", 2],
+  ["Farhan Ali", "Engineer", 3],
+  ["Lily Thomas", "Engineer", 3],
+  ["Manoj Pillai", "Packer", 4],
+];
+
 const STATUSES = ["delivered", "delivered", "delivered", "delivered", "shipped", "shipped", "placed", "cancelled"];
 const COUPONS = ["WELCOME10", "DIWALI15", "FREESHIP"];
 
@@ -123,6 +135,13 @@ function build(): string {
   });
   out.push("INSERT INTO orders (customer_id, ordered_at, status, total, coupon) VALUES\n" + orderRows.join(",\n") + ";");
   out.push("INSERT INTO order_items (order_id, product_id, quantity, unit_price) VALUES\n" + itemRows.join(",\n") + ";");
+
+  // Fixed rows, added after the orders and with no draws from rand(), so the order data stays exactly as it was.
+  out.push(`CREATE TABLE staff (id serial PRIMARY KEY, name text NOT NULL, role text NOT NULL, manager_id integer REFERENCES staff(id));`);
+  out.push(
+    "INSERT INTO staff (name, role, manager_id) VALUES\n" +
+      STAFF.map(([name, role, manager]) => `(${q(name)}, ${q(role)}, ${manager === null ? "NULL" : manager})`).join(",\n") + ";",
+  );
   return out.join("\n");
 }
 

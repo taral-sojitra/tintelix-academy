@@ -1,5 +1,5 @@
-import type { SqlTask } from "@tintelix/schema";
-import type { Checked, Replay, RunOutcome } from "@tintelix/sql";
+import type { SqlStep, SqlTask } from "@tintelix/schema";
+import type { Checked, Replay, RunOutcome, StepRun } from "@tintelix/sql";
 
 /** The part of a Worker the client uses, so tests can stand in for it. */
 export interface WorkerLike {
@@ -102,6 +102,13 @@ export class SqlClient {
     const r = await this.call("replay", { sql }, this.replayMs);
     if (r.ok) return r.data as Replay;
     return { supported: false, reason: r.error === "timeout" ? "The replay took too long to build, so here's just the result." : this.why(r) };
+  }
+
+  /** Step i of a walkthrough, worked out from a clean shop; it gets a replay's time, since it builds one. */
+  async step(walk: SqlStep[], i: number): Promise<StepRun | { error: string }> {
+    const r = await this.call("step", { walk, i }, this.replayMs);
+    if (r.ok) return r.data as StepRun;
+    return { error: r.error === "timeout" ? "That step took too long to work out. Try it again." : this.why(r) };
   }
 
   dispose() {

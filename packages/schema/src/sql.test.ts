@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import { SqlLesson, type SqlStep } from "./sql";
+
+const steps = (): SqlStep[] => [
+  { id: "intro", tag: "concept", title: "The app asks", body: "Tables hold rows.", tables: ["products"], summary: "The products table." },
+  { id: "all", tag: "query", title: "Every product", body: "One query.", sql: "SELECT name FROM products", expect: { rows: 15 }, summary: "15 names." },
+  { id: "guess", tag: "predict", title: "How many?", body: "Guess first.", sql: "SELECT name FROM products WHERE price > 5000", expect: { rows: 1 }, predict: { ask: "How many rows?", options: ["0", "1", "2"], answer: 1, of: "rows", why: "Only the watch costs more." }, summary: "One row." },
+  { id: "typo", tag: "watch-out", title: "A typo", body: "Errors, not empty.", sql: "SELECT nmae FROM products", expect: { error: "nmae" }, summary: "An error." },
+  { id: "new", tag: "data-change", title: "A new product", body: "Data changes.", change: "INSERT INTO products (name, category, price, stock) VALUES ('Fan', 'Home', 1899, 30)", sql: "SELECT name FROM products", expect: { rows: 16 }, summary: "16 names." },
+  { id: "only", tag: "pattern", title: "Only what you show", body: "Ask for less.", sql: "SELECT name FROM products WHERE category = 'Books'", expect: { rows: 3 }, summary: "3 books." },
+];
+
+const lesson = (over: Record<string, unknown> = {}) => ({
+  id: "sql-example",
+  home: "sql",
+  slug: "example",
+  topic: "Example",
+  title: "A hook",
+  promise: "You will see it.",
+  minutes: 8,
+  level: 1,
+  syntax: { code: "SELECT 1;", notes: [] },
+  mistake: "None.",
+  tasks: Array.from({ length: 3 }, (_, i) => ({ id: `t${i}`, prompt: "Do it.", starter: "SELECT 1", hint: "Hint.", solution: "SELECT 2", ordered: false })),
+  buildsOn: [],
+  cheatsheet: [{ heading: "H", text: ["T"] }],
+  walk: steps(),
+  ...over,
+});
+
+const problems = (l: unknown) => (SqlLesson.safeParse(l).error?.issues ?? []).map((i) => i.message);
+const withStep = (i: number, change: Record<string, unknown>) => {
+  const walk = steps();
+  walk[i] = { ...walk[i]!, ...change } as SqlStep;
+  return lesson({ walk });
+};
+
+describe("SqlLesson walkthroughs", () => {
+  it("accepts a sound walk, and a lesson that still has explain instead", () => {
+    expect(problems(lesson())).toEqual([]);
+    expect(problems(lesson({ walk: undefined, explain: ["Prose."] }))).toEqual([]);
+  });
+
+  it("needs explain or a walk", () => {
+    expect(problems(lesson({ walk: undefined }))).toContain("a lesson needs explain or a walk");
+  });
+
+  it("checks each step's tag against what it carries", () => {
+    expect(problems(withStep(0, { sql: "SELECT 1" }))).toContain("step intro: a concept step has no sql");
+    expect(problems(withStep(1, { sql: undefined }))).toContain("step all: a query step needs sql");
+    expect(problems(withStep(1, { expect: {} }))).toContain("step all: a step with sql needs expect.rows or expect.error");
+    expect(problems(withStep(2, { predict: undefined }))).toContain("step guess: a predict step needs predict");
+    expect(problems(withStep(2, { predict: { ask: "?", options: ["a", "b"], answer: 2, of: "free", why: "." } }))).toContain("step guess: the answer must be one of the options");
+    expect(problems(withStep(4, { change: undefined }))).toContain("step new: a data-change step needs change");
+  });
+
+  it("keeps a walk to 6–12 steps that start with a concept or query and include a prediction and a trap", () => {
+    expect(problems(lesson({ walk: steps().slice(0, 5) }))).toContain("a walk has 6 to 12 steps");
+    expect(problems(lesson({ walk: [...steps(), ...steps().slice(1).map((s) => ({ ...s, id: `${s.id}2` })), { ...steps()[1]!, id: "x" }, { ...steps()[1]!, id: "y" }] }))).toContain("a walk has 6 to 12 steps");
+    const [a, b, ...rest] = steps();
+    expect(problems(lesson({ walk: [b!, a!, ...rest].map((s, i) => (i === 0 ? { ...steps()[2]! } : s)) }))).toContain("a walk starts with a concept or query step");
+    expect(problems(lesson({ walk: steps().map((s) => (s.tag === "predict" ? { ...steps()[1]!, id: "p" } : s)) }))).toContain("a walk needs a predict step");
+    expect(problems(lesson({ walk: steps().map((s) => (s.tag === "watch-out" ? { ...steps()[1]!, id: "w" } : s)) }))).toContain("a walk needs a watch-out step");
+    expect(problems(withStep(5, { id: "all" }))).toContain("step id all is used twice");
+  });
+
+  it("keeps titles and callouts short, and callouts few", () => {
+    expect(problems(withStep(1, { title: "x".repeat(61) }))).toContain("step all: keep the title to 60 characters");
+    const callout = (text: string) => ({ on: { panel: "result", column: "name" }, text });
+    expect(problems(withStep(1, { callouts: [callout("y".repeat(91))] }))).toContain("step all: keep each callout to 90 characters");
+    expect(problems(withStep(1, { callouts: [callout("a"), callout("b"), callout("c"), callout("d")] }))).toContain("step all: at most 3 callouts");
+  });
+});

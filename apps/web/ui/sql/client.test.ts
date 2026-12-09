@@ -51,6 +51,24 @@ describe("SqlClient", () => {
     expect(made).toHaveLength(2);
   });
 
+  it("asks the worker for a walkthrough step", async () => {
+    const run = { outcome: null, replay: null, snapshot: [] };
+    const { make, made } = fakeWorkers((m) => (m.op === "warm" ? true : run));
+    const client = new SqlClient(make);
+    expect(await client.step([], 0)).toEqual(run);
+    expect(made[0]!.posted.map((m) => m.op)).toEqual(["warm", "step"]);
+  });
+
+  it("says a step took too long when the worker doesn't answer", async () => {
+    vi.useFakeTimers();
+    const { make } = fakeWorkers((m) => (m.op === "warm" ? true : undefined));
+    const client = new SqlClient(make, 3000);
+    let done: unknown;
+    void client.step([], 0).then((r) => (done = r));
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(done).toEqual({ error: "That step took too long to work out. Try it again." });
+  });
+
   it("sends one request at a time", async () => {
     const { make, made } = fakeWorkers((m) => (m.op === "warm" ? true : result));
     const client = new SqlClient(make);

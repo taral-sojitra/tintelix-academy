@@ -59,7 +59,7 @@ export const select: SqlLesson = {
       namedColumns: ["id", "with_tax"],
     },
   ],
-  buildsOn: [],
+  buildsOn: ["sql-app-and-database"],
   cheatsheet: [
     { heading: "Read columns", text: ["`SELECT name, price FROM products;` returns those two columns for every row.", "`SELECT * FROM products;` returns every column: good for a look, not for code."] },
     { heading: "Rename and work out values", text: ["`total AS amount` renames a column in the result.", "`ROUND(total * 1.18, 2) AS with_tax` works out a new value for every row."] },

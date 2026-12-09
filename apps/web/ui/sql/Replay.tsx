@@ -3,20 +3,40 @@
 import { useEffect, useRef, useState } from "react";
 import type { Replay } from "@tintelix/sql";
 import { Icon } from "../Icon";
-import { ResultTable } from "./ResultTable";
+import { ResultTable, type Pin } from "./ResultTable";
 
 const STEP_MS = 1800;
 
 /** The stage: the last run taken apart clause by clause, in the order Postgres works through it. */
-export function ReplayStage({ replay, autoplay = true, waiting }: { replay: Replay | null; autoplay?: boolean; waiting?: string }) {
-  const [at, setAt] = useState(0);
+export function ReplayStage({
+  replay,
+  autoplay = true,
+  waiting,
+  label = "Replay of your query",
+  quiet = false,
+  startAtEnd = false,
+  pins,
+}: {
+  replay: Replay | null;
+  autoplay?: boolean;
+  waiting?: string;
+  /** The section's accessible name. */
+  label?: string;
+  /** No live region: the walkthrough announces its step title instead of every clause. */
+  quiet?: boolean;
+  /** Open on the last frame, the real result: for reduced motion. */
+  startAtEnd?: boolean;
+  pins?: Pin[];
+}) {
+  const end = (r: Replay | null) => (startAtEnd && r?.supported ? r.frames.length - 1 : 0);
+  const [at, setAt] = useState(() => end(replay));
   const [playing, setPlaying] = useState(autoplay);
   const [shown, setShown] = useState(replay);
 
   // A new replay starts again from FROM (state adjusted during render, not in an effect).
   if (replay !== shown) {
     setShown(replay);
-    setAt(0);
+    setAt(end(replay));
     setPlaying(autoplay);
   }
 
@@ -39,7 +59,7 @@ export function ReplayStage({ replay, autoplay = true, waiting }: { replay: Repl
 
   if (!replay || !replay.supported) {
     return (
-      <section className="sql-stage empty" aria-label="Replay of your query">
+      <section className="sql-stage empty" aria-label={label}>
         <p className="sql-stage-msg">{replay && !replay.supported ? replay.reason : (waiting ?? "Run a query to see it replayed here, clause by clause.")}</p>
       </section>
     );
@@ -52,7 +72,7 @@ export function ReplayStage({ replay, autoplay = true, waiting }: { replay: Repl
   };
 
   return (
-    <section className="sql-stage" aria-label="Replay of your query">
+    <section className="sql-stage" aria-label={label}>
       <div className="sql-stage-top">
         <ol className="sql-clauses" aria-label="Clauses, in the order Postgres runs them">
           {frames.map((f, i) => (
@@ -82,11 +102,11 @@ export function ReplayStage({ replay, autoplay = true, waiting }: { replay: Repl
           </button>
         </div>
       </div>
-      <p className="sql-note" aria-live="polite">
+      <p className="sql-note" aria-live={quiet ? undefined : "polite"}>
         {frame.note}
       </p>
       <div className="sql-frame" key={at} ref={frameRef}>
-        <ResultTable columns={frame.columns} rows={frame.rows} total={frame.total} marks={frame.marks} groups={frame.groups} max={200} caption={`Rows after ${frame.label ?? frame.clause}`} />
+        <ResultTable columns={frame.columns} rows={frame.rows} total={frame.total} marks={frame.marks} groups={frame.groups} max={200} caption={`Rows after ${frame.label ?? frame.clause}`} pins={pins} />
       </div>
     </section>
   );

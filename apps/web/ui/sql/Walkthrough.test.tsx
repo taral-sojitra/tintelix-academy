@@ -1,0 +1,231 @@
+// @vitest-environment jsdom
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { StrictMode } from "react";
+import type { SqlLesson, SqlStep } from "@tintelix/schema";
+import type { StepRun } from "@tintelix/sql";
+import { vi } from "vitest";
+import { Walkthrough } from "./Walkthrough";
+
+const s = (over: Partial<SqlStep> & Pick<SqlStep, "id" | "tag" | "title">): SqlStep => ({ body: "Body text.", summary: `Summary of ${over.id}.`, ...over }) as SqlStep;
+const walk: SqlStep[] = [
+  s({ id: "intro", tag: "concept", title: "The app asks", tables: ["products"] }),
+  s({ id: "all", tag: "query", title: "Every product", sql: "SELECT name, price\nFROM products", hl: [2], expect: { rows: 2 }, callouts: [{ on: { panel: "result", column: "price" }, text: "Prices are in rupees." }] }),
+  s({ id: "guess", tag: "predict", title: "How many?", sql: "SELECT name FROM products WHERE price > 5000", expect: { rows: 1 }, predict: { ask: "How many rows come back?", options: ["0", "1", "2"], answer: 1, of: "rows", why: "Only the watch costs more." } }),
+  s({ id: "typo", tag: "watch-out", title: "A typo", sql: "SELECT nmae FROM products", expect: { error: "nmae" } }),
+  s({ id: "fan", tag: "data-change", title: "A new product", change: "INSERT INTO products VALUES (16)", sql: "SELECT name, price FROM products", expect: { rows: 3 } }),
+  s({ id: "only", tag: "pattern", title: "Only what you show", sql: "SELECT name, price FROM products", expect: { rows: 2 }, app: null }),
+];
+const lesson = { id: "sql-x", slug: "x", walk, app: { kind: "cards", url: "shop.tintelix.app/products", title: "Products", fields: { title: "name", amount: "price" } } } as unknown as SqlLesson;
+
+const ok = (rows: unknown[][]): StepRun => ({ outcome: { ok: true, result: { columns: ["name", "price"], rows }, command: "SELECT", rowCount: rows.length, ms: 1 }, replay: { supported: false, reason: "replay here" } });
+const RUNS: StepRun[] = [
+  { outcome: null, replay: null, snapshot: [{ table: "products", columns: ["id", "name"], rows: [[1, "Earbuds"]], total: 1 }] },
+  ok([["Earbuds", "2499.00"], ["Watch", "5999.00"]]),
+  {
+    ...ok([["Watch", "5999.00"]]),
+    replay: {
+      supported: true,
+      frames: [
+        { clause: "FROM", note: "FROM starts with every row of products: 2 rows.", columns: ["name", "price"], rows: [["Earbuds", "2499.00"], ["Watch", "5999.00"]], total: 2 },
+        { clause: "WHERE", note: "WHERE kept 1 of 2 rows.", columns: ["name", "price"], rows: [["Watch", "5999.00"]], total: 1 },
+      ],
+    },
+  },
+  { outcome: { ok: false, message: "There's no column called nmae." }, replay: null },
+  ok([["Earbuds", "2499.00"], ["Watch", "5999.00"], ["Fan", "1899.00"]]),
+  ok([["Earbuds", "2499.00"], ["Watch", "5999.00"]]),
+];
+const client = (fail = new Set<number>()) => ({
+  step: vi.fn(async (_w: SqlStep[], i: number) => (fail.has(i) ? (fail.delete(i), { error: "The practice database restarted. Try it again." }) : RUNS[i]!)),
+});
+
+const title = () => screen.getByRole("heading", { level: 3 }).textContent;
+const panel = (c: HTMLElement, name: string) => c.querySelector<HTMLElement>(`[data-panel='${name}']`)!;
+
+afterEach(() => {
+  window.history.replaceState(null, "", "/");
+});
+
+describe("Walkthrough", () => {
+  it("shows step 1 of 6 with its tag, and moves with Next, Back and the arrow keys", async () => {
+    const { container } = render(<Walkthrough lesson={lesson} client={client()} />);
+    expect(screen.getByText("Step 1 of 6")).toBeTruthy();
+    expect(container.querySelector(".walk-tag")!.textContent).toBe("Concept");
+    expect(title()).toBe("The app asks");
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(title()).toBe("Every product");
+    fireEvent.keyDown(document.body, { key: "ArrowRight" });
+    expect(title()).toBe("How many?");
+    fireEvent.keyDown(document.body, { key: "ArrowLeft" });
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(title()).toBe("The app asks");
+  });
+
+  it("leaves arrow keys to the editor and to anything outside the walkthrough", async () => {
+    render(
+      <>
+        <Walkthrough lesson={lesson} client={client()} />
+        <div className="cm-content" contentEditable suppressContentEditableWarning>
+          SELECT
+        </div>
+        <button type="button">Task 2</button>
+      </>,
+    );
+    fireEvent.keyDown(document.querySelector(".cm-content")!, { key: "ArrowRight" });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Task 2" }), { key: "ArrowRight" });
+    expect(title()).toBe("The app asks");
+  });
+
+  it("opens at the step ?step= names, then drops it from the address", () => {
+    window.history.replaceState(null, "", "/sql/x?step=typo#top");
+    render(<Walkthrough lesson={lesson} client={client()} />);
+    expect(title()).toBe("A typo");
+    expect(window.location.search).toBe("");
+    expect(window.location.hash).toBe("#top");
+  });
+
+  it("keeps the linked step when effects run twice, as React's strict mode does in development", () => {
+    window.history.replaceState(null, "", "/sql/x?step=typo");
+    render(
+      <StrictMode>
+        <Walkthrough lesson={lesson} client={client()} />
+      </StrictMode>,
+    );
+    expect(title()).toBe("A typo");
+  });
+
+  it.each([["nope"], ["100%"]])("opens at step 1 when the link names no step (?step=%s)", (id) => {
+    window.history.replaceState(null, "", `/sql/x?step=${id}`);
+    render(<Walkthrough lesson={lesson} client={client()} />);
+    expect(title()).toBe("The app asks");
+  });
+
+  it("shows the step's query with its highlighted lines, and the real result", async () => {
+    window.history.replaceState(null, "", "/sql/x?step=all");
+    const { container } = render(<Walkthrough lesson={lesson} client={client()} />);
+    expect([...container.querySelectorAll(".walk-sql .hl")].map((l) => l.textContent?.trim())).toEqual(["FROM products"]);
+    await waitFor(() => expect(within(panel(container, "result")).getAllByRole("row")).toHaveLength(3));
+  });
+
+  it("covers Result and App during a prediction, then shows why and moves focus to the verdict", async () => {
+    window.history.replaceState(null, "", "/sql/x?step=guess");
+    const { container } = render(<Walkthrough lesson={lesson} client={client()} />);
+    await waitFor(() => expect(panel(container, "result").textContent).toContain("Answer the question"));
+    expect(panel(container, "result").querySelector("table")).toBeNull();
+    expect(panel(container, "app").querySelector(".app-screen")).toBeNull();
+    const one = screen.getByRole("button", { name: "1" });
+    one.focus();
+    fireEvent.click(one);
+    expect(container.querySelector(".walk-verdict")!.textContent).toContain("Only the watch costs more.");
+    expect(document.activeElement).toBe(container.querySelector(".walk-verdict"));
+    expect(panel(container, "result").querySelector("table")).not.toBeNull();
+    expect(panel(container, "app").querySelector(".app-screen")).not.toBeNull();
+  });
+
+  it("shows only the tables before the query while a prediction waits, so the replay can't give the answer away", async () => {
+    window.history.replaceState(null, "", "/sql/x?step=guess");
+    const { container } = render(<Walkthrough lesson={lesson} client={client()} />);
+    const db = () => panel(container, "database");
+    await waitFor(() => expect(db().textContent).toContain("Earbuds"));
+    expect(db().textContent).not.toContain("WHERE kept");
+    expect(db().querySelector(".sql-clauses")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "1" }));
+    expect(db().querySelector(".sql-clauses")).not.toBeNull();
+  });
+
+  it("keeps focus on the same button at the last step, and that button takes focus to the tasks", async () => {
+    render(
+      <>
+        <Walkthrough lesson={lesson} client={client()} />
+        <div id="tasks" tabIndex={-1}>
+          Tasks
+        </div>
+      </>,
+    );
+    window.history.replaceState(null, "", "/");
+    const next = screen.getByRole("button", { name: "Next" });
+    for (let i = 0; i < 5; i++) {
+      next.focus();
+      fireEvent.click(next);
+    }
+    expect(title()).toBe("Only what you show");
+    expect(document.activeElement).toBe(next);
+    expect(next.textContent).toBe("Go to the tasks");
+    fireEvent.click(next);
+    expect(document.activeElement).toBe(document.getElementById("tasks"));
+  });
+
+  it("puts focus on the step's heading after Try again, since the button goes away", async () => {
+    const { container } = render(<Walkthrough lesson={lesson} client={client(new Set([0]))} />);
+    await waitFor(() => screen.getByRole("button", { name: "Try again" }));
+    screen.getByRole("button", { name: "Try again" }).focus();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(document.activeElement).toBe(container.querySelector(".walk-step h3"));
+  });
+
+  it("numbers each callout and pins the same number on its column", async () => {
+    window.history.replaceState(null, "", "/sql/x?step=all");
+    const { container } = render(<Walkthrough lesson={lesson} client={client()} />);
+    expect(container.querySelector(".walk-callouts li")!.textContent).toBe("1Prices are in rupees.");
+    await waitFor(() => expect(panel(container, "result").querySelector("th .pin")).not.toBeNull());
+    const th = panel(container, "result").querySelector("th .pin")!.closest("th")!;
+    expect(th.textContent).toBe("price1");
+  });
+
+  it("picks the first tab by the step's tag, and the tabs switch panels", async () => {
+    const { container } = render(<Walkthrough lesson={lesson} client={client()} />);
+    const selected = () => screen.getAllByRole("tab").find((t) => t.getAttribute("aria-selected") === "true")!.textContent;
+    expect(selected()).toBe("Database");
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(selected()).toBe("Result");
+    fireEvent.click(screen.getByRole("tab", { name: "App" }));
+    expect(selected()).toBe("App");
+    expect(panel(container, "app").classList.contains("on")).toBe(true);
+    expect(panel(container, "result").classList.contains("on")).toBe(false);
+  });
+
+  it("hides the App panel and its tab when a step sets app to null", async () => {
+    window.history.replaceState(null, "", "/sql/x?step=only");
+    const { container } = render(<Walkthrough lesson={lesson} client={client()} />);
+    expect(panel(container, "app")).toBeNull();
+    expect(screen.queryByRole("tab", { name: "App" })).toBeNull();
+  });
+
+  it("shows a failing step's plain error in Result", async () => {
+    window.history.replaceState(null, "", "/sql/x?step=typo");
+    const { container } = render(<Walkthrough lesson={lesson} client={client()} />);
+    await waitFor(() => expect(panel(container, "result").textContent).toContain("There's no column called nmae."));
+  });
+
+  it("offers to try a step again after the worker restarts", async () => {
+    const c = client(new Set([0]));
+    const { container } = render(<Walkthrough lesson={lesson} client={c} />);
+    await waitFor(() => expect(container.textContent).toContain("The practice database restarted."));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(panel(container, "database").textContent).toContain("Earbuds"));
+  });
+
+  it("asks for the next step ahead, once", async () => {
+    const c = client();
+    render(<Walkthrough lesson={lesson} client={c} />);
+    await waitFor(() => expect(c.step).toHaveBeenCalledTimes(2));
+    expect(c.step.mock.calls.map((call) => call[1])).toEqual([0, 1]);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Next" })));
+    await waitFor(() => expect(c.step).toHaveBeenCalledTimes(3));
+    expect(c.step.mock.calls.map((call) => call[1])).toEqual([0, 1, 2]);
+  });
+
+  it("announces only the step title, and describes the step on request", () => {
+    const { container } = render(<Walkthrough lesson={lesson} client={client()} />);
+    const live = container.querySelectorAll("[aria-live]");
+    expect(live).toHaveLength(1);
+    expect(live[0]!.textContent).toBe("Step 1 of 6: The app asks");
+    fireEvent.click(screen.getByText("Describe this step"));
+    expect(container.querySelector(".walk-describe")!.textContent).toContain("Summary of intro.");
+  });
+
+  it("waits quietly for the database before the first step", () => {
+    const { container } = render(<Walkthrough lesson={lesson} client={null} />);
+    expect(panel(container, "database").textContent).toContain("Starting Postgres");
+  });
+});

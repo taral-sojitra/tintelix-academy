@@ -41,6 +41,23 @@ describe("the Tintelix Shop seed", () => {
     await again.close?.();
   }, 30000);
 
+  it("has a staff table: 8 people, one founder, chains up to 4 deep", async () => {
+    expect(await one("SELECT count(*) FROM staff")).toBe(8);
+    expect(await one("SELECT count(*) FROM staff WHERE manager_id IS NULL")).toBe(1);
+    expect(await one(`WITH RECURSIVE chain(id, depth) AS (
+        SELECT id, 1 FROM staff WHERE manager_id IS NULL
+        UNION ALL SELECT s.id, c.depth + 1 FROM staff s JOIN chain c ON s.manager_id = c.id)
+      SELECT max(depth) FROM chain`)).toBe(4);
+  });
+
+  it("keeps the four shop tables' rows exactly as they were, so no existing task changes its answer", async () => {
+    const hash = async (table: string, key: string) => String((await db.query(`SELECT md5(string_agg(t::text, '|' ORDER BY ${key})) FROM ${table} t`)).rows[0]![0]);
+    expect(await hash("customers", "t.id")).toBe("6c8cabd6e42ad44b2bf51ac4738bd264");
+    expect(await hash("products", "t.id")).toBe("d0ca2c520ef591a6bb9d61e22986aab1");
+    expect(await hash("orders", "t.id")).toBe("63bd7f76c4d992e491c4169ec647e409");
+    expect(await hash("order_items", "t.order_id, t.product_id")).toBe("35e4f5c0d25af6498eb511bfcd0a0343");
+  });
+
   it("describes the same columns the database has", async () => {
     const { rows } = await db.query(`SELECT table_name, column_name FROM information_schema.columns
       WHERE table_schema = 'public' ORDER BY table_name, ordinal_position`);
