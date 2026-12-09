@@ -56,6 +56,13 @@ export function StepPanels({
     <p className="walk-wait">{waiting}</p>
   ) : run.scene?.kind === "requests" ? (
     <Requests scene={run.scene} />
+  ) : covered && run.replay?.supported ? (
+    // Until the prediction is answered, only the tables as FROM reads them: later clauses would give it away.
+    <div className="walk-table">
+      <span className="walk-table-name">FROM, before the rest of the query</span>
+      <ResultTable columns={run.replay.frames[0]!.columns} rows={run.replay.frames[0]!.rows} total={run.replay.frames[0]!.total} caption="The rows FROM reads" />
+      <p className="walk-wait">The replay plays once you answer.</p>
+    </div>
   ) : run.replay?.supported ? (
     <ReplayStage replay={run.replay} label="Database" quiet autoplay={!reduced} startAtEnd={reduced} pins={pinsFor(step, "database")} />
   ) : run.snapshot?.length ? (

@@ -143,7 +143,7 @@ export function SqlLessonView({ slug, makeClient = workerClient }: { slug: strin
   return (
     <>
       {lesson.walk && <Walkthrough lesson={lesson} client={walkClient} />}
-      <div className="sql-grid" id="tasks">
+      <div className="sql-grid" id="tasks" tabIndex={-1}>
         <div className="sql-learn">
           <div className="sql-intro">
             {lesson.explain && (

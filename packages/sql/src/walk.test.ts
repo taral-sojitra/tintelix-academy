@@ -55,6 +55,18 @@ describe("runStep", () => {
     expect(rows(await runStep(db, walk, 1))).toBe(15);
   });
 
+  it("gives a row inserted by a data change the same id every time the step is shown", async () => {
+    const ids = [
+      s({ id: "intro", tag: "concept", tables: ["products"] }),
+      s({ id: "fan", tag: "data-change", change: "INSERT INTO products (name, category, price, stock) VALUES ('Desk Fan', 'Home', 1899, 30)", sql: "SELECT id FROM products WHERE name = 'Desk Fan'", expect: { rows: 1 } }),
+    ];
+    for (let n = 0; n < 3; n++) {
+      const r = await runStep(db, ids, 1);
+      expect(r.outcome?.ok && r.outcome.result.rows).toEqual([[16]]);
+      expect(r.replay?.supported && r.replay.frames.at(-1)!.rows).toEqual([[16]]);
+    }
+  });
+
   it("leaves the shop untouched", async () => {
     await runStep(db, walk, 4);
     expect(Number((await db.query("SELECT count(*) FROM products")).rows[0]![0])).toBe(15);

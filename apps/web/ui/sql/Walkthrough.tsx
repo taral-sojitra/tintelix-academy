@@ -49,6 +49,7 @@ export function Walkthrough({ lesson, client }: { lesson: SqlLesson; client: Pic
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [tabs, setTabs] = useState<Record<number, Panel>>({});
   const section = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const asked = useRef<{ client: unknown; steps: Set<number> }>({ client: null, steps: new Set() });
   const [reduced] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
@@ -122,7 +123,9 @@ export function Walkthrough({ lesson, client }: { lesson: SqlLesson; client: Pic
           </p>
           <span className={`walk-tag t-${step.tag}`}>{TAGS[step.tag]}</span>
         </div>
-        <h3>{step.title}</h3>
+        <h3 ref={heading} tabIndex={-1}>
+          {step.title}
+        </h3>
         <p className="walk-body">
           <Md text={step.body} />
         </p>
@@ -149,6 +152,8 @@ export function Walkthrough({ lesson, client }: { lesson: SqlLesson; client: Pic
             onClick={() => {
               setRuns(({ [at]: _gone, ...rest }) => rest);
               setAttempt((n) => n + 1);
+              // This button goes away with the error, so focus moves to the step rather than to nowhere.
+              heading.current?.focus();
             }}
           >
             <Icon name="replay" />
@@ -192,17 +197,20 @@ export function Walkthrough({ lesson, client }: { lesson: SqlLesson; client: Pic
             </li>
           ))}
         </ol>
-        {at < last ? (
-          <button type="button" className="btn primary" onClick={() => go(at + 1)}>
-            Next
-            <Icon name="arrowRight" />
-          </button>
-        ) : (
-          <a className="btn primary" href="#tasks">
-            Go to the tasks
-            <Icon name="arrowRight" />
-          </a>
-        )}
+        {/* One button for every step, so keyboard focus stays put when it reaches the last one. */}
+        <button
+          type="button"
+          className="btn primary"
+          onClick={() => {
+            if (at < last) return go(at + 1);
+            const tasks = document.getElementById("tasks");
+            tasks?.scrollIntoView?.({ block: "start" });
+            tasks?.focus();
+          }}
+        >
+          {at < last ? "Next" : "Go to the tasks"}
+          <Icon name="arrowRight" />
+        </button>
       </nav>
     </section>
   );

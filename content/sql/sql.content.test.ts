@@ -48,6 +48,12 @@ describe("the SQL subject", () => {
     }
   });
 
+  it("keeps lesson 1's claims about the shop and Postgres true", () => {
+    const words = JSON.stringify(getSqlLesson("app-and-database"));
+    expect(words, "order_items has no id: its key is two columns").not.toMatch(/Every table here has an `id`/);
+    expect(words, "Postgres does hint at the column you meant").not.toMatch(/doesn't guess/);
+  });
+
   it("finds a lesson by slug", () => {
     expect(getSqlLesson("select")?.id).toBe("sql-select");
     expect(getSqlLesson("nope")).toBeUndefined();

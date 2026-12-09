@@ -21,7 +21,16 @@ const ok = (rows: unknown[][]): StepRun => ({ outcome: { ok: true, result: { col
 const RUNS: StepRun[] = [
   { outcome: null, replay: null, snapshot: [{ table: "products", columns: ["id", "name"], rows: [[1, "Earbuds"]], total: 1 }] },
   ok([["Earbuds", "2499.00"], ["Watch", "5999.00"]]),
-  ok([["Watch", "5999.00"]]),
+  {
+    ...ok([["Watch", "5999.00"]]),
+    replay: {
+      supported: true,
+      frames: [
+        { clause: "FROM", note: "FROM starts with every row of products: 2 rows.", columns: ["name", "price"], rows: [["Earbuds", "2499.00"], ["Watch", "5999.00"]], total: 2 },
+        { clause: "WHERE", note: "WHERE kept 1 of 2 rows.", columns: ["name", "price"], rows: [["Watch", "5999.00"]], total: 1 },
+      ],
+    },
+  },
   { outcome: { ok: false, message: "There's no column called nmae." }, replay: null },
   ok([["Earbuds", "2499.00"], ["Watch", "5999.00"], ["Fan", "1899.00"]]),
   ok([["Earbuds", "2499.00"], ["Watch", "5999.00"]]),
@@ -111,6 +120,47 @@ describe("Walkthrough", () => {
     expect(document.activeElement).toBe(container.querySelector(".walk-verdict"));
     expect(panel(container, "result").querySelector("table")).not.toBeNull();
     expect(panel(container, "app").querySelector(".app-screen")).not.toBeNull();
+  });
+
+  it("shows only the tables before the query while a prediction waits, so the replay can't give the answer away", async () => {
+    window.history.replaceState(null, "", "/sql/x?step=guess");
+    const { container } = render(<Walkthrough lesson={lesson} client={client()} />);
+    const db = () => panel(container, "database");
+    await waitFor(() => expect(db().textContent).toContain("Earbuds"));
+    expect(db().textContent).not.toContain("WHERE kept");
+    expect(db().querySelector(".sql-clauses")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "1" }));
+    expect(db().querySelector(".sql-clauses")).not.toBeNull();
+  });
+
+  it("keeps focus on the same button at the last step, and that button takes focus to the tasks", async () => {
+    render(
+      <>
+        <Walkthrough lesson={lesson} client={client()} />
+        <div id="tasks" tabIndex={-1}>
+          Tasks
+        </div>
+      </>,
+    );
+    window.history.replaceState(null, "", "/");
+    const next = screen.getByRole("button", { name: "Next" });
+    for (let i = 0; i < 5; i++) {
+      next.focus();
+      fireEvent.click(next);
+    }
+    expect(title()).toBe("Only what you show");
+    expect(document.activeElement).toBe(next);
+    expect(next.textContent).toBe("Go to the tasks");
+    fireEvent.click(next);
+    expect(document.activeElement).toBe(document.getElementById("tasks"));
+  });
+
+  it("puts focus on the step's heading after Try again, since the button goes away", async () => {
+    const { container } = render(<Walkthrough lesson={lesson} client={client(new Set([0]))} />);
+    await waitFor(() => screen.getByRole("button", { name: "Try again" }));
+    screen.getByRole("button", { name: "Try again" }).focus();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(document.activeElement).toBe(container.querySelector(".walk-step h3"));
   });
 
   it("numbers each callout and pins the same number on its column", async () => {
