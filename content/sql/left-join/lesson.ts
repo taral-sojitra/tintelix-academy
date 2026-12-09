@@ -91,7 +91,7 @@ export const leftJoin: SqlLesson = {
       "Tests on the right table go in ON, not WHERE, unless you mean to drop the unmatched rows.",
     ],
   },
-  mistake: "Filtering the right table in WHERE after a LEFT JOIN. `WHERE o.status = 'delivered'` drops every customer without a delivered order, because their o.status is NULL. Move the test into ON: `… ON o.customer_id = c.id AND o.status = 'delivered'`.",
+  mistake: "Filtering the right table in WHERE after a LEFT JOIN. `WHERE o.status = 'delivered'` drops every customer without a delivered order: their rows hold another status, or NULL if they never ordered. Move the test into ON: `… ON o.customer_id = c.id AND o.status = 'delivered'`.",
   tasks: [
     {
       id: "everyone",

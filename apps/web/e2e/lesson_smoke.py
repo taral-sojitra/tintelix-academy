@@ -2011,9 +2011,9 @@ async def sql_rewind(page):
     rewind = walk.locator(".walk-rewind")
     await expect(rewind).to_contain_text("Step 3, Test the status in WHERE", timeout=30000)
     await expect(rewind.locator("tbody tr")).to_have_count(12)
-    await expect(rewind.locator(".rewind-note")).to_have_text("Step 3 returned 12 rows; this step returns 22. 10 came back.")
+    await expect(rewind.locator(".rewind-note")).to_have_text("Step 3 returned 12 rows; this step returns 22. 10 rows are new.")
     await expect(walk.locator("[data-panel='result'] tbody tr.m-new")).to_have_count(10)
-    return "LEFT JOIN rewind: step 3's 12 rows beside the fix, 10 rows that came back marked"
+    return "LEFT JOIN rewind: step 3's 12 rows beside the fix, the 10 new rows marked"
 
 
 async def sql_flow(page):

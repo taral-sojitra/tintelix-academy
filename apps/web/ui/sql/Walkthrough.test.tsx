@@ -267,7 +267,7 @@ describe("Walkthrough", () => {
       expect(rw.textContent).toContain("Step 2, Every product");
       expect(rw.querySelectorAll("tbody tr")).toHaveLength(2);
       expect(rw.querySelectorAll("tbody tr.m-gone")).toHaveLength(1);
-      expect(rw.querySelector(".rewind-note")!.textContent).toBe("Step 2 returned 2 rows; this step returns 3. 2 came back and 1 went.");
+      expect(rw.querySelector(".rewind-note")!.textContent).toBe("Step 2 returned 2 rows; this step returns 3. 2 rows are new and 1 is gone.");
     });
 
     it("marks the rows that came back in the Result panel", async () => {

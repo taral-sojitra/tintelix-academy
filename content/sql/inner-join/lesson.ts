@@ -79,7 +79,7 @@ export const innerJoin: SqlLesson = {
       expect: { rows: 20, first: [1, "Aarav Shah"] },
       callouts: [{ on: { panel: "result", row: 0 }, text: "Order 1 was Ishita Nair's, not Aarav Shah's." }],
       app: null,
-      summary: "20 rows, all wrong: order 1 is paired with Aarav Shah, customer 1.",
+      summary: "20 rows, 19 of them wrong: order 1 is paired with Aarav Shah, customer 1; order 13 is right only by luck.",
     },
     {
       id: "three-tables",

@@ -45,7 +45,7 @@ export const otherJoins: SqlLesson = {
       hl: [3],
       expect: { rows: 21, first: ["Ahmedabad", "Aarav Shah"] },
       predict: {
-        ask: "6 customers live in a warehouse city, 14 don't, and no customer lives in Jaipur. How many rows come back?",
+        ask: "6 customers live in a warehouse city; the other 14 live elsewhere or gave no city. No customer lives in Jaipur. How many rows come back?",
         options: ["20", "21", "24"],
         answer: 1,
         of: "rows",
