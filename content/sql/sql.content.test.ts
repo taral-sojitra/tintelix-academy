@@ -60,6 +60,18 @@ describe("the SQL subject", () => {
   });
 });
 
+describe("module 3's other-joins lesson", () => {
+  it("builds warehouses in its own shop, and the shared shop never sees it", async () => {
+    const setup = getSqlLesson("other-joins")?.setup;
+    expect(setup, "other-joins has a setup").toBeDefined();
+    const shop = await openShop();
+    await shop.exec(setup!);
+    expect((await shop.query("SELECT city FROM warehouses ORDER BY city")).rows.flat()).toEqual(["Ahmedabad", "Delhi", "Jaipur", "Mumbai"]);
+    await shop.close?.();
+    expect((await db.query("SELECT to_regclass('warehouses')")).rows[0]![0]).toBeNull();
+  });
+});
+
 describe("walk steps and tasks", () => {
   it.each(sqlLessons.filter((l) => l.walk).map((l) => [l.slug, l] as const))("no step of %s's walk passes one of its tasks", async (_, lesson) => {
     const shop = lesson.setup ? await openShop() : db;
