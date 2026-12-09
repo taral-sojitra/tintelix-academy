@@ -152,7 +152,8 @@ export async function runStep(db: Db, walk: SqlStep[], i: number): Promise<StepR
     await resetSequences(db);
     run.replay = await buildReplay(db, text);
   }
-  else if (step.tables) run.snapshot = await snapshot(db, prelude, step.tables);
+  // A step that failed, or whose query the replay can't take apart, shows the tables it lists instead.
+  if (step.tables && (!outcome.ok || !run.replay?.supported)) run.snapshot = await snapshot(db, prelude, step.tables);
   if (step.scene?.kind === "meter" && outcome.ok) run.scene = { kind: "meter", ...(await meter(db, prelude, step.sql)), returned: outcome.rowCount };
   if (step.scene?.kind === "rewind") run.scene = await rewind(db, walk, step.scene.of, prelude, outcome);
   if (step.scene?.kind === "requests") run.scene = { kind: "requests", sent: [{ sql: step.sql, rows: outcome.ok ? outcome.rowCount : 0, ms: outcome.ok ? outcome.ms : 0 }] };

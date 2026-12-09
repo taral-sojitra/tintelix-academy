@@ -75,12 +75,15 @@ export function StepPanels({
   ) : run.replay?.supported ? (
     <ReplayStage replay={run.replay} label="Database" quiet autoplay={!reduced} startAtEnd={reduced} pins={pinsFor(step, "database")} />
   ) : run.snapshot?.length ? (
-    run.snapshot.map((t) => (
-      <div key={t.table} className="walk-table">
-        <span className="walk-table-name">{t.table}</span>
-        <ResultTable columns={t.columns} rows={t.rows} total={t.total} caption={`The ${t.table} table`} pins={pinsFor(step, "database", t.table)} />
-      </div>
-    ))
+    <>
+      {run.replay && !run.replay.supported && <p className="walk-wait">{run.replay.reason}</p>}
+      {run.snapshot.map((t) => (
+        <div key={t.table} className="walk-table">
+          <span className="walk-table-name">{t.table}</span>
+          <ResultTable columns={t.columns} rows={t.rows} total={t.total} caption={`The ${t.table} table`} pins={pinsFor(step, "database", t.table)} />
+        </div>
+      ))}
+    </>
   ) : (
     <p className="walk-wait">{run.replay && !run.replay.supported ? run.replay.reason : "Nothing to show for the tables in this step."}</p>
   );
