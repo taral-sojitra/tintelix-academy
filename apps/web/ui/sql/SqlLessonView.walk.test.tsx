@@ -41,7 +41,7 @@ describe("SqlLessonView with a walkthrough", () => {
   });
 
   it("keeps the explain prose and shows no walkthrough for a lesson without one", () => {
-    const { container } = render(<SqlLessonView slug="aggregates" makeClient={() => client() as unknown as SqlClient} />);
+    const { container } = render(<SqlLessonView slug="inner-join" makeClient={() => client() as unknown as SqlClient} />);
     expect(container.querySelector(".walk")).toBeNull();
     expect(container.querySelector(".sql-explain")).not.toBeNull();
   });

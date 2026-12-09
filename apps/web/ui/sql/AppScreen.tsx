@@ -3,18 +3,27 @@ import { Cell } from "./ResultTable";
 
 const SHOWN = 12;
 
-/** A price in rupees, grouped the Indian way: 249900 → ₹2,49,900. */
-const rupees = (v: unknown) => {
+/** An amount grouped the Indian way, in rupees by default: 249900 → ₹2,49,900, or 1500 → 1,500 for a count. */
+const amount = (v: unknown, unit: AppView["unit"]) => {
   const n = Number(v);
-  return Number.isFinite(n) ? `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}` : String(v);
+  if (!Number.isFinite(n)) return String(v);
+  const grouped = n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  return unit === "number" ? grouped : `₹${grouped}`;
 };
 
-/** The screen a shop app would build from a step's real result: product cards or a list (LLD §13). */
+/** A bar's width: its share of the widest positive amount shown, so bars stay between 0 and 100%. */
+const share = (v: unknown, widest: number) => {
+  const n = Number(v);
+  return widest > 0 && Number.isFinite(n) && n > 0 ? `${Math.round((n / widest) * 100)}%` : "0%";
+};
+
+/** The screen a shop app would build from a step's real result: product cards, a list or a report (LLD §13). */
 export function AppScreen({ view, result }: { view: AppView; result: { columns: string[]; rows: unknown[][] } }) {
   const col = (name?: string) => (name ? result.columns.indexOf(name) : -1);
   const [t, m, a, b] = [col(view.fields.title), col(view.fields.meta), col(view.fields.amount), col(view.fields.badge)];
   const items = result.rows.slice(0, SHOWN);
   const more = result.rows.length - items.length;
+  const widest = a < 0 ? 0 : Math.max(0, ...items.map((row) => Number(row[a])).filter((n) => Number.isFinite(n)));
   const parts = (row: unknown[]) => (
     <>
       <span className="app-title">{t >= 0 ? <Cell value={row[t]} /> : null}</span>
@@ -23,7 +32,7 @@ export function AppScreen({ view, result }: { view: AppView; result: { columns: 
           <Cell value={row[m]} />
         </span>
       )}
-      {a >= 0 && <span className="app-amount">{row[a] === null ? <Cell value={null} /> : rupees(row[a])}</span>}
+      {a >= 0 && <span className="app-amount">{row[a] === null ? <Cell value={null} /> : amount(row[a], view.unit)}</span>}
       {b >= 0 && row[b] !== null && (
         <span className="app-badge">
           <Cell value={row[b]} />
@@ -45,6 +54,19 @@ export function AppScreen({ view, result }: { view: AppView; result: { columns: 
         <h4>{view.title}</h4>
         {items.length === 0 ? (
           <p className="app-empty">Nothing to show.</p>
+        ) : view.kind === "report" ? (
+          <ul className="app-report">
+            {items.map((row, i) => (
+              <li key={i}>
+                {parts(row)}
+                {a >= 0 && row[a] !== null && (
+                  <span className="app-bar-track" aria-hidden="true">
+                    <span className="app-bar-fill" style={{ width: share(row[a], widest) }} />
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
         ) : view.kind === "cards" ? (
           <ul className="app-cards">
             {items.map((row, i) => (
