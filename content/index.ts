@@ -34,6 +34,7 @@ import { dates } from "./sql/dates/lesson";
 import { queryOrder } from "./sql/query-order/lesson";
 import { leftJoinWhere } from "./sql/left-join-where/lesson";
 import { otherJoins } from "./sql/other-joins/lesson";
+import { rowExplosion } from "./sql/row-explosion/lesson";
 import { innerJoin } from "./sql/inner-join/lesson";
 import { leftJoin } from "./sql/left-join/lesson";
 import { cte } from "./sql/cte/lesson";
@@ -115,7 +116,7 @@ export { BITS_CARD, DSA_PAGES, dsaCode, dsaLessons, FIFTY, INPUT_SIZES, isDsaPag
 export const lessons: Lesson[] = [latencyPercentiles, queueing, availability, estimation, scaling, loadBalancing, proxies, healthChecks, statelessServices, caching, cdn, sqlVsNosql, indexing, replication, sharding, consistentHashing, bloomFilters, objectStorage, capTheorem, consistencyModels, distributedTransactions, messageQueues, idempotency, rateLimiting, fanOut, apiGateway, monolithVsMicroservices, retriesAndCircuitBreakers, leaderElection, multiRegion, designMethod, urlShortener, uniqueIds, keyValueStore, distributedRateLimiter, webCrawler, searchEngine, searchAutocomplete, notificationService, photoFeed, chatApp, proximityService, nearbyFriends, rideHailing, mapsNavigation, videoStreaming, fileSync, objectStoreInternals, emailService, messageQueueDesign, metricsAlerting, clickAggregation, leaderboard, ragServing, hotelBooking, ordersInventory, paymentSystem, digitalWallet, stockExchange, osiLesson, tcpIpLesson, ipLesson, subnetLesson, arpLesson, dhcpLesson, tcpUdpLesson, handshakeLesson, portsLesson, dnsLesson, httpLesson, tlsLesson, switchLesson, routingLesson, natLesson, firewallLesson, vpnLesson, latencyLesson, bandwidthLesson];
 
 /** Every written SQL lesson (task lessons, not diagram lessons). */
-export const sqlLessons: SqlLesson[] = [appAndDatabase, select, where, nullLesson, orderBy, distinct, limitOffset, aggregates, groupBy, having, caseWhen, dates, queryOrder, innerJoin, leftJoin, leftJoinWhere, otherJoins, cte, rowNumber, insert, update, remove, createTable, alterTable, dropTable, truncate, createIndex];
+export const sqlLessons: SqlLesson[] = [appAndDatabase, select, where, nullLesson, orderBy, distinct, limitOffset, aggregates, groupBy, having, caseWhen, dates, queryOrder, innerJoin, leftJoin, leftJoinWhere, otherJoins, rowExplosion, cte, rowNumber, insert, update, remove, createTable, alterTable, dropTable, truncate, createIndex];
 
 export function getSqlLesson(slug: string): SqlLesson | undefined {
   return sqlLessons.find((l) => l.slug === slug);

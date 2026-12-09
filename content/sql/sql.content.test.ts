@@ -72,6 +72,17 @@ describe("module 3's other-joins lesson", () => {
   });
 });
 
+describe("module 3's row-explosion lesson", () => {
+  it("true-revenue rejects the join that repeats totals, and accepts summing the orders or their lines", async () => {
+    const task = getSqlLesson("row-explosion")?.tasks.find((t) => t.id === "true-revenue");
+    expect(task, "row-explosion has a true-revenue task").toBeDefined();
+    const ok = async (sql: string) => (await checkSqlTask(db, task!, sql)).feedback.ok;
+    expect(await ok("SELECT sum(o.total) FROM orders o JOIN order_items i ON i.order_id = o.id WHERE o.status = 'delivered'")).toBe(false);
+    expect(await ok("SELECT sum(total) FROM orders WHERE status = 'delivered'")).toBe(true);
+    expect(await ok("SELECT sum(i.quantity * i.unit_price) FROM orders o JOIN order_items i ON i.order_id = o.id WHERE o.status = 'delivered'")).toBe(true);
+  });
+});
+
 describe("walk steps and tasks", () => {
   it.each(sqlLessons.filter((l) => l.walk).map((l) => [l.slug, l] as const))("no step of %s's walk passes one of its tasks", async (_, lesson) => {
     const shop = lesson.setup ? await openShop() : db;
