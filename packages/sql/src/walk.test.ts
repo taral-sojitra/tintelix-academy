@@ -88,6 +88,57 @@ describe("runStep", () => {
     expect(r.scene).toBeUndefined();
   });
 
+  describe("rewind", () => {
+    const pricey = s({ id: "pricey", tag: "query", sql: "SELECT name FROM products WHERE price > 3000 ORDER BY name", expect: { rows: 2 } });
+    const rewind = (sql: string, of = "pricey") => [pricey, s({ id: "fix", tag: "pattern", sql, expect: { rows: 1 }, scene: { kind: "rewind", of } })];
+
+    it("runs the earlier step's query again and marks the rows that went and came back", async () => {
+      const r = await runStep(db, rewind("SELECT name FROM products WHERE price > 2200 ORDER BY name"), 1);
+      expect(r.scene?.kind).toBe("rewind");
+      if (r.scene?.kind !== "rewind") return;
+      expect(r.scene.of).toBe("pricey");
+      expect(r.scene.title).toBe("pricey");
+      expect(r.scene.before.ok && r.scene.before.result.rows).toEqual([["Bluetooth Speaker"], ["Smart Watch"]]);
+      expect(r.scene.beforeMarks).toEqual(["plain", "plain"]);
+      expect(rows(r)).toBe(4);
+      expect(r.outcome?.ok && r.outcome.result.rows.map((x) => x[0])).toEqual(["Bluetooth Speaker", "Dumbbell Pair", "Smart Watch", "Wireless Earbuds"]);
+      expect(r.scene.afterMarks).toEqual(["plain", "new", "plain", "new"]);
+    });
+
+    it("marks rows the fix dropped as gone", async () => {
+      const r = await runStep(db, rewind("SELECT name FROM products WHERE price > 5000 ORDER BY name"), 1);
+      if (r.scene?.kind !== "rewind") throw new Error("no rewind");
+      expect(r.scene.beforeMarks).toEqual(["gone", "plain"]);
+      expect(r.scene.afterMarks).toEqual(["plain"]);
+    });
+
+    it("marks one of two repeated rows", async () => {
+      const walk2 = [
+        s({ id: "pricey", tag: "query", sql: "SELECT category FROM products WHERE price > 3000", expect: { rows: 2 } }),
+        s({ id: "fix", tag: "pattern", sql: "SELECT category FROM products WHERE price > 2400", expect: { rows: 3 }, scene: { kind: "rewind", of: "pricey" } }),
+      ];
+      const r = await runStep(db, walk2, 1);
+      if (r.scene?.kind !== "rewind") throw new Error("no rewind");
+      expect(r.scene.afterMarks.filter((m) => m === "new")).toHaveLength(1);
+    });
+
+    it("rewinds a query that failed, and marks nothing", async () => {
+      const walk2 = [s({ id: "typo", tag: "watch-out", sql: "SELECT nmae FROM products", expect: { error: "nmae" } }), s({ id: "fix", tag: "pattern", sql: "SELECT name FROM products", expect: { rows: 15 }, scene: { kind: "rewind", of: "typo" } })];
+      const r = await runStep(db, walk2, 1);
+      if (r.scene?.kind !== "rewind") throw new Error("no rewind");
+      expect(r.scene.before.ok).toBe(false);
+      expect(r.scene.beforeMarks).toEqual([]);
+      expect(r.scene.afterMarks).toEqual([]);
+    });
+
+    it("marks nothing when the columns differ", async () => {
+      const r = await runStep(db, rewind("SELECT name, price FROM products WHERE price > 3000 ORDER BY name"), 1);
+      if (r.scene?.kind !== "rewind") throw new Error("no rewind");
+      expect(r.scene.beforeMarks).toEqual([]);
+      expect(r.scene.afterMarks).toEqual([]);
+    });
+  });
+
   it("leaves the shop untouched", async () => {
     await runStep(db, walk, 4);
     expect(Number((await db.query("SELECT count(*) FROM products")).rows[0]![0])).toBe(15);

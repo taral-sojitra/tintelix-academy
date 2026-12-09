@@ -6,6 +6,7 @@ import { AppScreen } from "./AppScreen";
 import { CostMeter } from "./CostMeter";
 import { ReplayStage } from "./Replay";
 import { Requests } from "./Requests";
+import { Rewind } from "./Rewind";
 import { ResultTable, type Pin } from "./ResultTable";
 
 export type Panel = "database" | "result" | "app";
@@ -37,6 +38,7 @@ export function StepPanels({
   tab,
   onTab,
   reduced,
+  numberOf = () => 0,
 }: {
   step: SqlStep;
   view: AppView | null;
@@ -47,6 +49,8 @@ export function StepPanels({
   tab: Panel;
   onTab: (p: Panel) => void;
   reduced: boolean;
+  /** A step's number in the walk, from its id: a rewind names the step it replays. */
+  numberOf?: (id: string) => number;
 }) {
   const panels = panelsFor(step, view);
   const current = panels.includes(tab) ? tab : "result";
@@ -55,6 +59,8 @@ export function StepPanels({
 
   const database = !run ? (
     <p className="walk-wait">{waiting}</p>
+  ) : run.scene?.kind === "rewind" ? (
+    covered ? cover : <Rewind scene={run.scene} n={numberOf(run.scene.of)} after={outcome} />
   ) : run.scene?.kind === "requests" ? (
     <Requests scene={run.scene} />
   ) : run.scene?.kind === "meter" ? (
@@ -84,7 +90,7 @@ export function StepPanels({
     : !run ? <p className="walk-wait">The result shows here.</p>
     : !outcome ? <p className="walk-wait">Nothing runs in this step: it's about the idea.</p>
     : !outcome.ok ? <p className="walk-fail">{outcome.message}</p>
-    : outcome.result.columns.length ? <ResultTable columns={outcome.result.columns} rows={outcome.result.rows} caption="Result" pins={pinsFor(step, "result")} />
+    : outcome.result.columns.length ? <ResultTable columns={outcome.result.columns} rows={outcome.result.rows} marks={run.scene?.kind === "rewind" ? run.scene.afterMarks : undefined} caption="Result" pins={pinsFor(step, "result")} />
     : <p className="walk-wait">{outcome.rowCount} {outcome.rowCount === 1 ? "row" : "rows"} changed.</p>;
 
   const app =

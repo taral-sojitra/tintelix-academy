@@ -236,6 +236,52 @@ describe("Walkthrough", () => {
     expect(meter.textContent).toContain("to return 10");
   });
 
+  describe("rewind", () => {
+    const rewound = (tag: SqlStep["tag"] = "pattern") => [
+      ...walk.slice(0, 5),
+      s({ id: "only", tag, title: "Move it into ON", sql: "SELECT name, price FROM products", expect: { rows: 3 }, scene: { kind: "rewind", of: "all" }, app: null, ...(tag === "predict" ? { predict: { ask: "How many?", options: ["2", "3"], answer: 1, of: "rows" as const, why: "One came back." } } : {}) }),
+    ];
+    const runs = [
+      ...RUNS.slice(0, 5),
+      {
+        ...ok([["Earbuds", "2499.00"], ["Fan", "1899.00"], ["Watch", "5999.00"]]),
+        scene: {
+          kind: "rewind",
+          of: "all",
+          title: "Every product",
+          before: { ok: true, result: { columns: ["name", "price"], rows: [["Earbuds", "2499.00"], ["Lamp", "1299.00"]] }, command: "SELECT", rowCount: 2, ms: 1 },
+          beforeMarks: ["plain", "gone"],
+          afterMarks: ["plain", "new", "new"],
+        },
+      } as StepRun,
+    ];
+    const open = (tag?: SqlStep["tag"]) => {
+      window.history.replaceState(null, "", "/sql/x?step=only");
+      return render(<Walkthrough lesson={{ ...lesson, walk: rewound(tag) } as SqlLesson} client={{ step: vi.fn(async (_w: SqlStep[], i: number) => runs[i]!) }} />);
+    };
+
+    it("shows the earlier step's result in the Database panel, its gone rows marked, and counts what changed", async () => {
+      const { container } = open();
+      await waitFor(() => expect(panel(container, "database").querySelector(".walk-rewind")).not.toBeNull());
+      const rw = panel(container, "database").querySelector(".walk-rewind")!;
+      expect(rw.textContent).toContain("Step 2, Every product");
+      expect(rw.querySelectorAll("tbody tr")).toHaveLength(2);
+      expect(rw.querySelectorAll("tbody tr.m-gone")).toHaveLength(1);
+      expect(rw.querySelector(".rewind-note")!.textContent).toBe("Step 2 returned 2 rows; this step returns 3. 2 came back and 1 went.");
+    });
+
+    it("marks the rows that came back in the Result panel", async () => {
+      const { container } = open();
+      await waitFor(() => expect(panel(container, "result").querySelectorAll("tbody tr.m-new")).toHaveLength(2));
+    });
+
+    it("keeps the earlier result covered while a prediction is open", async () => {
+      const { container } = open("predict");
+      await waitFor(() => expect(panel(container, "database").textContent).toContain("Answer the question above"));
+      expect(panel(container, "database").querySelector(".walk-rewind")).toBeNull();
+    });
+  });
+
   it("waits quietly for the database before the first step", () => {
     const { container } = render(<Walkthrough lesson={lesson} client={null} />);
     expect(panel(container, "database").textContent).toContain("Starting Postgres");

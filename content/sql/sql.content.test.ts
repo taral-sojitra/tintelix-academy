@@ -217,6 +217,16 @@ describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, 
       if (view) for (const f of Object.values(view.fields)) if (f) expect(out.result.columns, `app field ${f}`).toContain(f);
       if (step.scene?.kind === "meter") expect(run.scene?.kind === "meter" ? run.scene.rowsRead : -1, "expect.read: rows the query read").toBe(step.expect!.read);
       if (step.expect?.requests !== undefined) expect(run.scene?.kind === "requests" ? run.scene.sent.length : 0, "requests sent").toBe(step.expect.requests);
+      if (step.scene?.kind === "rewind") {
+        const sc = run.scene?.kind === "rewind" ? run.scene : null;
+        const now = run.outcome;
+        const differ =
+          !!sc &&
+          (sc.before.ok !== !!now?.ok ||
+            [...sc.beforeMarks, ...sc.afterMarks].some((m) => m !== "plain") ||
+            (sc.before.ok && !!now?.ok && sc.before.result.columns.length !== now.result.columns.length));
+        expect(differ, "a rewind's two runs return different results").toBe(true);
+      }
     }
     for (const c of step.callouts ?? []) {
       const tables = c.on.panel === "result"
