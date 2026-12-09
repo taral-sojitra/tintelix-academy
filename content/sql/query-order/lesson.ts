@@ -62,7 +62,7 @@ export const queryOrder: SqlLesson = {
       expect: { rows: 3, first: [32, 21494] },
       predict: {
         ask: "Which order comes back first?",
-        options: ["Order 1, ₹5,495: LIMIT took the first three rows, then sorted them", "Order 32, ₹21,494: the rows were sorted, then cut to three"],
+        options: ["Order 2, ₹7,697: LIMIT took the first three rows, then sorted them", "Order 32, ₹21,494: the rows were sorted, then cut to three"],
         answer: 1,
         of: "free",
         why: "ORDER BY sorts all 60 orders, then LIMIT keeps the top three, so you get the three biggest.",
@@ -85,7 +85,7 @@ export const queryOrder: SqlLesson = {
       id: "group-alias",
       tag: "query",
       title: "Postgres bends the rule for GROUP BY",
-      body: "GROUP BY runs before SELECT, yet `GROUP BY month` works: Postgres looks the name up in SELECT for you. Many other databases refuse, so don't count on it elsewhere.",
+      body: "GROUP BY runs before SELECT, yet `GROUP BY month` works: Postgres looks the name up in SELECT for you. Some databases, such as SQL Server, refuse, so don't count on it everywhere.",
       sql: "SELECT extract(month FROM ordered_at) AS month,\n       sum(total) AS sales\nFROM orders\nGROUP BY month\nORDER BY month",
       hl: [4],
       expect: { rows: 10, first: [1, 27033] },
@@ -142,10 +142,10 @@ export const queryOrder: SqlLesson = {
     },
     {
       id: "top-status",
-      prompt: "Which status do the most orders have? Return one row: **status** and the count as `orders`.",
+      prompt: "Which status do the fewest orders have? Return one row: **status** and the count as `orders`.",
       starter: "SELECT status, count(*) AS orders\nFROM orders\nGROUP BY status\nORDER BY status\nLIMIT 1;",
-      hint: "LIMIT cuts after ORDER BY, and this one sorts by name. Sort by orders, biggest first, instead.",
-      solution: "SELECT status, count(*) AS orders\nFROM orders\nGROUP BY status\nORDER BY orders DESC\nLIMIT 1;",
+      hint: "LIMIT cuts after ORDER BY, and this one sorts by name. Sort by orders, smallest first, instead.",
+      solution: "SELECT status, count(*) AS orders\nFROM orders\nGROUP BY status\nORDER BY orders\nLIMIT 1;",
       ordered: false,
       namedColumns: ["status", "orders"],
     },
@@ -153,7 +153,7 @@ export const queryOrder: SqlLesson = {
   buildsOn: ["sql-having"],
   cheatsheet: [
     { heading: "Run order", text: ["FROM → WHERE → GROUP BY → HAVING → SELECT → DISTINCT → ORDER BY → LIMIT.", "Each clause sees only what the clauses before it made."] },
-    { heading: "AS names", text: ["ORDER BY can use them; WHERE and HAVING can't, so repeat the expression.", "Postgres also accepts them in GROUP BY; many databases don't."] },
+    { heading: "AS names", text: ["ORDER BY can use them; WHERE and HAVING can't, so repeat the expression.", "Postgres also accepts them in GROUP BY; some databases, such as SQL Server, don't."] },
     { heading: "DISTINCT and ORDER BY", text: ["With DISTINCT, ORDER BY can sort only by columns you selected.", "To sort by something else, GROUP BY and take its min or max."] },
   ],
 };

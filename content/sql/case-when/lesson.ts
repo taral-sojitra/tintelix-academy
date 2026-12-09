@@ -15,7 +15,7 @@ export const caseWhen: SqlLesson = {
       id: "rules",
       tag: "concept",
       title: "A value worked out row by row",
-      body: "**CASE** checks its WHEN rules top to bottom for each row and gives back the THEN of the first one that's true. If none is true and there's no ELSE, it gives NULL.",
+      body: "**CASE** checks its WHEN rules top to bottom for each row and gives back the THEN of the first one that's true. If none is true and there's no ELSE, it gives NULL. CASE goes anywhere a value can: in SELECT, inside count, or in ORDER BY to sort in an order you choose.",
       tables: ["orders"],
       callouts: [{ on: { panel: "database", table: "orders", column: "status" }, text: "Four statuses here, but the app shows customers only three stages." }],
       summary: "The orders table: 60 rows, each with a status.",
@@ -85,8 +85,8 @@ export const caseWhen: SqlLesson = {
     {
       id: "filter",
       tag: "watch-out",
-      title: "FILTER is shorter, and says NULL for none",
-      body: "**FILTER (WHERE …)** says the same in fewer words. But a month with no cancelled orders has nothing to sum, so FILTER gives NULL where the CASE version gave 0.",
+      title: "FILTER is shorter; its sum is NULL for none",
+      body: "**FILTER (WHERE …)** says the same in fewer words. But a month with no cancelled orders gives sum nothing to add, so it's NULL where the CASE version gave 0. A count over no rows would still say 0.",
       sql: "SELECT extract(month FROM ordered_at) AS month,\n       sum(total) FILTER (WHERE status = 'delivered') AS delivered,\n       sum(total) FILTER (WHERE status = 'cancelled') AS cancelled\nFROM orders\nGROUP BY month\nORDER BY month",
       hl: [2, 3],
       expect: { rows: 10, first: [1, 17641, 9392] },
@@ -165,7 +165,7 @@ export const caseWhen: SqlLesson = {
   cheatsheet: [
     { heading: "Label rows", text: ["`CASE WHEN total > 10000 THEN 'big' ELSE 'small' END AS size`", "Rules are checked top to bottom; the first true one wins."] },
     { heading: "Count some rows", text: ["`count(CASE WHEN status = 'delivered' THEN 1 END)` counts delivered orders only.", "`sum(CASE WHEN … THEN total ELSE 0 END)` adds up only some totals."] },
-    { heading: "Statuses as columns", text: ["`sum(total) FILTER (WHERE status = 'delivered') AS delivered` adds up one status per column; GROUP BY sets the rows.", "FILTER gives NULL when no row matches, and `sum(CASE … ELSE 0 END)` gives 0. Wrap FILTER in `coalesce(…, 0)` for a 0."] },
+    { heading: "Statuses as columns", text: ["`sum(total) FILTER (WHERE status = 'delivered') AS delivered` adds up one status per column; GROUP BY sets the rows.", "A sum over no rows is NULL (a count is 0), while `sum(CASE … ELSE 0 END)` gives 0. Wrap the sum in `coalesce(…, 0)` for a 0."] },
     { heading: "Fallbacks and order", text: ["`coalesce(city, 'unknown')` fills in NULLs.", "`ORDER BY CASE status WHEN 'placed' THEN 1 … END` sorts in your own order."] },
   ],
 };

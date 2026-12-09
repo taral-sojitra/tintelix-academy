@@ -60,6 +60,44 @@ describe("the SQL subject", () => {
   });
 });
 
+describe("walk steps and tasks", () => {
+  it.each(sqlLessons.filter((l) => l.walk).map((l) => [l.slug, l] as const))("no step of %s's walk passes one of its tasks", async (_, lesson) => {
+    const shop = lesson.setup ? await openShop() : db;
+    if (lesson.setup) await shop.exec(lesson.setup);
+    const passing: string[] = [];
+    for (const step of lesson.walk!) {
+      if (!step.sql || step.change || step.expect?.error) continue;
+      for (const task of lesson.tasks) if ((await checkSqlTask(shop, task, step.sql)).feedback.ok) passing.push(`${step.id} passes ${task.id}`);
+    }
+    if (lesson.setup) await shop.close?.();
+    expect(passing).toEqual([]);
+  }, 60000);
+});
+
+describe("module 2's checkers", () => {
+  it("top-status rejects an answer with no ORDER BY, which LIMIT cuts in hash order", async () => {
+    const task = getSqlLesson("query-order")!.tasks.find((t) => t.id === "top-status")!;
+    const unsorted = await checkSqlTask(db, task, "SELECT status, count(*) AS orders FROM orders GROUP BY status LIMIT 1");
+    expect(unsorted.feedback.ok).toBe(false);
+  });
+});
+
+describe("module 2's text", () => {
+  const text = (slug: string) => JSON.stringify(getSqlLesson(slug));
+  it("makes no claim Postgres or the shop contradicts", () => {
+    expect(text("case-when")).not.toContain("FILTER gives NULL when no row matches");
+    expect(text("case-when")).not.toContain("and says NULL for none");
+    expect(text("query-order")).not.toContain("Order 1, ₹5,495");
+    expect(text("query-order")).not.toContain("Many other databases refuse");
+    expect(text("having")).not.toContain("a plain row test in HAVING still works");
+  });
+
+  it("still teaches CASE in ORDER BY in the walk, which the custom-order task needs", () => {
+    const bodies = getSqlLesson("case-when")!.walk!.map((st) => st.body).join(" ");
+    expect(bodies).toContain("ORDER BY");
+  });
+});
+
 describe("module 2's query-order lesson", () => {
   it("replays its full query clause by clause, in the order Postgres runs them", async () => {
     const step = getSqlLesson("query-order")?.walk?.find((st) => st.id === "run-order");
