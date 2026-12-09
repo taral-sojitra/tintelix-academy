@@ -20,7 +20,7 @@ export const sql: Subject = {
         l("null", "NULL", "The value that isn't there", "A missing city is unknown, not empty, so = NULL matches nothing; IS NULL and COALESCE handle it.", ["where"]),
         l("order-by", "ORDER BY", "Who comes first?", "Rows slide into order; ties stay in any order until you add a second key.", ["select"]),
         l("distinct", "DISTINCT", "Every city, once", "Duplicate rows fold into one.", ["select"]),
-        l("limit-offset", "LIMIT and OFFSET", "The top five, then the next", "Sorted rows are cut to a page; OFFSET skips the first ones.", ["order-by"]),
+        l("limit-offset", "LIMIT, OFFSET and keyset paging", "The top five, then the next", "Sorted rows are cut to a page; keyset paging starts after the last row seen, so deep pages stay cheap.", ["order-by"]),
       ],
     },
     {
