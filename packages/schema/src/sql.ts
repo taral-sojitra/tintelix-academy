@@ -40,8 +40,11 @@ export const AppView = z.object({
 });
 export type AppView = z.infer<typeof AppView>;
 
-/** A scene that takes the Database panel's place. requests: the app's calls to the database, counted. */
-export const SqlScene = z.object({ kind: z.literal("requests") });
+/**
+ * A scene that takes the Database panel's place. requests: the app's calls to the database, counted.
+ * meter: the rows the query read and the pages it touched, from EXPLAIN ANALYZE.
+ */
+export const SqlScene = z.discriminatedUnion("kind", [z.object({ kind: z.literal("requests") }), z.object({ kind: z.literal("meter") })]);
 export type SqlScene = z.infer<typeof SqlScene>;
 
 export const SqlStep = z.object({
@@ -59,7 +62,14 @@ export const SqlStep = z.object({
   tables: z.array(z.string()).optional(),
   /** What the body claims, checked against the real run. */
   expect: z
-    .object({ rows: z.number().int().min(0).optional(), first: z.array(z.unknown()).optional(), error: z.string().optional(), requests: z.number().int().positive().optional() })
+    .object({
+      rows: z.number().int().min(0).optional(),
+      first: z.array(z.unknown()).optional(),
+      error: z.string().optional(),
+      requests: z.number().int().positive().optional(),
+      /** A meter step: the rows the query reads. */
+      read: z.number().int().min(0).optional(),
+    })
     .optional(),
   predict: z
     .object({ ask: z.string().min(1), options: z.array(z.string().min(1)).min(2).max(4), answer: z.number().int().min(0), of: z.enum(["rows", "first", "free"]), why: z.string().min(1) })
@@ -94,6 +104,7 @@ function walkProblems(walk: SqlStep[]): string[] {
     if (s.tag === "predict" && !s.predict) say("a predict step needs predict");
     if (s.predict && s.predict.answer >= s.predict.options.length) say("the answer must be one of the options");
     if (s.tag === "data-change" && !s.change) say("a data-change step needs change");
+    if (s.scene?.kind === "meter" && s.expect?.read === undefined) say("a meter step needs expect.read");
     if (s.title.length > MAX_STEP_TITLE) say(`keep the title to ${MAX_STEP_TITLE} characters`);
     if (s.callouts && s.callouts.length > 3) say("at most 3 callouts");
     if (s.callouts?.some((c) => c.text.length > MAX_CALLOUT)) say(`keep each callout to ${MAX_CALLOUT} characters`);
@@ -121,6 +132,8 @@ export const SqlLesson = z.object({
   walk: z.array(SqlStep).optional(),
   /** The App panel's default view for the walk's steps. */
   app: AppView.optional(),
+  /** SQL run once, committed, after the shop loads, such as a big generated table for index lessons. */
+  setup: z.string().min(1).optional(),
 }).superRefine((l, ctx) => {
   if (!l.explain && !l.walk) ctx.addIssue({ code: "custom", message: "a lesson needs explain or a walk" });
   for (const message of l.walk ? walkProblems(l.walk) : []) ctx.addIssue({ code: "custom", message, path: ["walk"] });

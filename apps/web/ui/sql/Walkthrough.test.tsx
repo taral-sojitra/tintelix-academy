@@ -224,6 +224,18 @@ describe("Walkthrough", () => {
     expect(container.querySelector(".walk-describe")!.textContent).toContain("Summary of intro.");
   });
 
+  it("shows a meter step's rows read, pages and rows returned in the Database panel", async () => {
+    const metered = [...walk.slice(0, 5), s({ id: "only", tag: "pattern", title: "Deep page", sql: "SELECT id FROM page_views LIMIT 10 OFFSET 10000", expect: { rows: 10, read: 10010 }, scene: { kind: "meter" }, app: null })];
+    const runs = [...RUNS.slice(0, 5), { ...ok([[10001, "x"]]), scene: { kind: "meter", rowsRead: 10010, pages: 175, returned: 10 } } as StepRun];
+    window.history.replaceState(null, "", "/sql/x?step=only");
+    const { container } = render(<Walkthrough lesson={{ ...lesson, walk: metered } as SqlLesson} client={{ step: vi.fn(async (_w: SqlStep[], i: number) => runs[i]!) }} />);
+    await waitFor(() => expect(panel(container, "database").querySelector(".walk-meter")).not.toBeNull());
+    const meter = panel(container, "database").querySelector(".walk-meter")!;
+    expect(meter.querySelector("[data-measure='read']")!.textContent).toContain("10,010");
+    expect(meter.querySelector("[data-measure='pages']")!.textContent).toContain("175");
+    expect(meter.textContent).toContain("to return 10");
+  });
+
   it("waits quietly for the database before the first step", () => {
     const { container } = render(<Walkthrough lesson={lesson} client={null} />);
     expect(panel(container, "database").textContent).toContain("Starting Postgres");

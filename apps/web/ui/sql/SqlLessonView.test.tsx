@@ -26,6 +26,7 @@ function fakeClient() {
     }),
     check: vi.fn(() => new Promise<Checked>((resolve) => checks.push(resolve))),
     run: vi.fn(),
+    step: vi.fn(async () => ({ outcome: null, replay: null })),
     dispose: vi.fn(),
   };
   return { client, boot, checks, make: () => client as unknown as SqlClient };

@@ -51,6 +51,7 @@ export function SqlLessonView({ slug, makeClient = workerClient }: { slug: strin
   // One worker per page; replay the first task's starter so the stage isn't empty.
   useEffect(() => {
     const c = makeClient();
+    c.setSetup?.(lesson.setup);
     client.current = c;
     setWalkClient(c);
     let live = true;

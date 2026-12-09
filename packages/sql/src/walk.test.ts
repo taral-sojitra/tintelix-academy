@@ -10,6 +10,9 @@ afterAll(async () => { await db.close?.(); });
 
 const s = (over: Partial<SqlStep> & Pick<SqlStep, "id" | "tag">): SqlStep => ({ title: over.id, body: "Body.", summary: "Summary.", ...over }) as SqlStep;
 const ALL = "SELECT name, category, price FROM products";
+const PAGE_VIEWS = `CREATE TABLE page_views (id bigserial PRIMARY KEY, customer_id integer NOT NULL, page text NOT NULL, viewed_at timestamptz NOT NULL);
+INSERT INTO page_views (customer_id, page, viewed_at) SELECT 1 + (g * 7919) % 20, 'p', timestamptz '2026-01-01' + g * interval '1 minute' FROM generate_series(1, 20000) AS g;
+ANALYZE page_views;`;
 const walk: SqlStep[] = [
   s({ id: "intro", tag: "concept", tables: ["products"] }),
   s({ id: "all", tag: "query", sql: ALL, expect: { rows: 15 }, scene: { kind: "requests" } }),
@@ -65,6 +68,24 @@ describe("runStep", () => {
       expect(r.outcome?.ok && r.outcome.result.rows).toEqual([[16]]);
       expect(r.replay?.supported && r.replay.frames.at(-1)!.rows).toEqual([[16]]);
     }
+  });
+
+  it("meters the rows a query reads: a deep OFFSET reads every row it skips, keyset paging reads one page", async () => {
+    const big = await openShop();
+    await big.exec(PAGE_VIEWS);
+    const meter = (sql: string) => runStep(big, [s({ id: "m", tag: "query", sql, expect: { rows: 10, read: 0 }, scene: { kind: "meter" } })], 0);
+    const offset = await meter("SELECT id, page FROM page_views ORDER BY id LIMIT 10 OFFSET 10000");
+    expect(offset.scene).toMatchObject({ kind: "meter", rowsRead: 10010, returned: 10 });
+    const keyset = await meter("SELECT id, page FROM page_views WHERE id > 10000 ORDER BY id LIMIT 10");
+    expect(keyset.scene).toMatchObject({ kind: "meter", rowsRead: 10, returned: 10 });
+    if (offset.scene?.kind === "meter" && keyset.scene?.kind === "meter") expect(offset.scene.pages).toBeGreaterThan(keyset.scene.pages * 5);
+    await big.close?.();
+  }, 30000);
+
+  it("meters only a query that runs", async () => {
+    const r = await runStep(db, [s({ id: "m", tag: "watch-out", sql: "SELECT nope FROM products", expect: { error: "nope" }, scene: { kind: "meter" } })], 0);
+    expect(r.outcome?.ok).toBe(false);
+    expect(r.scene).toBeUndefined();
   });
 
   it("leaves the shop untouched", async () => {
