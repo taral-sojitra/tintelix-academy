@@ -60,6 +60,19 @@ describe("the SQL subject", () => {
   });
 });
 
+describe("module 2's pivot task", () => {
+  it("accepts FILTER and both CASE forms, which agree on counts", async () => {
+    const task = getSqlLesson("case-when")!.tasks.find((t) => t.id === "status-columns");
+    expect(task, "case-when has a status-columns task").toBeDefined();
+    const answers = [
+      "SELECT customer_id, count(*) FILTER (WHERE status = 'delivered') AS delivered, count(*) FILTER (WHERE status = 'cancelled') AS cancelled FROM orders GROUP BY customer_id ORDER BY customer_id",
+      "SELECT customer_id, sum(CASE WHEN status = 'delivered' THEN 1 ELSE 0 END) AS delivered, sum(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled FROM orders GROUP BY customer_id ORDER BY customer_id",
+      "SELECT customer_id, count(CASE WHEN status = 'delivered' THEN 1 END) AS delivered, count(CASE WHEN status = 'cancelled' THEN 1 END) AS cancelled FROM orders GROUP BY customer_id ORDER BY customer_id",
+    ];
+    for (const answer of answers) expect((await checkSqlTask(db, task!, answer)).feedback.ok, answer).toBe(true);
+  });
+});
+
 describe("module 1's keyset paging", () => {
   const lesson = getSqlLesson("limit-offset")!;
   let shop: Db;
