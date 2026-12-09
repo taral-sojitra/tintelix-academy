@@ -130,10 +130,10 @@ export const distinct: SqlLesson = {
     },
     {
       id: "pairs",
-      prompt: "List each different pair of **country** and **city** among our customers, NULL cities included.",
-      starter: "SELECT DISTINCT country\nFROM customers;",
-      hint: "DISTINCT covers every column you list: add city after country.",
-      solution: "SELECT DISTINCT country, city\nFROM customers;",
+      prompt: "List each different pair of **status** and **coupon** among our orders, orders with no coupon included.",
+      starter: "SELECT DISTINCT status\nFROM orders;",
+      hint: "DISTINCT covers every column you list: add coupon after status.",
+      solution: "SELECT DISTINCT status, coupon\nFROM orders;",
       ordered: false,
     },
     {
