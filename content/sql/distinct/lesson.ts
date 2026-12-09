@@ -27,7 +27,7 @@ export const distinct: SqlLesson = {
       body: "Without DISTINCT, each customer gives one row, so the countries repeat.",
       sql: "SELECT country\nFROM customers",
       expect: { rows: 20 },
-      summary: "20 rows, one per customer: India 17 times, then UAE, Singapore and UK once each.",
+      summary: "20 rows, one per customer, in table order: India 17 times, and UAE, Singapore and UK once each.",
     },
     {
       id: "once-each",

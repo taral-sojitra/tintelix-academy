@@ -60,6 +60,43 @@ describe("the SQL subject", () => {
   });
 });
 
+describe("module 1's keyset paging", () => {
+  const lesson = getSqlLesson("limit-offset")!;
+  let shop: Db;
+  beforeAll(async () => {
+    shop = await openShop();
+    await shop.exec(lesson.setup!);
+  }, 30000);
+  afterAll(async () => { await shop.close?.(); });
+
+  it("rejects the OFFSET answer to the keyset task, since page_views' ids have gaps", async () => {
+    const task = lesson.tasks.find((t) => t.id === "keyset")!;
+    const offset = await checkSqlTask(shop, task, "SELECT id, page FROM page_views ORDER BY id LIMIT 10 OFFSET 500");
+    expect(offset.feedback.ok).toBe(false);
+  });
+
+  it("shows the same rows on the deep page and the keyset step", async () => {
+    const at = (id: string) => lesson.walk!.findIndex((st) => st.id === id);
+    const rows = async (i: number) => {
+      const r = await runStep(shop, lesson.walk!, i);
+      return r.outcome?.ok ? r.outcome.result.rows : [];
+    };
+    const deep = await rows(at("deep-page"));
+    expect(deep).toHaveLength(10);
+    expect(await rows(at("keyset"))).toEqual(deep);
+  });
+});
+
+describe("module 1's text", () => {
+  it("makes no claim the shop or Postgres contradicts", () => {
+    const words = JSON.stringify(["distinct", "limit-offset", "where", "order-by"].map((slug) => getSqlLesson(slug)));
+    for (const wrong of ["India 17 times, then UAE", "in the order they were stored", "the only tests that see a NULL", "The last table lamp sells", "Text sorts A to Z"]) {
+      expect(words, wrong).not.toContain(wrong);
+    }
+    expect(JSON.stringify(getSqlLesson("limit-offset")), "keyset paging needs a unique sort key").toMatch(/unique/);
+  });
+});
+
 describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, lesson) => {
   /** A lesson with a setup gets its own shop, so its extra tables never reach another lesson's checks. */
   let own: Db | undefined;

@@ -33,7 +33,7 @@ export const orderBy: SqlLesson = {
       id: "dearest",
       tag: "query",
       title: "Most expensive first",
-      body: "Add **DESC** to sort from high to low. Text sorts A to Z, dates oldest first, and DESC reverses each.",
+      body: "Add **DESC** to sort from high to low. Text sorts by its characters, with capitals before lower case in this database, and dates oldest first; DESC reverses each.",
       sql: "SELECT name, price\nFROM products\nORDER BY price DESC",
       hl: [3],
       expect: { rows: 15, first: ["Smart Watch", "5999.00"] },
@@ -58,7 +58,7 @@ export const orderBy: SqlLesson = {
       sql: "SELECT name, price\nFROM products\nWHERE price = 499\nORDER BY name",
       hl: [4],
       expect: { rows: 2, first: ["Skipping Rope", "499.00"] },
-      predict: { ask: "Sorted by name, which 499 product comes first?", options: ["Skipping Rope", "USB-C Cable"], answer: 0, of: "first", why: "Text sorts A to Z, and S comes before U." },
+      predict: { ask: "Sorted by name, which 499 product comes first?", options: ["Skipping Rope", "USB-C Cable"], answer: 0, of: "first", why: "Sorted by name, S comes before U." },
       summary: "2 rows: Skipping Rope, then USB-C Cable.",
     },
     {
@@ -149,7 +149,7 @@ export const orderBy: SqlLesson = {
   ],
   buildsOn: ["sql-select"],
   cheatsheet: [
-    { heading: "Sort", text: ["`ORDER BY price` sorts low to high; `ORDER BY price DESC` high to low.", "Text sorts A to Z, dates oldest first."] },
+    { heading: "Sort", text: ["`ORDER BY price` sorts low to high; `ORDER BY price DESC` high to low.", "Text sorts by character, capitals before lower case in this database; dates sort oldest first."] },
     { heading: "Break ties", text: ["`ORDER BY price DESC, name` uses name only where prices tie.", "No tiebreaker means tied rows come back in any order."] },
     { heading: "NULLs and names", text: ["NULLs sort last going up, first going down; `NULLS FIRST` or `NULLS LAST` overrides.", "ORDER BY runs after SELECT, so `ORDER BY with_tax` works."] },
   ],

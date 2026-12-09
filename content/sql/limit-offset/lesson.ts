@@ -1,9 +1,14 @@
 import type { SqlLesson } from "@tintelix/schema";
 
-/** 20,000 page views, built from arithmetic on the row number so plans and counts match everywhere (LLD §13). */
+/**
+ * 20,000 page views, built from arithmetic on the row number so plans and counts match everywhere (LLD §13). Ids skip
+ * every multiple of 7, as real ids do after deletes, so counting rows with OFFSET doesn't land on the same rows as
+ * starting after an id.
+ */
 const PAGE_VIEWS = `CREATE TABLE page_views (id bigserial PRIMARY KEY, customer_id integer NOT NULL, page text NOT NULL, viewed_at timestamptz NOT NULL);
-INSERT INTO page_views (customer_id, page, viewed_at)
-SELECT 1 + (g * 7919) % 20,
+INSERT INTO page_views (id, customer_id, page, viewed_at)
+SELECT g + (g - 1) / 6,
+       1 + (g * 7919) % 20,
        (ARRAY['/', '/products', '/cart', '/checkout', '/orders'])[1 + (g * 31) % 5],
        timestamptz '2026-01-01' + (g * 397 % 300) * interval '1 day' + (g % 86400) * interval '1 second'
 FROM generate_series(1, 20000) AS g;
@@ -65,7 +70,7 @@ export const limitOffset: SqlLesson = {
       sql: "SELECT name, price\nFROM products\nLIMIT 5",
       hl: [3],
       expect: { rows: 5 },
-      summary: "5 products in the order they were stored, starting with the 2499 earbuds: not the five cheapest.",
+      summary: "5 products, the first five the scan met, starting with the 2499 earbuds: not the five cheapest.",
     },
     {
       id: "rows-shift",
@@ -82,25 +87,25 @@ export const limitOffset: SqlLesson = {
       id: "deep-page",
       tag: "query",
       title: "A deep page reads everything it skips",
-      body: "`page_views` has 20,000 rows. Page 1,001 at 10 a page is `OFFSET 10000`: Postgres walks past 10,000 rows in id order, only to throw them away.",
+      body: "`page_views` has 20,000 rows, with gaps in the ids where rows were deleted. Page 1,001 at 10 a page is `OFFSET 10000`: Postgres walks past 10,000 rows in id order, only to throw them away.",
       sql: "SELECT id, page\nFROM page_views\nORDER BY id\nLIMIT 10 OFFSET 10000",
       hl: [4],
       expect: { rows: 10, read: 10010 },
       scene: { kind: "meter" },
       app: null,
-      summary: "10 rows come back, ids 10,001 to 10,010, but Postgres read 10,010 rows to find them.",
+      summary: "10 rows come back, ids 11,667 to 11,678, but Postgres read 10,010 rows to find them.",
     },
     {
       id: "keyset",
       tag: "pattern",
       title: "Keyset paging: start after the last row seen",
-      body: "Remember the last id the page showed and ask for the rows after it. The index jumps straight to id 10,001, so page 1,001 costs the same as page one, and a new row can't push one you've seen onto the next page.",
-      sql: "SELECT id, page\nFROM page_views\nWHERE id > 10000\nORDER BY id\nLIMIT 10",
+      body: "Remember the last id the page showed, 11,666 at the end of page 1,000, and ask for the rows after it. The index jumps straight there, so page 1,001 costs the same as page one, and a new row can't push one you've seen onto the next page. The sort key must be unique: to page by price, which has ties, start after a (price, id) pair.",
+      sql: "SELECT id, page\nFROM page_views\nWHERE id > 11666\nORDER BY id\nLIMIT 10",
       hl: [3],
       expect: { rows: 10, read: 10 },
       scene: { kind: "meter" },
       app: null,
-      summary: "The same 10 rows, ids 10,001 to 10,010, and Postgres read only those 10.",
+      summary: "The same 10 rows, ids 11,667 to 11,678, and Postgres read only those 10.",
     },
   ],
   syntax: {
@@ -159,6 +164,6 @@ export const limitOffset: SqlLesson = {
     { heading: "Top rows", text: ["`ORDER BY price DESC LIMIT 3` gives the three most expensive.", "LIMIT runs last, after ORDER BY."] },
     { heading: "Pages", text: ["`LIMIT 10 OFFSET 20` is page 3 at 10 a page.", "Page p of size n: `LIMIT n OFFSET (p − 1) × n`."] },
     { heading: "Keep it stable", text: ["Always sort before LIMIT, and add a tiebreaker so the cut lands in the same place every time."] },
-    { heading: "Keyset paging", text: ["`WHERE id > last_seen ORDER BY id LIMIT 10` starts after the last row shown. With an index on the sort column it reads one page however deep you go, and new rows don't shift pages.", "OFFSET 10000 reads the 10,000 rows it skips."] },
+    { heading: "Keyset paging", text: ["`WHERE id > last_seen ORDER BY id LIMIT 10` starts after the last row shown. With an index on the sort column it reads one page however deep you go, and new rows don't shift pages.", "The sort key must be unique. For a column with ties, add one: `WHERE (price, id) > (899, 11) ORDER BY price, id`.", "OFFSET 10000 reads the 10,000 rows it skips."] },
   ],
 };
