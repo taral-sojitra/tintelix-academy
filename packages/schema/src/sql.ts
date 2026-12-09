@@ -31,9 +31,13 @@ export const SqlCallout = z.object({
 });
 export type SqlCallout = z.infer<typeof SqlCallout>;
 
-/** The screen a shop app would build from a step's result. Each field names a result column. */
+/**
+ * The screen a shop app would build from a step's result. Each field names a result column. A report draws a bar per
+ * row, measuring `amount`. unit says how amounts print: rupees (the default) or a plain number, for counts.
+ */
 export const AppView = z.object({
-  kind: z.enum(["cards", "list"]),
+  kind: z.enum(["cards", "list", "report"]),
+  unit: z.enum(["rupees", "number"]).optional(),
   url: z.string().min(1),
   title: z.string().min(1),
   fields: z.object({ title: z.string(), meta: z.string().optional(), amount: z.string().optional(), badge: z.string().optional() }),
