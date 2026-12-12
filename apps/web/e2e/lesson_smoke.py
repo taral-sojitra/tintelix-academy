@@ -1902,6 +1902,8 @@ SQL_LESSONS = [
     ("insert", "Add a new product", "FROM starts with every row of products: 15 rows."),
     ("update", "Change some rows, not all", "There's no WHERE, so UPDATE changes every row: all 15."),
     ("delete", "Remove only what you mean", "WHERE kept 1 of 20 rows."),
+    ("upsert", "Insert it, or update it if it's there", "customers has 20 rows before the INSERT."),
+    ("transactions", "All of it, or none of it", "The replay can't step through a transaction yet, so here's just its result."),
     ("create-table", "Make a new table", "CREATE TABLE made coupons with 1 column and no rows yet."),
     ("alter-table", "Add a column later", "products has 5 columns and 15 rows."),
     ("create-index", "Find it without reading all", "FROM starts with every row of customers: 20 rows."),
@@ -2036,6 +2038,24 @@ async def sql_beyond_replay(page):
     walk = page.locator(".walk")
     await expect(walk.locator(".rewind-note")).to_have_text("Step 5 returned 0 rows; this step returns 4. 4 rows are new.", timeout=30000)
     return "UNION step: the replay's reason above the orders table; NOT EXISTS rewind: 4 new rows after NOT IN's none"
+
+
+async def sql_lanes(page):
+    """Transactions' lanes: the same failing order kept halfway with no transaction, undone in one; Upserts' form shows the changed row."""
+    await page.goto(BASE + "/sql/transactions?step=halfway", wait_until="load")
+    walk = page.locator(".walk")
+    await expect(walk.locator("h3")).to_have_text("A failure halfway, with and without a transaction")
+    lanes = walk.locator(".walk-lanes")
+    await expect(lanes.locator(".lane-stmt")).to_have_count(8, timeout=30000)
+    await expect(lanes.locator(".lane-head")).to_have_text(["No transaction", "In a transaction"])
+    await expect(lanes.locator(".lane-fail")).to_have_count(3)
+    await expect(lanes.locator(".lane-stmt").nth(7)).to_contain_text("Rolled back")
+    await expect(walk.locator("[data-panel='result']")).to_contain_text("39")
+    await page.goto(BASE + "/sql/upsert?step=do-update", wait_until="load")
+    form = page.locator(".walk .app-form")
+    await expect(form).to_contain_text("Mysuru", timeout=30000)
+    await expect(form).to_contain_text("Vihaan Rao")
+    return "Transactions lanes: 8 statements, 3 failures, the late COMMIT rolled back, the half-order left with 39 lamps; Upserts: the form shows Vihaan in Mysuru"
 
 
 async def sql_flow(page):
@@ -3110,7 +3130,7 @@ async def main() -> None:
     failed = 0
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
-        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_flow, sql_timeout, sql_cheatsheet, sql_lessons, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow]:
+        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_flow, sql_timeout, sql_cheatsheet, sql_lessons, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow]:
             ctx = await browser.new_context(viewport={"width": 1440, "height": 900})
             page = await ctx.new_page()
             errors: list[str] = []

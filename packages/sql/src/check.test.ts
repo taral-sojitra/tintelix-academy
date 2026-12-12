@@ -115,7 +115,7 @@ describe("checkSqlTask", () => {
 });
 
 describe("checkSqlTask with savepoints", () => {
-  const task = { id: "t", prompt: "p", starter: "SELECT 1;", solution: "BEGIN;\nUPDATE products SET stock = 0 WHERE id = 1;\nCOMMIT;", kind: "change" as const, verify: "SELECT id, stock FROM products", ordered: false };
+  const task = { id: "t", prompt: "p", starter: "SELECT 1;", hint: "h", solution: "BEGIN;\nUPDATE products SET stock = 0 WHERE id = 1;\nCOMMIT;", kind: "change" as const, verify: "SELECT id, stock FROM products", ordered: false };
   it("checks an answer wrapped in BEGIN … COMMIT when the lesson allows transactions", async () => {
     const r = await checkSqlTask(db, task, "BEGIN; UPDATE products SET stock = 0 WHERE id = 1; COMMIT;", { savepoints: true });
     expect(r.feedback.ok).toBe(true);
