@@ -41,7 +41,7 @@ function unmatched(rows: unknown[][], other: unknown[][], mark: Mark): Mark[] {
 async function rewind(db: Db, walk: SqlStep[], of: string, prelude: string, after: RunOutcome): Promise<SceneRun> {
   const earlier = walk.find((s) => s.id === of)!;
   await resetSequences(db);
-  const { outcome: before } = await runInRollback(db, prelude ? `${prelude};\n${earlier.sql}` : earlier.sql!);
+  const { outcome: before } = await runInRollback(db, prelude ? `${prelude};\n${earlier.sql}` : earlier.sql!, undefined, { savepoints: true });
   const comparable = before.ok && after.ok && before.result.columns.length === after.result.columns.length;
   return {
     kind: "rewind",
@@ -146,7 +146,7 @@ export async function runStep(db: Db, walk: SqlStep[], i: number): Promise<StepR
   if (!step.sql) return { outcome: null, replay: null, snapshot: step.tables ? await snapshot(db, prelude, step.tables) : undefined };
   const text = prelude ? `${prelude};\n${step.sql}` : step.sql;
   await resetSequences(db);
-  const { outcome } = await runInRollback(db, text);
+  const { outcome } = await runInRollback(db, text, undefined, { savepoints: true });
   const run: StepRun = { outcome, replay: null };
   if (outcome.ok) {
     await resetSequences(db);

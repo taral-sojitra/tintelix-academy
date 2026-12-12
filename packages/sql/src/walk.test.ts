@@ -97,6 +97,12 @@ describe("runStep", () => {
     expect(unlisted.snapshot).toBeUndefined();
   });
 
+  it("runs a step's BEGIN … COMMIT on a savepoint, and the shop stays untouched", async () => {
+    const r = await runStep(db, [s({ id: "t", tag: "query", sql: "BEGIN;\nUPDATE products SET stock = 0 WHERE id = 1;\nCOMMIT;\nSELECT stock FROM products WHERE id = 1", expect: { rows: 1 } })], 0);
+    expect(r.outcome?.ok && r.outcome.result.rows).toEqual([[0]]);
+    expect((await db.query("SELECT stock FROM products WHERE id = 1")).rows[0]![0]).not.toBe(0);
+  });
+
   describe("rewind", () => {
     const pricey = s({ id: "pricey", tag: "query", sql: "SELECT name FROM products WHERE price > 3000 ORDER BY name", expect: { rows: 2 } });
     const rewind = (sql: string, of = "pricey") => [pricey, s({ id: "fix", tag: "pattern", sql, expect: { rows: 1 }, scene: { kind: "rewind", of } })];

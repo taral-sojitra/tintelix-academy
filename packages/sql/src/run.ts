@@ -73,13 +73,79 @@ function explainAlias(outcome: RunOutcome, sql: string): RunOutcome {
   return { ...outcome, message: `${name} is a name you gave with AS, but WHERE and HAVING run before SELECT names its columns. Repeat the expression instead.` };
 }
 
+export interface RunOptions {
+  /** Turn the learner's BEGIN, COMMIT and ROLLBACK into a savepoint inside the outer rollback (LLD §13: walk steps, and lessons with transactions). */
+  savepoints?: boolean;
+}
+
+const BEGINS = new Set(["BEGIN", "START"]);
+const COMMITS = new Set(["COMMIT", "END"]);
+const ROLLBACKS = new Set(["ROLLBACK", "ABORT"]);
+/** A bare ROLLBACK ends the transaction; ROLLBACK TO SAVEPOINT x only goes back inside it. */
+const endsTransaction = (s: { kind: string; text: string }) => COMMITS.has(s.kind) || (ROLLBACKS.has(s.kind) && !/^\w+\s+TO\b/i.test(s.text));
+const ROLLED_BACK = "The transaction was rolled back, so none of its changes were kept.";
+
+/**
+ * Runs statements one at a time, with the learner's BEGIN as SAVEPOINT learner, COMMIT as its release and ROLLBACK as a
+ * roll back to it. An error inside the learner's transaction rolls back to the savepoint, as Postgres would abort it,
+ * so a verify query can still run. COMMIT or ROLLBACK with no transaction open is skipped: Postgres only warns.
+ */
+async function runWithSavepoints(db: Db, sql: string): Promise<{ outcome: RunOutcome; usable: boolean }> {
+  const statements = splitStatements(sql);
+  let open = false;
+  for (const st of statements) {
+    if (BEGINS.has(st.kind)) {
+      if (open) return { outcome: { ok: false, message: "A transaction is already open. COMMIT or ROLLBACK it before you BEGIN another." }, usable: true };
+      open = true;
+    } else if (endsTransaction(st)) open = false;
+  }
+  open = false;
+  let last: QueryResult[] = [];
+  const t0 = now();
+  for (const st of statements) {
+    let text: string | null = st.text;
+    if (BEGINS.has(st.kind)) {
+      text = "SAVEPOINT learner";
+      open = true;
+    } else if (endsTransaction(st)) {
+      text = open ? (COMMITS.has(st.kind) ? "RELEASE SAVEPOINT learner" : "ROLLBACK TO SAVEPOINT learner; RELEASE SAVEPOINT learner") : null;
+      open = false;
+    }
+    if (text === null) continue;
+    try {
+      last = await db.exec(text);
+    } catch (e) {
+      const f = explainAlias(failure(e), st.text);
+      if (!open || f.ok) return { outcome: f, usable: false };
+      await db.exec("ROLLBACK TO SAVEPOINT learner; RELEASE SAVEPOINT learner");
+      return { outcome: { ...f, message: `${f.message} ${ROLLED_BACK}` }, usable: true };
+    }
+  }
+  const kind = statements[statements.length - 1]!.kind;
+  return { outcome: success(last, kind === "WITH" && last[last.length - 1]?.fields.length ? "SELECT" : kind, now() - t0), usable: true };
+}
+
 /**
  * Runs the learner's SQL inside BEGIN … ROLLBACK, so every run starts from the untouched shop.
  * `after` (a verify query) runs in the same transaction, after the learner's statements.
  */
-export async function runInRollback(db: Db, sql: string, after?: string): Promise<{ outcome: RunOutcome; after?: RunOutcome }> {
+export async function runInRollback(db: Db, sql: string, after?: string, opts: RunOptions = {}): Promise<{ outcome: RunOutcome; after?: RunOutcome }> {
   const kinds = statementKinds(sql);
   if (!kinds.length) return { outcome: { ok: false, message: "Write a query first." } };
+  if (hasTransactionControl(kinds) && opts.savepoints) {
+    await db.exec("BEGIN");
+    try {
+      const { outcome, usable } = await runWithSavepoints(db, sql);
+      if (!after || !usable) return { outcome };
+      try {
+        return { outcome, after: success(await db.exec(after), "SELECT", 0) };
+      } catch (e) {
+        return { outcome, after: failure(e) };
+      }
+    } finally {
+      await db.exec("ROLLBACK");
+    }
+  }
   if (hasTransactionControl(kinds)) {
     return { outcome: { ok: false, message: "Every query here runs inside its own transaction, which is thrown away afterwards, so leave out BEGIN, COMMIT and ROLLBACK." } };
   }

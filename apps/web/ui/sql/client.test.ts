@@ -77,6 +77,14 @@ describe("SqlClient", () => {
     expect(made[0]!.posted[0]).toMatchObject({ op: "warm", setup: "CREATE TABLE t (id int)" });
   });
 
+  it("sends whether the lesson allows transactions with warm", async () => {
+    const { make, made } = fakeWorkers((m) => (m.op === "warm" ? true : result));
+    const client = new SqlClient(make);
+    client.setTransactions(true);
+    await client.run("SELECT 1");
+    expect(made[0]!.posted[0]).toMatchObject({ op: "warm", transactions: true });
+  });
+
   it("runs the lesson's setup again after a restart", async () => {
     vi.useFakeTimers();
     const { make, made } = fakeWorkers((m, n) => (m.op === "warm" ? true : n === 0 ? undefined : result));

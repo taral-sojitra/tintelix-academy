@@ -5,7 +5,10 @@ import { buildReplay, checkSqlTask, pgliteDb, runInRollback, runStep, SHOP_SQL, 
 
 /** Runs PGlite off the main thread: one shop database, one request at a time. */
 
-type Request = { id: number; op: "warm" | "run" | "check" | "replay" | "step"; sql?: string; task?: SqlTask; walk?: SqlStep[]; i?: number; setup?: string };
+type Request = { id: number; op: "warm" | "run" | "check" | "replay" | "step"; sql?: string; task?: SqlTask; walk?: SqlStep[]; i?: number; setup?: string; transactions?: boolean };
+
+/** Set by warm: the lesson teaches transactions, so its runs and checks play BEGIN … COMMIT on a savepoint. */
+let savepoints = false;
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 let db: Promise<Db> | null = null;
@@ -16,12 +19,15 @@ const open = (setup?: string) => (db ??= PGlite.create().then(async (pg) => {
   return pgliteDb(pg);
 }));
 
-async function handle({ op, sql = "", task, walk, i = 0, setup }: Request): Promise<unknown> {
+async function handle({ op, sql = "", task, walk, i = 0, setup, transactions }: Request): Promise<unknown> {
   const shop = await open(setup);
-  if (op === "warm") return true;
+  if (op === "warm") {
+    savepoints = !!transactions;
+    return true;
+  }
   if (op === "step") return runStep(shop, walk ?? [], i);
-  if (op === "run") return (await runInRollback(shop, sql)).outcome;
-  if (op === "check") return checkSqlTask(shop, task!, sql);
+  if (op === "run") return (await runInRollback(shop, sql, undefined, { savepoints })).outcome;
+  if (op === "check") return checkSqlTask(shop, task!, sql, { savepoints });
   return buildReplay(shop, sql);
 }
 

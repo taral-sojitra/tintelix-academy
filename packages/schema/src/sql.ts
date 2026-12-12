@@ -145,6 +145,8 @@ export const SqlLesson = z.object({
   app: AppView.optional(),
   /** SQL run once, committed, after the shop loads, such as a big generated table for index lessons. */
   setup: z.string().min(1).optional(),
+  /** Lets the lesson's tasks use BEGIN, COMMIT and ROLLBACK, played on a savepoint inside the outer rollback. */
+  transactions: z.boolean().optional(),
 }).superRefine((l, ctx) => {
   if (!l.explain && !l.walk) ctx.addIssue({ code: "custom", message: "a lesson needs explain or a walk" });
   for (const message of l.walk ? walkProblems(l.walk) : []) ctx.addIssue({ code: "custom", message, path: ["walk"] });

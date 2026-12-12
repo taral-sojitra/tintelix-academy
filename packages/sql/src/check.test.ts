@@ -69,3 +69,15 @@ describe("checkSqlTask", () => {
     expect(wrong.feedback).toMatchObject({ ok: false, kind: "rows", message: "After your statement, 14 rows don't look the way they should." });
   });
 });
+
+describe("checkSqlTask with savepoints", () => {
+  const task = { id: "t", prompt: "p", starter: "SELECT 1;", solution: "BEGIN;\nUPDATE products SET stock = 0 WHERE id = 1;\nCOMMIT;", kind: "change" as const, verify: "SELECT id, stock FROM products", ordered: false };
+  it("checks an answer wrapped in BEGIN … COMMIT when the lesson allows transactions", async () => {
+    const r = await checkSqlTask(db, task, "BEGIN; UPDATE products SET stock = 0 WHERE id = 1; COMMIT;", { savepoints: true });
+    expect(r.feedback.ok).toBe(true);
+  });
+  it("refuses transaction control in a lesson that doesn't teach it", async () => {
+    const r = await checkSqlTask(db, task, "BEGIN; UPDATE products SET stock = 0 WHERE id = 1; COMMIT;");
+    expect(r.feedback.ok).toBe(false);
+  });
+});

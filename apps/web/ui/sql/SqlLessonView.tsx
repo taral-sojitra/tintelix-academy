@@ -52,6 +52,7 @@ export function SqlLessonView({ slug, makeClient = workerClient }: { slug: strin
   useEffect(() => {
     const c = makeClient();
     c.setSetup?.(lesson.setup);
+    c.setTransactions?.(lesson.transactions);
     client.current = c;
     setWalkClient(c);
     let live = true;
