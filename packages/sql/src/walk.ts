@@ -60,6 +60,10 @@ async function playLanes(db: Db, prelude: string, names: [string, string], state
         failed[st.lane] = false;
         continue;
       }
+      if (failed[st.lane]) {
+        played.push({ ...st, outcome: { ok: false, message: "Ignored: this transaction already failed, so Postgres runs nothing more in it until COMMIT or ROLLBACK." } });
+        continue;
+      }
       await db.exec("SAVEPOINT lane_statement");
       try {
         const results = await db.exec(st.sql);

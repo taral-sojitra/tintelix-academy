@@ -126,6 +126,24 @@ describe("runStep", () => {
     expect((await db.query("SELECT count(*) FROM orders")).rows[0]![0]).toBe(60);
   });
 
+  it("ignores a lane's statements after its transaction failed, until COMMIT or ROLLBACK, as Postgres does", async () => {
+    const item = "INSERT INTO order_items (order_id, product_id, quantity, unit_price) VALUES (1, 2, 0, 100)";
+    const step = s({
+      id: "lanes", tag: "watch-out", sql: "SELECT stock FROM products WHERE id = 8", expect: { rows: 1 },
+      scene: { kind: "lanes", names: ["A", "B"], statements: [
+        { lane: 0, sql: "SELECT 1", note: "Nothing." },
+        { lane: 1, sql: "BEGIN", note: "Start." },
+        { lane: 1, sql: item, note: "Fails." },
+        { lane: 1, sql: "UPDATE products SET stock = stock - 1 WHERE id = 8", note: "Ignored." },
+        { lane: 1, sql: "COMMIT", note: "Too late." },
+      ] },
+    });
+    const r = await runStep(db, [step], 0);
+    if (r.scene?.kind !== "lanes") throw new Error("no lanes");
+    expect(r.scene.played[3]!.outcome).toEqual({ ok: false, message: "Ignored: this transaction already failed, so Postgres runs nothing more in it until COMMIT or ROLLBACK." });
+    expect(r.outcome?.ok && r.outcome.result.rows).toEqual([[40]]);
+  });
+
   it("answers a COMMIT after a lane's transaction failed with ROLLBACK, as Postgres does", async () => {
     const item = "INSERT INTO order_items (order_id, product_id, quantity, unit_price) VALUES (1, 2, 0, 100)";
     const step = s({
