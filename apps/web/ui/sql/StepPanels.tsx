@@ -88,7 +88,7 @@ export function StepPanels({
       ))}
     </>
   ) : (
-    <p className="walk-wait">{run.replay && !run.replay.supported ? run.replay.reason : "Nothing to show for the tables in this step."}</p>
+    <p className="walk-wait">{run.replay && !run.replay.supported ? run.replay.reason.replace(/, so here's just its result\.$/, ".") : "Nothing to show for the tables in this step."}</p>
   );
 
   const result =

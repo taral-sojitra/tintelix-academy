@@ -246,6 +246,14 @@ describe("Walkthrough", () => {
     expect(db.querySelector(".walk-table-name")!.textContent).toBe("products");
   });
 
+  it("says why the replay can't follow a step with no tables to show, without pointing at a result that isn't in the panel", async () => {
+    const runs = [...RUNS.slice(0, 5), { ...ok([["61"]]), replay: { supported: false, reason: "The replay can't step through a transaction yet, so here's just its result." } } as StepRun];
+    window.history.replaceState(null, "", "/sql/x?step=only");
+    const { container } = render(<Walkthrough lesson={lesson} client={{ step: vi.fn(async (_w: SqlStep[], i: number) => runs[i]!) }} />);
+    await waitFor(() => expect(panel(container, "result").textContent).toContain("61"));
+    expect(panel(container, "database").querySelector(".walk-wait")!.textContent).toBe("The replay can't step through a transaction yet.");
+  });
+
   it("draws a lanes scene: both lanes, each statement in its lane, its outcome, and why they're played in turn", async () => {
     const runs = [...RUNS.slice(0, 5), { ...ok([["61"]]), scene: { kind: "lanes", names: ["No transaction", "In a transaction"], played: [
       { lane: 0, sql: "INSERT …", note: "The order is saved.", outcome: { ok: true, result: { columns: [], rows: [] }, command: "INSERT", rowCount: 1, ms: 1 } },
