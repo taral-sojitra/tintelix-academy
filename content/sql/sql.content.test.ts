@@ -224,6 +224,12 @@ describe("module 1's text", () => {
   });
 });
 
+/**
+ * Lessons whose subject is a query the replay can't take apart: a subquery, EXISTS, WITH RECURSIVE, UNION. Their tasks
+ * show the result and the replay's reason instead, and their walk steps show the tables they list.
+ */
+const BEYOND_REPLAY = new Set(["subqueries", "correlated-exists", "recursive-cte", "set-operations"]);
+
 describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, lesson) => {
   /** A lesson with a setup gets its own shop, so its extra tables never reach another lesson's checks. */
   let own: Db | undefined;
@@ -300,7 +306,7 @@ describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, 
       expect(task.answer ?? task.solution, "an ordered task's answer sorts").toMatch(/ORDER\s+BY/i);
       expect(await sortTies(shop(), task.answer ?? task.solution), "an ordered task's answer sorts to one order only").toBe(0);
     }
-    {
+    if (!BEYOND_REPLAY.has(lesson.slug)) {
       const replay = await buildReplay(shop(), task.solution);
       expect(replay.supported ? "" : replay.reason, "the solution can be replayed").toBe("");
     }
