@@ -117,3 +117,11 @@ describe("SqlTask returns", () => {
     expect(SqlTask.safeParse({ ...task, kind: "define", returns: true }).success).toBe(false);
   });
 });
+
+describe("SqlTask inTransaction", () => {
+  const task = { id: "t", prompt: "p", starter: "s", hint: "h", solution: "s", ordered: false, verify: "SELECT 1" };
+  it("is allowed on a change task only", () => {
+    expect(SqlTask.safeParse({ ...task, kind: "change", inTransaction: true }).success).toBe(true);
+    expect(SqlTask.safeParse({ ...task, kind: "define", inTransaction: true }).success).toBe(false);
+  });
+});

@@ -26,6 +26,27 @@ const indexTask: SqlTask = {
 };
 
 describe("checkSqlTask", () => {
+  describe("a change task that must run in one transaction", () => {
+    const cancel: SqlTask = {
+      id: "cancel", kind: "change", inTransaction: true, prompt: "p", hint: "h", ordered: false,
+      starter: "BEGIN;\nUPDATE orders SET status = 'cancelled' WHERE id = 28;\nCOMMIT;",
+      solution: "BEGIN;\nUPDATE orders SET status = 'cancelled' WHERE id = 28;\nUPDATE products SET stock = stock + 1 WHERE id IN (5, 6, 11, 15);\nCOMMIT;",
+      verify: "SELECT (SELECT status FROM orders WHERE id = 28) AS status, (SELECT sum(stock) FROM products) AS stock",
+    };
+    const opts = { savepoints: true };
+
+    it("turns away the right changes made outside a transaction", async () => {
+      const bare = "UPDATE orders SET status = 'cancelled' WHERE id = 28;\nUPDATE products SET stock = stock + 1 WHERE id IN (5, 6, 11, 15);";
+      const { feedback } = await checkSqlTask(db, cancel, bare, opts);
+      expect(feedback).toMatchObject({ ok: false, kind: "kind", message: "The changes are right, but they aren't in one transaction. Put BEGIN before them and COMMIT after, so a failure halfway keeps none of them." });
+    });
+
+    it("passes them between BEGIN and COMMIT", async () => {
+      expect((await checkSqlTask(db, cancel, cancel.solution, opts)).feedback).toEqual({ ok: true });
+      expect((await checkSqlTask(db, cancel, cancel.solution.replace("BEGIN", "START TRANSACTION").replace("COMMIT", "END"), opts)).feedback).toEqual({ ok: true });
+    });
+  });
+
   describe("a change task that returns rows", () => {
     const signUp: SqlTask = {
       id: "sign-up", kind: "change", returns: true, prompt: "p", hint: "h", ordered: false,

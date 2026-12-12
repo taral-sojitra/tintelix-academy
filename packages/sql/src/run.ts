@@ -132,6 +132,8 @@ async function runWithSavepoints(db: Db, sql: string): Promise<{ outcome: RunOut
 export async function runInRollback(db: Db, sql: string, after?: string, opts: RunOptions = {}): Promise<{ outcome: RunOutcome; after?: RunOutcome }> {
   const kinds = statementKinds(sql);
   if (!kinds.length) return { outcome: { ok: false, message: "Write a query first." } };
+  // Sequences don't roll back, so an earlier run's inserts would move the next id on. Nothing a run adds is kept, so neither is that.
+  if (kinds.some((k) => k !== "SELECT")) await resetSequences(db);
   if (hasTransactionControl(kinds) && opts.savepoints) {
     await db.exec("BEGIN");
     try {

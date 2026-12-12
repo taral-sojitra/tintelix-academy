@@ -18,9 +18,12 @@ export const SqlTask = z
     kind: z.enum(["read", "change", "define"]).optional(),
     /** A change task whose statement must also hand back the solution's rows (its RETURNING). */
     returns: z.boolean().optional(),
+    /** A change task whose statements must run between BEGIN and COMMIT. */
+    inTransaction: z.boolean().optional(),
   })
   .refine((t) => (t.kind ?? "read") === "read" || !!t.verify, { message: "change and define tasks need a verify query" })
-  .refine((t) => !t.returns || t.kind === "change", { message: "only a change task can check the rows its statement returns" });
+  .refine((t) => !t.returns || t.kind === "change", { message: "only a change task can check the rows its statement returns" })
+  .refine((t) => !t.inTransaction || t.kind === "change", { message: "only a change task can ask for a transaction" });
 export type SqlTask = z.infer<typeof SqlTask>;
 
 /** What kind of moment a walkthrough step is (LLD §13). */

@@ -24,6 +24,18 @@ describe("splitStatements", () => {
   });
 });
 
+describe("runInRollback and new ids", () => {
+  it("hands out the same new id on every run, since nothing a run adds is kept", async () => {
+    const add = "INSERT INTO orders (customer_id, ordered_at, status, total) VALUES (12, '2026-12-01', 'placed', 1299) RETURNING id";
+    const ids = [];
+    for (let i = 0; i < 3; i++) {
+      const { outcome } = await runInRollback(db, add);
+      ids.push(outcome.ok ? outcome.result.rows[0]?.[0] : outcome.message);
+    }
+    expect(ids).toEqual([61, 61, 61]);
+  });
+});
+
 describe("runInRollback with savepoints", () => {
   const sp = { savepoints: true } as const;
   const stock = async () => (await db.query("SELECT stock FROM products WHERE id = 1")).rows[0]![0];
