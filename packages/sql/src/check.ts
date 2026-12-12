@@ -1,7 +1,7 @@
 import type { SqlTask } from "@tintelix/schema";
 import { compareResults, minus, type Feedback } from "./compare";
 import type { Db } from "./db";
-import { hasTransactionControl, runInRollback, statementKinds, type RunOptions, type RunOutcome } from "./run";
+import { hasTransactionControl, resetSequences, runInRollback, statementKinds, type RunOptions, type RunOutcome } from "./run";
 
 /** Statements that change data or tables; a reading task refuses these. Anything else (typos included) goes to Postgres. */
 const WRITE = new Set(["INSERT", "UPDATE", "DELETE", "MERGE", "CREATE", "ALTER", "DROP", "TRUNCATE", "GRANT", "REVOKE", "COPY", "VACUUM", "REINDEX", "CLUSTER", "COMMENT", "SECURITY", "REFRESH", "LOCK"]);
@@ -30,15 +30,25 @@ export async function checkSqlTask(db: Db, task: SqlTask, input: string, opts: R
     return { run: mine.outcome, feedback: compareResults(want.outcome.result, mine.outcome.result, { ordered: task.ordered, namedColumns: task.namedColumns }) };
   }
 
+  // Rolled-back inserts still use up ids, so a check that compares returned ids starts both runs from the same next id.
+  if (task.returns) await resetSequences(db);
   const mine = await runInRollback(db, input, task.verify, opts);
   if (!mine.outcome.ok) return { run: mine.outcome, feedback: { ok: false, kind: "error", message: mine.outcome.message } };
   if (!mine.after?.ok) {
     const why = mine.after && !mine.after.ok ? mine.after.message : "";
     return { run: mine.outcome, feedback: { ok: false, kind: "error", message: `Your statement ran, but afterwards the check couldn't: ${why}` } };
   }
+  if (task.returns) await resetSequences(db);
   const want = await runInRollback(db, task.solution, task.verify, opts);
   if (!want.outcome.ok || !want.after?.ok) throw new Error(`Task ${task.id}: the solution or its verify query fails`);
   const feedback = compareResults(want.after.result, mine.after.result, { ordered: task.ordered });
+  if (feedback.ok && task.returns) {
+    if (!mine.outcome.result.columns.length) {
+      const message = "The rows changed the way they should, but the statement hands nothing back. Add RETURNING with the columns the task asks for.";
+      return { run: mine.outcome, feedback: { ok: false, kind: "columns", message } };
+    }
+    return { run: mine.outcome, feedback: compareResults(want.outcome.result, mine.outcome.result, { ordered: task.ordered }) };
+  }
   if (!feedback.ok && feedback.kind === "rows") {
     const missing = minus(want.after.result.rows, mine.after.result.rows).length;
     const extra = minus(mine.after.result.rows, want.after.result.rows).length;

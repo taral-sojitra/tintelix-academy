@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SqlLesson, type SqlStep } from "./sql";
+import { SqlLesson, SqlTask, type SqlStep } from "./sql";
 
 const steps = (): SqlStep[] => [
   { id: "intro", tag: "concept", title: "The app asks", body: "Tables hold rows.", tables: ["products"], summary: "The products table." },
@@ -104,5 +104,16 @@ describe("SqlLesson walkthroughs", () => {
     const callout = (text: string) => ({ on: { panel: "result", column: "name" }, text });
     expect(problems(withStep(1, { callouts: [callout("y".repeat(91))] }))).toContain("step all: keep each callout to 90 characters");
     expect(problems(withStep(1, { callouts: [callout("a"), callout("b"), callout("c"), callout("d")] }))).toContain("step all: at most 3 callouts");
+  });
+});
+
+describe("SqlTask returns", () => {
+  const task = { id: "t", prompt: "p", starter: "s", hint: "h", solution: "s", ordered: false, verify: "SELECT 1" };
+  it("is allowed on a change task", () => {
+    expect(SqlTask.safeParse({ ...task, kind: "change", returns: true }).success).toBe(true);
+  });
+  it("isn't allowed on a read or define task", () => {
+    expect(SqlTask.safeParse({ ...task, returns: true }).success).toBe(false);
+    expect(SqlTask.safeParse({ ...task, kind: "define", returns: true }).success).toBe(false);
   });
 });

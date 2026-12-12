@@ -16,8 +16,11 @@ export const SqlTask = z
     /** Run after the learner's statement and after the solution; their results must match. */
     verify: z.string().optional(),
     kind: z.enum(["read", "change", "define"]).optional(),
+    /** A change task whose statement must also hand back the solution's rows (its RETURNING). */
+    returns: z.boolean().optional(),
   })
-  .refine((t) => (t.kind ?? "read") === "read" || !!t.verify, { message: "change and define tasks need a verify query" });
+  .refine((t) => (t.kind ?? "read") === "read" || !!t.verify, { message: "change and define tasks need a verify query" })
+  .refine((t) => !t.returns || t.kind === "change", { message: "only a change task can check the rows its statement returns" });
 export type SqlTask = z.infer<typeof SqlTask>;
 
 /** What kind of moment a walkthrough step is (LLD §13). */

@@ -2,7 +2,7 @@ import type { SqlStep } from "@tintelix/schema";
 import type { Db } from "./db";
 import { normalise } from "./compare";
 import { buildReplay, MAX_FRAME_ROWS, type Mark, type Replay } from "./frames";
-import { failure, runInRollback, splitStatements, type RunOutcome } from "./run";
+import { failure, resetSequences, runInRollback, splitStatements, type RunOutcome } from "./run";
 
 /** One table as the Database panel shows it when there's no replay. */
 export interface TableSnapshot {
@@ -165,18 +165,6 @@ const ident = (name: string) => `"${name.replace(/"/g, '""')}"`;
  * without this each run of a step that inserts a row would hand it a higher id than the last. setval itself
  * outlives the rollback, which is what's wanted: the shop's own rows decide the next id.
  */
-const RESET_SEQUENCES = `DO $$ DECLARE r record; BEGIN
-  FOR r IN SELECT s.oid::regclass::text AS seq, t.oid::regclass::text AS tbl, a.attname AS col
-    FROM pg_class s
-    JOIN pg_depend d ON d.objid = s.oid AND d.deptype = 'a'
-    JOIN pg_class t ON t.oid = d.refobjid
-    JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = d.refobjsubid
-    WHERE s.relkind = 'S'
-  LOOP
-    EXECUTE format('SELECT setval(%L, COALESCE((SELECT max(%I) FROM %s), 0) + 1, false)', r.seq, r.col, r.tbl);
-  END LOOP;
-END $$;`;
-const resetSequences = (db: Db) => db.exec(RESET_SEQUENCES);
 
 /** The step's tables after the prelude, inside a rollback so the shop is left as it was. */
 async function snapshot(db: Db, prelude: string, tables: string[]): Promise<TableSnapshot[]> {

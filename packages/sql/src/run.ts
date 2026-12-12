@@ -170,3 +170,17 @@ export async function runInRollback(db: Db, sql: string, after?: string, opts: R
     await db.exec("ROLLBACK");
   }
 }
+
+const RESET_SEQUENCES = `DO $$ DECLARE r record; BEGIN
+  FOR r IN SELECT s.oid::regclass::text AS seq, t.oid::regclass::text AS tbl, a.attname AS col
+    FROM pg_class s
+    JOIN pg_depend d ON d.objid = s.oid AND d.deptype = 'a'
+    JOIN pg_class t ON t.oid = d.refobjid
+    JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = d.refobjsubid
+    WHERE s.relkind = 'S'
+  LOOP
+    EXECUTE format('SELECT setval(%L, COALESCE((SELECT max(%I) FROM %s), 0) + 1, false)', r.seq, r.col, r.tbl);
+  END LOOP;
+END $$;`;
+/** Point every serial column's sequence just past its table's highest value, so the next id is the same on every run. */
+export const resetSequences = (db: Db) => db.exec(RESET_SEQUENCES);

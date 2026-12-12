@@ -26,6 +26,29 @@ const indexTask: SqlTask = {
 };
 
 describe("checkSqlTask", () => {
+  describe("a change task that returns rows", () => {
+    const signUp: SqlTask = {
+      id: "sign-up", kind: "change", returns: true, prompt: "p", hint: "h", ordered: false,
+      starter: "INSERT INTO customers (name, email, city, country, signed_up) VALUES ('Kiran Rao', 'kiran.rao@example.com', 'Pune', 'India', '2026-11-24')",
+      solution: "INSERT INTO customers (name, email, city, country, signed_up) VALUES ('Kiran Rao', 'kiran.rao@example.com', 'Pune', 'India', '2026-11-24') RETURNING id",
+      verify: "SELECT name, email FROM customers",
+    };
+
+    it("turns away a statement that changes the right rows but hands nothing back", async () => {
+      const { feedback } = await checkSqlTask(db, signUp, signUp.starter);
+      expect(feedback).toMatchObject({ ok: false, kind: "columns", message: "The rows changed the way they should, but the statement hands nothing back. Add RETURNING with the columns the task asks for." });
+    });
+
+    it("turns away the wrong returned columns", async () => {
+      const { feedback } = await checkSqlTask(db, signUp, `${signUp.starter} RETURNING id, name`);
+      expect(feedback).toMatchObject({ ok: false, kind: "columns", message: "Your result has 2 columns; this task wants 1." });
+    });
+
+    it("passes the solution", async () => {
+      expect((await checkSqlTask(db, signUp, signUp.solution)).feedback).toEqual({ ok: true });
+    });
+  });
+
   it("talks about indexes when checking indexes", async () => {
     const { feedback } = await checkSqlTask(db, indexTask, indexTask.starter);
     expect(feedback).toMatchObject({ ok: false, message: "After your statement, 1 index doesn't look the way it should." });
