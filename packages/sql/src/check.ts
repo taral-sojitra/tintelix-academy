@@ -39,7 +39,7 @@ export async function checkSqlTask(db: Db, task: SqlTask, input: string, opts: R
   const want = await runInRollback(db, task.solution, task.verify, opts);
   if (!want.outcome.ok || !want.after?.ok) throw new Error(`Task ${task.id}: the solution or its verify query fails`);
   const feedback = compareResults(want.after.result, mine.after.result, { ordered: task.ordered });
-  if (feedback.ok && task.inTransaction && !(kinds.some((k) => k === "BEGIN" || k === "START") && kinds.some((k) => k === "COMMIT" || k === "END"))) {
+  if (feedback.ok && task.inTransaction && !inOneTransaction(kinds)) {
     const message = "The changes are right, but they aren't in one transaction. Put BEGIN before them and COMMIT after, so a failure halfway keeps none of them.";
     return { run: mine.outcome, feedback: { ok: false, kind: "kind", message } };
   }
@@ -63,4 +63,14 @@ export async function checkSqlTask(db: Db, task: SqlTask, input: string, opts: R
       : `After your statement, the check finds ${parts.join(" and ")}.`;
   }
   return { run: mine.outcome, feedback };
+}
+
+/** One BEGIN, its COMMIT after it, and every statement that can write in between: the changes are kept together or not at all. */
+function inOneTransaction(kinds: string[]): boolean {
+  const begins = kinds.flatMap((k, i) => (k === "BEGIN" || k === "START" ? [i] : []));
+  if (begins.length !== 1) return false;
+  const begin = begins[0]!;
+  const commit = kinds.findIndex((k, i) => i > begin && (k === "COMMIT" || k === "END"));
+  if (commit < 0) return false;
+  return kinds.every((k, i) => (i > begin && i < commit) || k === "SELECT" || hasTransactionControl([k]));
 }

@@ -193,6 +193,11 @@ describe("module 5's text", () => {
 });
 
 describe("walk steps and tasks", () => {
+  it.each(sqlLessons.filter((l) => l.walk).map((l) => [l.slug, l] as const))("%s highlights only lines its steps' SQL has, none of them blank", (_, lesson) => {
+    const bad = lesson.walk!.flatMap((st) => (st.hl ?? []).filter((n) => !(st.sql ?? "").split("\n")[n - 1]?.trim()).map((n) => `${st.id} line ${n}`));
+    expect(bad).toEqual([]);
+  });
+
   it.each(sqlLessons.filter((l) => l.walk).map((l) => [l.slug, l] as const))("no step of %s's walk passes one of its tasks", async (_, lesson) => {
     const shop = lesson.setup ? await openShop() : db;
     if (lesson.setup) await shop.exec(lesson.setup);
@@ -204,6 +209,35 @@ describe("walk steps and tasks", () => {
     if (lesson.setup) await shop.close?.();
     expect(passing).toEqual([]);
   }, 60000);
+});
+
+describe("module 6's checkers", () => {
+  const ok = async (slug: string, id: string, sql: string) =>
+    (await checkSqlTask(db, getSqlLesson(slug)!.tasks.find((t) => t.id === id)!, sql, { savepoints: !!getSqlLesson(slug)!.transactions })).feedback.ok;
+  const wrap = (body: string) => `BEGIN;\n${body}\nCOMMIT;`;
+
+  it("cancel-order rejects cancelling every order, the UPDATE lesson's missing WHERE", async () => {
+    expect(await ok("transactions", "cancel-order", wrap("UPDATE orders SET status = 'cancelled';\nUPDATE products SET stock = stock + 1 WHERE id IN (5, 6, 11, 15);"))).toBe(false);
+  });
+
+  it("fix-quantity rejects writes that reach past order 26's speaker line", async () => {
+    const [qty, total, stock] = ["UPDATE order_items SET quantity = 2 WHERE order_id = 26 AND product_id = 4;", "UPDATE orders SET total = total + 3499 WHERE id = 26;", "UPDATE products SET stock = stock - 1 WHERE id = 4;"];
+    expect(await ok("transactions", "fix-quantity", wrap([qty, total, stock].join("\n")))).toBe(true);
+    expect(await ok("transactions", "fix-quantity", wrap([qty, "UPDATE orders SET total = total + 3499;", stock].join("\n")))).toBe(false);
+    expect(await ok("transactions", "fix-quantity", wrap(["UPDATE order_items SET quantity = 2 WHERE product_id = 4;", total, stock].join("\n")))).toBe(false);
+    expect(await ok("transactions", "fix-quantity", wrap([qty, total, "UPDATE products SET stock = stock - 1 WHERE id IN (4, 13);"].join("\n")))).toBe(false);
+  });
+
+  it("says where order 61's id comes from only as the SQL shown can give it", () => {
+    const step = getSqlLesson("transactions")!.walk!.find((st) => st.id === "begin-commit")!;
+    if (!/RETURNING/i.test(step.sql!)) expect(step.body).not.toMatch(/got 61 back|61 came back|returned 61/i);
+  });
+
+  it("place-order rejects the order in one transaction and its line and stock in another: the half-order the lesson warns about", async () => {
+    const order = "INSERT INTO orders (customer_id, ordered_at, status, total) VALUES (17, '2026-12-05', 'placed', 1199);";
+    const rest = "INSERT INTO order_items (order_id, product_id, quantity, unit_price) VALUES (61, 13, 1, 1199);\nUPDATE products SET stock = stock - 1 WHERE id = 13;";
+    expect(await ok("transactions", "place-order", `${wrap(order)}\n${wrap(rest)}`)).toBe(false);
+  });
 });
 
 describe("module 2's checkers", () => {

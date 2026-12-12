@@ -6,6 +6,7 @@ import { getSqlLesson } from "@tintelix/content";
 import type { Checked, Replay } from "@tintelix/sql";
 import { getStore } from "../store";
 import { Icon } from "../Icon";
+import { changedNote } from "./changedNote";
 import { SqlClient } from "./client";
 import { DatasetCard } from "./DatasetCard";
 import { FeedbackCard } from "./FeedbackCard";
@@ -291,9 +292,7 @@ export function SqlLessonView({ slug, makeClient = workerClient }: { slug: strin
                 caption="Your result"
               />
             ) : (
-              <p className="sql-more">
-                {result.command} changed {result.rowCount} {result.rowCount === 1 ? "row" : "rows"}. Every run starts from a fresh shop.
-              </p>
+              <p className="sql-more">{changedNote(result.command, result.rowCount)}</p>
             )}
           </section>
           <DatasetCard />

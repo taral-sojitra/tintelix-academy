@@ -41,6 +41,15 @@ describe("checkSqlTask", () => {
       expect(feedback).toMatchObject({ ok: false, kind: "kind", message: "The changes are right, but they aren't in one transaction. Put BEGIN before them and COMMIT after, so a failure halfway keeps none of them." });
     });
 
+    it.each([
+      ["an empty transaction, then the writes", "BEGIN; COMMIT;\nUPDATE orders SET status = 'cancelled' WHERE id = 28;\nUPDATE products SET stock = stock + 1 WHERE id IN (5, 6, 11, 15);"],
+      ["one write before BEGIN", "UPDATE orders SET status = 'cancelled' WHERE id = 28;\nBEGIN;\nUPDATE products SET stock = stock + 1 WHERE id IN (5, 6, 11, 15);\nCOMMIT;"],
+      ["two transactions", "BEGIN;\nUPDATE orders SET status = 'cancelled' WHERE id = 28;\nCOMMIT;\nBEGIN;\nUPDATE products SET stock = stock + 1 WHERE id IN (5, 6, 11, 15);\nCOMMIT;"],
+    ])("turns away %s", async (_, answer) => {
+      const { feedback } = await checkSqlTask(db, cancel, answer, opts);
+      expect(feedback).toMatchObject({ ok: false, kind: "kind" });
+    });
+
     it("passes them between BEGIN and COMMIT", async () => {
       expect((await checkSqlTask(db, cancel, cancel.solution, opts)).feedback).toEqual({ ok: true });
       expect((await checkSqlTask(db, cancel, cancel.solution.replace("BEGIN", "START TRANSACTION").replace("COMMIT", "END"), opts)).feedback).toEqual({ ok: true });

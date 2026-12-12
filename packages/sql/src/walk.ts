@@ -2,7 +2,7 @@ import type { SqlStep } from "@tintelix/schema";
 import type { Db } from "./db";
 import { normalise } from "./compare";
 import { buildReplay, MAX_FRAME_ROWS, type Mark, type Replay } from "./frames";
-import { failure, resetSequences, runInRollback, splitStatements, type RunOutcome } from "./run";
+import { failure, isRollbackTo, resetSequences, runInRollback, splitStatements, type RunOutcome } from "./run";
 
 /** One table as the Database panel shows it when there's no replay. */
 export interface TableSnapshot {
@@ -44,7 +44,7 @@ async function playLanes(db: Db, prelude: string, names: [string, string], state
     for (const st of statements) {
       const name = `lane_${st.lane}`;
       const kind = splitStatements(st.sql)[0]?.kind ?? "";
-      const rollbackTo = /^\s*ROLLBACK\s+TO\b/i.test(st.sql);
+      const rollbackTo = isRollbackTo(st.sql);
       if (kind === "BEGIN" || kind === "START") {
         await db.exec(`SAVEPOINT ${name}`);
         open[st.lane] = true;

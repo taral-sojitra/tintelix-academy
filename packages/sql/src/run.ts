@@ -81,8 +81,11 @@ export interface RunOptions {
 const BEGINS = new Set(["BEGIN", "START"]);
 const COMMITS = new Set(["COMMIT", "END"]);
 const ROLLBACKS = new Set(["ROLLBACK", "ABORT"]);
+/** ROLLBACK [WORK | TRANSACTION] TO [SAVEPOINT] x, after any leading comments: it goes back inside the transaction, not out of it. */
+export const isRollbackTo = (text: string) =>
+  /^(?:ROLLBACK|ABORT)(?:\s+(?:WORK|TRANSACTION))?\s+TO\b/i.test(text.replace(/^(?:\s+|--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)*/, ""));
 /** A bare ROLLBACK ends the transaction; ROLLBACK TO SAVEPOINT x only goes back inside it. */
-const endsTransaction = (s: { kind: string; text: string }) => COMMITS.has(s.kind) || (ROLLBACKS.has(s.kind) && !/^\w+\s+TO\b/i.test(s.text));
+const endsTransaction = (s: { kind: string; text: string }) => COMMITS.has(s.kind) || (ROLLBACKS.has(s.kind) && !isRollbackTo(s.text));
 const ROLLED_BACK = "The transaction was rolled back, so none of its changes were kept.";
 
 /**
@@ -101,19 +104,30 @@ async function runWithSavepoints(db: Db, sql: string): Promise<{ outcome: RunOut
   }
   open = false;
   let last: QueryResult[] = [];
+  // What the run ends on: the last statement that really ran, or the transaction a COMMIT or ROLLBACK ended, with the rows it changed.
+  let lastKind = statements[statements.length - 1]!.kind;
+  let ended: { command: "COMMIT" | "ROLLBACK"; rows: number } | null = null;
+  let changed = 0;
   const t0 = now();
   for (const st of statements) {
     let text: string | null = st.text;
     if (BEGINS.has(st.kind)) {
       text = "SAVEPOINT learner";
       open = true;
+      changed = 0;
     } else if (endsTransaction(st)) {
       text = open ? (COMMITS.has(st.kind) ? "RELEASE SAVEPOINT learner" : "ROLLBACK TO SAVEPOINT learner; RELEASE SAVEPOINT learner") : null;
+      if (open) ended = { command: COMMITS.has(st.kind) ? "COMMIT" : "ROLLBACK", rows: changed };
       open = false;
     }
     if (text === null) continue;
     try {
       last = await db.exec(text);
+      if (text === st.text) {
+        lastKind = st.kind;
+        ended = null;
+        if (open && st.kind !== "SELECT" && !TRANSACTION.has(st.kind)) changed += last[last.length - 1]?.affectedRows ?? 0;
+      }
     } catch (e) {
       const f = explainAlias(failure(e), st.text);
       if (!open || f.ok) return { outcome: f, usable: false };
@@ -121,8 +135,8 @@ async function runWithSavepoints(db: Db, sql: string): Promise<{ outcome: RunOut
       return { outcome: { ...f, message: `${f.message} ${ROLLED_BACK}` }, usable: true };
     }
   }
-  const kind = statements[statements.length - 1]!.kind;
-  return { outcome: success(last, kind === "WITH" && last[last.length - 1]?.fields.length ? "SELECT" : kind, now() - t0), usable: true };
+  if (ended) return { outcome: { ok: true, result: { columns: [], rows: [] }, command: ended.command, rowCount: ended.rows, ms: now() - t0 }, usable: true };
+  return { outcome: success(last, lastKind === "WITH" && last[last.length - 1]?.fields.length ? "SELECT" : lastKind, now() - t0), usable: true };
 }
 
 /**
