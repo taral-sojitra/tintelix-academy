@@ -99,3 +99,29 @@ export function describeRelations(): string {
 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = 'public' AND c.relkind IN ('r', 'v', 'm')`;
 }
+
+/** How a refused probe reads, by SQLSTATE. */
+const REFUSED = `CASE SQLSTATE WHEN '23502' THEN 'refused: not null' WHEN '23505' THEN 'refused: unique' WHEN '23514' THEN 'refused: check'
+  WHEN '23503' THEN 'refused: foreign key' WHEN '42P01' THEN 'no table' WHEN '42703' THEN 'no column' ELSE 'error ' || SQLSTATE END`;
+
+/**
+ * A verify query for tasks that define rules: it tries each labelled write after the learner's statement and returns
+ * (probe, outcome) in order. A write reads "done" or why it was refused; a SELECT reads its first value as text, or NULL.
+ * Each probe runs in its own sub-block, so a refusal undoes only that write and the rest still run. Rules then compare
+ * by what they do, however they're written.
+ */
+export function probeWrites(probes: { label: string; sql: string }[]): string {
+  const blocks = probes.map(({ label, sql }, i) => {
+    const n = i + 1;
+    const run = /^\s*SELECT\b/i.test(sql)
+      ? `INSERT INTO probe_out SELECT ${n}, ${quote(label)}, coalesce((${sql})::text, 'NULL');`
+      : `${sql};\n    INSERT INTO probe_out VALUES (${n}, ${quote(label)}, 'done');`;
+    return `  BEGIN\n    ${run}\n  EXCEPTION WHEN others THEN\n    INSERT INTO probe_out VALUES (${n}, ${quote(label)}, ${REFUSED});\n  END;`;
+  });
+  return `CREATE TEMP TABLE probe_out (n integer, probe text, outcome text);
+DO $probe$
+BEGIN
+${blocks.join("\n")}
+END $probe$;
+SELECT probe, outcome FROM probe_out ORDER BY n`;
+}
