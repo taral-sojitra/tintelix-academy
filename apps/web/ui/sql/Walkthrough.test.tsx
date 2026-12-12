@@ -242,7 +242,7 @@ describe("Walkthrough", () => {
     const { container } = render(<Walkthrough lesson={lesson} client={{ step: vi.fn(async (_w: SqlStep[], i: number) => runs[i]!) }} />);
     await waitFor(() => expect(panel(container, "database").querySelector(".walk-table")).not.toBeNull());
     const db = panel(container, "database");
-    expect(db.querySelector(".walk-wait")!.textContent).toBe("The replay can't follow UNION yet, so here's just its result.");
+    expect(db.querySelector(".walk-wait")!.textContent).toBe("The replay can't follow UNION yet. These are the tables it reads.");
     expect(db.querySelector(".walk-table-name")!.textContent).toBe("products");
   });
 

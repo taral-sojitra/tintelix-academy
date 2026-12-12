@@ -2026,7 +2026,7 @@ async def sql_beyond_replay(page):
     walk = page.locator(".walk")
     await expect(walk.locator("h3")).to_have_text("UNION: in either")
     db = walk.locator("[data-panel='database']")
-    await expect(db.locator(".walk-wait")).to_have_text("The replay can't follow UNION yet, so here's just its result.", timeout=30000)
+    await expect(db.locator(".walk-wait")).to_have_text("The replay can't follow UNION yet. These are the tables it reads.", timeout=30000)
     await expect(db.locator(".walk-table-name")).to_have_text("orders")
     await page.goto(BASE + "/sql/correlated-exists?step=not-exists-fix", wait_until="load")
     walk = page.locator(".walk")

@@ -77,7 +77,7 @@ export const subqueries: SqlLesson = {
       id: "from-table",
       tag: "query",
       title: "In FROM, a whole table",
-      body: "An average of each customer's spend takes two rounds: the inner query makes one row per customer, and the outer one averages them. A subquery in FROM needs a name, here s.",
+      body: "An average of each customer's spend takes two rounds: the inner query makes one row per customer, and the outer one averages them. Give it a name, here s, so the outer query can refer to it; older Postgres and many other databases insist.",
       sql: "SELECT round(avg(spent)) AS average_spend\nFROM (SELECT customer_id, sum(total) AS spent\n      FROM orders\n      GROUP BY customer_id) AS s",
       hl: [2, 3, 4],
       tables: ["orders"],
@@ -103,7 +103,7 @@ export const subqueries: SqlLesson = {
     notes: [
       "Where a value goes, a subquery must return one row and one column.",
       "After IN, it can return a list: one column, many rows.",
-      "In FROM it's a table, and it needs a name: `FROM (SELECT …) AS s`.",
+      "In FROM it's a table; name it, as in `FROM (SELECT …) AS s`, so you can refer to it.",
     ],
   },
   mistake: "Using a subquery that can return several rows where one value is needed, like `total > (SELECT total FROM orders WHERE customer_id = 3)`. Postgres stops when a second row comes back. Use IN for a list, or fold the inner query to one value with avg, max or count.",

@@ -76,7 +76,7 @@ export function StepPanels({
     <ReplayStage replay={run.replay} label="Database" quiet autoplay={!reduced} startAtEnd={reduced} pins={pinsFor(step, "database")} />
   ) : run.snapshot?.length ? (
     <>
-      {run.replay && !run.replay.supported && <p className="walk-wait">{run.replay.reason}</p>}
+      {run.replay && !run.replay.supported && <p className="walk-wait">{`${run.replay.reason.replace(/, so here's just its result\.$/, ".")} These are the tables it reads.`}</p>}
       {run.snapshot.map((t) => (
         <div key={t.table} className="walk-table">
           <span className="walk-table-name">{t.table}</span>

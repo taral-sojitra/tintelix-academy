@@ -19,7 +19,7 @@ export const recursiveCte: SqlLesson = {
       id: "rounds",
       tag: "concept",
       title: "A query that reads its own last round",
-      body: "**WITH RECURSIVE** has two parts joined by UNION ALL: a starting query, and a query that reads the rows found so far to find the next ones. Rounds repeat until one finds nothing.",
+      body: "**WITH RECURSIVE** has two parts joined by UNION ALL: a starting query, and a query that reads the rows the last round found to find the next ones. Rounds repeat until one finds nothing.",
       tables: ["staff"],
       callouts: [{ on: { panel: "database", table: "staff", column: "manager_id" }, text: "Each person points at their manager; only the founder has none." }],
       summary: "The staff table: 8 people, each pointing at a manager except the founder.",
@@ -96,7 +96,7 @@ export const recursiveCte: SqlLesson = {
       tag: "pattern",
       title: "Make a row for every month",
       body: "A recursive CTE can count too. It makes every month from January to October, even one with no orders, ready to LEFT JOIN against sales.",
-      sql: "WITH RECURSIVE months AS (\n  SELECT date '2026-01-01' AS month\n  UNION ALL\n  SELECT (month + interval '1 month')::date\n  FROM months\n  WHERE month < date '2026-10-01'\n)\nSELECT month\nFROM months",
+      sql: "WITH RECURSIVE months AS (\n  SELECT date '2026-01-01' AS month\n  UNION ALL\n  SELECT (month + interval '1 month')::date\n  FROM months\n  WHERE month < date '2026-10-01'\n)\nSELECT month\nFROM months\nORDER BY month",
       hl: [4, 6],
       expect: { rows: 10, first: ["2026-01-01"] },
       app: null,
@@ -111,7 +111,7 @@ export const recursiveCte: SqlLesson = {
       "Both parts must return the same columns.",
     ],
   },
-  mistake: "Leaving the WHERE off the starting query, so every row starts a chain of its own and rows repeat. Turning the join around (`c.manager_id = s.id`) is the other slip: it walks up to managers instead of down to reports, so from the founder it finds no one.",
+  mistake: "Leaving the WHERE off the starting query, so every row starts a chain of its own and rows repeat. The other slip is the join's direction: `s.manager_id = c.id` walks down to each person's reports, while `s.id = c.manager_id`, with manager_id carried in the step, walks up to their managers.",
   tasks: [
     {
       id: "rajs-team",
