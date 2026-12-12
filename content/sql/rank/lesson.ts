@@ -95,7 +95,7 @@ export const rank: SqlLesson = {
   tasks: [
     {
       id: "rank-ties",
-      prompt: "Rank every product by price, dearest first, as `price_rank`, so that tied prices **share** a rank. Show **name**, **price** and `price_rank`. The starter's row_number gives tied prices different numbers.",
+      prompt: "Rank every product by price, dearest first, as `price_rank`, so that tied prices **share** a rank and the next rank skips, as in a race: 1, 1, 3. Show **name**, **price** and `price_rank`. The starter's row_number gives tied prices different numbers.",
       starter: "SELECT name, price,\n  row_number() OVER (ORDER BY price DESC) AS price_rank\nFROM products;",
       hint: "rank() gives tied rows the same number and skips the next one.",
       solution: "SELECT name, price,\n  rank() OVER (ORDER BY price DESC) AS price_rank\nFROM products;",
@@ -113,12 +113,12 @@ export const rank: SqlLesson = {
     },
     {
       id: "category-rank",
-      prompt: "Rank each product within its **category** by price, dearest first, as `price_rank`, with ties sharing a rank. Show **name**, **category**, **price** and `price_rank`.",
-      starter: "SELECT name, category, price\nFROM products;",
-      hint: "rank() OVER (PARTITION BY category ORDER BY price DESC).",
-      solution: "SELECT name, category, price,\n       rank() OVER (PARTITION BY category ORDER BY price DESC) AS price_rank\nFROM products;",
+      prompt: "Rank each product within its **category** by how many order lines it's on, most first, as `place`: ties share a place and the next place skips. Show **name**, **category**, `lines` and `place`.",
+      starter: "SELECT p.name, p.category, count(*) AS lines\nFROM products p\nJOIN order_items i ON i.product_id = p.id\nGROUP BY p.id, p.name, p.category;",
+      hint: "Put the starter in a WITH step, then rank() OVER (PARTITION BY category ORDER BY lines DESC).",
+      solution: "WITH sales AS (\n  SELECT p.name, p.category, count(*) AS lines\n  FROM products p\n  JOIN order_items i ON i.product_id = p.id\n  GROUP BY p.id, p.name, p.category\n)\nSELECT name, category, lines,\n       rank() OVER (PARTITION BY category ORDER BY lines DESC) AS place\nFROM sales;",
       ordered: false,
-      namedColumns: ["name", "category", "price", "price_rank"],
+      namedColumns: ["name", "category", "lines", "place"],
     },
   ],
   buildsOn: ["sql-row-number"],

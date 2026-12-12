@@ -6,7 +6,7 @@ export const rowNumber: SqlLesson = {
   slug: "row-number",
   topic: "ROW_NUMBER() OVER",
   title: "Each customer's latest order",
-  promise: "Number, rank and total rows within groups without folding them, then pick the first of each group.",
+  promise: "Number the rows inside each group without folding them, then keep the first of each group, or the first few.",
   minutes: 12,
   level: 3,
   app: { kind: "list", url: "shop.tintelix.app/account/orders", title: "Your recent orders", fields: { title: "id", meta: "ordered_at" } },
@@ -55,7 +55,7 @@ export const rowNumber: SqlLesson = {
       hl: [4],
       expect: { error: "is a name you gave with AS" },
       app: null,
-      summary: "An error: n is a name you gave with AS, but WHERE runs before SELECT names its columns.",
+      summary: "An error: n is a name you gave with AS to a window, but WHERE runs before windows are worked out.",
     },
     {
       id: "two-latest",

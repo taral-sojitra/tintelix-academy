@@ -43,12 +43,12 @@ export const lagLead: SqlLesson = {
       id: "no-partition",
       tag: "watch-out",
       title: "Without PARTITION BY, the gap crosses customers",
-      body: "Drop PARTITION BY and the previous row is just the row above, whoever placed it. Customer 2's first order is measured from customer 1's last.",
-      sql: "SELECT customer_id, id, ordered_at,\n       ordered_at - lag(ordered_at) OVER (ORDER BY customer_id, ordered_at, id) AS days\nFROM orders\nORDER BY customer_id, ordered_at, id",
+      body: "Drop PARTITION BY and the order before is the previous order in the whole shop, whoever placed it. Customer 1's first order is measured from order 9, which someone else placed that same day.",
+      sql: "SELECT customer_id, id, ordered_at,\n       ordered_at - lag(ordered_at) OVER (ORDER BY ordered_at, id) AS days\nFROM orders\nORDER BY customer_id, ordered_at, id",
       hl: [2],
-      expect: { rows: 60, first: [1, 10, "2026-02-27", null] },
-      callouts: [{ on: { panel: "result", row: 4, column: "days" }, text: "Customer 2's first order, measured from customer 1's last: −149 days." }],
-      summary: "60 rows: only the very first is NULL, and customer 2's first order shows −149 days.",
+      expect: { rows: 60, first: [1, 10, "2026-02-27", 0] },
+      callouts: [{ on: { panel: "result", row: 0, column: "days" }, text: "Order 10 measured from order 9, customer 8's: 0 days." }],
+      summary: "60 rows of wrong gaps: customer 1's first order shows 0, and no gap is over 18 days, the shop's busyness rather than the customer's habit.",
     },
     {
       id: "lead",
@@ -92,7 +92,7 @@ export const lagLead: SqlLesson = {
       "Without PARTITION BY, the row before may belong to someone else.",
     ],
   },
-  mistake: "Leaving PARTITION BY out of lag when the rows belong to different customers. The row before is then just the row above, so a customer's first order is compared with someone else's last. Partition by the customer.",
+  mistake: "Leaving PARTITION BY out of lag when the rows belong to different customers. The row before is then the previous order in the whole shop, whoever placed it, so the gaps measure how busy the shop is, not how often the customer orders. Partition by the customer.",
   tasks: [
     {
       id: "days-since-last",

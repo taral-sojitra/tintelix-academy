@@ -47,6 +47,11 @@ describe("runInRollback", () => {
     expect(r.outcome.ok).toBe(false);
     if (!r.outcome.ok) expect(r.outcome.message).toBe("spent is a name you gave with AS, but WHERE and HAVING run before SELECT names its columns. Repeat the expression instead.");
   });
+  it("sends a window named with AS to a WITH step, since repeating a window in WHERE fails too", async () => {
+    const r = await runInRollback(db, "SELECT id, row_number() OVER (ORDER BY id) AS n FROM orders WHERE n = 1");
+    expect(r.outcome.ok).toBe(false);
+    if (!r.outcome.ok) expect(r.outcome.message).toBe("n is a name you gave with AS to a window, but WHERE and HAVING run before windows are worked out. Number the rows in a WITH step, then filter in the main query.");
+  });
   it("asks for a query when the editor is empty", async () => {
     const r = await runInRollback(db, "  -- nothing\n");
     expect(r.outcome).toEqual({ ok: false, message: "Write a query first." });

@@ -174,6 +174,21 @@ describe("module 5's checkers", () => {
     expect(await ok("running-totals", "running-total", "SELECT customer_id, id, ordered_at, total, sum(total) OVER (ORDER BY ordered_at, id) AS running FROM orders")).toBe(false);
     expect(await ok("lag-lead", "days-since-last", "SELECT id, ordered_at, ordered_at - lag(ordered_at) OVER (ORDER BY ordered_at, id) AS days FROM orders")).toBe(false);
     expect(await ok("lag-lead", "next-order", "SELECT customer_id, id, lead(id) OVER (ORDER BY ordered_at, id) AS next_id FROM orders")).toBe(false);
+    expect(await ok("rank", "category-rank", "WITH sales AS (SELECT p.name, p.category, count(*) AS lines FROM products p JOIN order_items i ON i.product_id = p.id GROUP BY p.id, p.name, p.category) SELECT name, category, lines, row_number() OVER (PARTITION BY category ORDER BY lines DESC) AS place FROM sales")).toBe(false);
+    expect(await ok("running-totals", "avg3", "SELECT id, total, round(avg(total) OVER (ORDER BY ordered_at ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)) AS avg3 FROM orders")).toBe(false);
+  });
+
+  it("say which way ties go, so a fair answer isn't marked wrong", () => {
+    expect(getSqlLesson("rank")!.tasks.find((t) => t.id === "rank-ties")!.prompt).toContain("skips");
+  });
+});
+
+describe("module 5's text", () => {
+  const text = (slug: string) => JSON.stringify(getSqlLesson(slug));
+  it("makes no claim Postgres or the shop contradicts", () => {
+    expect(text("running-totals")).not.toContain("the day's total, not the order's");
+    expect(text("row-number")).not.toContain("Number, rank and total");
+    expect(getSqlLesson("lag-lead")!.walk!.find((st) => st.id === "no-partition")!.sql).not.toContain("ORDER BY customer_id, ordered_at, id) AS days");
   });
 });
 
