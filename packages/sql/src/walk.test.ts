@@ -126,6 +126,22 @@ describe("runStep", () => {
     expect((await db.query("SELECT count(*) FROM orders")).rows[0]![0]).toBe(60);
   });
 
+  it("answers a COMMIT after a lane's transaction failed with ROLLBACK, as Postgres does", async () => {
+    const item = "INSERT INTO order_items (order_id, product_id, quantity, unit_price) VALUES (1, 2, 0, 100)";
+    const step = s({
+      id: "lanes", tag: "watch-out", sql: "SELECT count(*) FROM order_items", expect: { rows: 1 },
+      scene: { kind: "lanes", names: ["A", "B"], statements: [
+        { lane: 0, sql: "SELECT 1", note: "Nothing." },
+        { lane: 1, sql: "BEGIN", note: "Start." },
+        { lane: 1, sql: item, note: "Fails." },
+        { lane: 1, sql: "COMMIT", note: "Too late." },
+      ] },
+    });
+    const r = await runStep(db, [step], 0);
+    if (r.scene?.kind !== "lanes") throw new Error("no lanes");
+    expect(r.scene.played[3]!.outcome).toMatchObject({ ok: true, command: "ROLLBACK" });
+  });
+
   describe("rewind", () => {
     const pricey = s({ id: "pricey", tag: "query", sql: "SELECT name FROM products WHERE price > 3000 ORDER BY name", expect: { rows: 2 } });
     const rewind = (sql: string, of = "pricey") => [pricey, s({ id: "fix", tag: "pattern", sql, expect: { rows: 1 }, scene: { kind: "rewind", of } })];

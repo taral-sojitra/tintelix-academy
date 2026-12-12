@@ -39,6 +39,8 @@ async function playLanes(db: Db, prelude: string, names: [string, string], state
     if (prelude) await db.exec(prelude);
     await resetSequences(db);
     const open = [false, false];
+    // A lane whose transaction failed: Postgres answers its COMMIT with ROLLBACK.
+    const failed = [false, false];
     for (const st of statements) {
       const name = `lane_${st.lane}`;
       const kind = splitStatements(st.sql)[0]?.kind ?? "";
@@ -46,13 +48,16 @@ async function playLanes(db: Db, prelude: string, names: [string, string], state
       if (kind === "BEGIN" || kind === "START") {
         await db.exec(`SAVEPOINT ${name}`);
         open[st.lane] = true;
+        failed[st.lane] = false;
         played.push({ ...st, outcome: ok("BEGIN") });
         continue;
       }
       if (kind === "COMMIT" || kind === "END" || ((kind === "ROLLBACK" || kind === "ABORT") && !rollbackTo)) {
         if (open[st.lane]) await db.exec(kind === "COMMIT" || kind === "END" ? `RELEASE SAVEPOINT ${name}` : `ROLLBACK TO SAVEPOINT ${name}; RELEASE SAVEPOINT ${name}`);
         open[st.lane] = false;
-        played.push({ ...st, outcome: ok(kind === "END" ? "COMMIT" : kind === "ABORT" ? "ROLLBACK" : kind) });
+        const committing = kind === "COMMIT" || kind === "END";
+        played.push({ ...st, outcome: ok(committing && !failed[st.lane] ? "COMMIT" : "ROLLBACK") });
+        failed[st.lane] = false;
         continue;
       }
       await db.exec("SAVEPOINT lane_statement");
@@ -68,6 +73,7 @@ async function playLanes(db: Db, prelude: string, names: [string, string], state
         if (open[st.lane] && !f.ok) {
           await db.exec(`ROLLBACK TO SAVEPOINT ${name}; RELEASE SAVEPOINT ${name}`);
           open[st.lane] = false;
+          failed[st.lane] = true;
           played.push({ ...st, outcome: { ...f, message: `${f.message} The transaction was rolled back, so none of its changes were kept.` } });
         } else played.push({ ...st, outcome: f });
       }
