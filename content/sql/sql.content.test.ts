@@ -199,7 +199,7 @@ describe("walk steps and tasks", () => {
     const passing: string[] = [];
     for (const step of lesson.walk!) {
       if (!step.sql || step.change || step.expect?.error) continue;
-      for (const task of lesson.tasks) if ((await checkSqlTask(shop, task, step.sql)).feedback.ok) passing.push(`${step.id} passes ${task.id}`);
+      for (const task of lesson.tasks) if ((await checkSqlTask(shop, task, step.sql, { savepoints: !!lesson.transactions })).feedback.ok) passing.push(`${step.id} passes ${task.id}`);
     }
     if (lesson.setup) await shop.close?.();
     expect(passing).toEqual([]);
@@ -309,7 +309,7 @@ describe("module 1's text", () => {
  * frame (ROWS BETWEEN, which its parser can't read). Their tasks show the result and the replay's reason instead, and
  * their walk steps show the tables they list.
  */
-const BEYOND_REPLAY = new Set(["subqueries", "correlated-exists", "recursive-cte", "set-operations", "running-totals"]);
+const BEYOND_REPLAY = new Set(["subqueries", "correlated-exists", "recursive-cte", "set-operations", "running-totals", "transactions"]);
 
 describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, lesson) => {
   /** A lesson with a setup gets its own shop, so its extra tables never reach another lesson's checks. */
