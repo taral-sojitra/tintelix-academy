@@ -6,6 +6,7 @@ import { AppScreen } from "./AppScreen";
 import { CostMeter } from "./CostMeter";
 import { ReplayStage } from "./Replay";
 import { Requests } from "./Requests";
+import { Lanes } from "./Lanes";
 import { Rewind } from "./Rewind";
 import { ResultTable, type Pin } from "./ResultTable";
 
@@ -59,6 +60,8 @@ export function StepPanels({
 
   const database = !run ? (
     <p className="walk-wait">{waiting}</p>
+  ) : run.scene?.kind === "lanes" ? (
+    covered ? cover : <Lanes scene={run.scene} />
   ) : run.scene?.kind === "rewind" ? (
     covered ? cover : <Rewind scene={run.scene} n={numberOf(run.scene.of)} after={outcome} />
   ) : run.scene?.kind === "requests" ? (

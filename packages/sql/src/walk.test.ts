@@ -103,6 +103,29 @@ describe("runStep", () => {
     expect((await db.query("SELECT stock FROM products WHERE id = 1")).rows[0]![0]).not.toBe(0);
   });
 
+  it("plays a lanes scene before the step's query, rolling back a lane's transaction when it fails", async () => {
+    const order = "INSERT INTO orders (customer_id, ordered_at, status, total) VALUES (1, '2026-11-01', 'placed', 100)";
+    const item = "INSERT INTO order_items (order_id, product_id, quantity, unit_price) VALUES (currval('orders_id_seq'), 1, 0, 100)";
+    const step = s({
+      id: "lanes", tag: "watch-out", sql: "SELECT count(*) FROM orders", expect: { rows: 1 },
+      scene: { kind: "lanes", names: ["No transaction", "In a transaction"], statements: [
+        { lane: 0, sql: order, note: "The order is saved." },
+        { lane: 0, sql: item, note: "The item fails." },
+        { lane: 1, sql: "BEGIN", note: "Start." },
+        { lane: 1, sql: order, note: "The order, for now." },
+        { lane: 1, sql: item, note: "The item fails, and the order goes with it." },
+      ] },
+    });
+    const r = await runStep(db, [step], 0);
+    expect(r.outcome?.ok && r.outcome.result.rows).toEqual([[61]]);
+    if (r.scene?.kind !== "lanes") throw new Error("no lanes");
+    expect(r.scene.names).toEqual(["No transaction", "In a transaction"]);
+    expect(r.scene.played.map((p) => p.outcome.ok)).toEqual([true, false, true, true, false]);
+    const last = r.scene.played[4]!.outcome;
+    if (!last.ok) expect(last.message).toMatch(/The transaction was rolled back, so none of its changes were kept\.$/);
+    expect((await db.query("SELECT count(*) FROM orders")).rows[0]![0]).toBe(60);
+  });
+
   describe("rewind", () => {
     const pricey = s({ id: "pricey", tag: "query", sql: "SELECT name FROM products WHERE price > 3000 ORDER BY name", expect: { rows: 2 } });
     const rewind = (sql: string, of = "pricey") => [pricey, s({ id: "fix", tag: "pattern", sql, expect: { rows: 1 }, scene: { kind: "rewind", of } })];

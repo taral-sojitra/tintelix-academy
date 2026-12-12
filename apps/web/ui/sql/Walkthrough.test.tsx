@@ -246,6 +246,23 @@ describe("Walkthrough", () => {
     expect(db.querySelector(".walk-table-name")!.textContent).toBe("products");
   });
 
+  it("draws a lanes scene: both lanes, each statement in its lane, its outcome, and why they're played in turn", async () => {
+    const runs = [...RUNS.slice(0, 5), { ...ok([["61"]]), scene: { kind: "lanes", names: ["No transaction", "In a transaction"], played: [
+      { lane: 0, sql: "INSERT …", note: "The order is saved.", outcome: { ok: true, result: { columns: [], rows: [] }, command: "INSERT", rowCount: 1, ms: 1 } },
+      { lane: 1, sql: "INSERT …", note: "The item fails.", waitsFor: 0, outcome: { ok: false, message: "Boom." } },
+    ] } } as StepRun];
+    window.history.replaceState(null, "", "/sql/x?step=only");
+    const { container } = render(<Walkthrough lesson={lesson} client={{ step: vi.fn(async (_w: SqlStep[], i: number) => runs[i]!) }} />);
+    await waitFor(() => expect(panel(container, "database").querySelector(".walk-lanes")).not.toBeNull());
+    const lanes = panel(container, "database").querySelector(".walk-lanes")!;
+    expect([...lanes.querySelectorAll(".lane-head")].map((h) => h.textContent)).toEqual(["No transaction", "In a transaction"]);
+    expect([...lanes.querySelectorAll(".lane-stmt")].map((x) => x.getAttribute("data-lane"))).toEqual(["0", "1"]);
+    expect(lanes.querySelector(".lane-ok")!.textContent).toBe("1 row inserted");
+    expect(lanes.querySelector(".lane-fail")!.textContent).toBe("Boom.");
+    expect(lanes.querySelector(".lane-wait")!.textContent).toBe("Waits for 1");
+    expect(lanes.textContent).toContain("The lanes are played in turn: this database has one connection.");
+  });
+
   describe("rewind", () => {
     const rewound = (tag: SqlStep["tag"] = "pattern") => [
       ...walk.slice(0, 5),

@@ -64,6 +64,15 @@ describe("SqlLesson walkthroughs", () => {
     expect(problems(withStep(5, { id: "all" }))).toContain("step id all is used twice");
   });
 
+  it("takes a lanes scene with a statement in each lane, waits that point back, and no overlapping transactions", () => {
+    const st = (lane: 0 | 1, sql: string, waitsFor?: number) => ({ lane, sql, note: "n", ...(waitsFor === undefined ? {} : { waitsFor }) });
+    const lanes = (statements: object[]) => withStep(5, { scene: { kind: "lanes", names: ["Checkout", "Stock"], statements } });
+    expect(problems(lanes([st(0, "SELECT 1"), st(1, "SELECT 2", 0)]))).toEqual([]);
+    expect(problems(lanes([st(0, "SELECT 1"), st(0, "SELECT 2")]))).toContain("step only: a lanes scene needs a statement in each lane");
+    expect(problems(lanes([st(0, "SELECT 1", 1), st(1, "SELECT 2")]))).toContain("step only: a lane statement waits for an earlier statement");
+    expect(problems(lanes([st(0, "BEGIN"), st(1, "BEGIN"), st(0, "COMMIT"), st(1, "COMMIT")]))).toContain("step only: one lane can't begin while the other's transaction is open: this database has one connection");
+  });
+
   it("takes a rewind scene that names an earlier step with sql", () => {
     const rule = (id: string) => `step ${id}: a rewind names an earlier step that has sql`;
     expect(problems(withStep(5, { scene: { kind: "rewind", of: "all" } }))).toEqual([]);
