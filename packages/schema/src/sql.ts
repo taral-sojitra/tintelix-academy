@@ -36,7 +36,7 @@ export type SqlCallout = z.infer<typeof SqlCallout>;
  * row, measuring `amount`. unit says how amounts print: rupees (the default) or a plain number, for counts.
  */
 export const AppView = z.object({
-  kind: z.enum(["cards", "list", "report"]),
+  kind: z.enum(["cards", "list", "report", "form"]),
   unit: z.enum(["rupees", "number"]).optional(),
   url: z.string().min(1),
   title: z.string().min(1),

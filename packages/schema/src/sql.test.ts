@@ -82,6 +82,10 @@ describe("SqlLesson walkthroughs", () => {
     expect(problems(withStep(5, { scene: { kind: "rewind", of: "intro" } }))).toContain(rule("only"));
   });
 
+  it("takes a form view", () => {
+    expect(problems(lesson({ app: { kind: "form", url: "admin.tintelix.app/products/new", title: "Product saved", fields: { title: "name" } } }))).toEqual([]);
+  });
+
   it("takes a report view, with a unit for its amounts, as the lesson's app or a step's", () => {
     const report = { kind: "report", url: "admin.tintelix.app/reports", title: "Orders by status", fields: { title: "status", amount: "orders" }, unit: "number" };
     expect(problems(lesson({ app: report }))).toEqual([]);

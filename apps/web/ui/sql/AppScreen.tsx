@@ -17,11 +17,12 @@ const share = (v: unknown, widest: number) => {
   return widest > 0 && Number.isFinite(n) && n > 0 ? `${Math.round((n / widest) * 100)}%` : "0%";
 };
 
-/** The screen a shop app would build from a step's real result: product cards, a list or a report (LLD §13). */
+/** The screen a shop app would build from a step's real result: product cards, a list, a report or a form (LLD §13). */
 export function AppScreen({ view, result }: { view: AppView; result: { columns: string[]; rows: unknown[][] } }) {
   const col = (name?: string) => (name ? result.columns.indexOf(name) : -1);
   const [t, m, a, b] = [col(view.fields.title), col(view.fields.meta), col(view.fields.amount), col(view.fields.badge)];
-  const items = result.rows.slice(0, SHOWN);
+  // A form shows one record: the first row, field by field.
+  const items = result.rows.slice(0, view.kind === "form" ? 1 : SHOWN);
   const more = result.rows.length - items.length;
   const widest = a < 0 ? 0 : Math.max(0, ...items.map((row) => Number(row[a])).filter((n) => Number.isFinite(n)));
   const parts = (row: unknown[]) => (
@@ -54,6 +55,15 @@ export function AppScreen({ view, result }: { view: AppView; result: { columns: 
         <h4>{view.title}</h4>
         {items.length === 0 ? (
           <p className="app-empty">Nothing to show.</p>
+        ) : view.kind === "form" ? (
+          <div className="app-form">
+            {result.columns.map((name, k) => (
+              <div key={name} className="app-field">
+                <span className="app-field-label">{name}</span>
+                <span className="app-field-value">{items[0]![k] === null ? <Cell value={null} /> : k === a ? amount(items[0]![k], view.unit) : <Cell value={items[0]![k]} />}</span>
+              </div>
+            ))}
+          </div>
         ) : view.kind === "report" ? (
           <ul className="app-report">
             {items.map((row, i) => (

@@ -89,4 +89,26 @@ describe("AppScreen", () => {
     const { container } = render(<AppScreen view={{ ...cards, kind: "list", unit: "number" }} result={result(1)} />);
     expect(container.querySelector(".app-amount")!.textContent).toBe("2,499");
   });
+
+  describe("form", () => {
+    const form: AppView = { kind: "form", url: "admin.tintelix.app/products/new", title: "Product saved", fields: { title: "name", amount: "price" } };
+    const saved = { columns: ["id", "name", "price", "category"], rows: [[16, "Desk Mat", "799.00", null]] };
+
+    it("shows the first row's columns as labelled fields, in order, money as rupees", () => {
+      const { container } = render(<AppScreen view={form} result={saved} />);
+      expect([...container.querySelectorAll(".app-field-label")].map((x) => x.textContent)).toEqual(["id", "name", "price", "category"]);
+      expect([...container.querySelectorAll(".app-field-value")].map((x) => x.textContent)).toEqual(["16", "Desk Mat", "₹799", "NULL"]);
+    });
+
+    it("says how many more rows came back than the form shows", () => {
+      const { container } = render(<AppScreen view={form} result={{ ...saved, rows: [...saved.rows, [17, "Bookmark", "99.00", "Books"]] }} />);
+      expect(container.querySelectorAll(".app-form")).toHaveLength(1);
+      expect(container.querySelector(".app-more")!.textContent).toBe("and 1 more");
+    });
+
+    it("says nothing came back when there's no row to show", () => {
+      const { container } = render(<AppScreen view={form} result={{ ...saved, rows: [] }} />);
+      expect(container.querySelector(".app-empty")!.textContent).toBe("Nothing to show.");
+    });
+  });
 });
