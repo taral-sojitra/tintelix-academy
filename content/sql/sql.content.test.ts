@@ -211,6 +211,14 @@ describe("walk steps and tasks", () => {
   }, 60000);
 });
 
+describe("module 7's lessons", () => {
+  it("shows the float's real sum beside numeric's exact one, which rounding would hide", async () => {
+    const step = getSqlLesson("create-table")!.walk!.find((st) => st.id === "float-money")!;
+    const { outcome } = await runInRollback(db, step.sql!);
+    expect(outcome.ok && outcome.result.rows[0]!.map(String)).toEqual(["0.30000000000000004", "0.3"]);
+  });
+});
+
 describe("module 6's checkers", () => {
   const ok = async (slug: string, id: string, sql: string) =>
     (await checkSqlTask(db, getSqlLesson(slug)!.tasks.find((t) => t.id === id)!, sql, { savepoints: !!getSqlLesson(slug)!.transactions })).feedback.ok;
@@ -385,7 +393,11 @@ describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, 
       expect(rows, "expect.rows").toBe(step.expect!.rows);
       if (step.expect?.first) expect(out.result.rows[0]?.map(normalise), "expect.first").toEqual(step.expect.first.map(normalise));
       if (step.predict?.of === "rows") expect(step.predict.options[step.predict.answer], "the right option is the row count").toBe(String(rows));
-      if (step.predict?.of === "first") expect(step.predict.options[step.predict.answer], "the right option is the first value").toBe(normalise(out.result.rows[0]?.[0]));
+      if (step.predict?.of === "first") {
+        // The learner picks from what the cell shows, so the value as printed counts as well as the rounded one.
+        const first = out.result.rows[0]?.[0];
+        expect([normalise(first), String(first)], "the right option is the first value").toContain(step.predict.options[step.predict.answer]);
+      }
       const view = step.app === null ? null : (step.app ?? lesson.app);
       if (view) for (const f of Object.values(view.fields)) if (f) expect(out.result.columns, `app field ${f}`).toContain(f);
       if (step.scene?.kind === "meter") expect(run.scene?.kind === "meter" ? run.scene.rowsRead : -1, "expect.read: rows the query read").toBe(step.expect!.read);
