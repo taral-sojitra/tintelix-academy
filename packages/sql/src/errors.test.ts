@@ -34,6 +34,11 @@ describe("plainError", () => {
   it("names the unknown table", () => {
     expect(plainError("42P01", 'relation "custmers" does not exist')).toBe("There's no table called custmers. Check the spelling against the dataset card.");
   });
+  it("says a set operation's sides must match, not that there's a typo", () => {
+    for (const op of ["UNION", "INTERSECT", "EXCEPT"])
+      expect(plainError("42601", `each ${op} query must have the same number of columns`)).toBe(`Both sides of ${op} must return the same number of columns.`);
+  });
+
   it("points at a typo", () => {
     expect(plainError("42601", 'syntax error at or near "SELEC"')).toMatch(/^There's a typo near SELEC/);
   });

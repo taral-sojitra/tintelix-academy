@@ -5,6 +5,8 @@ const quoted = (message: string, n = 0): string => [...message.matchAll(/"([^"]*
 const RULES: Record<string, (message: string, detail?: string) => string> = {
   "42601": (m) => {
     const near = quoted(m);
+    const sides = /each (UNION|INTERSECT|EXCEPT) query must have the same number of columns/i.exec(m);
+    if (sides) return `Both sides of ${sides[1]!.toUpperCase()} must return the same number of columns.`;
     if (/at end of input/.test(m)) return "There's a typo: the query stops before it's finished. Is something missing at the end?";
     return `There's a typo near ${near || "that point"}: Postgres couldn't read the query from there.`;
   },
