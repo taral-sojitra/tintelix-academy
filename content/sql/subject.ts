@@ -49,7 +49,7 @@ export const sql: Subject = {
       lessons: [
         l("subqueries", "Subqueries", "A query inside a query", "One value, a list for IN, or a whole table in FROM, each from its own SELECT.", ["aggregates", "inner-join"]),
         l("correlated-exists", "Correlated subqueries and EXISTS", "Does this customer have any orders?", "The inner query reruns for each row; EXISTS stops at the first match; NOT IN trips on NULL.", ["null", "subqueries"]),
-        l("cte", "WITH (CTE)", "Name a step, use it later", "A named step's result appears first, then the main query reads from it.", ["group-by"]),
+        l("cte", "WITH (CTE)", "Name a step, use it later", "A named step's result appears first, then the main query reads from it.", ["group-by", "subqueries"]),
         l("recursive-cte", "Recursive CTEs", "Walk the whole org chart", "Start from the founder and add the next level of staff each round, until nobody is left.", ["other-joins", "cte"]),
         l("set-operations", "UNION, INTERSECT and EXCEPT", "Stack two results together", "UNION removes repeats and UNION ALL keeps them; INTERSECT keeps the overlap, EXCEPT the difference.", ["select"]),
       ],
