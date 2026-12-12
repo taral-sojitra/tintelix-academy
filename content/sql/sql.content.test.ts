@@ -156,6 +156,27 @@ describe("module 4's text", () => {
   });
 });
 
+describe("module 5's checkers", () => {
+  const ok = async (slug: string, id: string, sql: string) => {
+    const t = getSqlLesson(slug)!.tasks.find((x) => x.id === id);
+    expect(t, `${slug} has a ${id} task`).toBeDefined();
+    return (await checkSqlTask(db, t!, sql)).feedback.ok;
+  };
+
+  it("accept a group total by join, and a gap by correlated subquery", async () => {
+    expect(await ok("window-basics", "category-stock", "SELECT p.name, p.category, s.category_stock FROM products p JOIN (SELECT category, sum(stock) AS category_stock FROM products GROUP BY category) s ON s.category = p.category")).toBe(true);
+    expect(await ok("lag-lead", "days-since-last", "SELECT o.id, o.ordered_at, o.ordered_at - (SELECT max(o2.ordered_at) FROM orders o2 WHERE o2.customer_id = o.customer_id AND o2.ordered_at < o.ordered_at) AS days FROM orders o")).toBe(true);
+  });
+
+  it("reject the slips the lessons warn about", async () => {
+    expect(await ok("rank", "rank-ties", "SELECT name, price, row_number() OVER (ORDER BY price DESC) AS price_rank FROM products")).toBe(false);
+    expect(await ok("rank", "top-two-counts", "WITH s AS (SELECT p.name, count(*) AS lines FROM products p JOIN order_items i ON i.product_id = p.id GROUP BY p.id, p.name), r AS (SELECT name, lines, rank() OVER (ORDER BY lines DESC) AS place FROM s) SELECT name, lines FROM r WHERE place <= 2")).toBe(false);
+    expect(await ok("running-totals", "running-total", "SELECT customer_id, id, ordered_at, total, sum(total) OVER (ORDER BY ordered_at, id) AS running FROM orders")).toBe(false);
+    expect(await ok("lag-lead", "days-since-last", "SELECT id, ordered_at, ordered_at - lag(ordered_at) OVER (ORDER BY ordered_at, id) AS days FROM orders")).toBe(false);
+    expect(await ok("lag-lead", "next-order", "SELECT customer_id, id, lead(id) OVER (ORDER BY ordered_at, id) AS next_id FROM orders")).toBe(false);
+  });
+});
+
 describe("walk steps and tasks", () => {
   it.each(sqlLessons.filter((l) => l.walk).map((l) => [l.slug, l] as const))("no step of %s's walk passes one of its tasks", async (_, lesson) => {
     const shop = lesson.setup ? await openShop() : db;
