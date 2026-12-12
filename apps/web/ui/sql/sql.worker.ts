@@ -28,7 +28,7 @@ async function handle({ op, sql = "", task, walk, i = 0, setup, transactions }: 
   if (op === "step") return runStep(shop, walk ?? [], i);
   if (op === "run") return (await runInRollback(shop, sql, undefined, { savepoints })).outcome;
   if (op === "check") return checkSqlTask(shop, task!, sql, { savepoints });
-  return buildReplay(shop, sql);
+  return buildReplay(shop, sql, { savepoints });
 }
 
 let chain: Promise<unknown> = Promise.resolve();

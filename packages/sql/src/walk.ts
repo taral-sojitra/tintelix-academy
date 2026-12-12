@@ -219,7 +219,7 @@ export async function runStep(db: Db, walk: SqlStep[], i: number): Promise<StepR
   const run: StepRun = { outcome, replay: null };
   if (outcome.ok) {
     await resetSequences(db);
-    run.replay = await buildReplay(db, text);
+    run.replay = await buildReplay(db, text, { savepoints: true });
   }
   // A step that failed, or whose query the replay can't take apart, shows the tables it lists instead.
   if (step.tables && (!outcome.ok || !run.replay?.supported)) run.snapshot = await snapshot(db, prelude, step.tables);
