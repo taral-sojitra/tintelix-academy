@@ -24,6 +24,86 @@ describe("splitStatements", () => {
   });
 });
 
+describe("runInRollback and new ids", () => {
+  it("hands out the same new id on every run, since nothing a run adds is kept", async () => {
+    const add = "INSERT INTO orders (customer_id, ordered_at, status, total) VALUES (12, '2026-12-01', 'placed', 1299) RETURNING id";
+    const ids = [];
+    for (let i = 0; i < 3; i++) {
+      const { outcome } = await runInRollback(db, add);
+      ids.push(outcome.ok ? outcome.result.rows[0]?.[0] : outcome.message);
+    }
+    expect(ids).toEqual([61, 61, 61]);
+  });
+});
+
+describe("runInRollback with savepoints", () => {
+  const sp = { savepoints: true } as const;
+  const stock = async () => (await db.query("SELECT stock FROM products WHERE id = 1")).rows[0]![0];
+
+  it("runs BEGIN … COMMIT inside the outer rollback, so the shop comes back untouched", async () => {
+    const before = await stock();
+    const r = await runInRollback(db, "BEGIN; UPDATE products SET stock = 0 WHERE id = 1; COMMIT;", "SELECT stock FROM products WHERE id = 1", sp);
+    expect(r.outcome.ok).toBe(true);
+    expect(r.after?.ok && r.after.result.rows).toEqual([[0]]);
+    expect(await stock()).toBe(before);
+  });
+
+  it("undoes a ROLLBACK's work, and keeps what ran before BEGIN", async () => {
+    const r = await runInRollback(db, "UPDATE products SET stock = 1 WHERE id = 1; BEGIN; UPDATE products SET stock = 2 WHERE id = 1; ROLLBACK;", "SELECT stock FROM products WHERE id = 1", sp);
+    expect(r.outcome.ok).toBe(true);
+    expect(r.after?.ok && r.after.result.rows).toEqual([[1]]);
+  });
+
+  it("rolls the transaction back when a statement in it fails, says so, and still runs the verify query", async () => {
+    const r = await runInRollback(db, "BEGIN; UPDATE products SET stock = 7 WHERE id = 1; INSERT INTO order_items (order_id, product_id, quantity, unit_price) VALUES (1, 1, 0, 10); COMMIT;", "SELECT stock FROM products WHERE id = 1", sp);
+    expect(r.outcome.ok).toBe(false);
+    if (!r.outcome.ok) expect(r.outcome.message).toMatch(/The transaction was rolled back, so none of its changes were kept\.$/);
+    expect(r.after?.ok && r.after.result.rows).not.toEqual([[7]]);
+  });
+
+  it("leaves a learner's own ROLLBACK TO SAVEPOINT alone", async () => {
+    const r = await runInRollback(db, "BEGIN; UPDATE products SET stock = 3 WHERE id = 1; SAVEPOINT s; UPDATE products SET stock = 4 WHERE id = 1; ROLLBACK TO SAVEPOINT s; COMMIT;", "SELECT stock FROM products WHERE id = 1", sp);
+    expect(r.outcome.ok).toBe(true);
+    expect(r.after?.ok && r.after.result.rows).toEqual([[3]]);
+  });
+
+  it.each([
+    "ROLLBACK TRANSACTION TO SAVEPOINT s",
+    "ROLLBACK WORK TO s",
+    "-- undo the 4\nROLLBACK TO SAVEPOINT s",
+    "/* undo */ rollback to s",
+  ])("leaves %s alone too", async (back) => {
+    const r = await runInRollback(db, `BEGIN; UPDATE products SET stock = 3 WHERE id = 1; SAVEPOINT s; UPDATE products SET stock = 4 WHERE id = 1; ${back}; COMMIT;`, "SELECT stock FROM products WHERE id = 1", sp);
+    expect(r.outcome.ok).toBe(true);
+    expect(r.after?.ok && r.after.result.rows).toEqual([[3]]);
+  });
+
+  it("reports the rows a committed or rolled-back transaction changed, not COMMIT's own 0", async () => {
+    const body = "UPDATE products SET stock = 0 WHERE id IN (1, 2); UPDATE orders SET status = 'cancelled' WHERE id = 1;";
+    expect((await runInRollback(db, `BEGIN; ${body} COMMIT;`, undefined, sp)).outcome).toMatchObject({ ok: true, command: "COMMIT", rowCount: 3 });
+    expect((await runInRollback(db, `BEGIN; ${body} ROLLBACK;`, undefined, sp)).outcome).toMatchObject({ ok: true, command: "ROLLBACK", rowCount: 3 });
+  });
+
+  it("reports the last statement that ran when a COMMIT had no transaction to end", async () => {
+    expect((await runInRollback(db, "UPDATE products SET stock = 0; COMMIT;", undefined, sp)).outcome).toMatchObject({ ok: true, command: "UPDATE", rowCount: 15 });
+  });
+
+  it("refuses a second BEGIN while a transaction is open", async () => {
+    const r = await runInRollback(db, "BEGIN; BEGIN; COMMIT;", undefined, sp);
+    expect(r.outcome).toEqual({ ok: false, message: "A transaction is already open. COMMIT or ROLLBACK it before you BEGIN another." });
+  });
+
+  it("skips COMMIT or ROLLBACK with no transaction open, as Postgres only warns", async () => {
+    const r = await runInRollback(db, "COMMIT; SELECT 1 AS one;", undefined, sp);
+    expect(r.outcome.ok && r.outcome.result.rows).toEqual([[1]]);
+  });
+
+  it("still refuses transaction control without savepoints", async () => {
+    const r = await runInRollback(db, "BEGIN; SELECT 1; COMMIT;");
+    expect(r.outcome.ok).toBe(false);
+  });
+});
+
 describe("runInRollback", () => {
   it("returns the last statement's rows with every column", async () => {
     const r = await runInRollback(db, "SELECT 1; SELECT o.id, c.id FROM orders o JOIN customers c ON c.id = o.customer_id WHERE o.id = 1");

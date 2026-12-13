@@ -2,7 +2,7 @@ import type { SqlStep } from "@tintelix/schema";
 import type { Db } from "./db";
 import { normalise } from "./compare";
 import { buildReplay, MAX_FRAME_ROWS, type Mark, type Replay } from "./frames";
-import { runInRollback, type RunOutcome } from "./run";
+import { failure, isRollbackTo, resetSequences, runInRollback, splitStatements, type RunOutcome } from "./run";
 
 /** One table as the Database panel shows it when there's no replay. */
 export interface TableSnapshot {
@@ -21,7 +21,81 @@ export interface TableSnapshot {
 export type SceneRun =
   | { kind: "requests"; sent: { sql: string; rows: number; ms: number }[] }
   | { kind: "meter"; rowsRead: number; pages: number; returned: number }
-  | { kind: "rewind"; of: string; title: string; before: RunOutcome; beforeMarks: Mark[]; afterMarks: Mark[] };
+  | { kind: "rewind"; of: string; title: string; before: RunOutcome; beforeMarks: Mark[]; afterMarks: Mark[] }
+  | { kind: "lanes"; names: [string, string]; played: { lane: 0 | 1; sql: string; note: string; waitsFor?: number; outcome: RunOutcome }[] };
+
+type LaneStatement = { lane: 0 | 1; sql: string; note: string; waitsFor?: number };
+
+/**
+ * Plays a lanes scene on the one connection, then the step's query, inside one rollback. Each lane's BEGIN is its own
+ * savepoint; any other statement runs on a savepoint of its own, so a failure undoes only that statement, as autocommit
+ * would, or the whole lane's transaction when one is open.
+ */
+async function playLanes(db: Db, prelude: string, names: [string, string], statements: LaneStatement[], sql: string): Promise<{ outcome: RunOutcome; scene: SceneRun }> {
+  const ok = (command: string, rowCount = 0): RunOutcome => ({ ok: true, result: { columns: [], rows: [] }, command, rowCount, ms: 0 });
+  const played: { lane: 0 | 1; sql: string; note: string; waitsFor?: number; outcome: RunOutcome }[] = [];
+  await db.exec("BEGIN");
+  try {
+    if (prelude) await db.exec(prelude);
+    await resetSequences(db);
+    const open = [false, false];
+    // A lane whose transaction failed: Postgres answers its COMMIT with ROLLBACK.
+    const failed = [false, false];
+    for (const st of statements) {
+      const name = `lane_${st.lane}`;
+      const kind = splitStatements(st.sql)[0]?.kind ?? "";
+      const rollbackTo = isRollbackTo(st.sql);
+      if (kind === "BEGIN" || kind === "START") {
+        await db.exec(`SAVEPOINT ${name}`);
+        open[st.lane] = true;
+        failed[st.lane] = false;
+        played.push({ ...st, outcome: ok("BEGIN") });
+        continue;
+      }
+      if (kind === "COMMIT" || kind === "END" || ((kind === "ROLLBACK" || kind === "ABORT") && !rollbackTo)) {
+        if (open[st.lane]) await db.exec(kind === "COMMIT" || kind === "END" ? `RELEASE SAVEPOINT ${name}` : `ROLLBACK TO SAVEPOINT ${name}; RELEASE SAVEPOINT ${name}`);
+        open[st.lane] = false;
+        const committing = kind === "COMMIT" || kind === "END";
+        played.push({ ...st, outcome: ok(committing && !failed[st.lane] ? "COMMIT" : "ROLLBACK") });
+        failed[st.lane] = false;
+        continue;
+      }
+      if (failed[st.lane]) {
+        played.push({ ...st, outcome: { ok: false, message: "Ignored: this transaction already failed, so Postgres runs nothing more in it until COMMIT or ROLLBACK." } });
+        continue;
+      }
+      await db.exec("SAVEPOINT lane_statement");
+      try {
+        const results = await db.exec(st.sql);
+        await db.exec("RELEASE SAVEPOINT lane_statement");
+        const r = results[results.length - 1];
+        const columns = r?.fields.map((f) => f.name) ?? [];
+        played.push({ ...st, outcome: { ok: true, result: { columns, rows: r?.rows ?? [] }, command: kind, rowCount: columns.length ? (r?.rows.length ?? 0) : (r?.affectedRows ?? 0), ms: 0 } });
+      } catch (e) {
+        await db.exec("ROLLBACK TO SAVEPOINT lane_statement; RELEASE SAVEPOINT lane_statement");
+        const f = failure(e);
+        if (open[st.lane] && !f.ok) {
+          await db.exec(`ROLLBACK TO SAVEPOINT ${name}; RELEASE SAVEPOINT ${name}`);
+          open[st.lane] = false;
+          failed[st.lane] = true;
+          played.push({ ...st, outcome: { ...f, message: `${f.message} The transaction was rolled back, so none of its changes were kept.` } });
+        } else played.push({ ...st, outcome: f });
+      }
+    }
+    let outcome: RunOutcome;
+    try {
+      const results = await db.exec(sql);
+      const r = results[results.length - 1];
+      const columns = r?.fields.map((f) => f.name) ?? [];
+      outcome = { ok: true, result: { columns, rows: r?.rows ?? [] }, command: splitStatements(sql).at(-1)?.kind ?? "SELECT", rowCount: columns.length ? (r?.rows.length ?? 0) : (r?.affectedRows ?? 0), ms: 0 };
+    } catch (e) {
+      outcome = failure(e);
+    }
+    return { outcome, scene: { kind: "lanes", names, played } };
+  } finally {
+    await db.exec("ROLLBACK");
+  }
+}
 
 const rowKey = (row: unknown[]) => JSON.stringify(row.map(normalise));
 
@@ -41,7 +115,7 @@ function unmatched(rows: unknown[][], other: unknown[][], mark: Mark): Mark[] {
 async function rewind(db: Db, walk: SqlStep[], of: string, prelude: string, after: RunOutcome): Promise<SceneRun> {
   const earlier = walk.find((s) => s.id === of)!;
   await resetSequences(db);
-  const { outcome: before } = await runInRollback(db, prelude ? `${prelude};\n${earlier.sql}` : earlier.sql!);
+  const { outcome: before } = await runInRollback(db, prelude ? `${prelude};\n${earlier.sql}` : earlier.sql!, undefined, { savepoints: true });
   const comparable = before.ok && after.ok && before.result.columns.length === after.result.columns.length;
   return {
     kind: "rewind",
@@ -101,18 +175,6 @@ const ident = (name: string) => `"${name.replace(/"/g, '""')}"`;
  * without this each run of a step that inserts a row would hand it a higher id than the last. setval itself
  * outlives the rollback, which is what's wanted: the shop's own rows decide the next id.
  */
-const RESET_SEQUENCES = `DO $$ DECLARE r record; BEGIN
-  FOR r IN SELECT s.oid::regclass::text AS seq, t.oid::regclass::text AS tbl, a.attname AS col
-    FROM pg_class s
-    JOIN pg_depend d ON d.objid = s.oid AND d.deptype = 'a'
-    JOIN pg_class t ON t.oid = d.refobjid
-    JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = d.refobjsubid
-    WHERE s.relkind = 'S'
-  LOOP
-    EXECUTE format('SELECT setval(%L, COALESCE((SELECT max(%I) FROM %s), 0) + 1, false)', r.seq, r.col, r.tbl);
-  END LOOP;
-END $$;`;
-const resetSequences = (db: Db) => db.exec(RESET_SEQUENCES);
 
 /** The step's tables after the prelude, inside a rollback so the shop is left as it was. */
 async function snapshot(db: Db, prelude: string, tables: string[]): Promise<TableSnapshot[]> {
@@ -145,12 +207,19 @@ export async function runStep(db: Db, walk: SqlStep[], i: number): Promise<StepR
     .join(";\n");
   if (!step.sql) return { outcome: null, replay: null, snapshot: step.tables ? await snapshot(db, prelude, step.tables) : undefined };
   const text = prelude ? `${prelude};\n${step.sql}` : step.sql;
+  if (step.scene?.kind === "lanes") {
+    // The lanes run first, so the Result panel shows the state they left; there's no replay of that state.
+    const { outcome, scene } = await playLanes(db, prelude, step.scene.names, step.scene.statements, step.sql);
+    const run: StepRun = { outcome, replay: null, scene };
+    if (step.tables) run.snapshot = await snapshot(db, prelude, step.tables);
+    return run;
+  }
   await resetSequences(db);
-  const { outcome } = await runInRollback(db, text);
+  const { outcome } = await runInRollback(db, text, undefined, { savepoints: true });
   const run: StepRun = { outcome, replay: null };
   if (outcome.ok) {
     await resetSequences(db);
-    run.replay = await buildReplay(db, text);
+    run.replay = await buildReplay(db, text, { savepoints: true });
   }
   // A step that failed, or whose query the replay can't take apart, shows the tables it lists instead.
   if (step.tables && (!outcome.ok || !run.replay?.supported)) run.snapshot = await snapshot(db, prelude, step.tables);

@@ -16,8 +16,14 @@ export const SqlTask = z
     /** Run after the learner's statement and after the solution; their results must match. */
     verify: z.string().optional(),
     kind: z.enum(["read", "change", "define"]).optional(),
+    /** A change task whose statement must also hand back the solution's rows (its RETURNING). */
+    returns: z.boolean().optional(),
+    /** A change task whose statements must run between BEGIN and COMMIT. */
+    inTransaction: z.boolean().optional(),
   })
-  .refine((t) => (t.kind ?? "read") === "read" || !!t.verify, { message: "change and define tasks need a verify query" });
+  .refine((t) => (t.kind ?? "read") === "read" || !!t.verify, { message: "change and define tasks need a verify query" })
+  .refine((t) => !t.returns || t.kind === "change", { message: "only a change task can check the rows its statement returns" })
+  .refine((t) => !t.inTransaction || t.kind === "change", { message: "only a change task can ask for a transaction" });
 export type SqlTask = z.infer<typeof SqlTask>;
 
 /** What kind of moment a walkthrough step is (LLD §13). */
@@ -36,7 +42,7 @@ export type SqlCallout = z.infer<typeof SqlCallout>;
  * row, measuring `amount`. unit says how amounts print: rupees (the default) or a plain number, for counts.
  */
 export const AppView = z.object({
-  kind: z.enum(["cards", "list", "report"]),
+  kind: z.enum(["cards", "list", "report", "form"]),
   unit: z.enum(["rupees", "number"]).optional(),
   url: z.string().min(1),
   title: z.string().min(1),
@@ -53,6 +59,14 @@ export const SqlScene = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("requests") }),
   z.object({ kind: z.literal("meter") }),
   z.object({ kind: z.literal("rewind"), of: z.string().min(1) }),
+  /** lanes: two named lanes of statements, played in turn before the step's query; waitsFor draws one waiting on another. */
+  z.object({
+    kind: z.literal("lanes"),
+    names: z.tuple([z.string().min(1), z.string().min(1)]),
+    statements: z
+      .array(z.object({ lane: z.union([z.literal(0), z.literal(1)]), sql: z.string().min(1), note: z.string().min(1).max(90), waitsFor: z.number().int().nonnegative().optional() }))
+      .min(2),
+  }),
 ]);
 export type SqlScene = z.infer<typeof SqlScene>;
 
@@ -116,6 +130,20 @@ function walkProblems(walk: SqlStep[]): string[] {
     if (s.scene?.kind === "meter" && s.expect?.read === undefined) say("a meter step needs expect.read");
     const scene = s.scene;
     if (scene?.kind === "rewind" && !walk.slice(0, walk.indexOf(s)).some((e) => e.id === scene.of && e.sql)) say("a rewind names an earlier step that has sql");
+    if (scene?.kind === "lanes") {
+      if (!scene.statements.some((x) => x.lane === 0) || !scene.statements.some((x) => x.lane === 1)) say("a lanes scene needs a statement in each lane");
+      if (scene.statements.some((x, k) => x.waitsFor !== undefined && x.waitsFor >= k)) say("a lane statement waits for an earlier statement");
+      // One connection: a savepoint opened by the second lane sits inside the first's, so their transactions can't overlap.
+      const open = [false, false];
+      let overlap = false;
+      for (const x of scene.statements) {
+        if (/^\s*(BEGIN|START)\b/i.test(x.sql)) {
+          if (open[1 - x.lane]) overlap = true;
+          open[x.lane] = true;
+        } else if (/^\s*(COMMIT|END|ABORT)\b|^\s*ROLLBACK\s*(;|$)/i.test(x.sql)) open[x.lane] = false;
+      }
+      if (overlap) say("one lane can't begin while the other's transaction is open: this database has one connection");
+    }
     if (s.title.length > MAX_STEP_TITLE) say(`keep the title to ${MAX_STEP_TITLE} characters`);
     if (s.callouts && s.callouts.length > 3) say("at most 3 callouts");
     if (s.callouts?.some((c) => c.text.length > MAX_CALLOUT)) say(`keep each callout to ${MAX_CALLOUT} characters`);
@@ -145,6 +173,8 @@ export const SqlLesson = z.object({
   app: AppView.optional(),
   /** SQL run once, committed, after the shop loads, such as a big generated table for index lessons. */
   setup: z.string().min(1).optional(),
+  /** Lets the lesson's tasks use BEGIN, COMMIT and ROLLBACK, played on a savepoint inside the outer rollback. */
+  transactions: z.boolean().optional(),
 }).superRefine((l, ctx) => {
   if (!l.explain && !l.walk) ctx.addIssue({ code: "custom", message: "a lesson needs explain or a walk" });
   for (const message of l.walk ? walkProblems(l.walk) : []) ctx.addIssue({ code: "custom", message, path: ["walk"] });

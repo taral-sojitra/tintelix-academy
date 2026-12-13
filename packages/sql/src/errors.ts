@@ -48,7 +48,10 @@ const RULES: Record<string, (message: string, detail?: string) => string> = {
       : "Another table points at this one. Empty both in the same TRUNCATE, or add CASCADE.";
   },
   "21000": () => "A subquery returned more than one row where only one fits.",
-  "42P10": () => "ORDER BY in a SELECT DISTINCT must use columns from the SELECT list.",
+  "42P10": (m) =>
+    /ON CONFLICT/i.test(m)
+      ? "ON CONFLICT needs a unique key or primary key on exactly the columns in its brackets, and this table has none there."
+      : "ORDER BY in a SELECT DISTINCT must use columns from the SELECT list.",
 };
 
 export function plainError(code: string | undefined, message: string, detail?: string): string {

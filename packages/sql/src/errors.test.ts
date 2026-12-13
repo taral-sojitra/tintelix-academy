@@ -2,6 +2,14 @@ import { describe, expect, it } from "vitest";
 import { plainError } from "./errors";
 
 describe("plainError", () => {
+  it("explains ON CONFLICT on columns with no unique key, not DISTINCT", () => {
+    expect(plainError("42P10", "there is no unique or exclusion constraint matching the ON CONFLICT specification")).toBe(
+      "ON CONFLICT needs a unique key or primary key on exactly the columns in its brackets, and this table has none there.",
+    );
+  });
+  it("still explains ORDER BY in a SELECT DISTINCT", () => {
+    expect(plainError("42P10", "for SELECT DISTINCT, ORDER BY expressions must appear in select list")).toBe("ORDER BY in a SELECT DISTINCT must use columns from the SELECT list.");
+  });
   it("explains a GROUP BY mistake in the LLD's words", () => {
     const m = plainError("42803", 'column "customers.name" must appear in the GROUP BY clause or be used in an aggregate function');
     expect(m).toContain("Every column in SELECT must be in GROUP BY or inside a summary like SUM");

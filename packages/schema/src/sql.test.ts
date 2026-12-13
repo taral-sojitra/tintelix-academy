@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SqlLesson, type SqlStep } from "./sql";
+import { SqlLesson, SqlTask, type SqlStep } from "./sql";
 
 const steps = (): SqlStep[] => [
   { id: "intro", tag: "concept", title: "The app asks", body: "Tables hold rows.", tables: ["products"], summary: "The products table." },
@@ -64,6 +64,15 @@ describe("SqlLesson walkthroughs", () => {
     expect(problems(withStep(5, { id: "all" }))).toContain("step id all is used twice");
   });
 
+  it("takes a lanes scene with a statement in each lane, waits that point back, and no overlapping transactions", () => {
+    const st = (lane: 0 | 1, sql: string, waitsFor?: number) => ({ lane, sql, note: "n", ...(waitsFor === undefined ? {} : { waitsFor }) });
+    const lanes = (statements: object[]) => withStep(5, { scene: { kind: "lanes", names: ["Checkout", "Stock"], statements } });
+    expect(problems(lanes([st(0, "SELECT 1"), st(1, "SELECT 2", 0)]))).toEqual([]);
+    expect(problems(lanes([st(0, "SELECT 1"), st(0, "SELECT 2")]))).toContain("step only: a lanes scene needs a statement in each lane");
+    expect(problems(lanes([st(0, "SELECT 1", 1), st(1, "SELECT 2")]))).toContain("step only: a lane statement waits for an earlier statement");
+    expect(problems(lanes([st(0, "BEGIN"), st(1, "BEGIN"), st(0, "COMMIT"), st(1, "COMMIT")]))).toContain("step only: one lane can't begin while the other's transaction is open: this database has one connection");
+  });
+
   it("takes a rewind scene that names an earlier step with sql", () => {
     const rule = (id: string) => `step ${id}: a rewind names an earlier step that has sql`;
     expect(problems(withStep(5, { scene: { kind: "rewind", of: "all" } }))).toEqual([]);
@@ -71,6 +80,10 @@ describe("SqlLesson walkthroughs", () => {
     expect(problems(withStep(1, { scene: { kind: "rewind", of: "only" } }))).toContain(rule("all"));
     expect(problems(withStep(5, { scene: { kind: "rewind", of: "nope" } }))).toContain(rule("only"));
     expect(problems(withStep(5, { scene: { kind: "rewind", of: "intro" } }))).toContain(rule("only"));
+  });
+
+  it("takes a form view", () => {
+    expect(problems(lesson({ app: { kind: "form", url: "admin.tintelix.app/products/new", title: "Product saved", fields: { title: "name" } } }))).toEqual([]);
   });
 
   it("takes a report view, with a unit for its amounts, as the lesson's app or a step's", () => {
@@ -91,5 +104,24 @@ describe("SqlLesson walkthroughs", () => {
     const callout = (text: string) => ({ on: { panel: "result", column: "name" }, text });
     expect(problems(withStep(1, { callouts: [callout("y".repeat(91))] }))).toContain("step all: keep each callout to 90 characters");
     expect(problems(withStep(1, { callouts: [callout("a"), callout("b"), callout("c"), callout("d")] }))).toContain("step all: at most 3 callouts");
+  });
+});
+
+describe("SqlTask returns", () => {
+  const task = { id: "t", prompt: "p", starter: "s", hint: "h", solution: "s", ordered: false, verify: "SELECT 1" };
+  it("is allowed on a change task", () => {
+    expect(SqlTask.safeParse({ ...task, kind: "change", returns: true }).success).toBe(true);
+  });
+  it("isn't allowed on a read or define task", () => {
+    expect(SqlTask.safeParse({ ...task, returns: true }).success).toBe(false);
+    expect(SqlTask.safeParse({ ...task, kind: "define", returns: true }).success).toBe(false);
+  });
+});
+
+describe("SqlTask inTransaction", () => {
+  const task = { id: "t", prompt: "p", starter: "s", hint: "h", solution: "s", ordered: false, verify: "SELECT 1" };
+  it("is allowed on a change task only", () => {
+    expect(SqlTask.safeParse({ ...task, kind: "change", inTransaction: true }).success).toBe(true);
+    expect(SqlTask.safeParse({ ...task, kind: "define", inTransaction: true }).success).toBe(false);
   });
 });

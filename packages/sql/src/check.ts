@@ -1,7 +1,7 @@
 import type { SqlTask } from "@tintelix/schema";
 import { compareResults, minus, type Feedback } from "./compare";
 import type { Db } from "./db";
-import { hasTransactionControl, runInRollback, statementKinds, type RunOutcome } from "./run";
+import { hasTransactionControl, runInRollback, statementKinds, type RunOptions, type RunOutcome } from "./run";
 
 /** Statements that change data or tables; a reading task refuses these. Anything else (typos included) goes to Postgres. */
 const WRITE = new Set(["INSERT", "UPDATE", "DELETE", "MERGE", "CREATE", "ALTER", "DROP", "TRUNCATE", "GRANT", "REVOKE", "COPY", "VACUUM", "REINDEX", "CLUSTER", "COMMENT", "SECURITY", "REFRESH", "LOCK"]);
@@ -13,7 +13,7 @@ export interface Checked {
 
 
 /** Runs the learner's SQL for a task and says whether it's right, and if not, what's wrong. */
-export async function checkSqlTask(db: Db, task: SqlTask, input: string): Promise<Checked> {
+export async function checkSqlTask(db: Db, task: SqlTask, input: string, opts: RunOptions = {}): Promise<Checked> {
   const kind = task.kind ?? "read";
   const kinds = statementKinds(input);
 
@@ -23,22 +23,33 @@ export async function checkSqlTask(db: Db, task: SqlTask, input: string): Promis
   }
 
   if (kind === "read") {
-    const mine = await runInRollback(db, input);
+    const mine = await runInRollback(db, input, undefined, opts);
     if (!mine.outcome.ok) return { run: mine.outcome, feedback: { ok: false, kind: "error", message: mine.outcome.message } };
-    const want = await runInRollback(db, task.answer ?? task.solution);
+    const want = await runInRollback(db, task.answer ?? task.solution, undefined, opts);
     if (!want.outcome.ok) throw new Error(`Task ${task.id}: the answer fails: ${want.outcome.message}`);
     return { run: mine.outcome, feedback: compareResults(want.outcome.result, mine.outcome.result, { ordered: task.ordered, namedColumns: task.namedColumns }) };
   }
 
-  const mine = await runInRollback(db, input, task.verify);
+  const mine = await runInRollback(db, input, task.verify, opts);
   if (!mine.outcome.ok) return { run: mine.outcome, feedback: { ok: false, kind: "error", message: mine.outcome.message } };
   if (!mine.after?.ok) {
     const why = mine.after && !mine.after.ok ? mine.after.message : "";
     return { run: mine.outcome, feedback: { ok: false, kind: "error", message: `Your statement ran, but afterwards the check couldn't: ${why}` } };
   }
-  const want = await runInRollback(db, task.solution, task.verify);
+  const want = await runInRollback(db, task.solution, task.verify, opts);
   if (!want.outcome.ok || !want.after?.ok) throw new Error(`Task ${task.id}: the solution or its verify query fails`);
   const feedback = compareResults(want.after.result, mine.after.result, { ordered: task.ordered });
+  if (feedback.ok && task.inTransaction && !inOneTransaction(kinds)) {
+    const message = "The changes are right, but they aren't in one transaction. Put BEGIN before them and COMMIT after, so a failure halfway keeps none of them.";
+    return { run: mine.outcome, feedback: { ok: false, kind: "kind", message } };
+  }
+  if (feedback.ok && task.returns) {
+    if (!mine.outcome.result.columns.length) {
+      const message = "The rows changed the way they should, but the statement hands nothing back. Add RETURNING with the columns the task asks for.";
+      return { run: mine.outcome, feedback: { ok: false, kind: "columns", message } };
+    }
+    return { run: mine.outcome, feedback: compareResults(want.outcome.result, mine.outcome.result, { ordered: task.ordered }) };
+  }
   if (!feedback.ok && feedback.kind === "rows") {
     const missing = minus(want.after.result.rows, mine.after.result.rows).length;
     const extra = minus(mine.after.result.rows, want.after.result.rows).length;
@@ -52,4 +63,14 @@ export async function checkSqlTask(db: Db, task: SqlTask, input: string): Promis
       : `After your statement, the check finds ${parts.join(" and ")}.`;
   }
   return { run: mine.outcome, feedback };
+}
+
+/** One BEGIN, its COMMIT after it, and every statement that can write in between: the changes are kept together or not at all. */
+function inOneTransaction(kinds: string[]): boolean {
+  const begins = kinds.flatMap((k, i) => (k === "BEGIN" || k === "START" ? [i] : []));
+  if (begins.length !== 1) return false;
+  const begin = begins[0]!;
+  const commit = kinds.findIndex((k, i) => i > begin && (k === "COMMIT" || k === "END"));
+  if (commit < 0) return false;
+  return kinds.every((k, i) => (i > begin && i < commit) || k === "SELECT" || hasTransactionControl([k]));
 }
