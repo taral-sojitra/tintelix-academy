@@ -64,6 +64,13 @@ describe("SqlLesson walkthroughs", () => {
     expect(problems(withStep(5, { id: "all" }))).toContain("step id all is used twice");
   });
 
+  it("takes a report view, with a unit for its amounts, as the lesson's app or a step's", () => {
+    const report = { kind: "report", url: "admin.tintelix.app/reports", title: "Orders by status", fields: { title: "status", amount: "orders" }, unit: "number" };
+    expect(problems(lesson({ app: report }))).toEqual([]);
+    expect(problems(withStep(1, { app: { ...report, unit: "rupees" } }))).toEqual([]);
+    expect(problems(lesson({ app: { ...report, unit: "dollars" } }))).not.toEqual([]);
+  });
+
   it("takes a lesson setup and a meter scene, which needs expect.read", () => {
     expect(problems(lesson({ setup: "CREATE TABLE t (id int)" }))).toEqual([]);
     expect(problems(withStep(5, { scene: { kind: "meter" }, expect: { rows: 3, read: 15 } }))).toEqual([]);

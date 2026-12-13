@@ -60,6 +60,81 @@ describe("the SQL subject", () => {
   });
 });
 
+describe("walk steps and tasks", () => {
+  it.each(sqlLessons.filter((l) => l.walk).map((l) => [l.slug, l] as const))("no step of %s's walk passes one of its tasks", async (_, lesson) => {
+    const shop = lesson.setup ? await openShop() : db;
+    if (lesson.setup) await shop.exec(lesson.setup);
+    const passing: string[] = [];
+    for (const step of lesson.walk!) {
+      if (!step.sql || step.change || step.expect?.error) continue;
+      for (const task of lesson.tasks) if ((await checkSqlTask(shop, task, step.sql)).feedback.ok) passing.push(`${step.id} passes ${task.id}`);
+    }
+    if (lesson.setup) await shop.close?.();
+    expect(passing).toEqual([]);
+  }, 60000);
+});
+
+describe("module 2's checkers", () => {
+  it("top-status rejects an answer with no ORDER BY, which LIMIT cuts in hash order", async () => {
+    const task = getSqlLesson("query-order")!.tasks.find((t) => t.id === "top-status")!;
+    const unsorted = await checkSqlTask(db, task, "SELECT status, count(*) AS orders FROM orders GROUP BY status LIMIT 1");
+    expect(unsorted.feedback.ok).toBe(false);
+  });
+});
+
+describe("module 2's text", () => {
+  const text = (slug: string) => JSON.stringify(getSqlLesson(slug));
+  it("makes no claim Postgres or the shop contradicts", () => {
+    expect(text("case-when")).not.toContain("FILTER gives NULL when no row matches");
+    expect(text("case-when")).not.toContain("and says NULL for none");
+    expect(text("query-order")).not.toContain("Order 1, ₹5,495");
+    expect(text("query-order")).not.toContain("Many other databases refuse");
+    expect(text("having")).not.toContain("a plain row test in HAVING still works");
+  });
+
+  it("still teaches CASE in ORDER BY in the walk, which the custom-order task needs", () => {
+    const bodies = getSqlLesson("case-when")!.walk!.map((st) => st.body).join(" ");
+    expect(bodies).toContain("ORDER BY");
+  });
+});
+
+describe("module 2's query-order lesson", () => {
+  it("replays its full query clause by clause, in the order Postgres runs them", async () => {
+    const step = getSqlLesson("query-order")?.walk?.find((st) => st.id === "run-order");
+    expect(step, "query-order has a run-order step").toBeDefined();
+    const replay = await buildReplay(db, step!.sql!);
+    expect(replay.supported ? replay.frames.map((f) => f.clause) : replay.reason).toEqual(["FROM", "WHERE", "GROUP BY", "HAVING", "SELECT", "ORDER BY", "LIMIT"]);
+  });
+});
+
+describe("module 2's dates lesson", () => {
+  it("stores the same moments, and runs on UTC, whatever time zone the session started in", async () => {
+    const lesson = getSqlLesson("dates");
+    expect(lesson?.setup, "dates has a setup").toBeDefined();
+    const shop = await openShop();
+    await shop.exec("SET TimeZone = 'Asia/Kolkata'");
+    await shop.exec(lesson!.setup!);
+    const placed = await shop.query("SELECT placed_at, current_setting('TimeZone') FROM orders WHERE id = 18");
+    expect(placed.rows[0]!.map(normalise)).toEqual(["2026-03-31T14:54:00.000Z", "UTC"]);
+    const march = await shop.query("SELECT count(*) FROM orders WHERE placed_at >= '2026-03-01' AND placed_at < '2026-04-01'");
+    expect(normalise(march.rows[0]![0])).toBe("7");
+    await shop.close?.();
+  });
+});
+
+describe("module 2's pivot task", () => {
+  it("accepts FILTER and both CASE forms, which agree on counts", async () => {
+    const task = getSqlLesson("case-when")!.tasks.find((t) => t.id === "status-columns");
+    expect(task, "case-when has a status-columns task").toBeDefined();
+    const answers = [
+      "SELECT customer_id, count(*) FILTER (WHERE status = 'delivered') AS delivered, count(*) FILTER (WHERE status = 'cancelled') AS cancelled FROM orders GROUP BY customer_id ORDER BY customer_id",
+      "SELECT customer_id, sum(CASE WHEN status = 'delivered' THEN 1 ELSE 0 END) AS delivered, sum(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled FROM orders GROUP BY customer_id ORDER BY customer_id",
+      "SELECT customer_id, count(CASE WHEN status = 'delivered' THEN 1 END) AS delivered, count(CASE WHEN status = 'cancelled' THEN 1 END) AS cancelled FROM orders GROUP BY customer_id ORDER BY customer_id",
+    ];
+    for (const answer of answers) expect((await checkSqlTask(db, task!, answer)).feedback.ok, answer).toBe(true);
+  });
+});
+
 describe("module 1's keyset paging", () => {
   const lesson = getSqlLesson("limit-offset")!;
   let shop: Db;
