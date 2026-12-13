@@ -156,6 +156,42 @@ describe("module 4's text", () => {
   });
 });
 
+describe("module 5's checkers", () => {
+  const ok = async (slug: string, id: string, sql: string) => {
+    const t = getSqlLesson(slug)!.tasks.find((x) => x.id === id);
+    expect(t, `${slug} has a ${id} task`).toBeDefined();
+    return (await checkSqlTask(db, t!, sql)).feedback.ok;
+  };
+
+  it("accept a group total by join, and a gap by correlated subquery", async () => {
+    expect(await ok("window-basics", "category-stock", "SELECT p.name, p.category, s.category_stock FROM products p JOIN (SELECT category, sum(stock) AS category_stock FROM products GROUP BY category) s ON s.category = p.category")).toBe(true);
+    expect(await ok("lag-lead", "days-since-last", "SELECT o.id, o.ordered_at, o.ordered_at - (SELECT max(o2.ordered_at) FROM orders o2 WHERE o2.customer_id = o.customer_id AND o2.ordered_at < o.ordered_at) AS days FROM orders o")).toBe(true);
+  });
+
+  it("reject the slips the lessons warn about", async () => {
+    expect(await ok("rank", "rank-ties", "SELECT name, price, row_number() OVER (ORDER BY price DESC) AS price_rank FROM products")).toBe(false);
+    expect(await ok("rank", "top-two-counts", "WITH s AS (SELECT p.name, count(*) AS lines FROM products p JOIN order_items i ON i.product_id = p.id GROUP BY p.id, p.name), r AS (SELECT name, lines, rank() OVER (ORDER BY lines DESC) AS place FROM s) SELECT name, lines FROM r WHERE place <= 2")).toBe(false);
+    expect(await ok("running-totals", "running-total", "SELECT customer_id, id, ordered_at, total, sum(total) OVER (ORDER BY ordered_at, id) AS running FROM orders")).toBe(false);
+    expect(await ok("lag-lead", "days-since-last", "SELECT id, ordered_at, ordered_at - lag(ordered_at) OVER (ORDER BY ordered_at, id) AS days FROM orders")).toBe(false);
+    expect(await ok("lag-lead", "next-order", "SELECT customer_id, id, lead(id) OVER (ORDER BY ordered_at, id) AS next_id FROM orders")).toBe(false);
+    expect(await ok("rank", "category-rank", "WITH sales AS (SELECT p.name, p.category, count(*) AS lines FROM products p JOIN order_items i ON i.product_id = p.id GROUP BY p.id, p.name, p.category) SELECT name, category, lines, row_number() OVER (PARTITION BY category ORDER BY lines DESC) AS place FROM sales")).toBe(false);
+    expect(await ok("running-totals", "avg3", "SELECT id, total, round(avg(total) OVER (ORDER BY ordered_at ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)) AS avg3 FROM orders")).toBe(false);
+  });
+
+  it("say which way ties go, so a fair answer isn't marked wrong", () => {
+    expect(getSqlLesson("rank")!.tasks.find((t) => t.id === "rank-ties")!.prompt).toContain("skips");
+  });
+});
+
+describe("module 5's text", () => {
+  const text = (slug: string) => JSON.stringify(getSqlLesson(slug));
+  it("makes no claim Postgres or the shop contradicts", () => {
+    expect(text("running-totals")).not.toContain("the day's total, not the order's");
+    expect(text("row-number")).not.toContain("Number, rank and total");
+    expect(getSqlLesson("lag-lead")!.walk!.find((st) => st.id === "no-partition")!.sql).not.toContain("ORDER BY customer_id, ordered_at, id) AS days");
+  });
+});
+
 describe("walk steps and tasks", () => {
   it.each(sqlLessons.filter((l) => l.walk).map((l) => [l.slug, l] as const))("no step of %s's walk passes one of its tasks", async (_, lesson) => {
     const shop = lesson.setup ? await openShop() : db;
@@ -269,10 +305,11 @@ describe("module 1's text", () => {
 });
 
 /**
- * Lessons whose subject is a query the replay can't take apart: a subquery, EXISTS, WITH RECURSIVE, UNION. Their tasks
- * show the result and the replay's reason instead, and their walk steps show the tables they list.
+ * Lessons whose subject is a query the replay can't take apart: a subquery, EXISTS, WITH RECURSIVE, UNION, or a window
+ * frame (ROWS BETWEEN, which its parser can't read). Their tasks show the result and the replay's reason instead, and
+ * their walk steps show the tables they list.
  */
-const BEYOND_REPLAY = new Set(["subqueries", "correlated-exists", "recursive-cte", "set-operations"]);
+const BEYOND_REPLAY = new Set(["subqueries", "correlated-exists", "recursive-cte", "set-operations", "running-totals"]);
 
 describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, lesson) => {
   /** A lesson with a setup gets its own shop, so its extra tables never reach another lesson's checks. */

@@ -65,7 +65,11 @@ function success(results: QueryResult[], command: string, ms: number): RunOutcom
 function explainAlias(outcome: RunOutcome, sql: string): RunOutcome {
   if (outcome.ok || outcome.code !== "42703") return outcome;
   const name = /There's no column called (\S+)\. /.exec(outcome.message)?.[1];
-  if (!name || !new RegExp(`\\bAS\\s+"?${name.replace(/[^\w]/g, "")}"?\\b`, "i").test(sql)) return outcome;
+  const bare = name?.replace(/[^\w]/g, "");
+  if (!name || !new RegExp(`\\bAS\\s+"?${bare}"?\\b`, "i").test(sql)) return outcome;
+  // Repeating a window in WHERE fails too, so a window's name gets different advice.
+  if (new RegExp(`\\bOVER\\s*\\([^()]*(?:\\([^()]*\\)[^()]*)*\\)\\s*AS\\s+"?${bare}"?\\b`, "i").test(sql))
+    return { ...outcome, message: `${name} is a name you gave with AS to a window, but WHERE and HAVING run before windows are worked out. Number the rows in a WITH step, then filter in the main query.` };
   return { ...outcome, message: `${name} is a name you gave with AS, but WHERE and HAVING run before SELECT names its columns. Repeat the expression instead.` };
 }
 

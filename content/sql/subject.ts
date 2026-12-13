@@ -58,7 +58,7 @@ export const sql: Subject = {
       title: "Window functions",
       lessons: [
         l("window-basics", "OVER and PARTITION BY", "Totals without losing the rows", "Unlike GROUP BY, every row stays and gets its group's total beside it.", ["group-by"]),
-        l("row-number", "ROW_NUMBER() OVER", "Each customer's latest order", "Rows split by customer, sort by date and get numbered; keep number 1.", ["order-by", "group-by"]),
+        l("row-number", "ROW_NUMBER() OVER", "Each customer's latest order", "Rows split by customer, sort by date and get numbered; keep number 1.", ["order-by", "window-basics"]),
         l("rank", "RANK and DENSE_RANK", "Who's tied for first?", "Ties share a rank: RANK skips the next number, DENSE_RANK doesn't.", ["row-number"]),
         l("running-totals", "Running totals and moving averages", "Revenue so far, day by day", "SUM over an ordered window adds up as it goes; a frame of 3 rows gives a moving average.", ["dates", "window-basics"]),
         l("lag-lead", "LAG and LEAD", "How long since the last order?", "Each row can see the row before or after it, so the gap between orders is one subtraction.", ["window-basics"]),
