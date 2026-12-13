@@ -17,7 +17,7 @@ export function rewindNote(scene: Extract<SceneRun, { kind: "rewind" }>, n: numb
   const added = scene.afterMarks.filter((m) => m === "new").length;
   const gone = scene.beforeMarks.filter((m) => m === "gone").length;
   if (!added && !gone) return `${head} The same rows.`;
-  if (added === after.rowCount && gone === before.rowCount) return `${head} Every row differs.`;
+  if (added && gone && added === after.rowCount && gone === before.rowCount) return `${head} Every row differs.`;
   const parts = [added && `${added} ${added === 1 ? "row is" : "rows are"} new`, gone && `${gone} ${added ? (gone === 1 ? "is" : "are") : gone === 1 ? "row is" : "rows are"} gone`];
   return `${head} ${parts.filter(Boolean).join(" and ")}.`;
 }

@@ -112,6 +112,50 @@ describe("module 3's text", () => {
   });
 });
 
+describe("module 4's checkers", () => {
+  const task = (slug: string, id: string) => getSqlLesson(slug)!.tasks.find((t) => t.id === id);
+  const ok = async (slug: string, id: string, sql: string) => {
+    const t = task(slug, id);
+    expect(t, `${slug} has a ${id} task`).toBeDefined();
+    return (await checkSqlTask(db, t!, sql)).feedback.ok;
+  };
+
+  it("accept the forms the lessons teach side by side", async () => {
+    expect(await ok("subqueries", "pune-by-in", "SELECT o.id, o.total FROM orders o WHERE EXISTS (SELECT 1 FROM customers c WHERE c.id = o.customer_id AND c.city = 'Pune')")).toBe(true);
+    expect(await ok("subqueries", "pune-by-in", "SELECT o.id, o.total FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c.city = 'Pune'")).toBe(true);
+    expect(await ok("subqueries", "biggest-order", "SELECT id, total FROM orders ORDER BY total DESC LIMIT 1")).toBe(true);
+    expect(await ok("correlated-exists", "has-cancelled", "SELECT name FROM customers WHERE id IN (SELECT customer_id FROM orders WHERE status = 'cancelled')")).toBe(true);
+    expect(await ok("correlated-exists", "has-cancelled", "SELECT DISTINCT c.name FROM customers c JOIN orders o ON o.customer_id = c.id WHERE o.status = 'cancelled'")).toBe(true);
+    expect(await ok("correlated-exists", "cancelled-count", "SELECT c.name, count(o.id) AS cancelled FROM customers c LEFT JOIN orders o ON o.customer_id = c.id AND o.status = 'cancelled' GROUP BY c.id, c.name")).toBe(true);
+    expect(await ok("set-operations", "both-halves", "SELECT customer_id FROM orders GROUP BY customer_id HAVING min(ordered_at) < '2026-06-01' AND max(ordered_at) >= '2026-06-01'")).toBe(true);
+  });
+
+  it("reject the slips the lessons warn about", async () => {
+    expect(await ok("subqueries", "pune-by-in", "SELECT id, total FROM orders WHERE customer_id = (SELECT id FROM customers WHERE city = 'Pune')")).toBe(false);
+    expect(await ok("correlated-exists", "cancelled-count", "SELECT c.name, count(*) AS cancelled FROM customers c JOIN orders o ON o.customer_id = c.id AND o.status = 'cancelled' GROUP BY c.id, c.name")).toBe(false);
+    expect(await ok("correlated-exists", "cancelled-count", "SELECT c.name, count(*) AS cancelled FROM customers c LEFT JOIN orders o ON o.customer_id = c.id AND o.status = 'cancelled' GROUP BY c.id, c.name")).toBe(false);
+    expect(await ok("recursive-cte", "rajs-team", "WITH RECURSIVE team AS (SELECT id, name FROM staff UNION ALL SELECT s.id, s.name FROM staff s JOIN team t ON s.manager_id = t.id) SELECT name FROM team")).toBe(false);
+    expect(await ok("recursive-cte", "rajs-team", "WITH RECURSIVE team AS (SELECT id, name, manager_id FROM staff WHERE name = 'Raj Iyer' UNION ALL SELECT s.id, s.name, s.manager_id FROM staff s JOIN team t ON s.id = t.manager_id) SELECT name FROM team")).toBe(false);
+    expect(await ok("set-operations", "q2-not-q3", "SELECT customer_id FROM orders WHERE ordered_at >= '2026-07-01' AND ordered_at < '2026-10-01' EXCEPT SELECT customer_id FROM orders WHERE ordered_at >= '2026-04-01' AND ordered_at < '2026-07-01'")).toBe(false);
+  });
+});
+
+describe("module 4's text", () => {
+  const text = (slug: string) => JSON.stringify(getSqlLesson(slug));
+  it("makes no claim Postgres or the shop contradicts", () => {
+    expect(text("subqueries")).not.toContain("needs a name");
+    expect(text("recursive-cte")).not.toContain("reads the rows found so far");
+    expect(text("recursive-cte")).not.toContain("from the founder it finds no one");
+    expect(text("correlated-exists")).not.toContain("so one order per customer survives");
+    expect(text("set-operations")).not.toContain("which the labels rule out anyway");
+  });
+
+  it("pins the months step's first row with ORDER BY, and lists everyone with UNION ALL as the lesson advises", () => {
+    expect(getSqlLesson("recursive-cte")!.walk!.find((st) => st.id === "months")!.sql).toMatch(/ORDER BY month/);
+    expect(getSqlLesson("set-operations")!.tasks.find((t) => t.id === "everyone-named")!.solution).toMatch(/UNION ALL/);
+  });
+});
+
 describe("walk steps and tasks", () => {
   it.each(sqlLessons.filter((l) => l.walk).map((l) => [l.slug, l] as const))("no step of %s's walk passes one of its tasks", async (_, lesson) => {
     const shop = lesson.setup ? await openShop() : db;
@@ -224,6 +268,12 @@ describe("module 1's text", () => {
   });
 });
 
+/**
+ * Lessons whose subject is a query the replay can't take apart: a subquery, EXISTS, WITH RECURSIVE, UNION. Their tasks
+ * show the result and the replay's reason instead, and their walk steps show the tables they list.
+ */
+const BEYOND_REPLAY = new Set(["subqueries", "correlated-exists", "recursive-cte", "set-operations"]);
+
 describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, lesson) => {
   /** A lesson with a setup gets its own shop, so its extra tables never reach another lesson's checks. */
   let own: Db | undefined;
@@ -300,7 +350,7 @@ describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, 
       expect(task.answer ?? task.solution, "an ordered task's answer sorts").toMatch(/ORDER\s+BY/i);
       expect(await sortTies(shop(), task.answer ?? task.solution), "an ordered task's answer sorts to one order only").toBe(0);
     }
-    {
+    if (!BEYOND_REPLAY.has(lesson.slug)) {
       const replay = await buildReplay(shop(), task.solution);
       expect(replay.supported ? "" : replay.reason, "the solution can be replayed").toBe("");
     }

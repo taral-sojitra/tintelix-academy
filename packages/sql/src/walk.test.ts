@@ -88,6 +88,15 @@ describe("runStep", () => {
     expect(r.scene).toBeUndefined();
   });
 
+  it("shows a step's tables beside a replay that can't follow its query", async () => {
+    const union = "SELECT name FROM products WHERE price > 5000 UNION SELECT name FROM customers WHERE id = 1";
+    const listed = await runStep(db, [s({ id: "u", tag: "query", sql: union, tables: ["products", "customers"], expect: { rows: 2 } })], 0);
+    expect(listed.replay?.supported).toBe(false);
+    expect(listed.snapshot?.map((t) => t.table)).toEqual(["products", "customers"]);
+    const unlisted = await runStep(db, [s({ id: "u", tag: "query", sql: union, expect: { rows: 2 } })], 0);
+    expect(unlisted.snapshot).toBeUndefined();
+  });
+
   describe("rewind", () => {
     const pricey = s({ id: "pricey", tag: "query", sql: "SELECT name FROM products WHERE price > 3000 ORDER BY name", expect: { rows: 2 } });
     const rewind = (sql: string, of = "pricey") => [pricey, s({ id: "fix", tag: "pattern", sql, expect: { rows: 1 }, scene: { kind: "rewind", of } })];

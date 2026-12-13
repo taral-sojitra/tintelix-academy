@@ -236,6 +236,16 @@ describe("Walkthrough", () => {
     expect(meter.textContent).toContain("to return 10");
   });
 
+  it("shows why the replay can't follow a query, then the step's tables", async () => {
+    const runs = [...RUNS.slice(0, 5), { ...ok([["Earbuds", "2499.00"]]), replay: { supported: false, reason: "The replay can't follow UNION yet, so here's just its result." }, snapshot: [{ table: "products", columns: ["id", "name"], rows: [[1, "Earbuds"]], total: 1 }] } as StepRun];
+    window.history.replaceState(null, "", "/sql/x?step=only");
+    const { container } = render(<Walkthrough lesson={lesson} client={{ step: vi.fn(async (_w: SqlStep[], i: number) => runs[i]!) }} />);
+    await waitFor(() => expect(panel(container, "database").querySelector(".walk-table")).not.toBeNull());
+    const db = panel(container, "database");
+    expect(db.querySelector(".walk-wait")!.textContent).toBe("The replay can't follow UNION yet. These are the tables it reads.");
+    expect(db.querySelector(".walk-table-name")!.textContent).toBe("products");
+  });
+
   describe("rewind", () => {
     const rewound = (tag: SqlStep["tag"] = "pattern") => [
       ...walk.slice(0, 5),

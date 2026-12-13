@@ -21,6 +21,16 @@ describe("rewindNote", () => {
     expect(rewindNote(s, 2, run([["a"], ["c"], ["d"]]))).toBe("Step 2 returned 2 rows; this step returns 3. 2 rows are new and 1 is gone.");
   });
 
+  it("counts new rows, not 'every row differs', when the earlier query found nothing", () => {
+    const s = scene(run([]), [], ["new", "new", "new", "new"]);
+    expect(rewindNote(s, 5, run([["a"], ["b"], ["c"], ["d"]]))).toBe("Step 5 returned 0 rows; this step returns 4. 4 rows are new.");
+  });
+
+  it("counts gone rows when the fix finds nothing", () => {
+    const s = scene(run([["a"], ["b"]]), ["gone", "gone"], []);
+    expect(rewindNote(s, 5, run([]))).toBe("Step 5 returned 2 rows; this step returns 0. 2 rows are gone.");
+  });
+
   it("says when the rows are the same", () => {
     const s = scene(run([["a"]]), ["plain"], ["plain"]);
     expect(rewindNote(s, 2, run([["a"]]))).toBe("Step 2 returned 1 row; this step returns 1. The same rows.");

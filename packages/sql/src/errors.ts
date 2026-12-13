@@ -5,10 +5,13 @@ const quoted = (message: string, n = 0): string => [...message.matchAll(/"([^"]*
 const RULES: Record<string, (message: string, detail?: string) => string> = {
   "42601": (m) => {
     const near = quoted(m);
+    const sides = /each (UNION|INTERSECT|EXCEPT) query must have the same number of columns/i.exec(m);
+    if (sides) return `Both sides of ${sides[1]!.toUpperCase()} must return the same number of columns.`;
     if (/at end of input/.test(m)) return "There's a typo: the query stops before it's finished. Is something missing at the end?";
     return `There's a typo near ${near || "that point"}: Postgres couldn't read the query from there.`;
   },
-  "42703": (m) => `There's no column called ${quoted(m)}. Check the spelling against the dataset card.`,
+  // Postgres quotes a plain name ("nmae") but not a qualified one (c.manager_id).
+  "42703": (m) => `There's no column called ${quoted(m) || /column (\S+) does not exist/.exec(m)?.[1] || "that"}. Check the spelling against the dataset card.`,
   "42P01": (m) => `There's no table called ${quoted(m)}. Check the spelling against the dataset card.`,
   "42803": (m) =>
     /not allowed in WHERE/i.test(m)
