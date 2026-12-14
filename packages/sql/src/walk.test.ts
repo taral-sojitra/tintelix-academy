@@ -113,6 +113,11 @@ describe("runStep", () => {
     expect(r.scene).toMatchObject({ kind: "plan", root: { type: "Index Scan", label: "Index Scan using pv_at on page_views" } });
   });
 
+  it("tells a meter what kind of statement it measured, so a write isn't worded as a read", async () => {
+    const r = await runStep(db, [s({ id: "m", tag: "query", sql: "CREATE TABLE events (id serial PRIMARY KEY, n integer);\nINSERT INTO events (n) SELECT g FROM generate_series(1, 100) AS g", expect: { rows: 100, read: 0 }, scene: { kind: "meter" } })], 0);
+    expect(r.scene).toMatchObject({ kind: "meter", command: "INSERT", rowsRead: 0, returned: 100 });
+  });
+
   it("meters only a query that runs", async () => {
     const r = await runStep(db, [s({ id: "m", tag: "watch-out", sql: "SELECT nope FROM products", expect: { error: "nope" }, scene: { kind: "meter" } })], 0);
     expect(r.outcome?.ok).toBe(false);

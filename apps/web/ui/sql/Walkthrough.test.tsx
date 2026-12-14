@@ -270,6 +270,18 @@ describe("Walkthrough", () => {
     });
   });
 
+  it("words a write's meter by what it wrote: pages touched to insert, no rows read", async () => {
+    const metered = [...walk.slice(0, 5), s({ id: "only", tag: "query", title: "Insert", sql: "INSERT INTO events (n) SELECT g FROM generate_series(1, 1000) AS g", expect: { rows: 1000, read: 0 }, scene: { kind: "meter" }, app: null })];
+    const runs = [...RUNS.slice(0, 5), { ...ok([]), scene: { kind: "meter", command: "INSERT", rowsRead: 0, pages: 3612, returned: 1000 } } as StepRun];
+    window.history.replaceState(null, "", "/sql/x?step=only");
+    const { container } = render(<Walkthrough lesson={{ ...lesson, walk: metered } as SqlLesson} client={{ step: vi.fn(async (_w: SqlStep[], i: number) => runs[i]!) }} />);
+    await waitFor(() => expect(panel(container, "database").querySelector(".walk-meter")).not.toBeNull());
+    const meter = panel(container, "database").querySelector(".walk-meter")!;
+    expect(meter.querySelector("[data-measure='read']")).toBeNull();
+    expect(meter.querySelector("[data-measure='pages']")!.textContent).toBe("3,612 pages touched");
+    expect(meter.querySelector(".meter-note")!.textContent).toBe("Postgres touched 3,612 pages to insert 1,000 rows: the table's, and every index's.");
+  });
+
   it("says 1 row read, not 1 rows", async () => {
     const metered = [...walk.slice(0, 5), s({ id: "only", tag: "pattern", title: "One row", sql: "SELECT id FROM page_views WHERE id = 1", expect: { rows: 1, read: 1 }, scene: { kind: "meter" }, app: null })];
     const runs = [...RUNS.slice(0, 5), { ...ok([[1]]), scene: { kind: "meter", rowsRead: 1, pages: 3, returned: 1 } } as StepRun];
