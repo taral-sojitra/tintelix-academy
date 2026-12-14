@@ -4,7 +4,7 @@ import { plainError } from "./errors";
 describe("plainError", () => {
   it("says the rows already there break a CHECK being added, not a value the learner wrote", () => {
     expect(plainError("23514", 'check constraint "products_stock_check" of relation "products" is violated by some row')).toBe(
-      "Some rows already in products break that rule, so it can't be added. Find them with a SELECT and fix them first.",
+      "Some rows already in products break that rule, so it can't be added. Find them with a SELECT, then fix them or change the rule.",
     );
   });
   it("explains ON CONFLICT on columns with no unique key, not DISTINCT", () => {

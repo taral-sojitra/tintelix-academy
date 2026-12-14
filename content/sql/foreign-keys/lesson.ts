@@ -95,7 +95,7 @@ export const foreignKeys: SqlLesson = {
       sql: "SELECT o.id, o.customer_id\nFROM orders o\nLEFT JOIN customers c ON c.id = o.customer_id\nWHERE c.id IS NULL",
       hl: [3, 4],
       expect: { rows: 0 },
-      summary: "No rows: every order's customer exists, so the link can go in.",
+      summary: "No rows: every order's customer exists, as orders' link guarantees. On a table with no link yet, this is the check to run first.",
     },
   ],
   syntax: {
@@ -117,8 +117,10 @@ export const foreignKeys: SqlLesson = {
       solution: "CREATE TABLE reviews (\n  id serial PRIMARY KEY,\n  product_id integer NOT NULL REFERENCES products(id),\n  stars integer NOT NULL\n);",
       ordered: true,
       verify: probeWrites([
+        { label: "start from an empty reviews table", sql: "DELETE FROM reviews" },
         { label: "review product 1", sql: "INSERT INTO reviews (product_id, stars) VALUES (1, 5)" },
         { label: "review product 999", sql: "INSERT INTO reviews (product_id, stars) VALUES (999, 5)" },
+        { label: "review no product", sql: "INSERT INTO reviews (product_id, stars) VALUES (NULL, 5)" },
         { label: "count the reviews", sql: "SELECT count(*) FROM reviews" },
       ]),
     },
@@ -131,6 +133,7 @@ export const foreignKeys: SqlLesson = {
       solution: "CREATE TABLE reviews (\n  id serial PRIMARY KEY,\n  product_id integer NOT NULL REFERENCES products(id) ON DELETE CASCADE,\n  stars integer NOT NULL\n);",
       ordered: true,
       verify: probeWrites([
+        { label: "start from an empty reviews table", sql: "DELETE FROM reviews" },
         { label: "add a Desk Fan", sql: "INSERT INTO products (name, category, price, stock) VALUES ('Desk Fan', 'Home', 1899, 30)" },
         { label: "review the Desk Fan", sql: "INSERT INTO reviews (product_id, stars) SELECT id, 5 FROM products WHERE name = 'Desk Fan'" },
         { label: "review product 999", sql: "INSERT INTO reviews (product_id, stars) VALUES (999, 5)" },
@@ -147,6 +150,7 @@ export const foreignKeys: SqlLesson = {
       solution: "CREATE TABLE reviews (\n  id serial PRIMARY KEY,\n  customer_id integer REFERENCES customers(id) ON DELETE SET NULL,\n  stars integer NOT NULL\n);",
       ordered: true,
       verify: probeWrites([
+        { label: "start from an empty reviews table", sql: "DELETE FROM reviews" },
         { label: "Leela Bose (20) writes a review", sql: "INSERT INTO reviews (customer_id, stars) VALUES (20, 5)" },
         { label: "customer 999 writes a review", sql: "INSERT INTO reviews (customer_id, stars) VALUES (999, 4)" },
         { label: "delete Leela Bose", sql: "DELETE FROM customers WHERE id = 20" },

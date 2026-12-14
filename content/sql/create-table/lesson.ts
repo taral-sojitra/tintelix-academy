@@ -1,5 +1,5 @@
 import type { SqlLesson } from "@tintelix/schema";
-import { describeTable } from "@tintelix/sql/tables";
+import { describeColumns, describeTable } from "@tintelix/sql/tables";
 
 const coupons = describeTable("coupons");
 
@@ -105,7 +105,7 @@ export const createTable: SqlLesson = {
     },
   ],
   syntax: {
-    code: "CREATE TABLE gift_cards (\n  code text PRIMARY KEY,\n  balance numeric(10,2) NOT NULL,\n  expires_on date\n);",
+    code: "CREATE TABLE invoices (\n  id serial PRIMARY KEY,\n  amount numeric(10,2) NOT NULL,\n  issued_on date\n);",
     notes: [
       "One line per column: name, type, then its rules.",
       "Commas between columns, none after the last.",
@@ -132,7 +132,7 @@ export const createTable: SqlLesson = {
       hint: "balance numeric(10,2), expires_on date.",
       solution: "CREATE TABLE gift_cards (\n  code text,\n  balance numeric(10,2),\n  expires_on date\n);",
       ordered: false,
-      verify: describeTable("gift_cards"),
+      verify: describeColumns("gift_cards"),
     },
     {
       id: "rules",

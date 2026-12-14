@@ -104,14 +104,14 @@ export const constraints: SqlLesson = {
       sql: "SELECT name, stock\nFROM products\nWHERE NOT (stock > 0)",
       hl: [3],
       expect: { rows: 1, first: ["Spice Box", 0] },
-      summary: "One row: the Spice Box, at 0. Out of stock is allowed, so the rule to add is stock >= 0.",
+      summary: "One row: the Spice Box, at 0. Being out of stock is allowed, so stock > 0 isn't the rule you mean.",
     },
   ],
   syntax: {
     code: "CREATE TABLE coupons (\n  code text PRIMARY KEY,\n  title text NOT NULL UNIQUE,\n  percent_off integer NOT NULL CHECK (percent_off BETWEEN 1 AND 90),\n  active boolean NOT NULL DEFAULT true\n);",
     notes: [
       "Rules go after the column's type, as many as it needs.",
-      "A rule on a table that has rows: `ALTER TABLE products ADD CHECK (stock >= 0);`",
+      "A rule on a table that has rows: `ALTER TABLE coupons ADD CHECK (percent_off <= 90);`",
       "A left-out column gets its DEFAULT; an explicit NULL doesn't.",
     ],
   },
@@ -126,11 +126,13 @@ export const constraints: SqlLesson = {
       solution: "CREATE TABLE coupons (\n  code text PRIMARY KEY,\n  percent_off integer NOT NULL CHECK (percent_off BETWEEN 1 AND 90)\n);",
       ordered: true,
       verify: probeWrites([
+        { label: "start from an empty coupons table", sql: "DELETE FROM coupons" },
         { label: "add A at 10%", sql: "INSERT INTO coupons (code, percent_off) VALUES ('A', 10)" },
         { label: "add B at 0%", sql: "INSERT INTO coupons (code, percent_off) VALUES ('B', 0)" },
         { label: "add C at 95%", sql: "INSERT INTO coupons (code, percent_off) VALUES ('C', 95)" },
         { label: "add D at 1%", sql: "INSERT INTO coupons (code, percent_off) VALUES ('D', 1)" },
         { label: "add E at 90%", sql: "INSERT INTO coupons (code, percent_off) VALUES ('E', 90)" },
+        { label: "add F with no percent", sql: "INSERT INTO coupons (code) VALUES ('F')" },
         { label: "count the coupons", sql: "SELECT count(*) FROM coupons" },
       ]),
     },
@@ -143,6 +145,7 @@ export const constraints: SqlLesson = {
       solution: "CREATE TABLE coupons (\n  code text PRIMARY KEY,\n  title text NOT NULL UNIQUE\n);",
       ordered: true,
       verify: probeWrites([
+        { label: "start from an empty coupons table", sql: "DELETE FROM coupons" },
         { label: "add A, Spring sale", sql: "INSERT INTO coupons (code, title) VALUES ('A', 'Spring sale')" },
         { label: "add B, Spring sale again", sql: "INSERT INTO coupons (code, title) VALUES ('B', 'Spring sale')" },
         { label: "add C with no title", sql: "INSERT INTO coupons (code) VALUES ('C')" },
@@ -159,6 +162,7 @@ export const constraints: SqlLesson = {
       solution: "CREATE TABLE coupons (\n  code text PRIMARY KEY,\n  active boolean NOT NULL DEFAULT true\n);",
       ordered: true,
       verify: probeWrites([
+        { label: "start from an empty coupons table", sql: "DELETE FROM coupons" },
         { label: "add A, leaving active out", sql: "INSERT INTO coupons (code) VALUES ('A')" },
         { label: "read A's active", sql: "SELECT active FROM coupons WHERE code = 'A'" },
         { label: "add B, not active", sql: "INSERT INTO coupons (code, active) VALUES ('B', false)" },
@@ -176,6 +180,7 @@ export const constraints: SqlLesson = {
       verify: probeWrites([
         { label: "set the Wireless Earbuds' stock to -1", sql: "UPDATE products SET stock = -1 WHERE id = 1" },
         { label: "set the Wireless Earbuds' stock to 0", sql: "UPDATE products SET stock = 0 WHERE id = 1" },
+        { label: "set the Wireless Earbuds' stock to 10000", sql: "UPDATE products SET stock = 10000 WHERE id = 1" },
         { label: "add a product with -5 in stock", sql: "INSERT INTO products (name, category, price, stock) VALUES ('Desk Fan', 'Home', 1899, -5)" },
       ]),
     },
@@ -184,6 +189,6 @@ export const constraints: SqlLesson = {
   cheatsheet: [
     { heading: "The four rules", text: ["NOT NULL · UNIQUE · CHECK (percent_off BETWEEN 1 AND 90) · DEFAULT true", "Several on one column: `title text NOT NULL UNIQUE`."] },
     { heading: "Defaults", text: ["A left-out column gets its DEFAULT.", "Writing NULL is a value: NOT NULL refuses it, DEFAULT doesn't step in."] },
-    { heading: "Adding a rule later", text: ["`ALTER TABLE products ADD CHECK (stock >= 0);`", "Every row already there must pass. Find the ones that don't: `WHERE NOT (…)`."] },
+    { heading: "Adding a rule later", text: ["`ALTER TABLE coupons ADD CHECK (percent_off <= 90);`", "Every row already there must pass. Find the ones that don't: `WHERE NOT (…)`."] },
   ],
 };

@@ -36,7 +36,7 @@ const RULES: Record<string, (message: string, detail?: string) => string> = {
       : `That ${quoted(m)} row would point at a row that doesn't exist (${quoted(m, 1)}).`,
   "23514": (m) =>
     /is violated by some row/.test(m)
-      ? `Some rows already in ${quoted(m, 1)} break that rule, so it can't be added. Find them with a SELECT and fix them first.`
+      ? `Some rows already in ${quoted(m, 1)} break that rule, so it can't be added. Find them with a SELECT, then fix them or change the rule.`
       : `That value breaks a rule on the table (${quoted(m, 1) || quoted(m)}).`,
   "2BP01": (m, detail) => {
     const what = /drop (?:table|view) (\S+)/.exec(m)?.[1] ?? "this table";

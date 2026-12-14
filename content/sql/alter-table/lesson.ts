@@ -1,5 +1,5 @@
 import type { SqlLesson } from "@tintelix/schema";
-import { describeTable } from "@tintelix/sql/tables";
+import { describeTable, probeWrites } from "@tintelix/sql/tables";
 
 export const alterTable: SqlLesson = {
   id: "sql-alter-table",
@@ -153,8 +153,13 @@ export const alterTable: SqlLesson = {
       starter: "SELECT name, price\nFROM products\nWHERE price <= 0;",
       hint: "ALTER TABLE products ADD CONSTRAINT price_positive CHECK (price > 0);",
       solution: "ALTER TABLE products\n  ADD CONSTRAINT price_positive CHECK (price > 0);",
-      ordered: false,
-      verify: describeTable("products"),
+      ordered: true,
+      verify: probeWrites([
+        { label: "set the Wireless Earbuds' price to 0", sql: "UPDATE products SET price = 0 WHERE id = 1" },
+        { label: "set the Wireless Earbuds' price to -1", sql: "UPDATE products SET price = -1 WHERE id = 1" },
+        { label: "set the Wireless Earbuds' price to 0.50", sql: "UPDATE products SET price = 0.50 WHERE id = 1" },
+        { label: "add a product priced 0", sql: "INSERT INTO products (name, category, price, stock) VALUES ('Desk Fan', 'Home', 0, 30)" },
+      ]),
     },
   ],
   buildsOn: ["sql-create-table"],

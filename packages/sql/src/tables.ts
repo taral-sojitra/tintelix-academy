@@ -79,6 +79,13 @@ WHERE a.attrelid = to_regclass(quote_ident(${quote(table)})) AND a.attnum > 0 AN
 ORDER BY a.attnum`;
 }
 
+/** A verify query for tasks about types: each column's name and type, in order. Keys and NOT NULL don't count. */
+export function describeColumns(table: string): string {
+  return `SELECT a.attname::text AS column_name, format_type(a.atttypid, a.atttypmod) AS type
+FROM pg_attribute a
+WHERE a.attrelid = to_regclass(quote_ident(${quote(table)})) AND a.attnum > 0 AND NOT a.attisdropped
+ORDER BY a.attnum`;
+}
 
 /**
  * A verify query for index tasks: each index other than the primary key, as its keys (columns or expressions, in
