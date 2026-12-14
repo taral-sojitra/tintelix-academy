@@ -1,8 +1,8 @@
 import type { SqlLesson } from "@tintelix/schema";
 import { PAGE_VIEWS } from "../pageViews";
 
-const EVENTS = "CREATE TABLE events (id serial PRIMARY KEY, customer_id integer NOT NULL, page text NOT NULL, at timestamptz NOT NULL);";
-const INSERT = "INSERT INTO events (customer_id, page, at)\nSELECT 1 + g % 20, '/cart', timestamptz '2026-11-01' + g * interval '1 minute'\nFROM generate_series(1, 1000) AS g";
+const EVENTS = "CREATE TABLE events (id integer PRIMARY KEY, customer_id integer NOT NULL, page text NOT NULL, at timestamptz NOT NULL);";
+const INSERT = "INSERT INTO events (id, customer_id, page, at)\nSELECT g, 1 + g % 20, '/cart', timestamptz '2026-11-01' + g * interval '1 minute'\nFROM generate_series(1, 1000) AS g";
 
 export const indexCost: SqlLesson = {
   id: "sql-index-cost",
@@ -19,7 +19,7 @@ export const indexCost: SqlLesson = {
       id: "second-copy",
       tag: "concept",
       title: "An index is a copy Postgres keeps in step",
-      body: "Every index is a second, sorted copy of its columns. It speeds up the reads that can use it, and every INSERT, every DELETE and every UPDATE of its columns has to change it too. Here page_views has an index on viewed_at.",
+      body: "Every index is a second, sorted copy of its columns. It speeds up the reads that can use it, and every INSERT has to add to it, as does an UPDATE that changes an indexed column. Here page_views has an index on viewed_at.",
       tables: ["page_views"],
       summary: "The page_views table: 20,000 rows, with an index on viewed_at beside the primary key's.",
     },
@@ -27,12 +27,12 @@ export const indexCost: SqlLesson = {
       id: "one-index",
       tag: "query",
       title: "Insert 1,000 rows into a table with one index",
-      body: "A new events table has only its primary key's index. Each new row goes into the table and into that index.",
+      body: "A new events table has only its primary key's index. Each new row goes into the table and into that index; the meter counts every visit to a page, so the same few pages count again and again.",
       sql: `${EVENTS}\n\n${INSERT}`,
       expect: { rows: 1000, read: 0 },
       scene: { kind: "meter" },
       app: null,
-      summary: "INSERT 1,000: Postgres touched 3,612 pages, for the table and its one index.",
+      summary: "INSERT 1,000: Postgres went to a page 2,610 times, in the table and its one index.",
     },
     {
       id: "four-indexes",
@@ -45,13 +45,13 @@ export const indexCost: SqlLesson = {
       scene: { kind: "meter" },
       app: null,
       predict: {
-        ask: "How many pages does the insert touch now, against 3,612?",
-        options: ["About the same", "About twice as many", "Ten times as many"],
+        ask: "How many page visits does the insert make now, against 2,610?",
+        options: ["About the same", "Two to three times as many", "Ten times as many"],
         answer: 1,
         of: "free",
-        why: "Each index is another B-tree to walk down and write into for every row: 7,933 pages, a little over twice as many.",
+        why: "Each index is another B-tree to walk down and write into for every row: 6,931 visits, between two and three times as many.",
       },
-      summary: "INSERT 1,000: Postgres touched 7,933 pages, a little over twice as many as with one index.",
+      summary: "INSERT 1,000: Postgres went to a page 6,931 times, between two and three times as often as with one index.",
     },
     {
       id: "wrapped",
@@ -103,7 +103,7 @@ export const indexCost: SqlLesson = {
   syntax: {
     code: "-- skips the index on viewed_at\nWHERE viewed_at::date = '2026-03-01'\n\n-- uses it\nWHERE viewed_at >= '2026-03-01' AND viewed_at < '2026-03-02'",
     notes: [
-      "Every index is updated by every INSERT and DELETE, and by UPDATEs of its columns.",
+      "Every INSERT adds an entry to every index; so does an UPDATE that changes an indexed column.",
       "A column inside a function or cast can't be looked up in its index: compare the bare column.",
       "`CREATE INDEX … WHERE …` indexes only the rows that match.",
     ],
@@ -142,7 +142,7 @@ export const indexCost: SqlLesson = {
   ],
   buildsOn: ["sql-insert", "sql-composite-index"],
   cheatsheet: [
-    { heading: "What it costs", text: ["Every INSERT and DELETE updates every index; an UPDATE, the ones on its columns.", "Each index takes space: `pg_relation_size('name')`."] },
+    { heading: "What it costs", text: ["Every INSERT adds to every index; so does an UPDATE that changes an indexed column.", "Each index takes space: `pg_relation_size('name')`."] },
     { heading: "Keep it usable", text: ["Don't wrap the column: `viewed_at::date = …` reads every row.", "Use a range: `viewed_at >= '2026-03-01' AND viewed_at < '2026-03-02'`."] },
     { heading: "Index less", text: ["A partial index: `CREATE INDEX … WHERE page = '/checkout'`.", "Drop an index no query uses."] },
   ],

@@ -33,6 +33,25 @@ describe("planShape", () => {
   });
 });
 
+describe("planShape and column order", () => {
+  const task: SqlTask = {
+    id: "recent", kind: "define", prompt: "p", hint: "h", ordered: false,
+    starter: "SELECT 1;",
+    solution: "CREATE INDEX ON page_views (customer_id, viewed_at);",
+    verify: planShape("SELECT id, viewed_at FROM page_views WHERE customer_id = 3 ORDER BY viewed_at DESC LIMIT 5"),
+  };
+
+  it("turns away an index that skips the scan and the sort but starts with the wrong column", async () => {
+    expect((await checkSqlTask(db, task, "CREATE INDEX ON page_views (viewed_at, customer_id);")).feedback).toEqual({
+      ok: false, kind: "plan", message: "After your statement, the query's plan uses an index that starts with viewed_at instead of customer_id.",
+    });
+  });
+
+  it("passes the right first column, however the rest is written", async () => {
+    expect((await checkSqlTask(db, task, "CREATE INDEX recent ON page_views (customer_id, viewed_at DESC);")).feedback).toEqual({ ok: true });
+  });
+});
+
 describe("usesIndex", () => {
   const task: SqlTask = {
     id: "one-day", prompt: "p", hint: "h", ordered: false, usesIndex: true,

@@ -263,6 +263,18 @@ describe("Walkthrough", () => {
       expect(panel(container, "database").querySelector(".plan-note")!.textContent).toBe("Read it from the bottom up: the scans at the bottom read the tables, and each line passes its rows up to the line it sits under. The top line returns the result.");
     });
 
+    it("shows no row counts on a write node, whose estimate and actual are the rows it returns, not the rows it wrote", async () => {
+      const del = { type: "ModifyTable", label: "Delete on order_items", est: 0, actual: 0, loops: 1, children: [{ type: "Seq Scan", label: "Seq Scan on order_items", detail: "Filter: (quantity > 2)", est: 21, actual: 21, loops: 1, removed: 129, children: [] }] };
+      const steps = [...walk.slice(0, 5), s({ id: "only", tag: "watch-out", title: "Delete", sql: "DELETE FROM order_items WHERE quantity > 2", expect: { rows: 21 }, scene: { kind: "plan", analyze: true }, app: null })];
+      const runs = [...RUNS.slice(0, 5), { ...ok([]), scene: { kind: "plan", analyze: true, root: del } } as StepRun];
+      window.history.replaceState(null, "", "/sql/x?step=only");
+      const { container } = render(<Walkthrough lesson={{ ...lesson, walk: steps } as SqlLesson} client={{ step: vi.fn(async (_w: SqlStep[], i: number) => runs[i]!) }} />);
+      await waitFor(() => expect(panel(container, "database").querySelector(".walk-plan")).not.toBeNull());
+      const nodes = panel(container, "database").querySelectorAll(".plan-node");
+      expect(nodes[0]!.querySelector(".plan-rows")).toBeNull();
+      expect(nodes[1]!.querySelector(".plan-rows")!.textContent).toBe("estimated 21 rows · actual 21");
+    });
+
     it("stays covered while its prediction is open", async () => {
       const { container } = open(true);
       await waitFor(() => expect(panel(container, "database").textContent).toContain("Answer the question above"));
@@ -278,8 +290,8 @@ describe("Walkthrough", () => {
     await waitFor(() => expect(panel(container, "database").querySelector(".walk-meter")).not.toBeNull());
     const meter = panel(container, "database").querySelector(".walk-meter")!;
     expect(meter.querySelector("[data-measure='read']")).toBeNull();
-    expect(meter.querySelector("[data-measure='pages']")!.textContent).toBe("3,612 pages touched");
-    expect(meter.querySelector(".meter-note")!.textContent).toBe("Postgres touched 3,612 pages to insert 1,000 rows: the table's, and every index's.");
+    expect(meter.querySelector("[data-measure='pages']")!.textContent).toBe("3,612 page visits");
+    expect(meter.querySelector(".meter-note")!.textContent).toBe("Postgres went to a page 3,612 times to insert 1,000 rows.");
   });
 
   it("says 1 row read, not 1 rows", async () => {

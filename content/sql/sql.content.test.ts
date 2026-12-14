@@ -261,6 +261,39 @@ describe("module 7's lessons", () => {
   });
 });
 
+describe("module 8's text", () => {
+  const text = (slug: string) => JSON.stringify(getSqlLesson(slug));
+  const step = (slug: string, id: string) => getSqlLesson(slug)!.walk!.find((s) => s.id === id)!;
+
+  it("doesn't say a DELETE, or any UPDATE, changes every index", () => {
+    expect(text("index-cost")).not.toMatch(/every DELETE|every UPDATE of its columns|an UPDATE, the ones on its columns/);
+  });
+
+  it("calls the insert meter's count page visits, made without the id sequence", () => {
+    for (const id of ["one-index", "four-indexes"]) expect(step("index-cost", id).summary).toMatch(/went to a page/);
+    expect(step("index-cost", "one-index").sql).not.toMatch(/serial/);
+  });
+
+  it("doesn't say the composite index is read whole for the day alone: Postgres searches each customer's stretch", () => {
+    expect(text("composite-index")).not.toMatch(/whole index/);
+    expect(step("composite-index", "second-alone").body).toMatch(/search/);
+  });
+
+  it("quotes no page counts in the composite steps, which change with what the page has already read", () => {
+    for (const id of ["first-column", "both-columns", "one-column-only", "second-alone", "day-first"]) expect(step("composite-index", id).summary).not.toMatch(/\d+ pages/);
+  });
+
+  it("explains an actual below the estimate under a Limit", () => {
+    expect(step("query-plan", "sort").body).toMatch(/Limit stopped/);
+    expect(step("composite-index", "in-order").body).toMatch(/Limit stopped/);
+  });
+
+  it("asks order-matters for those two columns, and doesn't claim a B-tree's depth never grows", () => {
+    expect(getSqlLesson("composite-index")!.tasks.find((t) => t.id === "order-matters")!.prompt).toMatch(/those two columns/);
+    expect(text("create-index")).not.toMatch(/however many rows/);
+  });
+});
+
 describe("module 6's checkers", () => {
   const ok = async (slug: string, id: string, sql: string) =>
     (await checkSqlTask(db, getSqlLesson(slug)!.tasks.find((t) => t.id === id)!, sql, { savepoints: !!getSqlLesson(slug)!.transactions })).feedback.ok;

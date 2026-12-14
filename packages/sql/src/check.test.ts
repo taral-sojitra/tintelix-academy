@@ -38,6 +38,15 @@ describe("checkSqlTask", () => {
       expect(feedback).toEqual({ ok: false, kind: "order", message: "LIMIT without ORDER BY keeps whichever rows Postgres happens to produce first, and that can change from run to run. Add ORDER BY so LIMIT keeps the rows you mean." });
     });
 
+    it("treats FETCH FIRST like LIMIT", async () => {
+      const { feedback } = await checkSqlTask(db, fewest, "SELECT status, count(*) AS orders FROM orders GROUP BY status FETCH FIRST 1 ROW ONLY");
+      expect(feedback).toMatchObject({ ok: false, kind: "order" });
+    });
+
+    it("isn't fooled by a semicolon inside a comment", async () => {
+      expect((await checkSqlTask(db, fewest, "SELECT status, count(*) AS orders FROM orders GROUP BY status ORDER BY orders /* fewest; first */ LIMIT 1")).feedback).toEqual({ ok: true });
+    });
+
     it("still passes a sorted answer, and leaves LIMIT alone where the answer doesn't sort", async () => {
       expect((await checkSqlTask(db, fewest, fewest.solution)).feedback).toEqual({ ok: true });
       const any: SqlTask = { ...fewest, solution: "SELECT count(*) AS n FROM (SELECT 1 FROM orders LIMIT 5) AS five;" };

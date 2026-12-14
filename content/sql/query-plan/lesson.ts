@@ -78,12 +78,12 @@ export const queryPlan: SqlLesson = {
       id: "sort",
       tag: "query",
       title: "A Sort reads every row to keep five",
-      body: "From the bottom up: the Seq Scan reads all 20,000 page views, Sort orders them by viewed_at, and Limit keeps the first 5.",
+      body: "From the bottom up: the Seq Scan reads all 20,000 page views, Sort keeps the newest 5 as they go by, and Limit returns them. Sort's actual is 5 because Limit stopped asking after 5: under a Limit, actual below the estimate isn't a wrong guess.",
       sql: "SELECT id, page, viewed_at\nFROM page_views\nORDER BY viewed_at DESC\nLIMIT 5",
       expect: { rows: 5, plan: "Sort" },
       scene: { kind: "plan", analyze: true },
       app: null,
-      summary: "Limit over Sort over Seq Scan: 20,000 rows read and sorted, 5 returned.",
+      summary: "Limit over Sort over Seq Scan: all 20,000 rows read to keep the newest 5.",
     },
     {
       id: "really-runs",
@@ -142,7 +142,7 @@ export const queryPlan: SqlLesson = {
     {
       id: "no-sort",
       kind: "define",
-      prompt: "The newest-first feed runs `SELECT id, page FROM page_views ORDER BY viewed_at DESC LIMIT 10`. Its plan sorts all 20,000 rows to show 10. Add what lets the plan skip the Sort. The starter shows the plan.",
+      prompt: "The newest-first feed runs `SELECT id, page FROM page_views ORDER BY viewed_at DESC LIMIT 10`. Its plan reads and sorts through all 20,000 rows to show 10. Add what lets the plan skip the Sort. The starter shows the plan.",
       starter: "EXPLAIN SELECT id, page FROM page_views ORDER BY viewed_at DESC LIMIT 10;",
       hint: "An index keeps viewed_at in order already: CREATE INDEX ON page_views (viewed_at);",
       solution: "CREATE INDEX ON page_views (viewed_at);",

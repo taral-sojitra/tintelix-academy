@@ -20,10 +20,13 @@ export function PlanTree({ scene }: { scene: Extract<SceneRun, { kind: "plan" }>
             {depth > 0 && <span className="plan-up" aria-hidden="true">↑ </span>}
             <span className="plan-label">{node.label}</span>
             {node.detail && <span className="plan-detail">{node.detail}</span>}
-            <span className="plan-rows">
-              estimated {rows(node.est)}
-              {node.actual !== undefined && ` · actual ${n(node.actual)}${node.loops && node.loops > 1 ? ` × ${n(node.loops)} loops` : ""}`}
-            </span>
+            {/* A write node's rows are what it returns (none without RETURNING), not what it wrote: its child shows those. */}
+            {node.type !== "ModifyTable" && (
+              <span className="plan-rows">
+                estimated {rows(node.est)}
+                {node.actual !== undefined && ` · actual ${n(node.actual)}${node.loops && node.loops > 1 ? ` × ${n(node.loops)} loops` : ""}`}
+              </span>
+            )}
             {node.removed ? <span className="plan-removed">{rows(node.removed)} removed by the filter</span> : null}
           </li>
         ))}

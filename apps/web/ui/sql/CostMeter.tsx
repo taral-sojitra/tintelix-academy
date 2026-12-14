@@ -11,10 +11,10 @@ export function CostMeter({ scene }: { scene: Extract<SceneRun, { kind: "meter" 
     return (
       <div className="walk-meter">
         <p className="meter-line" data-measure="pages">
-          <b>{n(scene.pages)}</b> {scene.pages === 1 ? "page" : "pages"} touched
+          <b>{n(scene.pages)}</b> page {scene.pages === 1 ? "visit" : "visits"}
         </p>
         <p className="meter-note">
-          Postgres touched {n(scene.pages)} {scene.pages === 1 ? "page" : "pages"} to {verb} {n(scene.returned)} {scene.returned === 1 ? "row" : "rows"}: the table&apos;s, and every index&apos;s.
+          Postgres went to a page {n(scene.pages)} {scene.pages === 1 ? "time" : "times"} to {verb} {n(scene.returned)} {scene.returned === 1 ? "row" : "rows"}.
         </p>
       </div>
     );

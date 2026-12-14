@@ -46,7 +46,7 @@ export const createIndex: SqlLesson = {
       id: "index-read",
       tag: "predict",
       title: "The same lookup, with the index",
-      body: "A B-tree is shallow: a couple of steps from its top page to the right value, however many rows the table has.",
+      body: "A B-tree is shallow: a couple of steps from its top page to the right value, and only a few more even for millions of rows.",
       sql: "SELECT id, page\nFROM page_views\nWHERE viewed_at = '2026-04-08 00:00:01+00'",
       expect: { rows: 1, read: 1 },
       scene: { kind: "meter" },

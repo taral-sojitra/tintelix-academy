@@ -2079,8 +2079,8 @@ async def sql_plan(page):
     await page.locator(".walk").get_by_role("button", name="1", exact=True).click()
     await expect(db.locator("[data-measure='read']")).to_have_text("1 row read", timeout=15000)
     await page.goto(BASE + "/sql/index-cost?step=one-index", wait_until="load")
-    await expect(page.locator(".walk [data-panel='database'] .meter-note")).to_have_text("Postgres touched 3,612 pages to insert 1,000 rows: the table's, and every index's.", timeout=60000)
-    return "Plan scene: covered until customers is picked, then 4 nodes read from the bottom up; the index meter covered until 1 is picked, then 1 row read; the insert meter says 3,612 pages to insert 1,000 rows"
+    await expect(page.locator(".walk [data-panel='database'] .meter-note")).to_have_text("Postgres went to a page 2,610 times to insert 1,000 rows.", timeout=60000)
+    return "Plan scene: covered until customers is picked, then 4 nodes read from the bottom up; the index meter covered until 1 is picked, then 1 row read; the insert meter says 2,610 page visits to insert 1,000 rows"
 
 
 async def sql_flow(page):

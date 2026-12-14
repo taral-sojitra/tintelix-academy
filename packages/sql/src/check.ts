@@ -2,7 +2,7 @@ import type { SqlTask } from "@tintelix/schema";
 import { compareResults, minus, type Feedback } from "./compare";
 import type { Db } from "./db";
 import { explainLast, type Json } from "./plan";
-import { hasTransactionControl, runInRollback, statementKinds, type RunOptions, type RunOutcome } from "./run";
+import { hasTransactionControl, runInRollback, splitStatements, statementKinds, type RunOptions, type RunOutcome } from "./run";
 
 /** Statements that change data or tables; a reading task refuses these. Anything else (typos included) goes to Postgres. */
 const WRITE = new Set(["INSERT", "UPDATE", "DELETE", "MERGE", "CREATE", "ALTER", "DROP", "TRUNCATE", "GRANT", "REVOKE", "COPY", "VACUUM", "REINDEX", "CLUSTER", "COMMENT", "SECURITY", "REFRESH", "LOCK"]);
@@ -104,23 +104,25 @@ function wholeTableScans(plan: Json): string[] {
 
 /** What a planShape row says is still wrong with the learner's plan, against the solution's. */
 function planFeedback(want: unknown[], mine: unknown[]): Feedback {
-  const [wantScan, wantIndex, wantSort] = want;
-  const [scan, index, sort] = mine;
+  const [wantScan, wantIndex, wantSort, wantLead] = want;
+  const [scan, index, sort, lead] = mine;
   const parts = [
     scan && !wantScan ? "still reads a whole table" : "",
     !scan && wantScan ? "no longer reads the whole table it should" : "",
     !index && wantIndex ? "doesn't use an index" : "",
     index && !wantIndex ? "uses an index it shouldn't" : "",
+    index && wantIndex && lead && wantLead && lead !== wantLead ? `uses an index that starts with ${String(lead)} instead of ${String(wantLead)}` : "",
     sort && !wantSort ? "still sorts the rows" : "",
     !sort && wantSort ? "doesn't sort the rows" : "",
   ].filter(Boolean);
   return { ok: false, kind: "plan", message: `After your statement, the query's plan ${parts.join(" and ")}.` };
 }
 
-/** A statement's last part, with string literals and comments taken out, so words inside them don't count. */
+/** The last statement, with string literals and comments taken out, so words inside them don't count. */
 function lastCode(sql: string): string {
-  const parts = sql.split(";").map((p) => p.replace(/'(?:[^']|'')*'/g, "''").replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "")).filter((p) => p.trim());
-  return parts[parts.length - 1] ?? "";
+  const last = splitStatements(sql).at(-1)?.text ?? "";
+  return last.replace(/'(?:[^']|'')*'/g, "''").replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
 }
-const limitsWithoutSorting = (sql: string) => /\bLIMIT\b/i.test(lastCode(sql)) && !/\bORDER\s+BY\b/i.test(lastCode(sql));
-const sortsThenLimits = (sql: string) => /\bORDER\s+BY\b[\s\S]*\bLIMIT\b/i.test(lastCode(sql));
+const LIMIT = /\b(?:LIMIT|FETCH\s+(?:FIRST|NEXT))\b/i;
+const limitsWithoutSorting = (sql: string) => LIMIT.test(lastCode(sql)) && !/\bORDER\s+BY\b/i.test(lastCode(sql));
+const sortsThenLimits = (sql: string) => new RegExp(`\\bORDER\\s+BY\\b[\\s\\S]*${LIMIT.source}`, "i").test(lastCode(sql));
