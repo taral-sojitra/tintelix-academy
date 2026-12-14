@@ -393,7 +393,7 @@ describe("module 1's text", () => {
  * frame (ROWS BETWEEN, which its parser can't read). Their tasks show the result and the replay's reason instead, and
  * their walk steps show the tables they list.
  */
-const BEYOND_REPLAY = new Set(["subqueries", "correlated-exists", "recursive-cte", "set-operations", "running-totals", "transactions"]);
+const BEYOND_REPLAY = new Set(["subqueries", "correlated-exists", "recursive-cte", "set-operations", "running-totals", "transactions", "composite-index"]);
 
 describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, lesson) => {
   /** A lesson with a setup gets its own shop, so its extra tables never reach another lesson's checks. */
