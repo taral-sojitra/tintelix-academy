@@ -1,3 +1,4 @@
+import { planTree, type PlanTreeNode } from "./plan";
 import type { SqlStep } from "@tintelix/schema";
 import type { Db } from "./db";
 import { normalise } from "./compare";
@@ -21,6 +22,7 @@ export interface TableSnapshot {
 export type SceneRun =
   | { kind: "requests"; sent: { sql: string; rows: number; ms: number }[] }
   | { kind: "meter"; rowsRead: number; pages: number; returned: number }
+  | { kind: "plan"; analyze: boolean; root: PlanTreeNode }
   | { kind: "rewind"; of: string; title: string; before: RunOutcome; beforeMarks: Mark[]; afterMarks: Mark[] }
   | { kind: "lanes"; names: [string, string]; played: { lane: 0 | 1; sql: string; note: string; waitsFor?: number; outcome: RunOutcome }[] };
 
@@ -237,6 +239,7 @@ export async function runStep(db: Db, walk: SqlStep[], i: number): Promise<StepR
   // A step that failed, or whose query the replay can't take apart, shows the tables it lists instead.
   if (step.tables && (!outcome.ok || !run.replay?.supported)) run.snapshot = await snapshot(db, prelude, step.tables);
   if (step.scene?.kind === "meter" && outcome.ok) run.scene = { kind: "meter", ...(await meter(db, prelude, step.sql)), returned: outcome.rowCount };
+  if (step.scene?.kind === "plan" && outcome.ok) run.scene = { kind: "plan", analyze: step.scene.analyze, root: planTree(await explainLast(db, prelude, step.sql, step.scene.analyze)) };
   if (step.scene?.kind === "rewind") run.scene = await rewind(db, walk, step.scene.of, prelude, outcome);
   if (step.scene?.kind === "requests") run.scene = { kind: "requests", sent: [{ sql: step.sql, rows: outcome.ok ? outcome.rowCount : 0, ms: outcome.ok ? outcome.ms : 0 }] };
   return run;

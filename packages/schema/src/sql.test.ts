@@ -93,6 +93,11 @@ describe("SqlLesson walkthroughs", () => {
     expect(problems(lesson({ app: { ...report, unit: "dollars" } }))).not.toEqual([]);
   });
 
+  it("takes a plan scene, and expect.plan only beside one", () => {
+    expect(problems(withStep(5, { scene: { kind: "plan", analyze: true }, expect: { rows: 3, plan: "Seq Scan" } }))).toEqual([]);
+    expect(problems(withStep(5, { expect: { rows: 3, plan: "Seq Scan" } }))).toContain("step only: expect.plan needs a plan scene");
+  });
+
   it("takes a lesson setup and a meter scene, which needs expect.read", () => {
     expect(problems(lesson({ setup: "CREATE TABLE t (id int)" }))).toEqual([]);
     expect(problems(withStep(5, { scene: { kind: "meter" }, expect: { rows: 3, read: 15 } }))).toEqual([]);

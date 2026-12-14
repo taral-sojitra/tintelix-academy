@@ -1,5 +1,5 @@
 import { SqlLesson } from "@tintelix/schema";
-import { buildReplay, checkSqlTask, normalise, openShop, runInRollback, runStep, sortTies, type Db } from "@tintelix/sql";
+import { buildReplay, checkSqlTask, normalise, openShop, runInRollback, runStep, sortTies, type Db, type PlanTreeNode } from "@tintelix/sql";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getSqlLesson, getSubject, lessonSummaries, sqlLessons } from "../index";
 
@@ -443,6 +443,12 @@ describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, 
       const view = step.app === null ? null : (step.app ?? lesson.app);
       if (view) for (const f of Object.values(view.fields)) if (f) expect(out.result.columns, `app field ${f}`).toContain(f);
       if (step.scene?.kind === "meter") expect(run.scene?.kind === "meter" ? run.scene.rowsRead : -1, "expect.read: rows the query read").toBe(step.expect!.read);
+      if (step.expect?.plan) {
+        const nodes: string[] = [];
+        const walkTree = (n: PlanTreeNode) => { nodes.push(n.type, n.label); n.children.forEach(walkTree); };
+        if (run.scene?.kind === "plan") walkTree(run.scene.root);
+        expect(nodes.some((x) => x === step.expect!.plan || x.startsWith(`${step.expect!.plan} `)), `expect.plan: the plan has a ${step.expect.plan} (it has ${nodes.join(" / ")})`).toBe(true);
+      }
       if (step.expect?.requests !== undefined) expect(run.scene?.kind === "requests" ? run.scene.sent.length : 0, "requests sent").toBe(step.expect.requests);
       if (step.scene?.kind === "rewind") {
         const sc = run.scene?.kind === "rewind" ? run.scene : null;

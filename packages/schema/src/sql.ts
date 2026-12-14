@@ -58,6 +58,8 @@ export type AppView = z.infer<typeof AppView>;
 export const SqlScene = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("requests") }),
   z.object({ kind: z.literal("meter") }),
+  /** plan: the query's plan from EXPLAIN, as a tree; analyze runs it and adds the actual rows. */
+  z.object({ kind: z.literal("plan"), analyze: z.boolean() }),
   z.object({ kind: z.literal("rewind"), of: z.string().min(1) }),
   /** lanes: two named lanes of statements, played in turn before the step's query; waitsFor draws one waiting on another. */
   z.object({
@@ -92,6 +94,8 @@ export const SqlStep = z.object({
       requests: z.number().int().positive().optional(),
       /** A meter step: the rows the query reads. */
       read: z.number().int().min(0).optional(),
+      /** A plan step: a node type the plan must contain, such as "Index Scan". */
+      plan: z.string().min(1).optional(),
     })
     .optional(),
   predict: z
@@ -128,6 +132,7 @@ function walkProblems(walk: SqlStep[]): string[] {
     if (s.predict && s.predict.answer >= s.predict.options.length) say("the answer must be one of the options");
     if (s.tag === "data-change" && !s.change) say("a data-change step needs change");
     if (s.scene?.kind === "meter" && s.expect?.read === undefined) say("a meter step needs expect.read");
+    if (s.expect?.plan !== undefined && s.scene?.kind !== "plan") say("expect.plan needs a plan scene");
     const scene = s.scene;
     if (scene?.kind === "rewind" && !walk.slice(0, walk.indexOf(s)).some((e) => e.id === scene.of && e.sql)) say("a rewind names an earlier step that has sql");
     if (scene?.kind === "lanes") {

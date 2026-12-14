@@ -98,6 +98,21 @@ describe("runStep", () => {
     expect(r.scene).toMatchObject({ kind: "meter", rowsRead: 1, returned: 1 });
   });
 
+  it("draws a plan scene: EXPLAIN's tree, with actual rows only when it was analyzed", async () => {
+    const plan = (analyze: boolean, sql = "SELECT * FROM products WHERE price > 1000") => runStep(db, [s({ id: "p", tag: "query", sql, expect: { rows: 8 }, scene: { kind: "plan", analyze } })], 0);
+    const quick = await plan(false);
+    expect(quick.scene).toMatchObject({ kind: "plan", analyze: false, root: { type: "Seq Scan", label: "Seq Scan on products", detail: "Filter: (price > '1000'::numeric)" } });
+    expect(quick.scene?.kind === "plan" && quick.scene.root.actual).toBeUndefined();
+    expect((await plan(true)).scene).toMatchObject({ kind: "plan", analyze: true, root: { actual: 8, loops: 1, removed: 7 } });
+  });
+
+  it("plans the last statement of a step with two, after running the first", async () => {
+    const big = await openShop();
+    await big.exec(PAGE_VIEWS);
+    const r = await runStep(big, [s({ id: "p", tag: "query", sql: "CREATE INDEX pv_at ON page_views (viewed_at);\nSELECT id FROM page_views WHERE viewed_at = '2026-01-01 00:01:00+00'", expect: { rows: 1 }, scene: { kind: "plan", analyze: false } })], 0);
+    expect(r.scene).toMatchObject({ kind: "plan", root: { type: "Index Scan", label: "Index Scan using pv_at on page_views" } });
+  });
+
   it("meters only a query that runs", async () => {
     const r = await runStep(db, [s({ id: "m", tag: "watch-out", sql: "SELECT nope FROM products", expect: { error: "nope" }, scene: { kind: "meter" } })], 0);
     expect(r.outcome?.ok).toBe(false);
