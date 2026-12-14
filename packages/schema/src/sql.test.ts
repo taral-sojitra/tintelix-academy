@@ -93,6 +93,11 @@ describe("SqlLesson walkthroughs", () => {
     expect(problems(lesson({ app: { ...report, unit: "dollars" } }))).not.toEqual([]);
   });
 
+  it("takes a plan scene, and expect.plan only beside one", () => {
+    expect(problems(withStep(5, { scene: { kind: "plan", analyze: true }, expect: { rows: 3, plan: "Seq Scan" } }))).toEqual([]);
+    expect(problems(withStep(5, { expect: { rows: 3, plan: "Seq Scan" } }))).toContain("step only: expect.plan needs a plan scene");
+  });
+
   it("takes a lesson setup and a meter scene, which needs expect.read", () => {
     expect(problems(lesson({ setup: "CREATE TABLE t (id int)" }))).toEqual([]);
     expect(problems(withStep(5, { scene: { kind: "meter" }, expect: { rows: 3, read: 15 } }))).toEqual([]);
@@ -123,5 +128,13 @@ describe("SqlTask inTransaction", () => {
   it("is allowed on a change task only", () => {
     expect(SqlTask.safeParse({ ...task, kind: "change", inTransaction: true }).success).toBe(true);
     expect(SqlTask.safeParse({ ...task, kind: "define", inTransaction: true }).success).toBe(false);
+  });
+});
+
+describe("SqlTask usesIndex", () => {
+  const task = { id: "t", prompt: "p", starter: "s", hint: "h", solution: "s", ordered: false };
+  it("is allowed on a read task only", () => {
+    expect(SqlTask.safeParse({ ...task, usesIndex: true }).success).toBe(true);
+    expect(SqlTask.safeParse({ ...task, kind: "change", verify: "SELECT 1", usesIndex: true }).success).toBe(false);
   });
 });

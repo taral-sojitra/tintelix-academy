@@ -79,6 +79,32 @@ WHERE a.attrelid = to_regclass(quote_ident(${quote(table)})) AND a.attnum > 0 AN
 ORDER BY a.attnum`;
 }
 
+/**
+ * A verify query for index tasks judged by the plan: whether Postgres, planning \`sql\` after the learner's statement,
+ * reads a whole table, uses an index, sorts, and which column the index it uses starts with. Any index that serves the
+ * query the same way gives the same shape, whatever it's called and whatever follows its first column. A plan that can't be made reads as all false.
+ */
+export function planShape(sql: string): string {
+  return `CREATE TEMP TABLE plan_out (plan jsonb);
+DO $plan$
+DECLARE j json;
+BEGIN
+  EXECUTE 'EXPLAIN (FORMAT JSON) ' || ${quote(sql)} INTO j;
+  INSERT INTO plan_out VALUES (j::jsonb);
+EXCEPTION WHEN others THEN
+  INSERT INTO plan_out VALUES ('[]'::jsonb);
+END $plan$;
+SELECT jsonb_path_exists(plan, '$.** ? (@."Node Type" == "Seq Scan")') AS reads_whole_table,
+       jsonb_path_exists(plan, '$.** ? (exists (@."Index Name"))') AS uses_an_index,
+       jsonb_path_exists(plan, '$.** ? (@."Node Type" == "Sort")') AS sorts,
+       (SELECT string_agg(DISTINCT a.attname::text, ', ')
+          FROM jsonb_path_query(plan, '$.**."Index Name"') AS used(name)
+          JOIN pg_class c ON c.relname = used.name #>> '{}'
+          JOIN pg_index i ON i.indexrelid = c.oid
+          JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0]) AS index_starts_with
+FROM plan_out`;
+}
+
 /** A verify query for tasks about types: each column's name and type, in order. Keys and NOT NULL don't count. */
 export function describeColumns(table: string): string {
   return `SELECT a.attname::text AS column_name, format_type(a.atttypid, a.atttypmod) AS type

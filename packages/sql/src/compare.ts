@@ -5,7 +5,7 @@ export interface ResultSet {
   rows: unknown[][];
 }
 
-export type FeedbackKind = "error" | "columns" | "rows" | "order" | "kind";
+export type FeedbackKind = "error" | "columns" | "rows" | "order" | "kind" | "plan";
 
 export type Feedback =
   | { ok: true }

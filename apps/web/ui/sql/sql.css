@@ -264,3 +264,13 @@ td > .pin:first-child { margin: 0 6px 0 0; }
 .meter-bar { height: 10px; border-radius: 5px; background: var(--red-soft); overflow: hidden; }
 .meter-bar span { display: block; height: 100%; background: var(--green); }
 .meter-note { margin: 0; font-size: 13px; color: var(--muted); }
+
+/* Plan scene: EXPLAIN's tree, root on top. */
+.walk-plan { display: grid; gap: 0.75rem; }
+.plan-tree { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; font-family: var(--mono, ui-monospace, monospace); font-size: 0.85rem; }
+.plan-node { display: grid; gap: 0.1rem; }
+.plan-node .plan-up { color: var(--muted, #888); }
+.plan-label { font-weight: 600; }
+.plan-detail, .plan-rows, .plan-removed { color: var(--muted, #666); font-size: 0.8rem; }
+.plan-removed { color: var(--red-ink, #a33); }
+.plan-note { margin: 0; font-size: 0.85rem; color: var(--muted, #666); }

@@ -4,6 +4,7 @@ import type { AppView, SqlStep } from "@tintelix/schema";
 import type { StepRun } from "@tintelix/sql";
 import { AppScreen } from "./AppScreen";
 import { CostMeter } from "./CostMeter";
+import { PlanTree } from "./PlanTree";
 import { ReplayStage } from "./Replay";
 import { Requests } from "./Requests";
 import { Lanes } from "./Lanes";
@@ -67,7 +68,9 @@ export function StepPanels({
   ) : run.scene?.kind === "requests" ? (
     <Requests scene={run.scene} />
   ) : run.scene?.kind === "meter" ? (
-    <CostMeter scene={run.scene} />
+    covered ? cover : <CostMeter scene={run.scene} />
+  ) : run.scene?.kind === "plan" ? (
+    covered ? cover : <PlanTree scene={run.scene} />
   ) : covered && run.replay?.supported ? (
     // Until the prediction is answered, only the tables as FROM reads them: later clauses would give it away.
     <div className="walk-table">

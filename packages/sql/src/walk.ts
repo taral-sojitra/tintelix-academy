@@ -1,3 +1,4 @@
+import { explainLast, planTree, type PlanTreeNode } from "./plan";
 import type { SqlStep } from "@tintelix/schema";
 import type { Db } from "./db";
 import { normalise } from "./compare";
@@ -20,7 +21,8 @@ export interface TableSnapshot {
  */
 export type SceneRun =
   | { kind: "requests"; sent: { sql: string; rows: number; ms: number }[] }
-  | { kind: "meter"; rowsRead: number; pages: number; returned: number }
+  | { kind: "meter"; rowsRead: number; pages: number; returned: number; command?: string }
+  | { kind: "plan"; analyze: boolean; root: PlanTreeNode }
   | { kind: "rewind"; of: string; title: string; before: RunOutcome; beforeMarks: Mark[]; afterMarks: Mark[] }
   | { kind: "lanes"; names: [string, string]; played: { lane: 0 | 1; sql: string; note: string; waitsFor?: number; outcome: RunOutcome }[] };
 
@@ -129,11 +131,15 @@ async function rewind(db: Db, walk: SqlStep[], of: string, prelude: string, afte
 
 type PlanNode = Record<string, unknown> & { Plans?: PlanNode[] };
 
-/** Rows read: what each scan returned plus what its filter threw away, over every loop. Pages: the top node's buffers. */
+/**
+ * Rows read: what each scan of a table returned plus what its filter threw away, over every loop. Only nodes that read
+ * a table count (they name a relation): a bitmap scan's index half and a CTE scan re-read rows already counted.
+ * Pages: the top node's buffers.
+ */
 function cost(plan: PlanNode): { rowsRead: number; pages: number } {
   let rowsRead = 0;
   const walk = (n: PlanNode) => {
-    if (String(n["Node Type"]).includes("Scan")) {
+    if (n["Relation Name"] !== undefined && String(n["Node Type"]).includes("Scan")) {
       const loops = Number(n["Actual Loops"] ?? 1);
       rowsRead += (Number(n["Actual Rows"] ?? 0) + Number(n["Rows Removed by Filter"] ?? 0)) * loops;
     }
@@ -143,19 +149,7 @@ function cost(plan: PlanNode): { rowsRead: number; pages: number } {
   return { rowsRead, pages: Number(plan["Shared Hit Blocks"] ?? 0) + Number(plan["Shared Read Blocks"] ?? 0) };
 }
 
-/** EXPLAIN ANALYZE runs the query for real, so it goes after the prelude, inside a rollback. */
-async function meter(db: Db, prelude: string, sql: string) {
-  await resetSequences(db);
-  await db.exec("BEGIN");
-  try {
-    if (prelude) await db.exec(prelude);
-    const raw = (await db.query(`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${sql}`)).rows[0]![0];
-    const json = (typeof raw === "string" ? JSON.parse(raw) : raw) as { Plan: PlanNode }[];
-    return cost(json[0]!.Plan);
-  } finally {
-    await db.exec("ROLLBACK");
-  }
-}
+const meter = async (db: Db, prelude: string, sql: string) => cost(await explainLast(db, prelude, sql, true));
 
 /** Everything the walkthrough's panels need for one step (LLD §13). */
 export interface StepRun {
@@ -223,7 +217,8 @@ export async function runStep(db: Db, walk: SqlStep[], i: number): Promise<StepR
   }
   // A step that failed, or whose query the replay can't take apart, shows the tables it lists instead.
   if (step.tables && (!outcome.ok || !run.replay?.supported)) run.snapshot = await snapshot(db, prelude, step.tables);
-  if (step.scene?.kind === "meter" && outcome.ok) run.scene = { kind: "meter", ...(await meter(db, prelude, step.sql)), returned: outcome.rowCount };
+  if (step.scene?.kind === "meter" && outcome.ok) run.scene = { kind: "meter", ...(await meter(db, prelude, step.sql)), returned: outcome.rowCount, command: outcome.command };
+  if (step.scene?.kind === "plan" && outcome.ok) run.scene = { kind: "plan", analyze: step.scene.analyze, root: planTree(await explainLast(db, prelude, step.sql, step.scene.analyze)) };
   if (step.scene?.kind === "rewind") run.scene = await rewind(db, walk, step.scene.of, prelude, outcome);
   if (step.scene?.kind === "requests") run.scene = { kind: "requests", sent: [{ sql: step.sql, rows: outcome.ok ? outcome.rowCount : 0, ms: outcome.ok ? outcome.ms : 0 }] };
   return run;

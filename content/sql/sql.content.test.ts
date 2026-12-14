@@ -1,5 +1,5 @@
 import { SqlLesson } from "@tintelix/schema";
-import { buildReplay, checkSqlTask, normalise, openShop, runInRollback, runStep, sortTies, type Db } from "@tintelix/sql";
+import { buildReplay, checkSqlTask, normalise, openShop, runInRollback, runStep, sortTies, type Db, type PlanTreeNode } from "@tintelix/sql";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getSqlLesson, getSubject, lessonSummaries, sqlLessons } from "../index";
 
@@ -261,6 +261,39 @@ describe("module 7's lessons", () => {
   });
 });
 
+describe("module 8's text", () => {
+  const text = (slug: string) => JSON.stringify(getSqlLesson(slug));
+  const step = (slug: string, id: string) => getSqlLesson(slug)!.walk!.find((s) => s.id === id)!;
+
+  it("doesn't say a DELETE, or any UPDATE, changes every index", () => {
+    expect(text("index-cost")).not.toMatch(/every DELETE|every UPDATE of its columns|an UPDATE, the ones on its columns/);
+  });
+
+  it("calls the insert meter's count page visits, made without the id sequence", () => {
+    for (const id of ["one-index", "four-indexes"]) expect(step("index-cost", id).summary).toMatch(/went to a page/);
+    expect(step("index-cost", "one-index").sql).not.toMatch(/serial/);
+  });
+
+  it("doesn't say the composite index is read whole for the day alone: Postgres searches each customer's stretch", () => {
+    expect(text("composite-index")).not.toMatch(/whole index/);
+    expect(step("composite-index", "second-alone").body).toMatch(/search/);
+  });
+
+  it("quotes no page counts in the composite steps, which change with what the page has already read", () => {
+    for (const id of ["first-column", "both-columns", "one-column-only", "second-alone", "day-first"]) expect(step("composite-index", id).summary).not.toMatch(/\d+ pages/);
+  });
+
+  it("explains an actual below the estimate under a Limit", () => {
+    expect(step("query-plan", "sort").body).toMatch(/Limit stopped/);
+    expect(step("composite-index", "in-order").body).toMatch(/Limit stopped/);
+  });
+
+  it("asks order-matters for those two columns, and doesn't claim a B-tree's depth never grows", () => {
+    expect(getSqlLesson("composite-index")!.tasks.find((t) => t.id === "order-matters")!.prompt).toMatch(/those two columns/);
+    expect(text("create-index")).not.toMatch(/however many rows/);
+  });
+});
+
 describe("module 6's checkers", () => {
   const ok = async (slug: string, id: string, sql: string) =>
     (await checkSqlTask(db, getSqlLesson(slug)!.tasks.find((t) => t.id === id)!, sql, { savepoints: !!getSqlLesson(slug)!.transactions })).feedback.ok;
@@ -393,7 +426,7 @@ describe("module 1's text", () => {
  * frame (ROWS BETWEEN, which its parser can't read). Their tasks show the result and the replay's reason instead, and
  * their walk steps show the tables they list.
  */
-const BEYOND_REPLAY = new Set(["subqueries", "correlated-exists", "recursive-cte", "set-operations", "running-totals", "transactions"]);
+const BEYOND_REPLAY = new Set(["subqueries", "correlated-exists", "recursive-cte", "set-operations", "running-totals", "transactions", "composite-index"]);
 
 describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, lesson) => {
   /** A lesson with a setup gets its own shop, so its extra tables never reach another lesson's checks. */
@@ -443,6 +476,12 @@ describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, 
       const view = step.app === null ? null : (step.app ?? lesson.app);
       if (view) for (const f of Object.values(view.fields)) if (f) expect(out.result.columns, `app field ${f}`).toContain(f);
       if (step.scene?.kind === "meter") expect(run.scene?.kind === "meter" ? run.scene.rowsRead : -1, "expect.read: rows the query read").toBe(step.expect!.read);
+      if (step.expect?.plan) {
+        const nodes: string[] = [];
+        const walkTree = (n: PlanTreeNode) => { nodes.push(n.type, n.label); n.children.forEach(walkTree); };
+        if (run.scene?.kind === "plan") walkTree(run.scene.root);
+        expect(nodes.some((x) => x === step.expect!.plan || x.startsWith(`${step.expect!.plan} `)), `expect.plan: the plan has a ${step.expect.plan} (it has ${nodes.join(" / ")})`).toBe(true);
+      }
       if (step.expect?.requests !== undefined) expect(run.scene?.kind === "requests" ? run.scene.sent.length : 0, "requests sent").toBe(step.expect.requests);
       if (step.scene?.kind === "rewind") {
         const sc = run.scene?.kind === "rewind" ? run.scene : null;

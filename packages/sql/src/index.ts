@@ -8,3 +8,4 @@ export * from "./frames";
 export * from "./ties";
 export * from "./ddl";
 export * from "./walk";
+export { planTree, type PlanTreeNode } from "./plan";

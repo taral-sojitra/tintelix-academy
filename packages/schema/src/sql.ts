@@ -20,10 +20,13 @@ export const SqlTask = z
     returns: z.boolean().optional(),
     /** A change task whose statements must run between BEGIN and COMMIT. */
     inTransaction: z.boolean().optional(),
+    /** A read task whose query must be planned without reading a whole table: right rows from a Seq Scan are turned away. */
+    usesIndex: z.boolean().optional(),
   })
   .refine((t) => (t.kind ?? "read") === "read" || !!t.verify, { message: "change and define tasks need a verify query" })
   .refine((t) => !t.returns || t.kind === "change", { message: "only a change task can check the rows its statement returns" })
-  .refine((t) => !t.inTransaction || t.kind === "change", { message: "only a change task can ask for a transaction" });
+  .refine((t) => !t.inTransaction || t.kind === "change", { message: "only a change task can ask for a transaction" })
+  .refine((t) => !t.usesIndex || (t.kind ?? "read") === "read", { message: "only a read task can ask for an index" });
 export type SqlTask = z.infer<typeof SqlTask>;
 
 /** What kind of moment a walkthrough step is (LLD §13). */
@@ -58,6 +61,8 @@ export type AppView = z.infer<typeof AppView>;
 export const SqlScene = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("requests") }),
   z.object({ kind: z.literal("meter") }),
+  /** plan: the query's plan from EXPLAIN, as a tree; analyze runs it and adds the actual rows. */
+  z.object({ kind: z.literal("plan"), analyze: z.boolean() }),
   z.object({ kind: z.literal("rewind"), of: z.string().min(1) }),
   /** lanes: two named lanes of statements, played in turn before the step's query; waitsFor draws one waiting on another. */
   z.object({
@@ -92,6 +97,8 @@ export const SqlStep = z.object({
       requests: z.number().int().positive().optional(),
       /** A meter step: the rows the query reads. */
       read: z.number().int().min(0).optional(),
+      /** A plan step: a node type the plan must contain, such as "Index Scan". */
+      plan: z.string().min(1).optional(),
     })
     .optional(),
   predict: z
@@ -128,6 +135,7 @@ function walkProblems(walk: SqlStep[]): string[] {
     if (s.predict && s.predict.answer >= s.predict.options.length) say("the answer must be one of the options");
     if (s.tag === "data-change" && !s.change) say("a data-change step needs change");
     if (s.scene?.kind === "meter" && s.expect?.read === undefined) say("a meter step needs expect.read");
+    if (s.expect?.plan !== undefined && s.scene?.kind !== "plan") say("expect.plan needs a plan scene");
     const scene = s.scene;
     if (scene?.kind === "rewind" && !walk.slice(0, walk.indexOf(s)).some((e) => e.id === scene.of && e.sql)) say("a rewind names an earlier step that has sql");
     if (scene?.kind === "lanes") {

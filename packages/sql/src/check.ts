@@ -1,7 +1,8 @@
 import type { SqlTask } from "@tintelix/schema";
 import { compareResults, minus, type Feedback } from "./compare";
 import type { Db } from "./db";
-import { hasTransactionControl, runInRollback, statementKinds, type RunOptions, type RunOutcome } from "./run";
+import { explainLast, type Json } from "./plan";
+import { hasTransactionControl, runInRollback, splitStatements, statementKinds, type RunOptions, type RunOutcome } from "./run";
 
 /** Statements that change data or tables; a reading task refuses these. Anything else (typos included) goes to Postgres. */
 const WRITE = new Set(["INSERT", "UPDATE", "DELETE", "MERGE", "CREATE", "ALTER", "DROP", "TRUNCATE", "GRANT", "REVOKE", "COPY", "VACUUM", "REINDEX", "CLUSTER", "COMMENT", "SECURITY", "REFRESH", "LOCK"]);
@@ -27,7 +28,19 @@ export async function checkSqlTask(db: Db, task: SqlTask, input: string, opts: R
     if (!mine.outcome.ok) return { run: mine.outcome, feedback: { ok: false, kind: "error", message: mine.outcome.message } };
     const want = await runInRollback(db, task.answer ?? task.solution, undefined, opts);
     if (!want.outcome.ok) throw new Error(`Task ${task.id}: the answer fails: ${want.outcome.message}`);
-    return { run: mine.outcome, feedback: compareResults(want.outcome.result, mine.outcome.result, { ordered: task.ordered, namedColumns: task.namedColumns }) };
+    if (limitsWithoutSorting(input) && sortsThenLimits(task.answer ?? task.solution)) {
+      const message = "LIMIT without ORDER BY keeps whichever rows Postgres happens to produce first, and that can change from run to run. Add ORDER BY so LIMIT keeps the rows you mean.";
+      return { run: mine.outcome, feedback: { ok: false, kind: "order", message } };
+    }
+    const feedback = compareResults(want.outcome.result, mine.outcome.result, { ordered: task.ordered, namedColumns: task.namedColumns });
+    if (feedback.ok && task.usesIndex) {
+      const scanned = wholeTableScans(await explainLast(db, "", input, false));
+      if (scanned.length) {
+        const message = `The rows are right, but Postgres still reads every row of ${scanned.join(" and ")} (a Seq Scan), so no index is used. Run EXPLAIN on your query to see the plan.`;
+        return { run: mine.outcome, feedback: { ok: false, kind: "plan", message } };
+      }
+    }
+    return { run: mine.outcome, feedback };
   }
 
   const mine = await runInRollback(db, input, task.verify, opts);
@@ -50,11 +63,12 @@ export async function checkSqlTask(db: Db, task: SqlTask, input: string, opts: R
     }
     return { run: mine.outcome, feedback: compareResults(want.outcome.result, mine.outcome.result, { ordered: task.ordered }) };
   }
+  const cols = want.after.result.columns;
+  if (!feedback.ok && cols[0] === "reads_whole_table") return { run: mine.outcome, feedback: planFeedback(want.after.result.rows[0] ?? [], mine.after.result.rows[0] ?? []) };
   if (!feedback.ok && feedback.kind === "rows") {
     const missing = minus(want.after.result.rows, mine.after.result.rows).length;
     const extra = minus(mine.after.result.rows, want.after.result.rows).length;
     // describeTable has one row per column, describeIndexes one per index and describeRelations one per table.
-    const cols = want.after.result.columns;
     const probe = cols[0] === "probe" && cols.includes("outcome");
     const [unit, units] = cols[0] === "column_name" && (cols.includes("rules") || cols.includes("type")) ? ["column", "columns"] : cols[0] === "keys" && cols.includes("is_unique") ? ["index", "indexes"] : cols[0] === "name" && cols.includes("links") ? ["table", "tables"] : probe ? ["test write", "test writes"] : ["row", "rows"];
     const look = probe ? "come out" : "look";
@@ -76,3 +90,39 @@ function inOneTransaction(kinds: string[]): boolean {
   if (commit < 0) return false;
   return kinds.every((k, i) => (i > begin && i < commit) || k === "SELECT" || hasTransactionControl([k]));
 }
+
+/** The tables a plan reads whole. */
+function wholeTableScans(plan: Json): string[] {
+  const found = new Set<string>();
+  const visit = (n: Json) => {
+    if (n["Node Type"] === "Seq Scan") found.add(String(n["Relation Name"]));
+    for (const c of n.Plans ?? []) visit(c);
+  };
+  visit(plan);
+  return [...found];
+}
+
+/** What a planShape row says is still wrong with the learner's plan, against the solution's. */
+function planFeedback(want: unknown[], mine: unknown[]): Feedback {
+  const [wantScan, wantIndex, wantSort, wantLead] = want;
+  const [scan, index, sort, lead] = mine;
+  const parts = [
+    scan && !wantScan ? "still reads a whole table" : "",
+    !scan && wantScan ? "no longer reads the whole table it should" : "",
+    !index && wantIndex ? "doesn't use an index" : "",
+    index && !wantIndex ? "uses an index it shouldn't" : "",
+    index && wantIndex && lead && wantLead && lead !== wantLead ? `uses an index that starts with ${String(lead)} instead of ${String(wantLead)}` : "",
+    sort && !wantSort ? "still sorts the rows" : "",
+    !sort && wantSort ? "doesn't sort the rows" : "",
+  ].filter(Boolean);
+  return { ok: false, kind: "plan", message: `After your statement, the query's plan ${parts.join(" and ")}.` };
+}
+
+/** The last statement, with string literals and comments taken out, so words inside them don't count. */
+function lastCode(sql: string): string {
+  const last = splitStatements(sql).at(-1)?.text ?? "";
+  return last.replace(/'(?:[^']|'')*'/g, "''").replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+}
+const LIMIT = /\b(?:LIMIT|FETCH\s+(?:FIRST|NEXT))\b/i;
+const limitsWithoutSorting = (sql: string) => LIMIT.test(lastCode(sql)) && !/\bORDER\s+BY\b/i.test(lastCode(sql));
+const sortsThenLimits = (sql: string) => new RegExp(`\\bORDER\\s+BY\\b[\\s\\S]*${LIMIT.source}`, "i").test(lastCode(sql));

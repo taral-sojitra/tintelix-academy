@@ -236,6 +236,82 @@ describe("Walkthrough", () => {
     expect(meter.textContent).toContain("to return 10");
   });
 
+  describe("a plan scene", () => {
+    const root = {
+      type: "Hash Join", label: "Hash Join", detail: "Hash Cond: (o.customer_id = c.id)", est: 680, actual: 60, loops: 1,
+      children: [
+        { type: "Seq Scan", label: "Seq Scan on orders o", est: 680, actual: 60, loops: 1, children: [] },
+        { type: "Hash", label: "Hash", est: 490, actual: 20, loops: 1, children: [{ type: "Seq Scan", label: "Seq Scan on customers c", est: 490, actual: 20, loops: 1, removed: 3, children: [] }] },
+      ],
+    };
+    const open = (predict = false) => {
+      const steps = [...walk.slice(0, 5), s({ id: "only", tag: predict ? "predict" : "query", title: "A join's plan", sql: "SELECT c.name FROM orders o JOIN customers c ON c.id = o.customer_id", expect: { rows: 60 }, scene: { kind: "plan", analyze: true }, app: null, ...(predict ? { predict: { ask: "Which table is hashed?", options: ["orders", "customers"], answer: 1, of: "free" as const, why: "The smaller one." } } : {}) })];
+      const runs = [...RUNS.slice(0, 5), { ...ok([["Aarav Shah"]]), scene: { kind: "plan", analyze: true, root } } as StepRun];
+      window.history.replaceState(null, "", "/sql/x?step=only");
+      return render(<Walkthrough lesson={{ ...lesson, walk: steps } as SqlLesson} client={{ step: vi.fn(async (_w: SqlStep[], i: number) => runs[i]!) }} />);
+    };
+
+    it("draws the nodes as EXPLAIN prints them, indented, with estimated and actual rows, read from the bottom up", async () => {
+      const { container } = open();
+      await waitFor(() => expect(panel(container, "database").querySelector(".walk-plan")).not.toBeNull());
+      const nodes = [...panel(container, "database").querySelectorAll(".plan-node")];
+      expect(nodes.map((n) => n.querySelector(".plan-label")!.textContent)).toEqual(["Hash Join", "Seq Scan on orders o", "Hash", "Seq Scan on customers c"]);
+      expect(nodes.map((n) => n.getAttribute("data-depth"))).toEqual(["0", "1", "1", "2"]);
+      expect(nodes[0]!.querySelector(".plan-detail")!.textContent).toBe("Hash Cond: (o.customer_id = c.id)");
+      expect(nodes[3]!.querySelector(".plan-rows")!.textContent).toBe("estimated 490 rows · actual 20");
+      expect(nodes[3]!.querySelector(".plan-removed")!.textContent).toBe("3 rows removed by the filter");
+      expect(panel(container, "database").querySelector(".plan-note")!.textContent).toBe("Read it from the bottom up: the scans at the bottom read the tables, and each line passes its rows up to the line it sits under. The top line returns the result.");
+    });
+
+    it("shows no row counts on a write node, whose estimate and actual are the rows it returns, not the rows it wrote", async () => {
+      const del = { type: "ModifyTable", label: "Delete on order_items", est: 0, actual: 0, loops: 1, children: [{ type: "Seq Scan", label: "Seq Scan on order_items", detail: "Filter: (quantity > 2)", est: 21, actual: 21, loops: 1, removed: 129, children: [] }] };
+      const steps = [...walk.slice(0, 5), s({ id: "only", tag: "watch-out", title: "Delete", sql: "DELETE FROM order_items WHERE quantity > 2", expect: { rows: 21 }, scene: { kind: "plan", analyze: true }, app: null })];
+      const runs = [...RUNS.slice(0, 5), { ...ok([]), scene: { kind: "plan", analyze: true, root: del } } as StepRun];
+      window.history.replaceState(null, "", "/sql/x?step=only");
+      const { container } = render(<Walkthrough lesson={{ ...lesson, walk: steps } as SqlLesson} client={{ step: vi.fn(async (_w: SqlStep[], i: number) => runs[i]!) }} />);
+      await waitFor(() => expect(panel(container, "database").querySelector(".walk-plan")).not.toBeNull());
+      const nodes = panel(container, "database").querySelectorAll(".plan-node");
+      expect(nodes[0]!.querySelector(".plan-rows")).toBeNull();
+      expect(nodes[1]!.querySelector(".plan-rows")!.textContent).toBe("estimated 21 rows · actual 21");
+    });
+
+    it("stays covered while its prediction is open", async () => {
+      const { container } = open(true);
+      await waitFor(() => expect(panel(container, "database").textContent).toContain("Answer the question above"));
+      expect(panel(container, "database").querySelector(".walk-plan")).toBeNull();
+    });
+  });
+
+  it("words a write's meter by what it wrote: pages touched to insert, no rows read", async () => {
+    const metered = [...walk.slice(0, 5), s({ id: "only", tag: "query", title: "Insert", sql: "INSERT INTO events (n) SELECT g FROM generate_series(1, 1000) AS g", expect: { rows: 1000, read: 0 }, scene: { kind: "meter" }, app: null })];
+    const runs = [...RUNS.slice(0, 5), { ...ok([]), scene: { kind: "meter", command: "INSERT", rowsRead: 0, pages: 3612, returned: 1000 } } as StepRun];
+    window.history.replaceState(null, "", "/sql/x?step=only");
+    const { container } = render(<Walkthrough lesson={{ ...lesson, walk: metered } as SqlLesson} client={{ step: vi.fn(async (_w: SqlStep[], i: number) => runs[i]!) }} />);
+    await waitFor(() => expect(panel(container, "database").querySelector(".walk-meter")).not.toBeNull());
+    const meter = panel(container, "database").querySelector(".walk-meter")!;
+    expect(meter.querySelector("[data-measure='read']")).toBeNull();
+    expect(meter.querySelector("[data-measure='pages']")!.textContent).toBe("3,612 page visits");
+    expect(meter.querySelector(".meter-note")!.textContent).toBe("Postgres went to a page 3,612 times to insert 1,000 rows.");
+  });
+
+  it("says 1 row read, not 1 rows", async () => {
+    const metered = [...walk.slice(0, 5), s({ id: "only", tag: "pattern", title: "One row", sql: "SELECT id FROM page_views WHERE id = 1", expect: { rows: 1, read: 1 }, scene: { kind: "meter" }, app: null })];
+    const runs = [...RUNS.slice(0, 5), { ...ok([[1]]), scene: { kind: "meter", rowsRead: 1, pages: 3, returned: 1 } } as StepRun];
+    window.history.replaceState(null, "", "/sql/x?step=only");
+    const { container } = render(<Walkthrough lesson={{ ...lesson, walk: metered } as SqlLesson} client={{ step: vi.fn(async (_w: SqlStep[], i: number) => runs[i]!) }} />);
+    await waitFor(() => expect(panel(container, "database").querySelector(".walk-meter")).not.toBeNull());
+    expect(panel(container, "database").querySelector("[data-measure='read']")!.textContent).toBe("1 row read");
+  });
+
+  it("covers a meter while its prediction is open, so the numbers can't give the answer away", async () => {
+    const metered = [...walk.slice(0, 5), s({ id: "only", tag: "predict", title: "How many now?", sql: "SELECT id FROM page_views WHERE id = 1", expect: { rows: 1, read: 1 }, scene: { kind: "meter" }, app: null, predict: { ask: "How many rows does it read?", options: ["1", "20,000"], answer: 0, of: "free", why: "The index finds it." } })];
+    const runs = [...RUNS.slice(0, 5), { ...ok([[1]]), scene: { kind: "meter", rowsRead: 1, pages: 3, returned: 1 } } as StepRun];
+    window.history.replaceState(null, "", "/sql/x?step=only");
+    const { container } = render(<Walkthrough lesson={{ ...lesson, walk: metered } as SqlLesson} client={{ step: vi.fn(async (_w: SqlStep[], i: number) => runs[i]!) }} />);
+    await waitFor(() => expect(panel(container, "database").textContent).toContain("Answer the question above"));
+    expect(panel(container, "database").querySelector(".walk-meter")).toBeNull();
+  });
+
   it("shows why the replay can't follow a query, then the step's tables", async () => {
     const runs = [...RUNS.slice(0, 5), { ...ok([["Earbuds", "2499.00"]]), replay: { supported: false, reason: "The replay can't follow UNION yet, so here's just its result." }, snapshot: [{ table: "products", columns: ["id", "name"], rows: [[1, "Earbuds"]], total: 1 }] } as StepRun];
     window.history.replaceState(null, "", "/sql/x?step=only");
