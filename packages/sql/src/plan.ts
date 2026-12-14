@@ -1,3 +1,6 @@
+import type { Db } from "./db";
+import { resetSequences, splitStatements } from "./run";
+
 /** One node of a query plan, as the plan scene draws it (LLD §13). */
 export interface PlanTreeNode {
   /** Postgres's node type, such as "Seq Scan" or "Hash Join". */
@@ -16,7 +19,7 @@ export interface PlanTreeNode {
   children: PlanTreeNode[];
 }
 
-type Json = Record<string, unknown> & { Plans?: Json[] };
+export type Json = Record<string, unknown> & { Plans?: Json[] };
 
 const CONDITIONS = ["Index Cond", "Hash Cond", "Merge Cond", "Join Filter", "Filter", "Recheck Cond"];
 const KEYS = ["Sort Key", "Group Key"];
@@ -55,4 +58,25 @@ export function planTree(n: Json): PlanTreeNode {
   if (n["Rows Removed by Filter"] !== undefined) node.removed = Number(n["Rows Removed by Filter"]);
   node.children = (n.Plans ?? []).map(planTree);
   return node;
+}
+
+/**
+ * The plan of a step's last statement, as Postgres's JSON. Every earlier statement of the step runs first, after the
+ * prelude, so a step that builds an index and then queries explains the query. ANALYZE runs the query for real, so all
+ * of it happens inside a rollback.
+ */
+export async function explainLast(db: Db, prelude: string, sql: string, analyze: boolean): Promise<Json> {
+  const parts = splitStatements(sql);
+  const last = parts.pop()!;
+  await resetSequences(db);
+  await db.exec("BEGIN");
+  try {
+    if (prelude) await db.exec(prelude);
+    for (const p of parts) await db.exec(p.text);
+    const raw = (await db.query(`EXPLAIN (${analyze ? "ANALYZE, BUFFERS, " : ""}FORMAT JSON) ${last.text}`)).rows[0]![0];
+    const json = (typeof raw === "string" ? JSON.parse(raw) : raw) as { Plan: Json }[];
+    return json[0]!.Plan;
+  } finally {
+    await db.exec("ROLLBACK");
+  }
 }

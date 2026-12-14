@@ -11,6 +11,10 @@ describe("FeedbackCard", () => {
     render(<FeedbackCard feedback={{ ok: true }} />);
     expect(screen.getByText("Task solved")).toBeTruthy();
   });
+  it("heads a plan finding as one about the plan", () => {
+    render(<FeedbackCard feedback={{ ok: false, kind: "plan", message: "The rows are right, but Postgres still reads every row of page_views (a Seq Scan), so no index is used. Run EXPLAIN on your query to see the plan." }} />);
+    expect(screen.getByText("Check the plan")).toBeTruthy();
+  });
   it("shows a Postgres error", () => {
     const { container } = render(<FeedbackCard feedback={{ ok: false, kind: "error", message: "There's no column called nme." }} />);
     expect(container.querySelector(".fb-error")).not.toBeNull();

@@ -20,10 +20,13 @@ export const SqlTask = z
     returns: z.boolean().optional(),
     /** A change task whose statements must run between BEGIN and COMMIT. */
     inTransaction: z.boolean().optional(),
+    /** A read task whose query must be planned without reading a whole table: right rows from a Seq Scan are turned away. */
+    usesIndex: z.boolean().optional(),
   })
   .refine((t) => (t.kind ?? "read") === "read" || !!t.verify, { message: "change and define tasks need a verify query" })
   .refine((t) => !t.returns || t.kind === "change", { message: "only a change task can check the rows its statement returns" })
-  .refine((t) => !t.inTransaction || t.kind === "change", { message: "only a change task can ask for a transaction" });
+  .refine((t) => !t.inTransaction || t.kind === "change", { message: "only a change task can ask for a transaction" })
+  .refine((t) => !t.usesIndex || (t.kind ?? "read") === "read", { message: "only a read task can ask for an index" });
 export type SqlTask = z.infer<typeof SqlTask>;
 
 /** What kind of moment a walkthrough step is (LLD §13). */

@@ -1,0 +1,50 @@
+import type { SqlTask } from "@tintelix/schema";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { checkSqlTask } from "./check";
+import type { Db } from "./db";
+import { openShop } from "./seed";
+import { planShape } from "./tables";
+
+let db: Db;
+beforeAll(async () => {
+  db = await openShop();
+  await db.exec(`CREATE TABLE page_views (id bigserial PRIMARY KEY, customer_id integer NOT NULL, page text NOT NULL, viewed_at timestamptz NOT NULL);
+INSERT INTO page_views (customer_id, page, viewed_at) SELECT 1 + (g * 7919) % 20, 'p', timestamptz '2026-01-01' + g * interval '20 minutes' FROM generate_series(1, 20000) AS g;
+ANALYZE page_views;`);
+}, 30000);
+afterAll(async () => { await db.close?.(); });
+
+describe("planShape", () => {
+  const task: SqlTask = {
+    id: "index-it", kind: "define", prompt: "p", hint: "h", ordered: false,
+    starter: "SELECT count(*) FROM page_views WHERE customer_id = 7;",
+    solution: "CREATE INDEX ON page_views (customer_id);",
+    verify: planShape("SELECT * FROM page_views WHERE customer_id = 7"),
+  };
+
+  it("passes an index that serves the query however it's named or what follows its first column", async () => {
+    expect((await checkSqlTask(db, task, "CREATE INDEX by_customer ON page_views (customer_id, viewed_at DESC);")).feedback).toEqual({ ok: true });
+  });
+
+  it("says what the plan still does when the index doesn't serve the query", async () => {
+    expect((await checkSqlTask(db, task, "CREATE INDEX ON page_views (viewed_at);")).feedback).toEqual({
+      ok: false, kind: "plan", message: "After your statement, the query's plan still reads a whole table and doesn't use an index.",
+    });
+  });
+});
+
+describe("usesIndex", () => {
+  const task: SqlTask = {
+    id: "one-day", prompt: "p", hint: "h", ordered: false, usesIndex: true,
+    starter: "SELECT count(*) FROM page_views;",
+    solution: "SELECT count(*) FROM page_views WHERE viewed_at >= '2026-03-01' AND viewed_at < '2026-03-02';",
+  };
+
+  it("turns away the right rows read with a whole-table scan, naming the table", async () => {
+    await db.exec("CREATE INDEX IF NOT EXISTS pv_at ON page_views (viewed_at)");
+    expect((await checkSqlTask(db, task, "SELECT count(*) FROM page_views WHERE viewed_at::date = '2026-03-01';")).feedback).toEqual({
+      ok: false, kind: "plan", message: "The rows are right, but Postgres still reads every row of page_views (a Seq Scan), so no index is used. Run EXPLAIN on your query to see the plan.",
+    });
+    expect((await checkSqlTask(db, task, task.solution)).feedback).toEqual({ ok: true });
+  });
+});

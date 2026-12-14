@@ -1,4 +1,4 @@
-import { planTree, type PlanTreeNode } from "./plan";
+import { explainLast, planTree, type PlanTreeNode } from "./plan";
 import type { SqlStep } from "@tintelix/schema";
 import type { Db } from "./db";
 import { normalise } from "./compare";
@@ -147,27 +147,6 @@ function cost(plan: PlanNode): { rowsRead: number; pages: number } {
   };
   walk(plan);
   return { rowsRead, pages: Number(plan["Shared Hit Blocks"] ?? 0) + Number(plan["Shared Read Blocks"] ?? 0) };
-}
-
-/**
- * The plan of a step's last statement, as Postgres's JSON. Every earlier statement of the step runs first, after the
- * prelude, so a step that builds an index and then queries explains the query. ANALYZE runs the query for real, so all
- * of it happens inside a rollback.
- */
-export async function explainLast(db: Db, prelude: string, sql: string, analyze: boolean): Promise<PlanNode> {
-  const parts = splitStatements(sql);
-  const last = parts.pop()!;
-  await resetSequences(db);
-  await db.exec("BEGIN");
-  try {
-    if (prelude) await db.exec(prelude);
-    for (const p of parts) await db.exec(p.text);
-    const raw = (await db.query(`EXPLAIN (${analyze ? "ANALYZE, BUFFERS, " : ""}FORMAT JSON) ${last.text}`)).rows[0]![0];
-    const json = (typeof raw === "string" ? JSON.parse(raw) : raw) as { Plan: PlanNode }[];
-    return json[0]!.Plan;
-  } finally {
-    await db.exec("ROLLBACK");
-  }
 }
 
 const meter = async (db: Db, prelude: string, sql: string) => cost(await explainLast(db, prelude, sql, true));

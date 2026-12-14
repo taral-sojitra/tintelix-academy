@@ -130,3 +130,11 @@ describe("SqlTask inTransaction", () => {
     expect(SqlTask.safeParse({ ...task, kind: "define", inTransaction: true }).success).toBe(false);
   });
 });
+
+describe("SqlTask usesIndex", () => {
+  const task = { id: "t", prompt: "p", starter: "s", hint: "h", solution: "s", ordered: false };
+  it("is allowed on a read task only", () => {
+    expect(SqlTask.safeParse({ ...task, usesIndex: true }).success).toBe(true);
+    expect(SqlTask.safeParse({ ...task, kind: "change", verify: "SELECT 1", usesIndex: true }).success).toBe(false);
+  });
+});

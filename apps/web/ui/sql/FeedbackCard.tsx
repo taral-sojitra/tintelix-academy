@@ -2,7 +2,7 @@ import type { Feedback } from "@tintelix/sql";
 import { Icon } from "../Icon";
 import { Cell } from "./ResultTable";
 
-const TITLE = { error: "Postgres stopped", kind: "Not this kind of statement", columns: "Check the columns", rows: "Check the rows", order: "Check the order" } as const;
+const TITLE = { error: "Postgres stopped", kind: "Not this kind of statement", columns: "Check the columns", rows: "Check the rows", order: "Check the order", plan: "Check the plan" } as const;
 
 function Rows({ label, rows }: { label: string; rows: unknown[][] }) {
   if (!rows.length) return null;

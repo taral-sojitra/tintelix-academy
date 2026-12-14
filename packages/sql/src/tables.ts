@@ -79,6 +79,27 @@ WHERE a.attrelid = to_regclass(quote_ident(${quote(table)})) AND a.attnum > 0 AN
 ORDER BY a.attnum`;
 }
 
+/**
+ * A verify query for index tasks judged by the plan: whether Postgres, planning \`sql\` after the learner's statement,
+ * reads a whole table, uses an index, and sorts. Any index that serves the query gives the same shape, whatever it's
+ * called and whatever follows its first column. A plan that can't be made reads as all false.
+ */
+export function planShape(sql: string): string {
+  return `CREATE TEMP TABLE plan_out (plan jsonb);
+DO $plan$
+DECLARE j json;
+BEGIN
+  EXECUTE 'EXPLAIN (FORMAT JSON) ' || ${quote(sql)} INTO j;
+  INSERT INTO plan_out VALUES (j::jsonb);
+EXCEPTION WHEN others THEN
+  INSERT INTO plan_out VALUES ('[]'::jsonb);
+END $plan$;
+SELECT jsonb_path_exists(plan, '$.** ? (@."Node Type" == "Seq Scan")') AS reads_whole_table,
+       jsonb_path_exists(plan, '$.** ? (exists (@."Index Name"))') AS uses_an_index,
+       jsonb_path_exists(plan, '$.** ? (@."Node Type" == "Sort")') AS sorts
+FROM plan_out`;
+}
+
 /** A verify query for tasks about types: each column's name and type, in order. Keys and NOT NULL don't count. */
 export function describeColumns(table: string): string {
   return `SELECT a.attname::text AS column_name, format_type(a.atttypid, a.atttypmod) AS type
