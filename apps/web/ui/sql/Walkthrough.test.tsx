@@ -236,6 +236,24 @@ describe("Walkthrough", () => {
     expect(meter.textContent).toContain("to return 10");
   });
 
+  it("says 1 row read, not 1 rows", async () => {
+    const metered = [...walk.slice(0, 5), s({ id: "only", tag: "pattern", title: "One row", sql: "SELECT id FROM page_views WHERE id = 1", expect: { rows: 1, read: 1 }, scene: { kind: "meter" }, app: null })];
+    const runs = [...RUNS.slice(0, 5), { ...ok([[1]]), scene: { kind: "meter", rowsRead: 1, pages: 3, returned: 1 } } as StepRun];
+    window.history.replaceState(null, "", "/sql/x?step=only");
+    const { container } = render(<Walkthrough lesson={{ ...lesson, walk: metered } as SqlLesson} client={{ step: vi.fn(async (_w: SqlStep[], i: number) => runs[i]!) }} />);
+    await waitFor(() => expect(panel(container, "database").querySelector(".walk-meter")).not.toBeNull());
+    expect(panel(container, "database").querySelector("[data-measure='read']")!.textContent).toBe("1 row read");
+  });
+
+  it("covers a meter while its prediction is open, so the numbers can't give the answer away", async () => {
+    const metered = [...walk.slice(0, 5), s({ id: "only", tag: "predict", title: "How many now?", sql: "SELECT id FROM page_views WHERE id = 1", expect: { rows: 1, read: 1 }, scene: { kind: "meter" }, app: null, predict: { ask: "How many rows does it read?", options: ["1", "20,000"], answer: 0, of: "free", why: "The index finds it." } })];
+    const runs = [...RUNS.slice(0, 5), { ...ok([[1]]), scene: { kind: "meter", rowsRead: 1, pages: 3, returned: 1 } } as StepRun];
+    window.history.replaceState(null, "", "/sql/x?step=only");
+    const { container } = render(<Walkthrough lesson={{ ...lesson, walk: metered } as SqlLesson} client={{ step: vi.fn(async (_w: SqlStep[], i: number) => runs[i]!) }} />);
+    await waitFor(() => expect(panel(container, "database").textContent).toContain("Answer the question above"));
+    expect(panel(container, "database").querySelector(".walk-meter")).toBeNull();
+  });
+
   it("shows why the replay can't follow a query, then the step's tables", async () => {
     const runs = [...RUNS.slice(0, 5), { ...ok([["Earbuds", "2499.00"]]), replay: { supported: false, reason: "The replay can't follow UNION yet, so here's just its result." }, snapshot: [{ table: "products", columns: ["id", "name"], rows: [[1, "Earbuds"]], total: 1 }] } as StepRun];
     window.history.replaceState(null, "", "/sql/x?step=only");

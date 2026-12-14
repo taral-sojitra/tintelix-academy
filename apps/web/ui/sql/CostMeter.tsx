@@ -8,7 +8,7 @@ export function CostMeter({ scene }: { scene: Extract<SceneRun, { kind: "meter" 
   return (
     <div className="walk-meter">
       <p className="meter-line" data-measure="read">
-        <b>{n(scene.rowsRead)}</b> rows read
+        <b>{n(scene.rowsRead)}</b> {scene.rowsRead === 1 ? "row" : "rows"} read
       </p>
       <div className="meter-bar" aria-hidden="true">
         <span style={{ width: `${share}%` }} />

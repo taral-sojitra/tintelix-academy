@@ -129,11 +129,15 @@ async function rewind(db: Db, walk: SqlStep[], of: string, prelude: string, afte
 
 type PlanNode = Record<string, unknown> & { Plans?: PlanNode[] };
 
-/** Rows read: what each scan returned plus what its filter threw away, over every loop. Pages: the top node's buffers. */
+/**
+ * Rows read: what each scan of a table returned plus what its filter threw away, over every loop. Only nodes that read
+ * a table count (they name a relation): a bitmap scan's index half and a CTE scan re-read rows already counted.
+ * Pages: the top node's buffers.
+ */
 function cost(plan: PlanNode): { rowsRead: number; pages: number } {
   let rowsRead = 0;
   const walk = (n: PlanNode) => {
-    if (String(n["Node Type"]).includes("Scan")) {
+    if (n["Relation Name"] !== undefined && String(n["Node Type"]).includes("Scan")) {
       const loops = Number(n["Actual Loops"] ?? 1);
       rowsRead += (Number(n["Actual Rows"] ?? 0) + Number(n["Rows Removed by Filter"] ?? 0)) * loops;
     }
@@ -143,19 +147,28 @@ function cost(plan: PlanNode): { rowsRead: number; pages: number } {
   return { rowsRead, pages: Number(plan["Shared Hit Blocks"] ?? 0) + Number(plan["Shared Read Blocks"] ?? 0) };
 }
 
-/** EXPLAIN ANALYZE runs the query for real, so it goes after the prelude, inside a rollback. */
-async function meter(db: Db, prelude: string, sql: string) {
+/**
+ * The plan of a step's last statement, as Postgres's JSON. Every earlier statement of the step runs first, after the
+ * prelude, so a step that builds an index and then queries explains the query. ANALYZE runs the query for real, so all
+ * of it happens inside a rollback.
+ */
+export async function explainLast(db: Db, prelude: string, sql: string, analyze: boolean): Promise<PlanNode> {
+  const parts = splitStatements(sql);
+  const last = parts.pop()!;
   await resetSequences(db);
   await db.exec("BEGIN");
   try {
     if (prelude) await db.exec(prelude);
-    const raw = (await db.query(`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${sql}`)).rows[0]![0];
+    for (const p of parts) await db.exec(p.text);
+    const raw = (await db.query(`EXPLAIN (${analyze ? "ANALYZE, BUFFERS, " : ""}FORMAT JSON) ${last.text}`)).rows[0]![0];
     const json = (typeof raw === "string" ? JSON.parse(raw) : raw) as { Plan: PlanNode }[];
-    return cost(json[0]!.Plan);
+    return json[0]!.Plan;
   } finally {
     await db.exec("ROLLBACK");
   }
 }
+
+const meter = async (db: Db, prelude: string, sql: string) => cost(await explainLast(db, prelude, sql, true));
 
 /** Everything the walkthrough's panels need for one step (LLD §13). */
 export interface StepRun {

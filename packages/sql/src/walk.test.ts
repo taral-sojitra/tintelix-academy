@@ -82,6 +82,22 @@ describe("runStep", () => {
     await big.close?.();
   }, 30000);
 
+  it("counts each row once: a bitmap scan's index half and a CTE read add nothing to rows read", async () => {
+    const big = await openShop();
+    await big.exec(PAGE_VIEWS);
+    await big.exec("CREATE INDEX ON page_views (customer_id)");
+    const meter = (sql: string) => runStep(big, [s({ id: "m", tag: "query", sql, expect: { rows: 1, read: 0 }, scene: { kind: "meter" } })], 0);
+    expect((await meter("SELECT count(*) FROM page_views WHERE customer_id = 7")).scene).toMatchObject({ kind: "meter", rowsRead: 1000 });
+    expect((await meter("WITH v AS MATERIALIZED (SELECT * FROM page_views WHERE customer_id = 7) SELECT count(*) FROM v")).scene).toMatchObject({ kind: "meter", rowsRead: 1000 });
+  });
+
+  it("meters the last statement of a step with two, after running the first", async () => {
+    const big = await openShop();
+    await big.exec(PAGE_VIEWS);
+    const r = await runStep(big, [s({ id: "m", tag: "query", sql: "CREATE INDEX ON page_views (viewed_at);\nSELECT id FROM page_views WHERE viewed_at = '2026-01-01 00:01:00+00'", expect: { rows: 1, read: 0 }, scene: { kind: "meter" } })], 0);
+    expect(r.scene).toMatchObject({ kind: "meter", rowsRead: 1, returned: 1 });
+  });
+
   it("meters only a query that runs", async () => {
     const r = await runStep(db, [s({ id: "m", tag: "watch-out", sql: "SELECT nope FROM products", expect: { error: "nope" }, scene: { kind: "meter" } })], 0);
     expect(r.outcome?.ok).toBe(false);

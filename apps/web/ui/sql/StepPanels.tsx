@@ -67,7 +67,7 @@ export function StepPanels({
   ) : run.scene?.kind === "requests" ? (
     <Requests scene={run.scene} />
   ) : run.scene?.kind === "meter" ? (
-    <CostMeter scene={run.scene} />
+    covered ? cover : <CostMeter scene={run.scene} />
   ) : covered && run.replay?.supported ? (
     // Until the prediction is answered, only the tables as FROM reads them: later clauses would give it away.
     <div className="walk-table">
