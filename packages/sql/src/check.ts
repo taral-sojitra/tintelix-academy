@@ -55,11 +55,13 @@ export async function checkSqlTask(db: Db, task: SqlTask, input: string, opts: R
     const extra = minus(mine.after.result.rows, want.after.result.rows).length;
     // describeTable has one row per column, describeIndexes one per index and describeRelations one per table.
     const cols = want.after.result.columns;
-    const [unit, units] = cols[0] === "column_name" && cols.includes("rules") ? ["column", "columns"] : cols[0] === "keys" && cols.includes("is_unique") ? ["index", "indexes"] : cols[0] === "name" && cols.includes("links") ? ["table", "tables"] : ["row", "rows"];
+    const probe = cols[0] === "probe" && cols.includes("outcome");
+    const [unit, units] = cols[0] === "column_name" && (cols.includes("rules") || cols.includes("type")) ? ["column", "columns"] : cols[0] === "keys" && cols.includes("is_unique") ? ["index", "indexes"] : cols[0] === "name" && cols.includes("links") ? ["table", "tables"] : probe ? ["test write", "test writes"] : ["row", "rows"];
+    const look = probe ? "come out" : "look";
     const count = (n: number) => `${n} ${n === 1 ? unit : units}`;
     const parts = [missing ? `${count(missing)} missing` : "", extra ? `${count(extra)} that shouldn't be there` : ""].filter(Boolean);
     feedback.message = missing === extra
-      ? `After your statement, ${count(missing)} ${missing === 1 ? "doesn't" : "don't"} look the way ${missing === 1 ? "it" : "they"} should.`
+      ? `After your statement, ${count(missing)} ${missing === 1 ? "doesn't" : "don't"} ${look} the way ${missing === 1 ? "it" : "they"} should.`
       : `After your statement, the check finds ${parts.join(" and ")}.`;
   }
   return { run: mine.outcome, feedback };

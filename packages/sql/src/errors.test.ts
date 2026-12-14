@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { plainError } from "./errors";
 
 describe("plainError", () => {
+  it("says the rows already there break a CHECK being added, not a value the learner wrote", () => {
+    expect(plainError("23514", 'check constraint "products_stock_check" of relation "products" is violated by some row')).toBe(
+      "Some rows already in products break that rule, so it can't be added. Find them with a SELECT, then fix them or change the rule.",
+    );
+  });
   it("explains ON CONFLICT on columns with no unique key, not DISTINCT", () => {
     expect(plainError("42P10", "there is no unique or exclusion constraint matching the ON CONFLICT specification")).toBe(
       "ON CONFLICT needs a unique key or primary key on exactly the columns in its brackets, and this table has none there.",

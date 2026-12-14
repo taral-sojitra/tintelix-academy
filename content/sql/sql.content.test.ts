@@ -211,6 +211,56 @@ describe("walk steps and tasks", () => {
   }, 60000);
 });
 
+describe("module 7's lessons", () => {
+  const task = (slug: string, id: string) => getSqlLesson(slug)!.tasks.find((t) => t.id === id)!;
+  const ok = async (slug: string, id: string, sql: string) => (await checkSqlTask(db, task(slug, id), sql)).feedback.ok;
+
+  it("the typed task checks types, so a key or NOT NULL on top still passes, and the syntax panel isn't its answer", async () => {
+    expect(await ok("create-table", "typed", "CREATE TABLE gift_cards (code text PRIMARY KEY, balance numeric(10,2) NOT NULL, expires_on date);")).toBe(true);
+    expect(await ok("create-table", "typed", "CREATE TABLE gift_cards (code text, balance float, expires_on date);")).toBe(false);
+    expect(getSqlLesson("create-table")!.syntax!.code).not.toContain("gift_cards");
+  });
+
+  it.each([
+    ["constraints", "percent-rule", "INSERT INTO coupons VALUES ('A', 10);"],
+    ["constraints", "unique-title", "INSERT INTO coupons VALUES ('A', 'Spring sale');"],
+    ["constraints", "default-active", "INSERT INTO coupons (code) VALUES ('A');"],
+    ["foreign-keys", "link-reviews", "INSERT INTO reviews (product_id, stars) VALUES (1, 4);"],
+    ["foreign-keys", "cascade", "INSERT INTO reviews (product_id, stars) VALUES (1, 4);"],
+    ["foreign-keys", "set-null", "INSERT INTO reviews (customer_id, stars) VALUES (3, 4);"],
+  ])("%s %s still passes with a sample row added after the table", async (slug, id, sample) => {
+    expect(await ok(slug, id, `${task(slug, id).solution}\n${sample}`)).toBe(true);
+  });
+
+  it("probes the rules a prompt states, not only the one it teaches", async () => {
+    expect(await ok("constraints", "percent-rule", "CREATE TABLE coupons (code text PRIMARY KEY, percent_off integer CHECK (percent_off BETWEEN 1 AND 90));")).toBe(false);
+    expect(await ok("foreign-keys", "link-reviews", "CREATE TABLE reviews (id serial PRIMARY KEY, product_id integer REFERENCES products(id), stars integer NOT NULL);")).toBe(false);
+    expect(await ok("constraints", "stock-rule", "ALTER TABLE products ADD CHECK (stock BETWEEN 0 AND 500);")).toBe(false);
+  });
+
+  it("price-rule checks what the rule refuses, so a rule that lets 0 through fails and one written another way passes", async () => {
+    expect(await ok("alter-table", "price-rule", "ALTER TABLE products ADD CHECK (price > -5);")).toBe(false);
+    expect(await ok("alter-table", "price-rule", "ALTER TABLE products ADD CONSTRAINT p CHECK (0 < price);")).toBe(true);
+  });
+
+  it("no walk summary, syntax note or cheatsheet line hands over the whole stock-rule answer", () => {
+    const lesson = getSqlLesson("constraints")!;
+    const text = [...lesson.walk!.map((st) => st.summary), ...lesson.syntax!.notes, ...lesson.cheatsheet!.flatMap((c) => c.text)].join("\n");
+    expect(text).not.toMatch(/stock >= 0/);
+  });
+
+  it("the orphans step doesn't say a link already in place can now be added", () => {
+    const step = getSqlLesson("foreign-keys")!.walk!.find((st) => st.id === "orphans")!;
+    expect(step.summary).not.toMatch(/can go in|can be added/);
+  });
+
+  it("shows the float's real sum beside numeric's exact one, which rounding would hide", async () => {
+    const step = getSqlLesson("create-table")!.walk!.find((st) => st.id === "float-money")!;
+    const { outcome } = await runInRollback(db, step.sql!);
+    expect(outcome.ok && outcome.result.rows[0]!.map(String)).toEqual(["0.30000000000000004", "0.3"]);
+  });
+});
+
 describe("module 6's checkers", () => {
   const ok = async (slug: string, id: string, sql: string) =>
     (await checkSqlTask(db, getSqlLesson(slug)!.tasks.find((t) => t.id === id)!, sql, { savepoints: !!getSqlLesson(slug)!.transactions })).feedback.ok;
@@ -385,7 +435,11 @@ describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, 
       expect(rows, "expect.rows").toBe(step.expect!.rows);
       if (step.expect?.first) expect(out.result.rows[0]?.map(normalise), "expect.first").toEqual(step.expect.first.map(normalise));
       if (step.predict?.of === "rows") expect(step.predict.options[step.predict.answer], "the right option is the row count").toBe(String(rows));
-      if (step.predict?.of === "first") expect(step.predict.options[step.predict.answer], "the right option is the first value").toBe(normalise(out.result.rows[0]?.[0]));
+      if (step.predict?.of === "first") {
+        // The learner picks from what the cell shows, so the value as printed counts as well as the rounded one.
+        const first = out.result.rows[0]?.[0];
+        expect([normalise(first), String(first)], "the right option is the first value").toContain(step.predict.options[step.predict.answer]);
+      }
       const view = step.app === null ? null : (step.app ?? lesson.app);
       if (view) for (const f of Object.values(view.fields)) if (f) expect(out.result.columns, `app field ${f}`).toContain(f);
       if (step.scene?.kind === "meter") expect(run.scene?.kind === "meter" ? run.scene.rowsRead : -1, "expect.read: rows the query read").toBe(step.expect!.read);

@@ -1905,6 +1905,8 @@ SQL_LESSONS = [
     ("upsert", "Insert it, or update it if it's there", "customers has 20 rows before the INSERT."),
     ("transactions", "All of it, or none of it", "The replay can't step through a transaction yet, so here's just its result."),
     ("create-table", "Make a new table", "CREATE TABLE made coupons with 1 column and no rows yet."),
+    ("constraints", "Rules the table enforces", "CREATE TABLE made coupons with 2 columns and no rows yet."),
+    ("foreign-keys", "No order without a customer", "CREATE TABLE made reviews with 3 columns and no rows yet."),
     ("alter-table", "Add a column later", "products has 5 columns and 15 rows."),
     ("create-index", "Find it without reading all", "FROM starts with every row of customers: 20 rows."),
     ("drop-table", "Gone, and what goes with it", "FROM starts with every row of coupons: 0 rows."),
