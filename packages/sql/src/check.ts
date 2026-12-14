@@ -28,6 +28,10 @@ export async function checkSqlTask(db: Db, task: SqlTask, input: string, opts: R
     if (!mine.outcome.ok) return { run: mine.outcome, feedback: { ok: false, kind: "error", message: mine.outcome.message } };
     const want = await runInRollback(db, task.answer ?? task.solution, undefined, opts);
     if (!want.outcome.ok) throw new Error(`Task ${task.id}: the answer fails: ${want.outcome.message}`);
+    if (limitsWithoutSorting(input) && sortsThenLimits(task.answer ?? task.solution)) {
+      const message = "LIMIT without ORDER BY keeps whichever rows Postgres happens to produce first, and that can change from run to run. Add ORDER BY so LIMIT keeps the rows you mean.";
+      return { run: mine.outcome, feedback: { ok: false, kind: "order", message } };
+    }
     const feedback = compareResults(want.outcome.result, mine.outcome.result, { ordered: task.ordered, namedColumns: task.namedColumns });
     if (feedback.ok && task.usesIndex) {
       const scanned = wholeTableScans(await explainLast(db, "", input, false));
@@ -112,3 +116,11 @@ function planFeedback(want: unknown[], mine: unknown[]): Feedback {
   ].filter(Boolean);
   return { ok: false, kind: "plan", message: `After your statement, the query's plan ${parts.join(" and ")}.` };
 }
+
+/** A statement's last part, with string literals and comments taken out, so words inside them don't count. */
+function lastCode(sql: string): string {
+  const parts = sql.split(";").map((p) => p.replace(/'(?:[^']|'')*'/g, "''").replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "")).filter((p) => p.trim());
+  return parts[parts.length - 1] ?? "";
+}
+const limitsWithoutSorting = (sql: string) => /\bLIMIT\b/i.test(lastCode(sql)) && !/\bORDER\s+BY\b/i.test(lastCode(sql));
+const sortsThenLimits = (sql: string) => /\bORDER\s+BY\b[\s\S]*\bLIMIT\b/i.test(lastCode(sql));

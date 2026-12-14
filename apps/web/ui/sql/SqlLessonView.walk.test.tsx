@@ -13,10 +13,21 @@ vi.mock("@tintelix/content", async (actual) => {
   const content = await actual<typeof import("@tintelix/content")>();
   return {
     ...content,
-    getSqlLesson: (slug: string) => {
-      const l = content.getSqlLesson(slug);
-      return slug === "select" ? ({ ...l, explain: undefined, walk } as SqlLesson) : l;
-    },
+    // Built once: the view's effect depends on the lesson object, as the real registry hands out the same one each time.
+    getSqlLesson: (() => {
+      const made = new Map<string, SqlLesson>();
+      const make = (slug: string): SqlLesson | undefined => {
+        const l = content.getSqlLesson(slug);
+        if (slug === "select") return { ...l, explain: undefined, walk } as SqlLesson;
+        // Every written lesson has a walk now; this one stands in for a lesson still written as explain prose.
+        if (slug === "create-index") return { ...l, walk: undefined, explain: ["An index is a sorted lookup beside the table."] } as SqlLesson;
+        return l;
+      };
+      return (slug: string) => {
+        if (!made.has(slug)) made.set(slug, make(slug)!);
+        return made.get(slug);
+      };
+    })(),
   };
 });
 
