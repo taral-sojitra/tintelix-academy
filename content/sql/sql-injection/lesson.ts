@@ -113,6 +113,7 @@ export const sqlInjection: SqlLesson = {
       "$1, $2… mark where values go; the app sends the values separately.",
       "A value is never read as SQL, whatever quotes or semicolons it has.",
       "Every value from outside is a parameter: forms, URLs, cookies, files.",
+      "Only values can be parameters: a column name or ASC/DESC can't be $1, so the app picks those from a fixed list.",
     ],
   },
   mistake: "Escaping quotes by hand instead of using parameters. One forgotten escape, one odd character set, and the input is SQL again. Every database driver has parameters: use them for every value.",

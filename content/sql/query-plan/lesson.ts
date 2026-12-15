@@ -56,7 +56,7 @@ export const queryPlan: SqlLesson = {
       id: "analyze",
       tag: "query",
       title: "ANALYZE adds what really happened",
-      body: "**EXPLAIN ANALYZE** runs the query too, and puts the actual rows beside each estimate. Here every estimate is right: the planner knows how many rows each table has.",
+      body: "**EXPLAIN ANALYZE** runs the query too, and puts the actual rows beside each estimate. Here every estimate is right: the planner knows how many rows each table has. (This is EXPLAIN's ANALYZE option. The ANALYZE command on its own is different: it gathers the statistics the planner estimates from.)",
       sql: JOIN,
       expect: { rows: 60, plan: "Hash Join" },
       scene: { kind: "plan", analyze: true },

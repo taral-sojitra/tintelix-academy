@@ -37,6 +37,19 @@ describe("SqlClient", () => {
     expect(made[0]!.posted.map((m) => m.op)).toEqual(["warm", "run"]);
   });
 
+  it("says a database that couldn't start can be tried again, before suggesting a reload", async () => {
+    const make = () => {
+      const w: WorkerLike & { onmessage: ((e: MessageEvent) => void) | null } = {
+        onmessage: null,
+        postMessage(m: Msg) { queueMicrotask(() => w.onmessage?.({ data: { id: m.id, ok: false, error: "boot" } } as MessageEvent)); },
+        terminate() {},
+      };
+      return w;
+    };
+    const out = await new SqlClient(make).run("SELECT 1");
+    expect(out).toMatchObject({ ok: false, message: "The practice database couldn't start. Try again, and if it still won't, reload the page." });
+  });
+
   it("restarts after a timeout", async () => {
     vi.useFakeTimers();
     const { make, made } = fakeWorkers((m, n) => (m.op === "warm" ? true : n === 0 ? undefined : result));

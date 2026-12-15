@@ -507,6 +507,44 @@ describe("deferred items: checkers", () => {
   });
 });
 
+describe("deferred items: text", () => {
+  const lesson = (slug: string) => getSqlLesson(slug)!;
+  const step = (slug: string, id: string) => lesson(slug).walk.find((st) => st.id === id)!;
+
+  it("lesson 1 counts the cards the App panel shows", () => {
+    expect(step("app-and-database", "one-request").summary).not.toContain("15 product cards");
+  });
+
+  it("GROUP BY opens without a count the walk never made, and doesn't say it sorts", () => {
+    expect(step("group-by", lesson("group-by").walk[0]!.id).body).not.toContain("20 customers");
+    expect(JSON.stringify(lesson("group-by"))).not.toMatch(/sorts the rows into/i);
+  });
+
+  it("running totals mention ties from the start and explain sum(sum(total))", () => {
+    expect(lesson("running-totals").walk[0]!.body).toMatch(/same date|tie/i);
+    expect(step("running-totals", "by-day").body).toContain("sum(sum(total))");
+  });
+
+  it("the plan lesson tells EXPLAIN's ANALYZE option from the ANALYZE command", () => {
+    expect(JSON.stringify(lesson("query-plan").walk)).toMatch(/ANALYZE command/);
+  });
+
+  it("the injection lesson says names can't be parameters", () => {
+    expect(lesson("sql-injection").syntax.notes.join(" ")).toMatch(/column name/i);
+  });
+
+  it("the IS NULL step's filter changes who comes back", () => {
+    const st = step("left-join-where", "is-null");
+    expect(st.sql).toContain("'shipped'");
+    expect(st.expect?.rows).toBe(10);
+  });
+
+  it("normalization has a task that hunts drift with GROUP BY … HAVING", () => {
+    const t = lesson("normalization").tasks.find((x) => x.id === "find-drift");
+    expect(t?.solution).toMatch(/HAVING count\(DISTINCT city\) > 1/);
+  });
+});
+
 describe("module 1's keyset paging", () => {
   const lesson = getSqlLesson("limit-offset")!;
   let shop: Db;

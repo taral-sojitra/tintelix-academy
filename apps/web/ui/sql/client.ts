@@ -40,7 +40,7 @@ export class SqlClient {
 
   private why(r: Reply): string {
     if (r.error === "timeout") return this.timeoutMessage;
-    if (r.error === "boot") return "The practice database couldn't start. Reload the page to try again.";
+    if (r.error === "boot") return "The practice database couldn't start. Try again, and if it still won't, reload the page.";
     return `Something went wrong running that: ${r.error}`;
   }
 

@@ -15,7 +15,7 @@ export const groupBy: SqlLesson = {
       id: "buckets",
       tag: "concept",
       title: "One count per country, not one for everyone",
-      body: "count(*) gave a single number for all 20 customers. **GROUP BY country** first sorts the rows into buckets, one per country, then folds each bucket into its own row.",
+      body: "count(*) on its own gives one number for a whole table. **GROUP BY country** first puts the rows into buckets, one per country, then folds each bucket into its own row.",
       tables: ["customers"],
       callouts: [{ on: { panel: "database", table: "customers", column: "country" }, text: "Four different countries, so four buckets." }],
       summary: "The customers table: 20 rows from 4 countries.",
