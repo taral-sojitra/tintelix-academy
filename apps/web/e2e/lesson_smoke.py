@@ -2470,7 +2470,12 @@ async def dsa_binary_flow(page):
     await expect(page.locator(".dsa-scene .ts-cell.m-found")).to_have_count(0)
     await page.locator(".track .st").nth(5).click()
     await expect(page.locator(".dsa-predict.ask")).to_be_visible(timeout=10000)
-    # The lit line is scrolled into view inside a long listing.
+    # The code is covered while the prediction is open, since it can give the answer away.
+    await expect(page.locator(".dsa-code-cover")).to_contain_text("Answer first: the code can give it away.")
+    await expect(page.locator(".dsa-code-body li.lit")).to_have_count(0)
+    # Looking anyway shows it, with the lit line scrolled into view inside a long listing.
+    await page.locator(".dsa-code-cover").get_by_role("button", name="Show the code").click()
+    await expect(page.locator(".dsa-code-body li.lit").first).to_be_visible(timeout=5000)
     lit_in_view = """() => { const box = document.querySelector('.dsa-code-body').getBoundingClientRect(); const li = document.querySelector('.dsa-code-body li.lit').getBoundingClientRect(); return li.top >= box.top && li.bottom <= box.bottom; }"""
     assert await page.evaluate(lit_in_view), "the lit line is scrolled out of the code panel"
     await page.locator(".dsa-predict").get_by_role("button", name="No: keep the left half", exact=True).click()
@@ -2487,7 +2492,7 @@ async def dsa_binary_flow(page):
     await expect(page.locator(".dsa-practice a")).to_have_count(5)
     await page.goto(BASE + "/dsa/binary-search/cheatsheet", wait_until="load")
     await expect(page.locator(".sheet-code div.chg")).to_have_count(1)
-    return "DSA lesson 7: halving prediction right, 23 in 3 probes with 8 cells ruled out; 16 vs 5; plain halving misses 18 on a turned list, rotated search finds it; 20 guesses for a million; √99 is 9; card; 5 problems; cheatsheet"
+    return "DSA lesson 7: halving prediction right, 23 in 3 probes with 8 cells ruled out; 16 vs 5; plain halving misses 18 on a turned list; the code stays covered until Show the code, then its lit line is in view; rotated search finds it; 20 guesses for a million; √99 is 9; card; 5 problems; cheatsheet"
 
 async def dsa_recursion_flow(page):
     await page.goto(BASE + "/dsa/recursion", wait_until="load")
