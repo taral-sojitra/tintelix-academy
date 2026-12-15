@@ -294,6 +294,15 @@ describe("Walkthrough", () => {
     expect(meter.querySelector(".meter-note")!.textContent).toBe("Postgres went to a page 3,612 times to insert 1,000 rows.");
   });
 
+  it("shows what was sent with a step's $1 under its query", async () => {
+    const steps = [...walk.slice(0, 5), s({ id: "only", tag: "query", title: "Log in", sql: "SELECT id, name FROM customers WHERE email = $1", params: ["' OR '1'='1"], expect: { rows: 0 }, app: null })];
+    const runs = [...RUNS.slice(0, 5), ok([])];
+    window.history.replaceState(null, "", "/sql/x?step=only");
+    const { container } = render(<Walkthrough lesson={{ ...lesson, walk: steps } as SqlLesson} client={{ step: vi.fn(async (_w: SqlStep[], i: number) => runs[i]!) }} />);
+    await waitFor(() => expect(container.querySelector(".walk-params")).not.toBeNull());
+    expect(container.querySelector(".walk-params")!.textContent).toBe("Sent with $1 = ' OR '1'='1");
+  });
+
   it("says 1 row read, not 1 rows", async () => {
     const metered = [...walk.slice(0, 5), s({ id: "only", tag: "pattern", title: "One row", sql: "SELECT id FROM page_views WHERE id = 1", expect: { rows: 1, read: 1 }, scene: { kind: "meter" }, app: null })];
     const runs = [...RUNS.slice(0, 5), { ...ok([[1]]), scene: { kind: "meter", rowsRead: 1, pages: 3, returned: 1 } } as StepRun];

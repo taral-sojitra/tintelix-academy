@@ -2,7 +2,7 @@ import { parse, toSql, type Expr, type SelectedColumn, type SelectFromStatement,
 import { changeFrames, type Change } from "./changes";
 import { normalise } from "./compare";
 import { ddlFrames, dropFrames } from "./ddl";
-import { hasTransactionControl, splitStatements, type RunOptions } from "./run";
+import { hasTransactionControl, splitStatements, usesParams, type RunOptions } from "./run";
 import type { Db, QueryResult } from "./db";
 
 /**
@@ -153,6 +153,7 @@ export async function buildReplay(db: Db, sql: string, opts: RunOptions = {}): P
   const parts = splitStatements(sql);
   const lastPart = parts[parts.length - 1];
   if (!lastPart) return no("There's nothing to replay.");
+  if (usesParams(sql)) return no("The replay can't fill in $1 yet, so here's just its result.");
   // The replay runs inside its own BEGIN … ROLLBACK; a COMMIT in the text would keep its changes.
   if (hasTransactionControl(parts.map((p) => p.kind))) {
     return no(opts.savepoints ? "The replay can't step through a transaction yet, so here's just its result." : "Every run happens in its own transaction, so leave out BEGIN, COMMIT and ROLLBACK.");

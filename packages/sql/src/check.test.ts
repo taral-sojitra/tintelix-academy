@@ -26,6 +26,36 @@ const indexTask: SqlTask = {
 };
 
 describe("checkSqlTask", () => {
+  describe("a task run with parameters", () => {
+    const login: SqlTask = {
+      id: "login", prompt: "p", hint: "h", ordered: false, params: [["aarav.shah@example.com"], ["x' OR '1'='1"]],
+      starter: "SELECT id, name FROM customers WHERE email = 'aarav.shah@example.com';",
+      solution: "SELECT id, name FROM customers WHERE email = $1;",
+    };
+
+    it("passes a query that uses $1", async () => {
+      expect((await checkSqlTask(db, login, "SELECT id, name FROM customers WHERE email = $1")).feedback).toEqual({ ok: true });
+    });
+
+    it("turns away a value written into the SQL, naming the $1 it got wrong", async () => {
+      const { feedback } = await checkSqlTask(db, login, login.starter);
+      expect(feedback.ok).toBe(false);
+      expect(!feedback.ok && feedback.message).toMatch(/^With \$1 = 'x' OR '1'='1': /);
+    });
+
+    it("runs a change task once per set", async () => {
+      const sell: SqlTask = {
+        id: "sell", kind: "change", prompt: "p", hint: "h", ordered: false, params: [["8"], ["9"]],
+        starter: "UPDATE products SET stock = stock - 1 WHERE id = $1;",
+        solution: "UPDATE products SET stock = stock - 1 WHERE id = $1 AND stock > 0;",
+        verify: "SELECT id, stock FROM products",
+      };
+      expect((await checkSqlTask(db, sell, sell.solution)).feedback).toEqual({ ok: true });
+      const { feedback } = await checkSqlTask(db, sell, sell.starter);
+      expect(!feedback.ok && feedback.message).toMatch(/^With \$1 = '9': /);
+    });
+  });
+
   describe("LIMIT without ORDER BY", () => {
     const fewest: SqlTask = {
       id: "fewest", prompt: "p", hint: "h", ordered: false,

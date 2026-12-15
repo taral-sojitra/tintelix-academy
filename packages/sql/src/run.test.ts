@@ -24,6 +24,24 @@ describe("splitStatements", () => {
   });
 });
 
+describe("runInRollback with parameters", () => {
+  const login = "SELECT id, name FROM customers WHERE email = $1";
+
+  it("sends $1 as plain text, so an attack in the value is only a value", async () => {
+    expect((await runInRollback(db, login, undefined, { params: ["aarav.shah@example.com"] })).outcome).toMatchObject({ ok: true, rowCount: 1, result: { rows: [[1, "Aarav Shah"]] } });
+    expect((await runInRollback(db, login, undefined, { params: ["' OR '1'='1"] })).outcome).toMatchObject({ ok: true, rowCount: 0 });
+  });
+
+  it("says plainly when $1 has nothing sent with it, or a parameterised query has two statements", async () => {
+    expect((await runInRollback(db, login)).outcome).toEqual({ ok: false, message: "This query uses $1, but nothing is sent with it." });
+    expect((await runInRollback(db, `${login}; SELECT 1`, undefined, { params: ["x"] })).outcome).toEqual({ ok: false, message: "A query sent with parameters must be a single statement." });
+  });
+
+  it("doesn't mistake a $1 inside quotes for a parameter", async () => {
+    expect((await runInRollback(db, "SELECT '$1' AS price")).outcome).toMatchObject({ ok: true, result: { rows: [["$1"]] } });
+  });
+});
+
 describe("runInRollback and new ids", () => {
   it("hands out the same new id on every run, since nothing a run adds is kept", async () => {
     const add = "INSERT INTO orders (customer_id, ordered_at, status, total) VALUES (12, '2026-12-01', 'placed', 1299) RETURNING id";

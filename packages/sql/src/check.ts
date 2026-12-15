@@ -15,6 +15,20 @@ export interface Checked {
 
 /** Runs the learner's SQL for a task and says whether it's right, and if not, what's wrong. */
 export async function checkSqlTask(db: Db, task: SqlTask, input: string, opts: RunOptions = {}): Promise<Checked> {
+  // A task with parameter sets runs once per set; only a query that really uses $1 matches every one.
+  if (task.params?.length && !opts.params) {
+    let first: Checked | undefined;
+    for (const set of task.params) {
+      const checked = await checkSqlTask(db, task, input, { ...opts, params: set });
+      first ??= checked;
+      if (!checked.feedback.ok) {
+        const sent = set.map((v, i) => `$${i + 1} = '${v}'`).join(", ");
+        return { ...checked, feedback: { ...checked.feedback, message: `With ${sent}: ${checked.feedback.message}` } };
+      }
+    }
+    // All passed: show the run with the first set, the ordinary value the prompt leads with.
+    return first!;
+  }
   const kind = task.kind ?? "read";
   const kinds = statementKinds(input);
 

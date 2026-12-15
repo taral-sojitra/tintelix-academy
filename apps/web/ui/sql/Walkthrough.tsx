@@ -141,6 +141,7 @@ export function Walkthrough({ lesson, client }: { lesson: SqlLesson; client: Pic
             </code>
           </pre>
         )}
+        {step.params && <p className="walk-params">Sent with {step.params.map((v, i) => `$${i + 1} = ${v}`).join(", ")}</p>}
         {step.predict && <StepPredict key={step.id} predict={step.predict} chosen={answers[step.id]} onPick={(i) => setAnswers((a) => ({ ...a, [step.id]: i }))} />}
       </div>
       {failed(fetched) && (

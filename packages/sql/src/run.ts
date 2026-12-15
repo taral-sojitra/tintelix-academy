@@ -76,7 +76,16 @@ function explainAlias(outcome: RunOutcome, sql: string): RunOutcome {
 export interface RunOptions {
   /** Turn the learner's BEGIN, COMMIT and ROLLBACK into a savepoint inside the outer rollback (LLD §13: walk steps, and lessons with transactions). */
   savepoints?: boolean;
+  /** Values for $1, $2…, sent apart from the SQL, so they stay values whatever they say. The query must be one statement. */
+  params?: string[];
+  /** Statements to run first, inside the same rollback: a walk step's earlier changes, for a query sent with params. */
+  prelude?: string;
 }
+
+/** The SQL with string literals and comments taken out, so a "$1" inside quotes isn't counted as a parameter. */
+const codeOnly = (sql: string) => sql.replace(/'(?:[^']|'')*'/g, "''").replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+/** Whether the SQL uses $1, $2… parameters. */
+export const usesParams = (sql: string) => /\$\d+/.test(codeOnly(sql));
 
 const BEGINS = new Set(["BEGIN", "START"]);
 const COMMITS = new Set(["COMMIT", "END"]);
@@ -146,6 +155,10 @@ async function runWithSavepoints(db: Db, sql: string): Promise<{ outcome: RunOut
 export async function runInRollback(db: Db, sql: string, after?: string, opts: RunOptions = {}): Promise<{ outcome: RunOutcome; after?: RunOutcome }> {
   const kinds = statementKinds(sql);
   if (!kinds.length) return { outcome: { ok: false, message: "Write a query first." } };
+  // Values go only to a query that uses them: one with no $1 just runs as written.
+  const params = opts.params && usesParams(sql) ? opts.params : undefined;
+  if (params && kinds.length > 1) return { outcome: { ok: false, message: "A query sent with parameters must be a single statement." } };
+  if (!opts.params && usesParams(sql)) return { outcome: { ok: false, message: "This query uses $1, but nothing is sent with it." } };
   // Sequences don't roll back, so an earlier run's inserts would move the next id on. Nothing a run adds is kept, so neither is that.
   if (kinds.some((k) => k !== "SELECT")) await resetSequences(db);
   if (hasTransactionControl(kinds) && opts.savepoints) {
@@ -168,9 +181,10 @@ export async function runInRollback(db: Db, sql: string, after?: string, opts: R
   await db.exec("BEGIN");
   try {
     let outcome: RunOutcome;
+    if (opts.prelude) await db.exec(opts.prelude);
     const t0 = now();
     try {
-      const results = await db.exec(sql);
+      const results = params ? [await db.query(sql, params)] : await db.exec(sql);
       const kind = kinds[kinds.length - 1]!;
       outcome = success(results, kind === "WITH" && results[results.length - 1]?.fields.length ? "SELECT" : kind, now() - t0);
     } catch (e) {

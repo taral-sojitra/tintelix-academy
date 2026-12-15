@@ -274,3 +274,5 @@ td > .pin:first-child { margin: 0 6px 0 0; }
 .plan-detail, .plan-rows, .plan-removed { color: var(--muted, #666); font-size: 0.8rem; }
 .plan-removed { color: var(--red-ink, #a33); }
 .plan-note { margin: 0; font-size: 0.85rem; color: var(--muted, #666); }
+
+.walk-params { margin: 0.25rem 0 0; font-family: var(--mono, ui-monospace, monospace); font-size: 0.85rem; color: var(--muted, #666); }

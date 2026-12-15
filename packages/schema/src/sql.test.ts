@@ -93,6 +93,10 @@ describe("SqlLesson walkthroughs", () => {
     expect(problems(lesson({ app: { ...report, unit: "dollars" } }))).not.toEqual([]);
   });
 
+  it("takes params on a step, as strings", () => {
+    expect(problems(withStep(5, { params: ["aarav.shah@example.com"] }))).toEqual([]);
+  });
+
   it("takes a plan scene, and expect.plan only beside one", () => {
     expect(problems(withStep(5, { scene: { kind: "plan", analyze: true }, expect: { rows: 3, plan: "Seq Scan" } }))).toEqual([]);
     expect(problems(withStep(5, { expect: { rows: 3, plan: "Seq Scan" } }))).toContain("step only: expect.plan needs a plan scene");
@@ -136,5 +140,13 @@ describe("SqlTask usesIndex", () => {
   it("is allowed on a read task only", () => {
     expect(SqlTask.safeParse({ ...task, usesIndex: true }).success).toBe(true);
     expect(SqlTask.safeParse({ ...task, kind: "change", verify: "SELECT 1", usesIndex: true }).success).toBe(false);
+  });
+});
+
+describe("SqlTask params", () => {
+  const task = { id: "t", prompt: "p", starter: "s", hint: "h", solution: "s", ordered: false };
+  it("is a list of parameter sets, each at least one value", () => {
+    expect(SqlTask.safeParse({ ...task, params: [["a"], ["b"]] }).success).toBe(true);
+    expect(SqlTask.safeParse({ ...task, params: [[]] }).success).toBe(false);
   });
 });

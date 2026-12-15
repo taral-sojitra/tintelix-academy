@@ -22,6 +22,8 @@ export const SqlTask = z
     inTransaction: z.boolean().optional(),
     /** A read task whose query must be planned without reading a whole table: right rows from a Seq Scan are turned away. */
     usesIndex: z.boolean().optional(),
+    /** Parameter sets: the learner's query and the solution run once per set, with its values as $1, $2…, and must match each time. */
+    params: z.array(z.array(z.string()).min(1)).min(1).optional(),
   })
   .refine((t) => (t.kind ?? "read") === "read" || !!t.verify, { message: "change and define tasks need a verify query" })
   .refine((t) => !t.returns || t.kind === "change", { message: "only a change task can check the rows its statement returns" })
@@ -82,6 +84,8 @@ export const SqlStep = z.object({
   /** Markdown, one to three sentences. */
   body: z.string().min(1),
   sql: z.string().min(1).optional(),
+    /** Values for the query's $1, $2…, sent apart from the SQL. */
+    params: z.array(z.string()).min(1).optional(),
   /** Lines of sql to highlight, counted from 1. */
   hl: z.array(z.number().int().positive()).optional(),
   /** A data-change step's DML, run before sql; it stays for every later step. */

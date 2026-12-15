@@ -209,7 +209,9 @@ export async function runStep(db: Db, walk: SqlStep[], i: number): Promise<StepR
     return run;
   }
   await resetSequences(db);
-  const { outcome } = await runInRollback(db, text, undefined, { savepoints: true });
+  const { outcome } = step.params
+    ? await runInRollback(db, step.sql, undefined, { savepoints: true, params: step.params, prelude })
+    : await runInRollback(db, text, undefined, { savepoints: true });
   const run: StepRun = { outcome, replay: null };
   if (outcome.ok) {
     await resetSequences(db);
