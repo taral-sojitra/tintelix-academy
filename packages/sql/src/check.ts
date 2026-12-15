@@ -47,6 +47,11 @@ export async function checkSqlTask(db: Db, task: SqlTask, input: string, opts: R
       return { run: mine.outcome, feedback: { ok: false, kind: "order", message } };
     }
     const feedback = compareResults(want.outcome.result, mine.outcome.result, { ordered: task.ordered, namedColumns: task.namedColumns });
+    if (feedback.ok && task.planHas && !planNodes(await explainLast(db, "", input, false)).includes(task.planHas)) {
+      const why = PLAN_HAS_WHY[task.planHas];
+      const message = `The rows are right, but the query's plan has no ${task.planHas} step${why ? `: ${why}` : ""}.`;
+      return { run: mine.outcome, feedback: { ok: false, kind: "plan", message } };
+    }
     if (feedback.ok && task.usesIndex) {
       const scanned = wholeTableScans(await explainLast(db, "", input, false));
       if (scanned.length) {
@@ -140,3 +145,17 @@ function lastCode(sql: string): string {
 const LIMIT = /\b(?:LIMIT|FETCH\s+(?:FIRST|NEXT))\b/i;
 const limitsWithoutSorting = (sql: string) => LIMIT.test(lastCode(sql)) && !/\bORDER\s+BY\b/i.test(lastCode(sql));
 const sortsThenLimits = (sql: string) => new RegExp(`\\bORDER\\s+BY\\b[\\s\\S]*${LIMIT.source}`, "i").test(lastCode(sql));
+
+/** What a missing plan node means, where there's a plain way to say it. */
+const PLAN_HAS_WHY: Record<string, string> = { LockRows: "nothing is locked" };
+
+/** Every node type in a plan. */
+function planNodes(plan: Json): string[] {
+  const out: string[] = [];
+  const visit = (n: Json) => {
+    out.push(String(n["Node Type"]));
+    for (const c of n.Plans ?? []) visit(c);
+  };
+  visit(plan);
+  return out;
+}

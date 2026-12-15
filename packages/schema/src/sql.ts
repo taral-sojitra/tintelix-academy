@@ -22,13 +22,16 @@ export const SqlTask = z
     inTransaction: z.boolean().optional(),
     /** A read task whose query must be planned without reading a whole table: right rows from a Seq Scan are turned away. */
     usesIndex: z.boolean().optional(),
+    /** A read task whose query's plan must contain this node, such as LockRows for FOR UPDATE: right rows without it are turned away. */
+    planHas: z.string().min(1).optional(),
     /** Parameter sets: the learner's query and the solution run once per set, with its values as $1, $2…, and must match each time. */
     params: z.array(z.array(z.string()).min(1)).min(1).optional(),
   })
   .refine((t) => (t.kind ?? "read") === "read" || !!t.verify, { message: "change and define tasks need a verify query" })
   .refine((t) => !t.returns || t.kind === "change", { message: "only a change task can check the rows its statement returns" })
   .refine((t) => !t.inTransaction || t.kind === "change", { message: "only a change task can ask for a transaction" })
-  .refine((t) => !t.usesIndex || (t.kind ?? "read") === "read", { message: "only a read task can ask for an index" });
+  .refine((t) => !t.usesIndex || (t.kind ?? "read") === "read", { message: "only a read task can ask for an index" })
+  .refine((t) => !t.planHas || (t.kind ?? "read") === "read", { message: "only a read task can ask for a plan node" });
 export type SqlTask = z.infer<typeof SqlTask>;
 
 /** What kind of moment a walkthrough step is (LLD §13). */

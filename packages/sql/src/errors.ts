@@ -34,6 +34,10 @@ const RULES: Record<string, (message: string, detail?: string) => string> = {
     /^update or delete on/i.test(m)
       ? `Rows in ${quoted(m, 2)} still point at the ${quoted(m)} rows you're removing. Delete or change those first.`
       : `That ${quoted(m)} row would point at a row that doesn't exist (${quoted(m, 1)}).`,
+  "25001": (m) => {
+    const what = /^(.+?) cannot run inside a transaction block/.exec(m)?.[1] ?? "That command";
+    return `${what} can't run inside a transaction block, and every run here is inside one. On a real database, send it on its own, outside BEGIN … COMMIT.`;
+  },
   "23514": (m) =>
     /is violated by some row/.test(m)
       ? `Some rows already in ${quoted(m, 1)} break that rule, so it can't be added. Find them with a SELECT, then fix them or change the rule.`

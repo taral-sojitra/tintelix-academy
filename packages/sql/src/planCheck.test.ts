@@ -67,3 +67,21 @@ describe("usesIndex", () => {
     expect((await checkSqlTask(db, task, task.solution)).feedback).toEqual({ ok: true });
   });
 });
+
+describe("planHas", () => {
+  const lock: SqlTask = {
+    id: "lock", prompt: "p", hint: "h", ordered: false, planHas: "LockRows",
+    starter: "SELECT id, stock FROM products WHERE id = 8;",
+    solution: "SELECT id, stock FROM products WHERE id = 8 FOR UPDATE;",
+  };
+
+  it("turns away the right rows from a plan without the node, saying what that means for LockRows", async () => {
+    expect((await checkSqlTask(db, lock, lock.starter)).feedback).toEqual({ ok: false, kind: "plan", message: "The rows are right, but the query's plan has no LockRows step: nothing is locked." });
+    expect((await checkSqlTask(db, lock, lock.solution)).feedback).toEqual({ ok: true });
+  });
+
+  it("names any other node plainly", async () => {
+    const sorted: SqlTask = { ...lock, planHas: "Sort", solution: "SELECT id FROM products ORDER BY price;", starter: "SELECT id FROM products;", ordered: false };
+    expect((await checkSqlTask(db, sorted, "SELECT id FROM products")).feedback).toEqual({ ok: false, kind: "plan", message: "The rows are right, but the query's plan has no Sort step." });
+  });
+});

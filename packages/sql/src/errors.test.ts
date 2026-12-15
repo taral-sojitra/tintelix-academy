@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { plainError } from "./errors";
 
 describe("plainError", () => {
+  it("says what can't run inside a transaction block, and that every run here is inside one", () => {
+    expect(plainError("25001", "CREATE INDEX CONCURRENTLY cannot run inside a transaction block")).toBe(
+      "CREATE INDEX CONCURRENTLY can't run inside a transaction block, and every run here is inside one. On a real database, send it on its own, outside BEGIN … COMMIT.",
+    );
+  });
   it("says the rows already there break a CHECK being added, not a value the learner wrote", () => {
     expect(plainError("23514", 'check constraint "products_stock_check" of relation "products" is violated by some row')).toBe(
       "Some rows already in products break that rule, so it can't be added. Find them with a SELECT, then fix them or change the rule.",

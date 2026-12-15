@@ -154,3 +154,11 @@ describe("SqlTask params", () => {
     expect(SqlTask.safeParse({ ...task, params: [[]] }).success).toBe(false);
   });
 });
+
+describe("SqlTask planHas", () => {
+  const task = { id: "t", prompt: "p", starter: "s", hint: "h", solution: "s", ordered: false };
+  it("is allowed on a read task only", () => {
+    expect(SqlTask.safeParse({ ...task, planHas: "LockRows" }).success).toBe(true);
+    expect(SqlTask.safeParse({ ...task, kind: "define", verify: "SELECT 1", planHas: "LockRows" }).success).toBe(false);
+  });
+});
