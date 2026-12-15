@@ -12,6 +12,7 @@ const TAG_PROBES = [
   { label: "tag product 99, which doesn't exist", sql: "INSERT INTO product_tags (product_id, tag_id) VALUES (99, (SELECT id FROM tags WHERE name = 'gift'))" },
   { label: "tag the Yoga Mat with tag 999, which doesn't exist", sql: "INSERT INTO product_tags (product_id, tag_id) VALUES (13, 999)" },
   { label: "a link with no tag", sql: "INSERT INTO product_tags (product_id, tag_id) VALUES (13, NULL)" },
+  { label: "a link with no product", sql: "INSERT INTO product_tags (product_id, tag_id) VALUES (NULL, (SELECT id FROM tags WHERE name = 'gift'))" },
 ];
 
 export const manyToMany: SqlLesson = {
@@ -96,8 +97,8 @@ export const manyToMany: SqlLesson = {
       tag: "query",
       title: "Customers to products: three joins",
       body: "Who bought the earbuds? Customers reach products through orders and order_items: one join for each link. DISTINCT keeps a customer who bought them twice to one row.",
-      sql: "SELECT DISTINCT c.name\nFROM customers c\nJOIN orders o ON o.customer_id = c.id\nJOIN order_items i ON i.order_id = o.id\nWHERE i.product_id = 1\nORDER BY c.name",
-      hl: [3, 4],
+      sql: "SELECT DISTINCT c.name\nFROM customers c\nJOIN orders o ON o.customer_id = c.id\nJOIN order_items i ON i.order_id = o.id\nJOIN products p ON p.id = i.product_id\nWHERE p.name = 'Wireless Earbuds'\nORDER BY c.name",
+      hl: [3, 4, 5],
       expect: { rows: 6, first: ["Aarav Shah"] },
       app: null,
       summary: "6 rows: the customers who have bought the earbuds.",

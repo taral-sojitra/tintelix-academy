@@ -133,6 +133,15 @@ FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = 'public' AND c.relkind IN ('r', 'v', 'm')`;
 }
 
+/**
+ * A verify query for tasks that ask for a table, a view or a materialized view: its rows, each with relation_kind
+ * ('table', 'view' or 'materialized view'). The checker names the kind when the rows are right but the kind isn't.
+ */
+export function rowsAndKind(name: string, columns: string[]): string {
+  const kind = `(SELECT CASE relkind WHEN 'v' THEN 'view' WHEN 'm' THEN 'materialized view' ELSE 'table' END FROM pg_class WHERE relname = ${quote(name)})`;
+  return `SELECT ${columns.join(", ")}, ${kind} AS relation_kind\nFROM ${name}`;
+}
+
 /** How a refused probe reads, by SQLSTATE. */
 const REFUSED = `CASE SQLSTATE WHEN '23502' THEN 'refused: not null' WHEN '23505' THEN 'refused: unique' WHEN '23514' THEN 'refused: check'
   WHEN '23503' THEN 'refused: foreign key' WHEN '42P01' THEN 'no table' WHEN '42703' THEN 'no column' ELSE 'error ' || SQLSTATE END`;

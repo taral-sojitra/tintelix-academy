@@ -1,4 +1,5 @@
 import type { SqlLesson } from "@tintelix/schema";
+import { rowsAndKind } from "@tintelix/sql/tables";
 
 /** A report saved as a materialized view, then an order placed after it was built, so it starts out behind. */
 const STALE_REPORT = `CREATE MATERIALIZED VIEW category_sales AS
@@ -13,10 +14,6 @@ INSERT INTO order_items (order_id, product_id, quantity, unit_price) SELECT id, 
 const CUSTOMER_TOTALS = "CREATE VIEW customer_totals AS\nSELECT c.name, count(o.id) AS orders, coalesce(sum(o.total), 0) AS spent\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.id\nGROUP BY c.id, c.name";
 const MONTHLY_SALES = "CREATE MATERIALIZED VIEW monthly_sales AS\nSELECT date_trunc('month', ordered_at)::date AS month, count(*) AS orders, sum(total) AS sales\nFROM orders\nGROUP BY 1";
 const COPY_AGAINST_NOW = "SELECT (SELECT orders FROM monthly_sales WHERE month = DATE '2026-10-01') AS in_the_copy,\n       (SELECT count(*) FROM orders WHERE ordered_at >= DATE '2026-10-01') AS orders_now";
-/** The view or materialized view's rows, each with what kind of relation it is, so a table with the same rows is turned away. */
-const rowsAndKind = (name: string, cols: string) =>
-  `SELECT ${cols.split(", ").map((c) => `v.${c}`).join(", ")}, CASE r.relkind WHEN 'v' THEN 'view' WHEN 'm' THEN 'materialized view' ELSE 'table' END AS relation_kind\nFROM ${name} v, pg_class r\nWHERE r.relname = '${name}'`;
-
 export const views: SqlLesson = {
   id: "sql-views",
   home: "sql",
@@ -150,7 +147,7 @@ export const views: SqlLesson = {
       hint: "Put CREATE VIEW product_units AS in front of the query.",
       solution: "CREATE VIEW product_units AS\nSELECT p.name, sum(i.quantity) AS units\nFROM products p\nJOIN order_items i ON i.product_id = p.id\nGROUP BY p.name;",
       ordered: false,
-      verify: rowsAndKind("product_units", "name, units"),
+      verify: rowsAndKind("product_units", ["name", "units"]),
     },
     {
       id: "refresh-report",
@@ -160,7 +157,7 @@ export const views: SqlLesson = {
       hint: "REFRESH MATERIALIZED VIEW category_sales;",
       solution: "REFRESH MATERIALIZED VIEW category_sales;",
       ordered: false,
-      verify: "SELECT category, units, sales FROM category_sales",
+      verify: rowsAndKind("category_sales", ["category", "units", "sales"]),
     },
     {
       id: "top-spenders",
@@ -170,7 +167,7 @@ export const views: SqlLesson = {
       hint: "Put CREATE MATERIALIZED VIEW top_spenders AS in front of the query.",
       solution: "CREATE MATERIALIZED VIEW top_spenders AS\nSELECT c.name, sum(o.total) AS spent\nFROM customers c\nJOIN orders o ON o.customer_id = c.id\nGROUP BY c.id, c.name\nHAVING sum(o.total) > 30000;",
       ordered: false,
-      verify: rowsAndKind("top_spenders", "name, spent"),
+      verify: rowsAndKind("top_spenders", ["name", "spent"]),
     },
   ],
   buildsOn: ["sql-cte", "sql-normalization"],

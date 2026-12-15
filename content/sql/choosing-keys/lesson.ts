@@ -105,7 +105,7 @@ export const choosingKeys: SqlLesson = {
       id: "change-the-pair",
       tag: "pattern",
       title: "One row per pair: buying more changes the quantity",
-      body: "Because the pair is the key, one more bottle on order 1 is an UPDATE of that pair's quantity, not a new row. Choosing a key comes down to this: a surrogate id for things that stand on their own (customers, orders), a natural value as UNIQUE rather than the key when it can change (email), and the pair as the key of a table between.",
+      body: "Because the pair is the key, one more bottle on order 1 is an UPDATE of that pair's quantity, not a new row. (On a real order, orders.total would change in the same transaction; this step only shows the key.) Choosing a key comes down to this: a surrogate id for things that stand on their own (customers, orders), a natural value as UNIQUE rather than the key when it can change (email), and the pair as the key of a table between.",
       sql: "UPDATE order_items\nSET quantity = quantity + 1\nWHERE order_id = 1 AND product_id = 6\nRETURNING order_id, product_id, quantity",
       expect: { rows: 1, first: [1, 6, 3] },
       app: null,
@@ -138,6 +138,7 @@ export const choosingKeys: SqlLesson = {
         { label: "customer 99, who doesn't exist, wishes for the Yoga Mat", sql: "INSERT INTO wishlist (customer_id, product_id) VALUES (99, 13)" },
         { label: "Aarav wishes for product 99, which doesn't exist", sql: "INSERT INTO wishlist (customer_id, product_id) VALUES (1, 99)" },
         { label: "a wish with no product", sql: "INSERT INTO wishlist (customer_id, product_id) VALUES (1, NULL)" },
+        { label: "a wish with no customer", sql: "INSERT INTO wishlist (customer_id, product_id) VALUES (NULL, 13)" },
       ]),
     },
     {

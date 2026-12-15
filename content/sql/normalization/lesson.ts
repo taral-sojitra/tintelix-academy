@@ -1,4 +1,5 @@
 import type { SqlLesson } from "@tintelix/schema";
+import { rowsAndKind } from "@tintelix/sql/tables";
 
 /** A spreadsheet-style table: every order with its customer's name, email and city copied onto it. */
 const ORDER_SHEET = `CREATE TABLE order_sheet AS
@@ -102,14 +103,24 @@ export const normalization: SqlLesson = {
     },
     {
       id: "price-paid",
-      tag: "pattern",
-      title: "A copy on purpose: the price paid",
-      body: "Not every copy is a mistake. **order_items.unit_price** copies the product's price when an order is placed, because the price paid is a fact of its own. When the Wireless Earbuds go up to ₹2,999, old orders must still say they cost ₹2,499. Copy a value when it's a different fact (the price then); don't copy the same fact twice (the city now). Copying data on purpose, to keep history or to make reads cheaper, is called **denormalizing**.",
+      tag: "query",
+      title: "Not a copy: the price paid",
+      body: "**order_items.unit_price** looks like a copy of products.price, but it's a fact of its own: what this order paid. When the Wireless Earbuds go up to ₹2,999, old orders must still say they cost ₹2,499. Storing it repeats no fact, so the tables are still normalized.",
       change: "UPDATE products SET price = 2999 WHERE id = 1",
       sql: "SELECT i.order_id, i.unit_price AS paid, p.price AS price_now\nFROM order_items i\nJOIN products p ON p.id = i.product_id\nWHERE i.product_id = 1\nORDER BY i.order_id",
       expect: { rows: 8, first: [3, "2499.00", "2999.00"] },
       app: null,
       summary: "8 rows: each order still paid ₹2,499; the price now is ₹2,999.",
+    },
+    {
+      id: "orders-total",
+      tag: "pattern",
+      title: "A copy on purpose: orders.total",
+      body: "**orders.total** is a real copy: the sum of the order's lines, stored on the order so a list of orders doesn't add up every line on every read. Copying data on purpose to make reads cheaper is **denormalizing**. It's a fair trade when reads far outnumber writes, but the copy is now yours to keep right: change a line, and the total must change with it, in the same transaction.",
+      sql: "SELECT o.id, o.total, sum(i.quantity * i.unit_price) AS sum_of_lines\nFROM orders o\nJOIN order_items i ON i.order_id = o.id\nWHERE o.id = 1\nGROUP BY o.id, o.total",
+      expect: { rows: 1, first: [1, "5495.00", "5495.00"] },
+      app: null,
+      summary: "One row: order 1's stored total, ₹5,495, matches the sum of its lines.",
     },
   ],
   syntax: {
@@ -117,7 +128,7 @@ export const normalization: SqlLesson = {
     notes: [
       "Keep each fact once, in the table it describes; other tables point at it by its key.",
       "A join brings the fact back when it's read, so there's no copy to go stale.",
-      "Copy on purpose only when the copy is a fact of its own, like the price an order paid.",
+      "The price an order paid is its own fact; a stored total is a copy (denormalized) you must keep in step.",
     ],
   },
   mistake: "Copying a customer's details onto every order. When the customer moves, every copy has to change, and the ones you miss leave the data saying two things at once. Keep the city in customers and join to it.",
@@ -150,13 +161,13 @@ export const normalization: SqlLesson = {
       hint: "Create sheet_customers (email text, name text, city text), then INSERT INTO it SELECT DISTINCT email, customer, city FROM order_sheet.",
       solution: "CREATE TABLE sheet_customers (email text PRIMARY KEY, name text NOT NULL, city text);\n\nINSERT INTO sheet_customers (email, name, city)\nSELECT DISTINCT email, customer, city\nFROM order_sheet;",
       ordered: false,
-      verify: "SELECT email, name, city FROM sheet_customers",
+      verify: rowsAndKind("sheet_customers", ["email", "name", "city"]),
     },
   ],
   buildsOn: ["sql-create-table"],
   cheatsheet: [
     { heading: "The problem with copies", text: ["A fact copied onto many rows needs every copy changed; miss one and the data disagrees.", "Rows that exist only for orders leave no place for a customer with none."] },
     { heading: "One fact, one place", text: ["Keep the city in customers; orders keep customer_id.", "`JOIN customers c ON c.id = o.customer_id` brings it back when read."] },
-    { heading: "Copies on purpose", text: ["order_items.unit_price is the price paid: a fact of its own, kept when the price changes.", "Copying to keep history or make reads cheaper is denormalizing; do it knowingly."] },
+    { heading: "Copies on purpose", text: ["order_items.unit_price is the price paid: its own fact, not a copy.", "orders.total copies the sum of the lines to make reads cheaper: that's denormalizing. Change a line, change the total."] },
   ],
 };

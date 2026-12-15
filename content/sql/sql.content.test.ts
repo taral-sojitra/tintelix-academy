@@ -418,6 +418,59 @@ describe("module 9's checkers", () => {
   });
 });
 
+describe("module 10's checkers and text", () => {
+  const lessonDb = async (slug: string) => {
+    const shop = await openShop();
+    const setup = getSqlLesson(slug)!.setup;
+    if (setup) await shop.exec(setup);
+    return shop;
+  };
+  const verdict = async (slug: string, id: string, sql: string) => {
+    const shop = await lessonDb(slug);
+    const { feedback } = await checkSqlTask(shop, getSqlLesson(slug)!.tasks.find((t) => t.id === id)!, sql);
+    await shop.close?.();
+    return feedback;
+  };
+
+  it("turns away a key table whose first pair column can be empty", async () => {
+    expect((await verdict("choosing-keys", "wishlist", "CREATE TABLE wishlist (id serial PRIMARY KEY, customer_id integer REFERENCES customers(id), product_id integer NOT NULL REFERENCES products(id), UNIQUE (customer_id, product_id))")).ok).toBe(false);
+    expect((await verdict("many-to-many", "tags", "CREATE TABLE tags (id serial PRIMARY KEY, name text NOT NULL UNIQUE); CREATE TABLE product_tags (id serial PRIMARY KEY, product_id integer REFERENCES products(id), tag_id integer NOT NULL REFERENCES tags(id), UNIQUE (product_id, tag_id))")).ok).toBe(false);
+  });
+
+  it("turns away the wrong kind of relation where a table or materialized view is asked for", async () => {
+    expect(await verdict("views", "refresh-report", "DROP MATERIALIZED VIEW category_sales; CREATE TABLE category_sales AS SELECT p.category, sum(i.quantity) AS units, sum(i.quantity * i.unit_price) AS sales FROM order_items i JOIN products p ON p.id = i.product_id GROUP BY p.category"))
+      .toMatchObject({ ok: false, message: "Your statement made category_sales a table; the task asks for a materialized view." });
+    expect(await verdict("normalization", "pull-out-customers", "CREATE VIEW sheet_customers AS SELECT DISTINCT email, customer AS name, city FROM order_sheet"))
+      .toMatchObject({ ok: false, message: "Your statement made sheet_customers a view; the task asks for a table." });
+  });
+
+  it("doesn't name the check's own alias when a view lacks a column", async () => {
+    const feedback = await verdict("views", "product-units", "CREATE VIEW product_units AS SELECT p.name, sum(i.quantity) FROM products p JOIN order_items i ON i.product_id = p.id GROUP BY p.name");
+    expect(feedback.ok).toBe(false);
+    expect(feedback.ok ? "" : feedback.message).not.toContain("v.units");
+  });
+
+  it("calls only a real copy denormalizing: orders.total, not the price paid", () => {
+    const lesson = getSqlLesson("normalization")!;
+    const paid = lesson.walk.find((st) => st.id === "price-paid")!;
+    expect(paid.body).not.toMatch(/denormaliz/i);
+    const total = lesson.walk.find((st) => st.id === "orders-total")!;
+    expect(total.body).toMatch(/denormalizing/);
+    expect(JSON.stringify(lesson.cheatsheet)).not.toMatch(/unit_price[^"]*denormaliz/i);
+  });
+
+  it("counts the joins a step's title promises", () => {
+    const step = getSqlLesson("many-to-many")!.walk.find((st) => st.id === "customers-to-products")!;
+    expect(step.title).toMatch(/three joins/);
+    expect(step.sql!.match(/\bJOIN\b/g)).toHaveLength(3);
+  });
+
+  it("doesn't let a quantity change pass as the whole story when orders.total depends on it", () => {
+    const step = getSqlLesson("choosing-keys")!.walk.find((st) => st.id === "change-the-pair")!;
+    expect(step.body).toContain("orders.total");
+  });
+});
+
 describe("module 1's keyset paging", () => {
   const lesson = getSqlLesson("limit-offset")!;
   let shop: Db;
