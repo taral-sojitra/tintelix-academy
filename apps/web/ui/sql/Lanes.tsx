@@ -8,6 +8,9 @@ function said(outcome: RunOutcome): string {
   if (!outcome.ok) return outcome.message;
   if (CONTROL[outcome.command]) return CONTROL[outcome.command]!;
   const n = outcome.rowCount;
+  // One value read: show it, since a story about what each side read turns on the value.
+  const { columns, rows: got } = outcome.result;
+  if (outcome.command === "SELECT" && columns.length === 1 && got.length === 1) return `Read ${columns[0]} = ${got[0]![0] === null ? "NULL" : String(got[0]![0])}`;
   const rows = `${n} ${n === 1 ? "row" : "rows"}`;
   return DONE[outcome.command] ? `${rows} ${DONE[outcome.command]}` : rows;
 }

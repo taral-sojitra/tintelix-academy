@@ -506,7 +506,7 @@ describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, 
 
   it.each(lesson.tasks.map((t) => [t.id, t] as const))("task %s: starter runs, solution passes, answer is sound", async (_, task) => {
     const opts = { savepoints: !!lesson.transactions };
-    const starter = await runInRollback(shop(), task.starter, undefined, opts);
+    const starter = await runInRollback(shop(), task.starter, undefined, { ...opts, params: task.params?.[0] });
     expect(starter.outcome.ok ? "" : starter.outcome.message, "the starter runs").toBe("");
     expect((await checkSqlTask(shop(), task, task.starter, opts)).feedback.ok, "the starter doesn't already pass").toBe(false);
     const solved = await checkSqlTask(shop(), task, task.solution, opts);

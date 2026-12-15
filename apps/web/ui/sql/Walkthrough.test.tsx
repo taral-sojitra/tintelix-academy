@@ -354,6 +354,20 @@ describe("Walkthrough", () => {
     expect(panel(container, "database").querySelector(".walk-wait")!.textContent).toBe("The replay can't step through a transaction yet.");
   });
 
+  it("shows the value a lane read when its SELECT returns one value, so a story about reading the stock can be followed", async () => {
+    const read = { ok: true, command: "SELECT", rowCount: 1, ms: 1, result: { columns: ["stock"], rows: [[1]] } };
+    const lanes = { kind: "lanes", names: ["Aarav", "Priya"], played: [
+      { lane: 0, sql: "SELECT stock FROM products WHERE id = 8", note: "Reads one left.", outcome: read },
+      { lane: 1, sql: "SELECT name, stock FROM products WHERE id = 8", note: "Reads it too.", outcome: { ...read, result: { columns: ["name", "stock"], rows: [["Table Lamp", 1]] } } },
+    ] };
+    const steps = [...walk.slice(0, 5), s({ id: "only", tag: "watch-out", title: "Both read", sql: "SELECT stock FROM products WHERE id = 8", expect: { rows: 1 }, scene: { kind: "lanes", names: ["Aarav", "Priya"], statements: [{ lane: 0, sql: "SELECT 1", note: "a" }, { lane: 1, sql: "SELECT 1", note: "b" }] }, app: null })];
+    const runs = [...RUNS.slice(0, 5), { ...ok([[1]]), scene: lanes } as StepRun];
+    window.history.replaceState(null, "", "/sql/x?step=only");
+    const { container } = render(<Walkthrough lesson={{ ...lesson, walk: steps } as SqlLesson} client={{ step: vi.fn(async (_w: SqlStep[], i: number) => runs[i]!) }} />);
+    await waitFor(() => expect(container.querySelector(".walk-lanes")).not.toBeNull());
+    expect([...container.querySelectorAll(".lane-ok")].map((e) => e.textContent)).toEqual(["Read stock = 1", "1 row"]);
+  });
+
   it("draws a lanes scene: both lanes, each statement in its lane, its outcome, and why they're played in turn", async () => {
     const runs = [...RUNS.slice(0, 5), { ...ok([["61"]]), scene: { kind: "lanes", names: ["No transaction", "In a transaction"], played: [
       { lane: 0, sql: "INSERT …", note: "The order is saved.", outcome: { ok: true, result: { columns: [], rows: [] }, command: "INSERT", rowCount: 1, ms: 1 } },
