@@ -406,6 +406,12 @@ describe("module 9's checkers", () => {
     expect((await checkSqlTask(db, add, "ALTER TABLE orders ADD COLUMN item_count text")).feedback.ok).toBe(false);
   });
 
+  it("live-schema's require step shows the rule at work, not a replay of the system catalog", () => {
+    const step = getSqlLesson("live-schema")!.walk!.find((st) => st.id === "require")!;
+    expect(step.sql).not.toContain("information_schema");
+    expect(step.expect?.error).toBe("item_count can't be empty (NULL) in orders");
+  });
+
   it("live-schema's refused step says why the error's DEFAULT advice doesn't fit here", () => {
     const body = getSqlLesson("live-schema")!.walk!.find((st) => st.id === "required-now")!.body;
     expect(body).toContain("The error suggests a DEFAULT");
@@ -456,6 +462,18 @@ describe("module 1's text", () => {
  */
 const BEYOND_REPLAY = new Set(["subqueries", "correlated-exists", "recursive-cte", "set-operations", "running-totals", "transactions", "composite-index"]);
 
+/**
+ * How long work takes in this process's CPU time, in ms. The build runs many test files at once, and the wall clock would
+ * also count the wait for the others; CPU time counts only the step's own work, which is what a learner's browser, running
+ * one step at a time, waits for. Each test file runs in its own process, so no other file's work is counted.
+ */
+async function cpuTime<T>(work: () => Promise<T>): Promise<{ value: T; ms: number }> {
+  const start = process.cpuUsage();
+  const value = await work();
+  const used = process.cpuUsage(start);
+  return { value, ms: (used.user + used.system) / 1000 };
+}
+
 describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, lesson) => {
   /** A lesson with a setup gets its own shop, so its extra tables never reach another lesson's checks. */
   let own: Db | undefined;
@@ -479,9 +497,8 @@ describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, 
   it.each((lesson.walk ?? []).map((st, i) => [st.id, i] as const))("walk step %s runs and shows what it says", async (_, i) => {
     const walk = lesson.walk!;
     const step = walk[i]!;
-    const t0 = performance.now();
-    const run = await runStep(shop(), walk, i);
-    expect(performance.now() - t0, "runs within 500 ms").toBeLessThan(500);
+    const { value: run, ms } = await cpuTime(() => runStep(shop(), walk, i));
+    expect(ms, "runs within 500 ms of work").toBeLessThan(500);
     const out = run.outcome;
     if (!step.sql) {
       expect(out).toBeNull();

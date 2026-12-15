@@ -213,12 +213,13 @@ export async function runStep(db: Db, walk: SqlStep[], i: number): Promise<StepR
     ? await runInRollback(db, step.sql, undefined, { savepoints: true, params: step.params, prelude })
     : await runInRollback(db, text, undefined, { savepoints: true });
   const run: StepRun = { outcome, replay: null };
-  if (outcome.ok) {
+  // A scene fills the Database panel in place of the replay, so a step with one isn't replayed: nothing would show it.
+  if (outcome.ok && !step.scene) {
     await resetSequences(db);
     run.replay = await buildReplay(db, text, { savepoints: true });
   }
   // A step that failed, or whose query the replay can't take apart, shows the tables it lists instead.
-  if (step.tables && (!outcome.ok || !run.replay?.supported)) run.snapshot = await snapshot(db, prelude, step.tables);
+  if (step.tables && (!outcome.ok || (!step.scene && !run.replay?.supported))) run.snapshot = await snapshot(db, prelude, step.tables);
   if (step.scene?.kind === "meter" && outcome.ok) run.scene = { kind: "meter", ...(await meter(db, prelude, step.sql)), returned: outcome.rowCount, command: outcome.command };
   if (step.scene?.kind === "plan" && outcome.ok) run.scene = { kind: "plan", analyze: step.scene.analyze, root: planTree(await explainLast(db, prelude, step.sql, step.scene.analyze)) };
   if (step.scene?.kind === "rewind") run.scene = await rewind(db, walk, step.scene.of, prelude, outcome);

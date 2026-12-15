@@ -32,8 +32,18 @@ describe("runStep", () => {
     expect(r.snapshot![0]!.rows).toHaveLength(15);
   });
 
+  it("doesn't replay a step whose scene fills the Database panel, since nothing would show the replay", async () => {
+    const planned = await runStep(db, [s({ id: "p", tag: "query", sql: "SELECT name FROM products ORDER BY price", tables: ["products"], expect: { rows: 15 }, scene: { kind: "plan", analyze: false } })], 0);
+    expect(planned.scene?.kind).toBe("plan");
+    expect(planned.replay).toBeNull();
+    expect(planned.snapshot).toBeUndefined();
+    const failed = await runStep(db, [s({ id: "f", tag: "query", sql: "SELECT nmae FROM products", tables: ["products"], expect: { error: "nmae" }, scene: { kind: "meter" } })], 0);
+    expect(failed.scene).toBeUndefined();
+    expect(failed.snapshot?.[0]?.table).toBe("products");
+  });
+
   it("runs a query step and replays it, ending on the real result", async () => {
-    const r = await runStep(db, walk, 1);
+    const r = await runStep(db, [s({ id: "q", tag: "query", sql: ALL, expect: { rows: 15 } })], 0);
     expect(rows(r)).toBe(15);
     expect(r.replay?.supported).toBe(true);
     if (r.replay?.supported) expect(r.replay.frames.at(-1)!.total).toBe(15);
