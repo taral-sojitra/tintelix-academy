@@ -28,7 +28,7 @@ const RULES: Record<string, (message: string, detail?: string) => string> = {
   "23505": (m) => `That would put a duplicate where values must be unique (${quoted(m)}).`,
   "23502": (m) =>
     /contains null values/.test(m)
-      ? `${quoted(m)} can't be NOT NULL yet: the rows already in ${quoted(m, 1)} would have NULL in it. Give it a DEFAULT so they get a value.`
+      ? `${quoted(m)} can't be NOT NULL while rows in ${quoted(m, 1)} have NULL in it. A new column needs a DEFAULT; a column that's already there needs its NULLs filled with an UPDATE first.`
       : `${quoted(m)} can't be empty (NULL) in ${quoted(m, 1)}.`,
   "23503": (m) =>
     /^update or delete on/i.test(m)

@@ -52,8 +52,8 @@ export const alterTable: SqlLesson = {
       title: "NOT NULL with no default, on a table with rows",
       body: "The 20 customers already there would get NULL in phone, which NOT NULL forbids. Postgres refuses the whole change.",
       sql: "ALTER TABLE customers ADD COLUMN phone text NOT NULL",
-      expect: { error: "phone can't be NOT NULL yet" },
-      summary: "An error: phone can't be NOT NULL yet. Give it a DEFAULT so the rows get a value.",
+      expect: { error: "phone can't be NOT NULL while rows in customers have NULL in it" },
+      summary: "An error: phone can't be NOT NULL while the rows in customers have NULL in it. A new column needs a DEFAULT.",
     },
     {
       id: "rename",
