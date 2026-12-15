@@ -34,7 +34,7 @@ export const remove: SqlLesson = {
       title: "A row other rows point at can't go",
       body: "Aarav Shah has orders, and each order's customer_id points at him. Deleting him would leave them pointing at nothing, so Postgres refuses.",
       sql: "DELETE FROM customers\nWHERE id = 1",
-      expect: { error: "still point at the customers rows" },
+      expect: { error: "still point at those customers rows" },
       summary: "An error: rows in orders still point at the customers rows you're removing.",
     },
     {

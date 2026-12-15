@@ -39,7 +39,7 @@ export const foreignKeys: SqlLesson = {
       title: "A customer with orders can't be deleted",
       body: "Kabir Mehta, customer 3, has 7 orders. Deleting him would leave them pointing at nobody, so by default the delete is refused.",
       sql: "DELETE FROM customers\nWHERE id = 3",
-      expect: { error: "still point at the customers rows" },
+      expect: { error: "still point at those customers rows" },
       summary: "An error: rows in orders still point at the customers rows you're removing.",
     },
     {
@@ -84,7 +84,7 @@ export const foreignKeys: SqlLesson = {
       title: "With no ON DELETE, a sold product stays",
       body: "order_items' link to products says nothing about deleting, so the default holds: refuse. The Yoga Mat has been sold, and its order lines keep that history.",
       sql: "DELETE FROM products\nWHERE id = 13",
-      expect: { error: "Rows in order_items still point at the products rows" },
+      expect: { error: "Rows in order_items still point at those products rows" },
       summary: "An error: rows in order_items still point at the products rows you're removing.",
     },
     {

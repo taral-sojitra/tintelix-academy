@@ -37,7 +37,7 @@ describe("plainError", () => {
   });
   it("says which rows still point at the rows being deleted or having their key changed", () => {
     expect(plainError("23503", 'update or delete on table "orders" violates foreign key constraint "order_items_order_id_fkey" on table "order_items"'))
-      .toBe("Rows in order_items still point at the orders rows you're removing or changing, so Postgres refuses. Change or delete those rows first.");
+      .toBe("Rows in order_items still point at those orders rows, so Postgres won't remove them or change their key: the links would point at nothing.");
   });
   it("says a new row would point at nothing", () => {
     expect(plainError("23503", 'insert or update on table "orders" violates foreign key constraint "orders_customer_id_fkey"'))
