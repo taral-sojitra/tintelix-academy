@@ -23,6 +23,14 @@ export function splitStatements(sql: string): { kind: string; text: string }[] {
     const next = sql[i + 1];
     if (c === "-" && next === "-") { while (i < sql.length && sql[i] !== "\n") i++; if (word) seen = true; continue; }
     if (c === "/" && next === "*") { const j = sql.indexOf("*/", i + 2); i = j < 0 ? sql.length : j + 1; if (word) seen = true; continue; }
+    // E'…' strings take backslash escapes, so E'\'' is one string: skip escaped characters inside it.
+    if (c === "'" && /[Ee]/.test(sql[i - 1] ?? "") && !/\w/.test(sql[i - 2] ?? "")) {
+      let j = i + 1;
+      while (j < sql.length && sql[j] !== "'") j += sql[j] === "\\" ? 2 : 1;
+      i = Math.min(j, sql.length);
+      seen = true;
+      continue;
+    }
     if (c === "'" || c === '"') { const j = sql.indexOf(c, i + 1); i = j < 0 ? sql.length : j; seen = true; continue; }
     if (c === "$") {
       const tag = /^\$[A-Za-z_]*\$/.exec(sql.slice(i))?.[0];
@@ -84,7 +92,7 @@ export interface RunOptions {
 
 /** The SQL with string literals and comments taken out, so a "$1" inside quotes isn't counted as a parameter. */
 /** The SQL with string contents and comments blanked out, so a search finds only code. */
-export const codeOnly = (sql: string) => sql.replace(/'(?:[^']|'')*'/g, "''").replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+export const codeOnly = (sql: string) => sql.replace(/\b[Ee]'(?:[^'\\]|\\.)*'/g, "''").replace(/'(?:[^']|'')*'/g, "''").replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
 /** Whether the SQL uses $1, $2… parameters. */
 export const usesParams = (sql: string) => /\$\d+/.test(codeOnly(sql));
 

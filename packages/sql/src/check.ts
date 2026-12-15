@@ -59,7 +59,7 @@ export async function checkSqlTask(db: Db, task: SqlTask, input: string, opts: R
     const feedback = compareResults(want.outcome.result, mine.outcome.result, { ordered: task.ordered, namedColumns: task.namedColumns });
     const missing = feedback.ok ? missingConstruct(task, input) : null;
     if (missing) return { run: mine.outcome, feedback: { ok: false, kind: "kind", message: missing } };
-    if (feedback.ok && task.planHas && !planNodes(await explainLast(db, "", input, false)).includes(task.planHas)) {
+    if (feedback.ok && task.planHas && !planNodes(await explainLast(db, "", input, false, opts.params)).includes(task.planHas)) {
       const why = PLAN_HAS_WHY[task.planHas];
       const message = `The rows are right, but the query's plan has no ${task.planHas} step${why ? `: ${why}` : ""}.`;
       return { run: mine.outcome, feedback: { ok: false, kind: "plan", message } };
@@ -70,7 +70,7 @@ export async function checkSqlTask(db: Db, task: SqlTask, input: string, opts: R
       return { run: mine.outcome, feedback: { ok: false, kind: "plan", message } };
     }
     if (feedback.ok && task.usesIndex) {
-      const scanned = wholeTableScans(await explainLast(db, "", input, false));
+      const scanned = wholeTableScans(await explainLast(db, "", input, false, opts.params));
       if (scanned.length) {
         const message = `The rows are right, but Postgres still reads every row of ${scanned.join(" and ")} (a Seq Scan), so no index is used. Run EXPLAIN on your query to see the plan.`;
         return { run: mine.outcome, feedback: { ok: false, kind: "plan", message } };

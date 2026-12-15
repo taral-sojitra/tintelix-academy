@@ -36,7 +36,6 @@ export const transactions: SqlLesson = {
       tag: "watch-out",
       title: "A failure halfway, with and without a transaction",
       body: "Both lanes send the same order with a bad line: quantity 0 breaks order_items' rule. On the left each statement is kept as it finishes. On the right they're in a transaction.",
-      tables: ["orders"],
       scene: {
         kind: "lanes",
         names: ["No transaction", "In a transaction"],

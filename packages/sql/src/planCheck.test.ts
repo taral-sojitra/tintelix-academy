@@ -78,6 +78,15 @@ describe("usesIndex and planner settings", () => {
   });
 });
 
+describe("plan checks on a task sent with parameters", () => {
+  it("plans the query with the values sent, rather than failing on $1", async () => {
+    const lock: SqlTask = { id: "lock", prompt: "p", hint: "h", ordered: false, planHas: "LockRows", params: [["8"], ["9"]],
+      starter: "SELECT stock FROM products WHERE id = $1;", solution: "SELECT stock FROM products WHERE id = $1 FOR UPDATE;" };
+    expect((await checkSqlTask(db, lock, lock.solution)).feedback).toEqual({ ok: true });
+    expect((await checkSqlTask(db, lock, lock.starter)).feedback).toMatchObject({ ok: false, kind: "plan" });
+  });
+});
+
 describe("planHas", () => {
   const lock: SqlTask = {
     id: "lock", prompt: "p", hint: "h", ordered: false, planHas: "LockRows",

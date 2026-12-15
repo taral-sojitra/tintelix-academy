@@ -1,7 +1,7 @@
 import { explainLast, planTree, type PlanTreeNode } from "./plan";
 import type { SqlStep } from "@tintelix/schema";
 import type { Db } from "./db";
-import { normalise } from "./compare";
+import { normalise, rowKey } from "./compare";
 import { buildReplay, MAX_FRAME_ROWS, type Mark, type Replay } from "./frames";
 import { failure, isRollbackTo, resetSequences, runInRollback, splitStatements, type RunOutcome } from "./run";
 
@@ -99,7 +99,6 @@ async function playLanes(db: Db, prelude: string, names: [string, string], state
   }
 }
 
-const rowKey = (row: unknown[]) => JSON.stringify(row.map(normalise));
 
 /** Marks each row of `rows` that has no partner left in `other`, as a multiset: two equal rows need two partners. */
 function unmatched(rows: unknown[][], other: unknown[][], mark: Mark): Mark[] {
@@ -149,7 +148,7 @@ function cost(plan: PlanNode): { rowsRead: number; pages: number } {
   return { rowsRead, pages: Number(plan["Shared Hit Blocks"] ?? 0) + Number(plan["Shared Read Blocks"] ?? 0) };
 }
 
-const meter = async (db: Db, prelude: string, sql: string) => cost(await explainLast(db, prelude, sql, true));
+const meter = async (db: Db, prelude: string, sql: string, params?: string[]) => cost(await explainLast(db, prelude, sql, true, params));
 
 /** Everything the walkthrough's panels need for one step (LLD §13). */
 export interface StepRun {
@@ -220,8 +219,8 @@ export async function runStep(db: Db, walk: SqlStep[], i: number): Promise<StepR
   }
   // A step that failed, or whose query the replay can't take apart, shows the tables it lists instead.
   if (step.tables && (!outcome.ok || (!step.scene && !run.replay?.supported))) run.snapshot = await snapshot(db, prelude, step.tables);
-  if (step.scene?.kind === "meter" && outcome.ok) run.scene = { kind: "meter", ...(await meter(db, prelude, step.sql)), returned: outcome.rowCount, command: outcome.command };
-  if (step.scene?.kind === "plan" && outcome.ok) run.scene = { kind: "plan", analyze: step.scene.analyze, root: planTree(await explainLast(db, prelude, step.sql, step.scene.analyze)) };
+  if (step.scene?.kind === "meter" && outcome.ok) run.scene = { kind: "meter", ...(await meter(db, prelude, step.sql, step.params)), returned: outcome.rowCount, command: outcome.command };
+  if (step.scene?.kind === "plan" && outcome.ok) run.scene = { kind: "plan", analyze: step.scene.analyze, root: planTree(await explainLast(db, prelude, step.sql, step.scene.analyze, step.params)) };
   if (step.scene?.kind === "rewind") run.scene = await rewind(db, walk, step.scene.of, prelude, outcome);
   if (step.scene?.kind === "requests") run.scene = await sendRequests(db, prelude, step.sql, outcome, step.scene.each);
   return run;

@@ -258,6 +258,8 @@ describe("module 7's lessons", () => {
     const step = getSqlLesson("create-table")!.walk.find((st) => st.id === "float-money")!;
     const { outcome } = await runInRollback(db, step.sql!);
     expect(outcome.ok && outcome.result.rows[0]!.map(String)).toEqual(["0.30000000000000004", "0.3"]);
+    // The right option is the float as printed; "0.3" would only match once rounded, so pin the index too.
+    expect(step.predict!.options[step.predict!.answer]).toBe(outcome.ok ? String(outcome.result.rows[0]![0]) : "");
   });
 });
 
@@ -691,6 +693,10 @@ describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, 
     if (!BEYOND_REPLAY.has(lesson.slug) && !task.params) {
       const replay = await buildReplay(shop(), task.solution);
       expect(replay.supported ? "" : replay.reason, "the solution can be replayed").toBe("");
+    } else if (!task.params) {
+      // Beyond the replay is fine, but only for a reason the replay gives on purpose, not a fault.
+      const replay = await buildReplay(shop(), task.solution);
+      if (!replay.supported) expect(replay.reason, "a reason the replay gives on purpose").toMatch(/^(The replay |There's no table|Every run happens)/);
     }
   }, 20000);
 });

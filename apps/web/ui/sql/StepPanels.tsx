@@ -15,7 +15,8 @@ export type Panel = "database" | "result" | "app";
 const NAMES: Record<Panel, string> = { database: "Database", result: "Result", app: "App" };
 
 /** Which panel a phone opens first: the result for steps that run a query, the tables for the rest. */
-export const firstTab = (tag: SqlStep["tag"]): Panel => (tag === "concept" || tag === "data-change" ? "database" : "result");
+/** The tab a phone opens a step on: Database for a scene (it's drawn there) and for tables, Result for a query's answer. */
+export const firstTab = (step: SqlStep): Panel => (step.scene || step.tag === "concept" || step.tag === "data-change" ? "database" : "result");
 
 /** The panels a step has: App only when it has a view and runs a query. */
 export const panelsFor = (step: SqlStep, view: AppView | null): Panel[] => (view && step.sql ? ["database", "result", "app"] : ["database", "result"]);
@@ -108,17 +109,27 @@ export function StepPanels({
     : <p className="walk-wait">{outcome && !outcome.ok ? "The query failed, so the page has nothing to show." : "The page shows here."}</p>;
 
   const body: Record<Panel, React.ReactNode> = { database, result, app };
+  // The ARIA tab pattern: arrows move between tabs, Home and End jump to the ends, and focus follows the choice.
+  const onTabKey = (e: React.KeyboardEvent, p: Panel) => {
+    const i = panels.indexOf(p);
+    const to = e.key === "ArrowRight" ? panels[(i + 1) % panels.length] : e.key === "ArrowLeft" ? panels[(i - 1 + panels.length) % panels.length] : e.key === "Home" ? panels[0] : e.key === "End" ? panels.at(-1) : undefined;
+    if (!to) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onTab(to);
+    document.getElementById(`walk-tab-${to}`)?.focus();
+  };
   return (
     <div className="walk-panels" data-count={panels.length}>
       <div className="walk-tabs" role="tablist" aria-label="Panels">
         {panels.map((p) => (
-          <button key={p} type="button" role="tab" id={`walk-tab-${p}`} aria-selected={p === current} aria-controls={`walk-panel-${p}`} onClick={() => onTab(p)}>
+          <button key={p} type="button" role="tab" id={`walk-tab-${p}`} aria-selected={p === current} aria-controls={`walk-panel-${p}`} tabIndex={p === current ? 0 : -1} onClick={() => onTab(p)} onKeyDown={(e) => onTabKey(e, p)}>
             {NAMES[p]}
           </button>
         ))}
       </div>
       {panels.map((p) => (
-        <section key={p} id={`walk-panel-${p}`} data-panel={p} className={`walk-panel${p === current ? " on" : ""}`} aria-labelledby={`walk-h-${p}`}>
+        <section key={p} id={`walk-panel-${p}`} data-panel={p} role="tabpanel" className={`walk-panel${p === current ? " on" : ""}`} aria-labelledby={`walk-h-${p}`}>
           <h4 id={`walk-h-${p}`}>{NAMES[p]}</h4>
           {body[p]}
         </section>

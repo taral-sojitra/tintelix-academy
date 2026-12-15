@@ -76,7 +76,8 @@ describe("runInRollback with savepoints", () => {
     const r = await runInRollback(db, "BEGIN; UPDATE products SET stock = 7 WHERE id = 1; INSERT INTO order_items (order_id, product_id, quantity, unit_price) VALUES (1, 1, 0, 10); COMMIT;", "SELECT stock FROM products WHERE id = 1", sp);
     expect(r.outcome.ok).toBe(false);
     if (!r.outcome.ok) expect(r.outcome.message).toMatch(/The transaction was rolled back, so none of its changes were kept\.$/);
-    expect(r.after?.ok && r.after.result.rows).not.toEqual([[7]]);
+    expect(r.after?.ok, "the verify query ran").toBe(true);
+    expect(r.after?.ok && r.after.result.rows[0]?.[0]).not.toBe(7);
   });
 
   it("leaves a learner's own ROLLBACK TO SAVEPOINT alone", async () => {
@@ -174,5 +175,12 @@ describe("runInRollback", () => {
     await runInRollback(db, "SELECT nope FROM customers");
     const r = await runInRollback(db, "SELECT count(*) FROM customers");
     expect(r.outcome.ok && r.outcome.result.rows[0]?.[0]).toBe(20);
+  });
+});
+
+describe("splitStatements and E'' strings", () => {
+  it("reads a backslash-escaped quote inside E'…' as part of the string", () => {
+    expect(splitStatements("SELECT E'\\''; COMMIT;").map((p) => p.kind)).toEqual(["SELECT", "COMMIT"]);
+    expect(splitStatements("SELECT e'it\\'s; fine'").map((p) => p.kind)).toEqual(["SELECT"]);
   });
 });

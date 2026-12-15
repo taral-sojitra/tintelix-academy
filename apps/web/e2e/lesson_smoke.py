@@ -1970,12 +1970,17 @@ async def sql_walkthrough(page):
     await expect(page).to_have_url(re.compile(r"#tasks$"))
     await page.set_viewport_size({"width": 390, "height": 844})
     await walk.get_by_role("button", name="Step 2: One request, one answer").click()
-    await expect(walk.get_by_role("tab", name="Result")).to_have_attribute("aria-selected", "true")
+    # The step's requests scene is drawn in Database, so a phone opens there.
+    await expect(walk.get_by_role("tab", name="Database")).to_have_attribute("aria-selected", "true")
     await expect(walk.locator("[data-panel='app']")).to_be_hidden()
     await walk.get_by_role("tab", name="App").click()
     await expect(walk.locator("[data-panel='app']")).to_be_visible()
-    await expect(walk.locator("[data-panel='result']")).to_be_hidden()
-    return "SQL lesson 1 walkthrough: → steps; 12 of 15 product cards and 1 request; the prediction covers the result until 1 is picked; the typo step shows the plain error; Skip to tasks; phone tabs switch panels"
+    await expect(walk.locator("[data-panel='database']")).to_be_hidden()
+    # Arrow keys move between tabs, as the ARIA tab pattern does.
+    await page.keyboard.press("ArrowLeft")
+    await expect(walk.get_by_role("tab", name="Result")).to_have_attribute("aria-selected", "true")
+    await expect(walk.locator("[data-panel='result']")).to_be_visible()
+    return "SQL lesson 1 walkthrough: → steps; 12 of 15 product cards and 1 request; the prediction covers the result until 1 is picked; the typo step shows the plain error; Skip to tasks; a phone opens the requests step on Database, tabs switch by click and arrow key"
 
 
 async def sql_lessons(page):
@@ -2019,11 +2024,17 @@ async def sql_report(page):
     await expect(bars.first.locator(".app-amount")).to_have_text("17")
     await expect(bars.first.locator(".app-bar-fill")).to_have_attribute("style", re.compile(r"width: 100%"))
     await expect(bars.nth(1).locator(".app-bar-fill")).to_have_attribute("style", re.compile(r"width: 6%"))
-    await page.goto(BASE + "/sql/dates?step=two-kinds", wait_until="load")
-    walk = page.locator(".walk")
-    await expect(walk.locator("h3")).to_have_text("Two columns, two kinds of time")
-    await expect(walk.get_by_text("2026-03-31 14:54:00").first).to_be_visible(timeout=30000)
-    return "GROUP BY walkthrough: a report bar per country, India full width; dates: order 18 placed at 14:54 UTC in the browser"
+    # A browser in India, so a column that went back to a plain timestamp (and shifted with the browser) would fail.
+    india = await page.context.browser.new_context(timezone_id="Asia/Kolkata")
+    try:
+        page = await india.new_page()
+        await page.goto(BASE + "/sql/dates?step=two-kinds", wait_until="load")
+        walk = page.locator(".walk")
+        await expect(walk.locator("h3")).to_have_text("Two columns, two kinds of time")
+        await expect(walk.get_by_text("2026-03-31 14:54:00").first).to_be_visible(timeout=30000)
+    finally:
+        await india.close()
+    return "GROUP BY walkthrough: a report bar per country, India full width; dates: order 18 placed at 14:54 UTC, read from a browser in India"
 
 
 async def sql_rewind(page):
@@ -2119,7 +2130,7 @@ async def sql_designing(page):
     await expect(walk.locator("[data-panel='database'] .walk-table-name")).to_have_text("order_sheet", timeout=60000)
     await page.goto(BASE + "/sql/views?step=view-plan", wait_until="load")
     db = page.locator(".walk [data-panel='database']")
-    await expect(db.locator(".plan-node .plan-label")).to_have_text(["Subquery Scan", "HashAggregate", "Hash Join", "Seq Scan on orders o", "Hash", "Seq Scan on customers c"], timeout=60000)
+    await expect(db.locator(".plan-node .plan-label")).to_have_text(["Subquery Scan on customer_totals", "HashAggregate", "Hash Right Join", "Seq Scan on orders o", "Hash", "Seq Scan on customers c"], timeout=60000)
     await page.goto(BASE + "/sql/views?step=stale", wait_until="load")
     result = page.locator(".walk [data-panel='result']")
     await expect(result).to_contain_text("in_the_copy", timeout=60000)

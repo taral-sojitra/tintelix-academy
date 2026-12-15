@@ -168,7 +168,7 @@ export function Walkthrough({ lesson, client }: { lesson: SqlLesson; client: Pic
         run={failed(fetched) ? undefined : fetched}
         waiting={client ? "Working out this step…" : "Starting Postgres in your browser…"}
         covered={covered}
-        tab={tabs[at] ?? firstTab(step.tag)}
+        tab={tabs[at] ?? firstTab(step)}
         onTab={(p) => setTabs((t) => ({ ...t, [at]: p }))}
         reduced={reduced}
         numberOf={(id) => walk.findIndex((x) => x.id === id) + 1}

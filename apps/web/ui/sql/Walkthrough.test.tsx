@@ -4,6 +4,7 @@ import { StrictMode } from "react";
 import type { SqlLesson, SqlStep } from "@tintelix/schema";
 import type { StepRun } from "@tintelix/sql";
 import { vi } from "vitest";
+import { firstTab } from "./StepPanels";
 import { Walkthrough } from "./Walkthrough";
 
 const s = (over: Partial<SqlStep> & Pick<SqlStep, "id" | "tag" | "title">): SqlStep => ({ body: "Body text.", summary: `Summary of ${over.id}.`, ...over }) as SqlStep;
@@ -182,6 +183,25 @@ describe("Walkthrough", () => {
     expect(selected()).toBe("App");
     expect(panel(container, "app").classList.contains("on")).toBe(true);
     expect(panel(container, "result").classList.contains("on")).toBe(false);
+  });
+
+  it("lets the phone tabs be moved with arrow keys, one tab in the Tab order at a time", async () => {
+    render(<Walkthrough lesson={lesson} client={client()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    const tabs = () => screen.getAllByRole("tab");
+    expect(tabs().map((t) => t.tabIndex)).toEqual(tabs().map((t) => (t.getAttribute("aria-selected") === "true" ? 0 : -1)));
+    const result = screen.getByRole("tab", { name: "Result" });
+    fireEvent.keyDown(result, { key: "ArrowRight" });
+    expect(screen.getByRole("tab", { name: "App" }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(screen.getByRole("tab", { name: "App" }), { key: "Home" });
+    expect(screen.getByRole("tab", { name: "Database" }).getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Database" }));
+    expect(screen.getAllByRole("tabpanel").length).toBeGreaterThan(0);
+  });
+
+  it("opens a step with a scene on the Database tab, where the scene is drawn", () => {
+    expect(firstTab({ id: "r", tag: "query", title: "t", body: "b", summary: "s", sql: "SELECT 1", scene: { kind: "rewind", of: "x" } } as SqlStep)).toBe("database");
+    expect(firstTab({ id: "q", tag: "query", title: "t", body: "b", summary: "s", sql: "SELECT 1" } as SqlStep)).toBe("result");
   });
 
   it("hides the App panel and its tab when a step sets app to null", async () => {

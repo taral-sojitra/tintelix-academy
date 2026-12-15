@@ -156,6 +156,15 @@ describe("SqlTask params", () => {
   });
 });
 
+describe("step rules from the deferred list", () => {
+  it("keeps transaction control out of a step's change, asks a plan scene for expect.plan, and gives a lanes step no tables", () => {
+    expect(problems(withStep(1, { change: "UPDATE products SET stock = 0; COMMIT" }))).toContain("step all: a change can't hold BEGIN, COMMIT or ROLLBACK: it would escape the step's rollback");
+    expect(problems(withStep(1, { scene: { kind: "plan", analyze: false } }))).toContain("step all: a plan scene needs expect.plan, the node the plan must show");
+    const lanes = { kind: "lanes", names: ["A", "B"], statements: [{ lane: 0, sql: "SELECT 1", note: "n" }, { lane: 1, sql: "SELECT 2", note: "n" }] };
+    expect(problems(withStep(1, { scene: lanes, tables: ["orders"] }))).toContain("step all: a lanes step shows its lanes, not tables");
+  });
+});
+
 describe("SqlTask requires", () => {
   const task = { id: "t", prompt: "p", starter: "s", hint: "h", solution: "s", ordered: false };
   it("takes a pattern and the sentence that says why", () => {
