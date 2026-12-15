@@ -1,7 +1,7 @@
 import { explainLast, planTree, type PlanTreeNode } from "./plan";
 import type { SqlStep } from "@tintelix/schema";
 import type { Db } from "./db";
-import { normalise, rowKey } from "./compare";
+import { rowKey } from "./compare";
 import { buildReplay, MAX_FRAME_ROWS, type Mark, type Replay } from "./frames";
 import { failure, isRollbackTo, resetSequences, runInRollback, splitStatements, type RunOutcome } from "./run";
 
