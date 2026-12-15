@@ -154,6 +154,7 @@ export const twoUsers: SqlLesson = {
       ordered: false,
       verify: "SELECT id, stock FROM products",
       params: [["8"], ["9"]],
+      countsChanges: true,
     },
     {
       id: "sell-and-say",
@@ -166,6 +167,7 @@ export const twoUsers: SqlLesson = {
       ordered: false,
       verify: "SELECT id, stock FROM products",
       params: [["8"], ["9"]],
+      countsChanges: true,
     },
     {
       id: "hold-the-row",

@@ -155,6 +155,14 @@ describe("SqlTask params", () => {
   });
 });
 
+describe("SqlTask countsChanges", () => {
+  const task = { id: "t", prompt: "p", starter: "s", hint: "h", solution: "s", ordered: false };
+  it("is allowed on a change task only", () => {
+    expect(SqlTask.safeParse({ ...task, kind: "change", verify: "SELECT 1", countsChanges: true }).success).toBe(true);
+    expect(SqlTask.safeParse({ ...task, countsChanges: true }).success).toBe(false);
+  });
+});
+
 describe("SqlTask planHas", () => {
   const task = { id: "t", prompt: "p", starter: "s", hint: "h", solution: "s", ordered: false };
   it("is allowed on a read task only", () => {

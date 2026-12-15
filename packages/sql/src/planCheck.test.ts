@@ -80,6 +80,15 @@ describe("planHas", () => {
     expect((await checkSqlTask(db, lock, lock.solution)).feedback).toEqual({ ok: true });
   });
 
+  it("turns away a share lock, which lets another checkout lock the same rows, and passes FOR NO KEY UPDATE", async () => {
+    const message = "The rows are right and locked, but only for sharing: FOR SHARE lets another transaction lock them too, and FOR KEY SHARE doesn't even stop its UPDATE. Use FOR UPDATE to hold them until this transaction ends.";
+    for (const weak of ["FOR SHARE", "FOR KEY SHARE", "for key share"]) {
+      expect((await checkSqlTask(db, lock, `SELECT id, stock FROM products WHERE id = 8 ${weak}`)).feedback).toEqual({ ok: false, kind: "plan", message });
+    }
+    expect((await checkSqlTask(db, lock, "SELECT id, stock FROM products WHERE id = 8 FOR NO KEY UPDATE")).feedback).toEqual({ ok: true });
+    expect((await checkSqlTask(db, lock, "SELECT id, stock FROM products WHERE id = 8 -- not FOR UPDATE\nFOR SHARE")).feedback).toMatchObject({ ok: false, kind: "plan" });
+  });
+
   it("names any other node plainly", async () => {
     const sorted: SqlTask = { ...lock, planHas: "Sort", solution: "SELECT id FROM products ORDER BY price;", starter: "SELECT id FROM products;", ordered: false };
     expect((await checkSqlTask(db, sorted, "SELECT id FROM products")).feedback).toEqual({ ok: false, kind: "plan", message: "The rows are right, but the query's plan has no Sort step." });

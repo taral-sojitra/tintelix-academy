@@ -2,7 +2,7 @@ import type { SqlTask } from "@tintelix/schema";
 import { compareResults, minus, type Feedback } from "./compare";
 import type { Db } from "./db";
 import { explainLast, type Json } from "./plan";
-import { hasTransactionControl, runInRollback, splitStatements, statementKinds, type RunOptions, type RunOutcome } from "./run";
+import { codeOnly, hasTransactionControl, runInRollback, splitStatements, statementKinds, type RunOptions, type RunOutcome } from "./run";
 
 /** Statements that change data or tables; a reading task refuses these. Anything else (typos included) goes to Postgres. */
 const WRITE = new Set(["INSERT", "UPDATE", "DELETE", "MERGE", "CREATE", "ALTER", "DROP", "TRUNCATE", "GRANT", "REVOKE", "COPY", "VACUUM", "REINDEX", "CLUSTER", "COMMENT", "SECURITY", "REFRESH", "LOCK"]);
@@ -52,6 +52,11 @@ export async function checkSqlTask(db: Db, task: SqlTask, input: string, opts: R
       const message = `The rows are right, but the query's plan has no ${task.planHas} step${why ? `: ${why}` : ""}.`;
       return { run: mine.outcome, feedback: { ok: false, kind: "plan", message } };
     }
+    // EXPLAIN shows LockRows for every row lock; only FOR UPDATE and FOR NO KEY UPDATE keep another checkout from taking the row too.
+    if (feedback.ok && task.planHas === "LockRows" && !/\bFOR\s+(NO\s+KEY\s+)?UPDATE\b/i.test(codeOnly(input))) {
+      const message = "The rows are right and locked, but only for sharing: FOR SHARE lets another transaction lock them too, and FOR KEY SHARE doesn't even stop its UPDATE. Use FOR UPDATE to hold them until this transaction ends.";
+      return { run: mine.outcome, feedback: { ok: false, kind: "plan", message } };
+    }
     if (feedback.ok && task.usesIndex) {
       const scanned = wholeTableScans(await explainLast(db, "", input, false));
       if (scanned.length) {
@@ -71,6 +76,11 @@ export async function checkSqlTask(db: Db, task: SqlTask, input: string, opts: R
   const want = await runInRollback(db, task.solution, task.verify, opts);
   if (!want.outcome.ok || !want.after?.ok) throw new Error(`Task ${task.id}: the solution or its verify query fails`);
   const feedback = compareResults(want.after.result, mine.after.result, { ordered: task.ordered });
+  if (feedback.ok && task.countsChanges && mine.outcome.rowCount !== want.outcome.rowCount) {
+    const rows = (n: number) => `${n} ${n === 1 ? "row" : "rows"}`;
+    const message = `The table ends up right, but your statement changed ${rows(mine.outcome.rowCount)} where the answer changes ${want.outcome.rowCount}. The app reads that count, so it would act as if ${mine.outcome.rowCount > want.outcome.rowCount ? "a row changed" : "nothing changed"}.`;
+    return { run: mine.outcome, feedback: { ok: false, kind: "rows", message } };
+  }
   if (feedback.ok && task.inTransaction && !inOneTransaction(kinds)) {
     const message = "The changes are right, but they aren't in one transaction. Put BEGIN before them and COMMIT after, so a failure halfway keeps none of them.";
     return { run: mine.outcome, feedback: { ok: false, kind: "kind", message } };

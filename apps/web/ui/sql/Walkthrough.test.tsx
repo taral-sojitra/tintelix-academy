@@ -336,6 +336,16 @@ describe("Walkthrough", () => {
     expect(panel(container, "database").querySelector(".walk-meter")).toBeNull();
   });
 
+  it("covers a requests scene while its prediction is open, so the request count can't give the answer away", async () => {
+    const asked = [...walk.slice(0, 5), s({ id: "only", tag: "predict", title: "How many requests?", sql: "SELECT id, customer_id FROM orders LIMIT 2", expect: { rows: 2, requests: 3 }, scene: { kind: "requests", each: { sql: "SELECT name FROM customers WHERE id = $1", param: "customer_id" } }, app: null, predict: { ask: "How many requests does the page send?", options: ["1", "3"], answer: 1, of: "free", why: "One, then one per order." } })];
+    const sent = [{ sql: "SELECT id, customer_id FROM orders LIMIT 2", rows: 2, ms: 1 }, { sql: "SELECT name FROM customers WHERE id = $1", param: "4", rows: 1, ms: 1 }, { sql: "SELECT name FROM customers WHERE id = $1", param: "7", rows: 1, ms: 1 }];
+    const runs = [...RUNS.slice(0, 5), { ...ok([[1, 4], [2, 7]]), scene: { kind: "requests", sent } } as StepRun];
+    window.history.replaceState(null, "", "/sql/x?step=only");
+    const { container } = render(<Walkthrough lesson={{ ...lesson, walk: asked } as SqlLesson} client={{ step: vi.fn(async (_w: SqlStep[], i: number) => runs[i]!) }} />);
+    await waitFor(() => expect(panel(container, "database").textContent).toContain("Answer the question above"));
+    expect(panel(container, "database").querySelector(".req-count")).toBeNull();
+  });
+
   it("shows why the replay can't follow a query, then the step's tables", async () => {
     const runs = [...RUNS.slice(0, 5), { ...ok([["Earbuds", "2499.00"]]), replay: { supported: false, reason: "The replay can't follow UNION yet, so here's just its result." }, snapshot: [{ table: "products", columns: ["id", "name"], rows: [[1, "Earbuds"]], total: 1 }] } as StepRun];
     window.history.replaceState(null, "", "/sql/x?step=only");

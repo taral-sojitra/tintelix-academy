@@ -66,7 +66,7 @@ export function StepPanels({
   ) : run.scene?.kind === "rewind" ? (
     covered ? cover : <Rewind scene={run.scene} n={numberOf(run.scene.of)} after={outcome} />
   ) : run.scene?.kind === "requests" ? (
-    <Requests scene={run.scene} />
+    covered ? cover : <Requests scene={run.scene} />
   ) : run.scene?.kind === "meter" ? (
     covered ? cover : <CostMeter scene={run.scene} />
   ) : run.scene?.kind === "plan" ? (

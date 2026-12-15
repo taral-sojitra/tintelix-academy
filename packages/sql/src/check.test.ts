@@ -56,6 +56,24 @@ describe("checkSqlTask", () => {
     });
   });
 
+  describe("a change task that counts the rows it changes", () => {
+    const sell: SqlTask = {
+      id: "sell", kind: "change", prompt: "p", hint: "h", ordered: false, params: [["8"], ["9"]], countsChanges: true,
+      starter: "UPDATE products SET stock = stock - 1 WHERE id = $1;",
+      solution: "UPDATE products SET stock = stock - 1 WHERE id = $1 AND stock > 0;",
+      verify: "SELECT id, stock FROM products",
+    };
+
+    it("turns away a statement that leaves the table right but reports a change where there was none", async () => {
+      const { feedback } = await checkSqlTask(db, sell, "UPDATE products SET stock = GREATEST(stock - 1, 0) WHERE id = $1");
+      expect(feedback).toEqual({ ok: false, kind: "rows", message: "With $1 = '9': The table ends up right, but your statement changed 1 row where the answer changes 0. The app reads that count, so it would act as if a row changed." });
+    });
+
+    it("passes any statement that changes the same rows", async () => {
+      expect((await checkSqlTask(db, sell, "UPDATE products SET stock = stock - 1 WHERE id = $1 AND stock >= 1")).feedback).toEqual({ ok: true });
+    });
+  });
+
   describe("LIMIT without ORDER BY", () => {
     const fewest: SqlTask = {
       id: "fewest", prompt: "p", hint: "h", ordered: false,

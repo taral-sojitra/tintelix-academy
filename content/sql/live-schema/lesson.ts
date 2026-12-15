@@ -5,8 +5,9 @@ const COUNT = "(SELECT count(*) FROM order_items i WHERE i.order_id = orders.id)
 const BATCH = `UPDATE orders\nSET item_count = ${COUNT}\nWHERE id IN (SELECT id FROM orders WHERE item_count IS NULL ORDER BY id LIMIT 20)`;
 const ADD = "ALTER TABLE orders ADD COLUMN item_count integer";
 const FILL_ALL = `UPDATE orders\nSET item_count = ${COUNT};`;
+/** Whether the column is there as a whole number (smallint, integer or bigint), whether it's required, and how many rows it leaves empty. */
 const COLUMN = (table: string, column: string) =>
-  `SELECT format_type(a.atttypid, a.atttypmod) AS type, a.attnotnull AS required,\n       (SELECT count(*) FROM ${table} WHERE ${column} IS NULL) AS still_empty\nFROM pg_attribute a\nWHERE a.attrelid = '${table}'::regclass AND a.attname = '${column}'`;
+  `SELECT a.atttypid IN ('smallint'::regtype, 'integer'::regtype, 'bigint'::regtype) AS whole_number, a.attnotnull AS required,\n       (SELECT count(*) FROM ${table} WHERE ${column} IS NULL) AS still_empty\nFROM pg_attribute a\nWHERE a.attrelid = '${table}'::regclass AND a.attname = '${column}'`;
 
 export const liveSchema: SqlLesson = {
   id: "sql-live-schema",
@@ -31,7 +32,7 @@ export const liveSchema: SqlLesson = {
       id: "required-now",
       tag: "watch-out",
       title: "Required from the start? Refused",
-      body: "The 60 orders already there would get NULL in item_count, which NOT NULL forbids. A DEFAULT can't help either: the count is different for every order, so no one value is right.",
+      body: "The 60 orders already there would get NULL in item_count, which NOT NULL forbids. The error suggests a DEFAULT, the fix when one value suits every row. Not here: the count is different for every order, so a DEFAULT would only fill in wrong numbers.",
       sql: `${ADD} NOT NULL`,
       expect: { error: "item_count can't be NOT NULL while rows in orders have NULL in it" },
       app: null,

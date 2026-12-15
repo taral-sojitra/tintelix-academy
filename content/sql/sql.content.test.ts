@@ -384,6 +384,34 @@ describe("module 2's pivot task", () => {
   });
 });
 
+describe("module 9's checkers", () => {
+  const task = (slug: string, id: string) => getSqlLesson(slug)!.tasks.find((t) => t.id === id)!;
+
+  it("two-users sell-one turns away a clamp that reports a sale of a sold-out product", async () => {
+    for (const clamp of ["GREATEST(stock - 1, 0)", "CASE WHEN stock > 0 THEN stock - 1 ELSE stock END"]) {
+      expect((await checkSqlTask(db, task("two-users", "sell-one"), `UPDATE products SET stock = ${clamp} WHERE id = $1`)).feedback.ok).toBe(false);
+    }
+  });
+
+  it("two-users hold-the-row turns away a share lock", async () => {
+    expect((await checkSqlTask(db, task("two-users", "hold-the-row"), "SELECT stock FROM products WHERE id = 8 FOR KEY SHARE")).feedback.ok).toBe(false);
+  });
+
+  it("live-schema add-empty takes any whole-number type, but not a default that fills in counts", async () => {
+    const add = task("live-schema", "add-empty");
+    for (const type of ["integer", "int", "bigint", "smallint"]) {
+      expect((await checkSqlTask(db, add, `ALTER TABLE orders ADD COLUMN item_count ${type}`)).feedback, type).toEqual({ ok: true });
+    }
+    expect((await checkSqlTask(db, add, "ALTER TABLE orders ADD COLUMN item_count integer DEFAULT 0")).feedback.ok).toBe(false);
+    expect((await checkSqlTask(db, add, "ALTER TABLE orders ADD COLUMN item_count text")).feedback.ok).toBe(false);
+  });
+
+  it("live-schema's refused step says why the error's DEFAULT advice doesn't fit here", () => {
+    const body = getSqlLesson("live-schema")!.walk!.find((st) => st.id === "required-now")!.body;
+    expect(body).toContain("The error suggests a DEFAULT");
+  });
+});
+
 describe("module 1's keyset paging", () => {
   const lesson = getSqlLesson("limit-offset")!;
   let shop: Db;

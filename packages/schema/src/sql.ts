@@ -18,6 +18,8 @@ export const SqlTask = z
     kind: z.enum(["read", "change", "define"]).optional(),
     /** A change task whose statement must also hand back the solution's rows (its RETURNING). */
     returns: z.boolean().optional(),
+    /** A change task whose statement must also change as many rows as the solution's: the app reads that count (0 changed means sold out). */
+    countsChanges: z.boolean().optional(),
     /** A change task whose statements must run between BEGIN and COMMIT. */
     inTransaction: z.boolean().optional(),
     /** A read task whose query must be planned without reading a whole table: right rows from a Seq Scan are turned away. */
@@ -30,6 +32,7 @@ export const SqlTask = z
   .refine((t) => (t.kind ?? "read") === "read" || !!t.verify, { message: "change and define tasks need a verify query" })
   .refine((t) => !t.returns || t.kind === "change", { message: "only a change task can check the rows its statement returns" })
   .refine((t) => !t.inTransaction || t.kind === "change", { message: "only a change task can ask for a transaction" })
+  .refine((t) => !t.countsChanges || t.kind === "change", { message: "only a change task can count the rows it changes" })
   .refine((t) => !t.usesIndex || (t.kind ?? "read") === "read", { message: "only a read task can ask for an index" })
   .refine((t) => !t.planHas || (t.kind ?? "read") === "read", { message: "only a read task can ask for a plan node" });
 export type SqlTask = z.infer<typeof SqlTask>;

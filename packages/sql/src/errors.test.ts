@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { plainError } from "./errors";
 
 describe("plainError", () => {
+  it("keeps Postgres's own words for a 25001 that isn't about running outside a transaction, such as SET TRANSACTION", () => {
+    expect(plainError("25001", "SET TRANSACTION ISOLATION LEVEL must not be called in a subtransaction")).toBe("Postgres says: SET TRANSACTION ISOLATION LEVEL must not be called in a subtransaction");
+  });
+
   it("says what can't run inside a transaction block, and that every run here is inside one", () => {
     expect(plainError("25001", "CREATE INDEX CONCURRENTLY cannot run inside a transaction block")).toBe(
       "CREATE INDEX CONCURRENTLY can't run inside a transaction block, and every run here is inside one. On a real database, send it on its own, outside BEGIN … COMMIT.",

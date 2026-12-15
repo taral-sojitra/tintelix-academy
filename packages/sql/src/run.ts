@@ -83,7 +83,8 @@ export interface RunOptions {
 }
 
 /** The SQL with string literals and comments taken out, so a "$1" inside quotes isn't counted as a parameter. */
-const codeOnly = (sql: string) => sql.replace(/'(?:[^']|'')*'/g, "''").replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+/** The SQL with string contents and comments blanked out, so a search finds only code. */
+export const codeOnly = (sql: string) => sql.replace(/'(?:[^']|'')*'/g, "''").replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
 /** Whether the SQL uses $1, $2… parameters. */
 export const usesParams = (sql: string) => /\$\d+/.test(codeOnly(sql));
 
