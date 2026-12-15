@@ -2,6 +2,13 @@ import { describe, expect, it } from "vitest";
 import { plainError } from "./errors";
 
 describe("plainError", () => {
+  it("says a CONCURRENTLY refresh needs a unique index", () => {
+    expect(plainError("55000", 'cannot refresh materialized view "public.category_sales" concurrently')).toBe(
+      "category_sales can't be refreshed CONCURRENTLY: that needs a unique index on the materialized view. Use a plain REFRESH, or add the index first.",
+    );
+    expect(plainError("55000", "some other prerequisite")).toBe("Postgres says: some other prerequisite");
+  });
+
   it("keeps Postgres's own words for a 25001 that isn't about running outside a transaction, such as SET TRANSACTION", () => {
     expect(plainError("25001", "SET TRANSACTION ISOLATION LEVEL must not be called in a subtransaction")).toBe("Postgres says: SET TRANSACTION ISOLATION LEVEL must not be called in a subtransaction");
   });

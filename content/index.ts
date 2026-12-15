@@ -67,6 +67,7 @@ import { liveSchema } from "./sql/live-schema/lesson";
 import { normalization } from "./sql/normalization/lesson";
 import { manyToMany } from "./sql/many-to-many/lesson";
 import { choosingKeys } from "./sql/choosing-keys/lesson";
+import { views } from "./sql/views/lesson";
 import { dropTable } from "./sql/drop-table/lesson";
 import { truncate } from "./sql/truncate/lesson";
 import { subjects } from "./subjects";
@@ -138,7 +139,7 @@ export { BITS_CARD, DSA_PAGES, dsaCode, dsaLessons, FIFTY, INPUT_SIZES, isDsaPag
 export const lessons: Lesson[] = [latencyPercentiles, queueing, availability, estimation, scaling, loadBalancing, proxies, healthChecks, statelessServices, caching, cdn, sqlVsNosql, indexing, replication, sharding, consistentHashing, bloomFilters, objectStorage, capTheorem, consistencyModels, distributedTransactions, messageQueues, idempotency, rateLimiting, fanOut, apiGateway, monolithVsMicroservices, retriesAndCircuitBreakers, leaderElection, multiRegion, designMethod, urlShortener, uniqueIds, keyValueStore, distributedRateLimiter, webCrawler, searchEngine, searchAutocomplete, notificationService, photoFeed, chatApp, proximityService, nearbyFriends, rideHailing, mapsNavigation, videoStreaming, fileSync, objectStoreInternals, emailService, messageQueueDesign, metricsAlerting, clickAggregation, leaderboard, ragServing, hotelBooking, ordersInventory, paymentSystem, digitalWallet, stockExchange, osiLesson, tcpIpLesson, ipLesson, subnetLesson, arpLesson, dhcpLesson, tcpUdpLesson, handshakeLesson, portsLesson, dnsLesson, httpLesson, tlsLesson, switchLesson, routingLesson, natLesson, firewallLesson, vpnLesson, latencyLesson, bandwidthLesson];
 
 /** Every written SQL lesson (task lessons, not diagram lessons). */
-export const sqlLessons: SqlLesson[] = [appAndDatabase, select, where, nullLesson, orderBy, distinct, limitOffset, aggregates, groupBy, having, caseWhen, dates, queryOrder, innerJoin, leftJoin, leftJoinWhere, otherJoins, rowExplosion, subqueries, correlatedExists, cte, recursiveCte, setOperations, windowBasics, rowNumber, rank, runningTotals, lagLead, insert, update, remove, upsert, transactions, createTable, constraints, foreignKeys, alterTable, dropTable, truncate, createIndex, queryPlan, compositeIndex, indexCost, sqlInjection, nPlusOne, twoUsers, liveSchema, normalization, manyToMany, choosingKeys];
+export const sqlLessons: SqlLesson[] = [appAndDatabase, select, where, nullLesson, orderBy, distinct, limitOffset, aggregates, groupBy, having, caseWhen, dates, queryOrder, innerJoin, leftJoin, leftJoinWhere, otherJoins, rowExplosion, subqueries, correlatedExists, cte, recursiveCte, setOperations, windowBasics, rowNumber, rank, runningTotals, lagLead, insert, update, remove, upsert, transactions, createTable, constraints, foreignKeys, alterTable, dropTable, truncate, createIndex, queryPlan, compositeIndex, indexCost, sqlInjection, nPlusOne, twoUsers, liveSchema, normalization, manyToMany, choosingKeys, views];
 
 export function getSqlLesson(slug: string): SqlLesson | undefined {
   return sqlLessons.find((l) => l.slug === slug);

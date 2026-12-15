@@ -40,6 +40,12 @@ const RULES: Record<string, (message: string, detail?: string) => string> = {
     if (!what) return `Postgres says: ${m}`;
     return `${what} can't run inside a transaction block, and every run here is inside one. On a real database, send it on its own, outside BEGIN … COMMIT.`;
   },
+  "55000": (m) => {
+    const view = /cannot refresh materialized view "(?:[^".]+\.)?([^"]+)" concurrently/.exec(m)?.[1];
+    return view
+      ? `${view} can't be refreshed CONCURRENTLY: that needs a unique index on the materialized view. Use a plain REFRESH, or add the index first.`
+      : `Postgres says: ${m}`;
+  },
   "23514": (m) =>
     /is violated by some row/.test(m)
       ? `Some rows already in ${quoted(m, 1)} break that rule, so it can't be added. Find them with a SELECT, then fix them or change the rule.`

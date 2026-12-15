@@ -457,10 +457,10 @@ describe("module 1's text", () => {
 
 /**
  * Lessons whose subject is a query the replay can't take apart: a subquery, EXISTS, WITH RECURSIVE, UNION, or a window
- * frame (ROWS BETWEEN, which its parser can't read). Their tasks show the result and the replay's reason instead, and
- * their walk steps show the tables they list.
+ * frame (ROWS BETWEEN, which its parser can't read); or a statement that isn't a query, like CREATE VIEW and REFRESH.
+ * Their tasks show the result and the replay's reason instead, and their walk steps show the tables they list.
  */
-const BEYOND_REPLAY = new Set(["subqueries", "correlated-exists", "recursive-cte", "set-operations", "running-totals", "transactions", "composite-index"]);
+const BEYOND_REPLAY = new Set(["subqueries", "correlated-exists", "recursive-cte", "set-operations", "running-totals", "transactions", "composite-index", "views"]);
 
 /**
  * How long work takes in this process's CPU time, in ms. The build runs many test files at once, and the wall clock would
