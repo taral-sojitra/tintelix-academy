@@ -196,7 +196,7 @@ describe("Walkthrough", () => {
     fireEvent.keyDown(screen.getByRole("tab", { name: "App" }), { key: "Home" });
     expect(screen.getByRole("tab", { name: "Database" }).getAttribute("aria-selected")).toBe("true");
     expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Database" }));
-    expect(screen.getAllByRole("tabpanel").length).toBeGreaterThan(0);
+    expect(screen.queryAllByRole("tabpanel")).toHaveLength(0);
   });
 
   it("opens a step with a scene on the Database tab, where the scene is drawn", () => {

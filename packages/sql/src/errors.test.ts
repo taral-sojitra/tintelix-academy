@@ -7,6 +7,12 @@ describe("plainError", () => {
     expect(plainError("42P20", "window functions are not allowed in WHERE")).toContain("can't go in WHERE");
   });
 
+  it("names GROUP BY and a join's ON for window functions, and keeps Postgres's words for a frame mistake", () => {
+    expect(plainError("42P20", "window functions are not allowed in GROUP BY")).toContain("can't go in GROUP BY");
+    expect(plainError("42P20", "window functions are not allowed in JOIN conditions")).toContain("can't go in a join's ON condition");
+    expect(plainError("42P20", "RANGE with offset PRECEDING/FOLLOWING requires exactly one ORDER BY column")).toBe("Postgres says: RANGE with offset PRECEDING/FOLLOWING requires exactly one ORDER BY column");
+  });
+
   it("allows that a new column's own default can break a CHECK being added", () => {
     expect(plainError("23514", 'check constraint "x" of relation "products" is violated by some row')).toBe(
       "Some rows in products break that rule, so it can't be added. Rows already there, or a new column's DEFAULT, may be what breaks it: find them with a SELECT, then fix them or change the rule.",

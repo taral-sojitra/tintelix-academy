@@ -547,6 +547,12 @@ describe("deferred items: text", () => {
   });
 });
 
+describe("deferred items: review", () => {
+  it("the view's plan step explains why a LEFT JOIN shows as a Right Join", () => {
+    expect(getSqlLesson("views")!.walk.find((st) => st.id === "view-plan")!.body).toMatch(/Right Join/);
+  });
+});
+
 describe("module 1's keyset paging", () => {
   const lesson = getSqlLesson("limit-offset")!;
   let shop: Db;
@@ -696,7 +702,10 @@ describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, 
     } else if (!task.params) {
       // Beyond the replay is fine, but only for a reason the replay gives on purpose, not a fault.
       const replay = await buildReplay(shop(), task.solution);
-      if (!replay.supported) expect(replay.reason, "a reason the replay gives on purpose").toMatch(/^(The replay |There's no table|Every run happens)/);
+      if (!replay.supported) {
+        expect(replay.reason, "a reason the replay gives on purpose").toMatch(/^(The replay |There's no table|Every run happens)/);
+        expect(replay.reason, "not a replay fault").not.toMatch(/^The replay (didn't match|couldn't follow this query)/);
+      }
     }
   }, 20000);
 });

@@ -33,7 +33,7 @@ export function splitStatements(sql: string): { kind: string; text: string }[] {
     }
     if (c === "'" || c === '"') { const j = sql.indexOf(c, i + 1); i = j < 0 ? sql.length : j; seen = true; continue; }
     if (c === "$") {
-      const tag = /^\$[A-Za-z_]*\$/.exec(sql.slice(i))?.[0];
+      const tag = /^\$(?:[A-Za-z_][A-Za-z_0-9]*)?\$/.exec(sql.slice(i))?.[0];
       if (tag) { const j = sql.indexOf(tag, i + tag.length); i = j < 0 ? sql.length : j + tag.length - 1; seen = true; continue; }
     }
     if (c === ";") { end(i); continue; }
@@ -92,7 +92,7 @@ export interface RunOptions {
 
 /** The SQL with string literals and comments taken out, so a "$1" inside quotes isn't counted as a parameter. */
 /** The SQL with string contents and comments blanked out, so a search finds only code. */
-export const codeOnly = (sql: string) => sql.replace(/\b[Ee]'(?:[^'\\]|\\.)*'/g, "''").replace(/'(?:[^']|'')*'/g, "''").replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+export const codeOnly = (sql: string) => sql.replace(/\b[Ee]'(?:[^'\\]|\\.)*'|'(?:[^']|'')*'/g, "''").replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
 /** Whether the SQL uses $1, $2… parameters. */
 export const usesParams = (sql: string) => /\$\d+/.test(codeOnly(sql));
 

@@ -18,7 +18,10 @@ const RULES: Record<string, (message: string, detail?: string) => string> = {
       ? "Summaries like count(*) can't go in WHERE, because WHERE runs before rows are grouped. Test them in HAVING."
       : `Every column in SELECT must be in GROUP BY or inside a summary like SUM. ${quoted(m)} is neither.`,
   "42P20": (m) => {
-    const clause = /not allowed in (\w+)/i.exec(m)?.[1]?.toUpperCase() ?? "WHERE";
+    const where = /not allowed in (WHERE|HAVING|GROUP BY|JOIN conditions)/i.exec(m)?.[1];
+    // Other 42P20s are about a window's frame or nesting, not where it sits: Postgres's own words fit those.
+    if (!where) return `Postgres says: ${m}`;
+    const clause = /^JOIN/i.test(where) ? "a join's ON condition" : where.toUpperCase();
     return `Window functions can't go in ${clause}, because they're worked out after it. Number the rows in a WITH step, then filter in the main query.`;
   },
   "42P18": (m) => {

@@ -85,6 +85,14 @@ describe("plan checks on a task sent with parameters", () => {
     expect((await checkSqlTask(db, lock, lock.solution)).feedback).toEqual({ ok: true });
     expect((await checkSqlTask(db, lock, lock.starter)).feedback).toMatchObject({ ok: false, kind: "plan" });
   });
+
+  it("gives feedback, not a crash, when the value is written in instead of sent", async () => {
+    const lock: SqlTask = { id: "lock", prompt: "p", hint: "h", ordered: false, planHas: "LockRows", params: [["8"], ["9"]],
+      starter: "SELECT stock FROM products WHERE id = $1;", solution: "SELECT stock FROM products WHERE id = $1 FOR UPDATE;" };
+    const { feedback } = await checkSqlTask(db, lock, "SELECT stock FROM products WHERE id = 8 FOR UPDATE");
+    expect(feedback).toMatchObject({ ok: false });
+    expect(!feedback.ok && feedback.message).toMatch(/^With \$1 = “9”: /);
+  });
 });
 
 describe("planHas", () => {

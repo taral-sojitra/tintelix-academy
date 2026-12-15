@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "./db";
-import { runInRollback, splitStatements, statementKinds } from "./run";
+import { codeOnly, runInRollback, splitStatements, statementKinds } from "./run";
 import { openShop } from "./seed";
 
 let db: Db;
@@ -182,5 +182,15 @@ describe("splitStatements and E'' strings", () => {
   it("reads a backslash-escaped quote inside E'…' as part of the string", () => {
     expect(splitStatements("SELECT E'\\''; COMMIT;").map((p) => p.kind)).toEqual(["SELECT", "COMMIT"]);
     expect(splitStatements("SELECT e'it\\'s; fine'").map((p) => p.kind)).toEqual(["SELECT"]);
+  });
+});
+
+describe("strings that hide code", () => {
+  it("doesn't take a string ending in e for the start of an E'' string", () => {
+    expect(codeOnly("x = '%e' AND id = $1 AND y = 'z'")).toContain("$1");
+  });
+
+  it("reads a dollar-quote tag with digits, so a COMMIT after it is seen", () => {
+    expect(splitStatements("UPDATE products SET stock = 0; SELECT $a1$ ' $a1$; COMMIT; SELECT 'x'").map((p) => p.kind)).toEqual(["UPDATE", "SELECT", "COMMIT", "SELECT"]);
   });
 });

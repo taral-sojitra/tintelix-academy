@@ -48,7 +48,7 @@ export const views: SqlLesson = {
       id: "view-plan",
       tag: "query",
       title: "A view keeps no rows: its query runs every time",
-      body: "A view stores no data. When you read it, Postgres puts the view's query in its place, so the plan still scans orders and customers, joins and groups them. A view saves writing the query out, not running it.",
+      body: "A view stores no data. When you read it, Postgres puts the view's query in its place, so the plan still scans orders and customers, joins and groups them. A view saves writing the query out, not running it. (The view's LEFT JOIN shows as a **Hash Right Join**: Postgres swapped the two sides to build its hash from the smaller table, and the rows come out the same.)",
       sql: "SELECT name, spent\nFROM customer_totals\nWHERE name = 'Kabir Mehta'",
       expect: { rows: 1, first: ["Kabir Mehta", "56321.00"], plan: "Hash Join" },
       scene: { kind: "plan", analyze: false },

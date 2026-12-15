@@ -129,7 +129,7 @@ export function StepPanels({
         ))}
       </div>
       {panels.map((p) => (
-        <section key={p} id={`walk-panel-${p}`} data-panel={p} role="tabpanel" className={`walk-panel${p === current ? " on" : ""}`} aria-labelledby={`walk-h-${p}`}>
+        <section key={p} id={`walk-panel-${p}`} data-panel={p} className={`walk-panel${p === current ? " on" : ""}`} aria-labelledby={`walk-h-${p}`}>
           <h4 id={`walk-h-${p}`}>{NAMES[p]}</h4>
           {body[p]}
         </section>

@@ -46,7 +46,11 @@ describe("checkSqlTask", () => {
 
     it("says $1 inside quotes is plain text", async () => {
       const { feedback } = await checkSqlTask(db, login, "SELECT id, name FROM customers WHERE email = '$1'");
-      expect(feedback).toEqual({ ok: false, kind: "kind", message: "$1 inside quotes is just the text $1, not the value sent with the query. Put it outside the quotes and join the pieces, like '%' || $1 || '%'." });
+      expect(feedback).toEqual({ ok: false, kind: "kind", message: "'$1' in quotes is just the text $1. Write $1 without quotes, and the value sent fills it." });
+      const joined = await checkSqlTask(db, login, "SELECT id, name FROM customers WHERE email LIKE '%$1%'");
+      expect(joined.feedback).toEqual({ ok: false, kind: "kind", message: "$1 inside a longer string is just the text $1. Put it outside the quotes and join the pieces, like '%' || $1 || '%'." });
+      const commented = await checkSqlTask(db, login, "-- this should use $1\nSELECT id, name FROM customers WHERE email = 'aarav.shah@example.com'");
+      expect(!commented.feedback.ok && commented.feedback.message).not.toMatch(/inside|in quotes/);
     });
 
     it("runs a change task once per set", async () => {
@@ -117,6 +121,11 @@ describe("checkSqlTask", () => {
       solution: "INSERT INTO products (name, category, price, stock) VALUES ('Desk Fan', 'Home', 1899, 30) RETURNING id;",
       verify: "SELECT name FROM products",
     };
+
+    it("passes a right INSERT … RETURNING with a leftover SELECT above it", async () => {
+      const { feedback } = await checkSqlTask(db, back, "SELECT id FROM products; INSERT INTO products (name, category, price, stock) VALUES ('Desk Fan', 'Home', 1899, 30) RETURNING id");
+      expect(feedback).toEqual({ ok: true });
+    });
 
     it("turns away an INSERT followed by a separate SELECT", async () => {
       const { feedback } = await checkSqlTask(db, back, "INSERT INTO products (name, category, price, stock) VALUES ('Desk Fan', 'Home', 1899, 30); SELECT id FROM products WHERE name = 'Desk Fan'");
