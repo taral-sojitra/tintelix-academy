@@ -32,7 +32,7 @@ const RULES: Record<string, (message: string, detail?: string) => string> = {
       : `${quoted(m)} can't be empty (NULL) in ${quoted(m, 1)}.`,
   "23503": (m) =>
     /^update or delete on/i.test(m)
-      ? `Rows in ${quoted(m, 2)} still point at the ${quoted(m)} rows you're removing. Delete or change those first.`
+      ? `Rows in ${quoted(m, 2)} still point at the ${quoted(m)} rows you're removing or changing, so Postgres refuses. Change or delete those rows first.`
       : `That ${quoted(m)} row would point at a row that doesn't exist (${quoted(m, 1)}).`,
   // 25001 also covers SET TRANSACTION sent too late or in a subtransaction, where "send it outside BEGIN" would be wrong advice.
   "25001": (m) => {

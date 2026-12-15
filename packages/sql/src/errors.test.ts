@@ -35,9 +35,9 @@ describe("plainError", () => {
   it("sends a window function in WHERE to a WITH step", () => {
     expect(plainError("42P20", "window functions are not allowed in WHERE")).toBe("Window functions can't go in WHERE, because they're worked out after it. Number the rows in a WITH step, then filter in the main query.");
   });
-  it("says which rows still point at the rows being deleted", () => {
+  it("says which rows still point at the rows being deleted or having their key changed", () => {
     expect(plainError("23503", 'update or delete on table "orders" violates foreign key constraint "order_items_order_id_fkey" on table "order_items"'))
-      .toBe("Rows in order_items still point at the orders rows you're removing. Delete or change those first.");
+      .toBe("Rows in order_items still point at the orders rows you're removing or changing, so Postgres refuses. Change or delete those rows first.");
   });
   it("says a new row would point at nothing", () => {
     expect(plainError("23503", 'insert or update on table "orders" violates foreign key constraint "orders_customer_id_fkey"'))
