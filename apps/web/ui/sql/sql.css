@@ -9,8 +9,6 @@
 .sql-grid pre { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); overflow-x: auto; font-family: var(--mono); font-size: 13px; line-height: 1.55; }
 .sql-grid pre code { padding: 0; border: 0; background: none; font-size: inherit; }
 
-.sql-explain { display: grid; gap: 10px; color: var(--ink-2); font-size: 15px; }
-.sql-explain strong { color: var(--ink); }
 .sql-syntax { display: grid; gap: 8px; padding: 14px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
 .sql-syntax pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .sql-syntax ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13.5px; color: var(--ink-2); }
