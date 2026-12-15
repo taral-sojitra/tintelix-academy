@@ -33,6 +33,11 @@ describe("the Tintelix Shop seed", () => {
     expect(await one("SELECT count(DISTINCT category) FROM products")).toBe(4);
   });
 
+  it("is analyzed, so the planner knows each table's real row count", async () => {
+    const counts = (await db.query("SELECT relname, reltuples::int FROM pg_class WHERE relname IN ('customers', 'orders', 'order_items', 'products') ORDER BY relname")).rows;
+    expect(counts).toEqual([["customers", 20], ["order_items", 150], ["orders", 60], ["products", 15]]);
+  });
+
   it("is the same every time", async () => {
     const again = await openShop();
     const a = await db.query("SELECT * FROM orders ORDER BY id");

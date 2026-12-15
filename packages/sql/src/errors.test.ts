@@ -2,6 +2,28 @@ import { describe, expect, it } from "vitest";
 import { plainError } from "./errors";
 
 describe("plainError", () => {
+  it("keeps Postgres's own words for a 25001 that isn't about running outside a transaction, such as SET TRANSACTION", () => {
+    expect(plainError("25001", "SET TRANSACTION ISOLATION LEVEL must not be called in a subtransaction")).toBe("Postgres says: SET TRANSACTION ISOLATION LEVEL must not be called in a subtransaction");
+  });
+
+  it("says what can't run inside a transaction block, and that every run here is inside one", () => {
+    expect(plainError("25001", "CREATE INDEX CONCURRENTLY cannot run inside a transaction block")).toBe(
+      "CREATE INDEX CONCURRENTLY can't run inside a transaction block, and every run here is inside one. On a real database, send it on its own, outside BEGIN … COMMIT.",
+    );
+  });
+  it("says the rows already there break a CHECK being added, not a value the learner wrote", () => {
+    expect(plainError("23514", 'check constraint "products_stock_check" of relation "products" is violated by some row')).toBe(
+      "Some rows already in products break that rule, so it can't be added. Find them with a SELECT, then fix them or change the rule.",
+    );
+  });
+  it("explains ON CONFLICT on columns with no unique key, not DISTINCT", () => {
+    expect(plainError("42P10", "there is no unique or exclusion constraint matching the ON CONFLICT specification")).toBe(
+      "ON CONFLICT needs a unique key or primary key on exactly the columns in its brackets, and this table has none there.",
+    );
+  });
+  it("still explains ORDER BY in a SELECT DISTINCT", () => {
+    expect(plainError("42P10", "for SELECT DISTINCT, ORDER BY expressions must appear in select list")).toBe("ORDER BY in a SELECT DISTINCT must use columns from the SELECT list.");
+  });
   it("explains a GROUP BY mistake in the LLD's words", () => {
     const m = plainError("42803", 'column "customers.name" must appear in the GROUP BY clause or be used in an aggregate function');
     expect(m).toContain("Every column in SELECT must be in GROUP BY or inside a summary like SUM");
@@ -24,9 +46,9 @@ describe("plainError", () => {
   it("names the unknown type and suggests real ones", () => {
     expect(plainError("42704", 'type "strng" does not exist')).toBe("There's no type called strng. Common ones: integer, numeric(10,2), text, date, boolean.");
   });
-  it("explains why a new required column needs a default", () => {
+  it("explains a required column with NULLs, new or already there", () => {
     expect(plainError("23502", 'column "points" of relation "customers" contains null values'))
-      .toBe("points can't be NOT NULL yet: the rows already in customers would have NULL in it. Give it a DEFAULT so they get a value.");
+      .toBe("points can't be NOT NULL while rows in customers have NULL in it. A new column needs a DEFAULT; a column that's already there needs its NULLs filled with an UPDATE first.");
   });
   it("names the unknown column", () => {
     expect(plainError("42703", 'column "nme" does not exist')).toBe("There's no column called nme. Check the spelling against the dataset card.");
@@ -34,6 +56,15 @@ describe("plainError", () => {
   it("names the unknown table", () => {
     expect(plainError("42P01", 'relation "custmers" does not exist')).toBe("There's no table called custmers. Check the spelling against the dataset card.");
   });
+  it("names a qualified column that doesn't exist, which Postgres doesn't quote", () => {
+    expect(plainError("42703", "column c.manager_id does not exist")).toBe("There's no column called c.manager_id. Check the spelling against the dataset card.");
+  });
+
+  it("says a set operation's sides must match, not that there's a typo", () => {
+    for (const op of ["UNION", "INTERSECT", "EXCEPT"])
+      expect(plainError("42601", `each ${op} query must have the same number of columns`)).toBe(`Both sides of ${op} must return the same number of columns.`);
+  });
+
   it("points at a typo", () => {
     expect(plainError("42601", 'syntax error at or near "SELEC"')).toMatch(/^There's a typo near SELEC/);
   });

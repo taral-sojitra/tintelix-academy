@@ -1874,6 +1874,7 @@ SQL_LESSONS = [
     ("select", "Pick the columns you need", "FROM starts with every row of products: 15 rows."),
     ("app-and-database", "Ask, and the database answers", "FROM starts with every row of products: 15 rows."),
     ("where", "Only the rows that match", "FROM starts with every row of products: 15 rows."),
+    ("null", "The value that isn't there", "FROM starts with every row of orders: 60 rows."),
     ("order-by", "Who comes first?", "FROM starts with every row of products: 15 rows."),
     ("distinct", "Every city, once", "FROM starts with every row of products: 15 rows."),
     ("limit-offset", "The top five, then the next", "FROM starts with every row of products: 15 rows."),
@@ -1881,16 +1882,40 @@ SQL_LESSONS = [
     ("group-by", "Who spends the most?", "FROM starts with every row of orders: 60 rows."),
     ("having", "Only the big spenders", "FROM starts with every row of orders: 60 rows."),
     ("case-when", "Label every order", "FROM starts with every row of orders: 60 rows."),
+    ("dates", "Sales by month", "FROM starts with every row of orders: 60 rows."),
+    ("query-order", "Why WHERE can't see your alias", "FROM starts with every row of orders: 60 rows."),
     ("inner-join", "Whose order is this?", "FROM starts with every row of orders: 60 rows."),
     ("left-join", "Who never ordered?", "FROM joined customers and orders into 60 rows."),
+    ("left-join-where", "Where did my NULL rows go?", "FROM joined customers and orders into 65 rows. 5 had no match in orders, so LEFT JOIN kept them with NULLs."),
+    ("other-joins", "Every other way to join", "FROM joined warehouses and customers into 6 rows. 1 row of warehouses had no match, so it's left out. 14 rows of customers had no match, so they're left out."),
+    ("row-explosion", "Why is revenue three times too big?", "FROM joined orders and order_items into 150 rows."),
+    ("subqueries", "A query inside a query", "FROM starts with every row of products: 15 rows."),
+    ("correlated-exists", "Does this customer have any orders?", "FROM starts with every row of customers: 20 rows."),
     ("cte", "Name a step, use it later", "WITH made a step called spend: 15 rows."),
+    ("recursive-cte", "Walk the whole org chart", "FROM starts with every row of staff: 8 rows."),
+    ("set-operations", "Stack two results together", "FROM starts with every row of orders: 60 rows."),
+    ("window-basics", "Totals without losing the rows", "FROM starts with every row of products: 15 rows."),
     ("row-number", "Each customer's latest order", "FROM starts with every row of orders: 60 rows."),
+    ("rank", "Who's tied for first?", "FROM starts with every row of products: 15 rows."),
+    ("running-totals", "Revenue so far, day by day", "FROM starts with every row of orders: 60 rows."),
+    ("lag-lead", "How long since the last order?", "FROM starts with every row of orders: 60 rows."),
     ("insert", "Add a new product", "FROM starts with every row of products: 15 rows."),
     ("update", "Change some rows, not all", "There's no WHERE, so UPDATE changes every row: all 15."),
     ("delete", "Remove only what you mean", "WHERE kept 1 of 20 rows."),
+    ("upsert", "Insert it, or update it if it's there", "customers has 20 rows before the INSERT."),
+    ("transactions", "All of it, or none of it", "The replay can't step through a transaction yet, so here's just its result."),
     ("create-table", "Make a new table", "CREATE TABLE made coupons with 1 column and no rows yet."),
+    ("constraints", "Rules the table enforces", "CREATE TABLE made coupons with 2 columns and no rows yet."),
+    ("foreign-keys", "No order without a customer", "CREATE TABLE made reviews with 3 columns and no rows yet."),
     ("alter-table", "Add a column later", "products has 5 columns and 15 rows."),
     ("create-index", "Find it without reading all", "FROM starts with every row of customers: 20 rows."),
+    ("query-plan", "What Postgres actually did", "The replay can't read this query yet, so here's just its result."),
+    ("composite-index", "Column order matters", "CREATE INDEX keeps viewed_at and customer_id sorted"),
+    ("index-cost", "Faster reads, slower writes", "SELECT summarised 66 rows into one."),
+    ("sql-injection", "Never glue input into SQL", "WHERE kept 1 of 20 rows."),
+    ("n-plus-one", "One query, not fifty", "WHERE kept 4 of 150 rows."),
+    ("two-users", "Two shoppers, one last lamp", "The replay can't fill in $1 yet, so here's just its result."),
+    ("live-schema", "Change the table while it's busy", "SELECT picked id and total."),
     ("drop-table", "Gone, and what goes with it", "FROM starts with every row of coupons: 0 rows."),
     ("truncate", "Empty it in one go", "FROM starts with every row of order_items: 150 rows."),
 ]
@@ -1965,6 +1990,122 @@ async def sql_lessons(page):
         res = await page.goto(BASE + f"/sql/{slug}/cheatsheet", wait_until="load")
         assert res and res.status == 200, f"{slug} cheatsheet"
     return f"SQL lessons {', '.join(s for s, _, _ in SQL_LESSONS[1:])}: starter replays, feedback, solution solves task 1, cheatsheet opens"
+
+
+async def sql_meter(page):
+    """LIMIT/OFFSET's setup builds page_views in the browser; the meter shows a deep OFFSET against keyset paging."""
+    await page.goto(BASE + "/sql/limit-offset?step=deep-page", wait_until="load")
+    walk = page.locator(".walk")
+    await expect(walk.locator("h3")).to_have_text("A deep page reads everything it skips")
+    await expect(walk.locator(".walk-meter [data-measure='read']")).to_contain_text("10,010", timeout=30000)
+    await walk.get_by_role("button", name="Next", exact=True).click()
+    await expect(walk.locator(".walk-meter [data-measure='read']")).to_contain_text("10 rows read", timeout=15000)
+    await expect(walk.locator(".walk-meter")).to_contain_text("to return 10")
+    return "LIMIT/OFFSET walkthrough: page_views is built in the browser; OFFSET 10000 reads 10,010 rows, keyset paging reads 10"
+
+
+async def sql_report(page):
+    """GROUP BY's walk draws the App panel's report, a bar per country; the dates lesson's clock reads UTC in the browser."""
+    await page.goto(BASE + "/sql/group-by?step=per-country", wait_until="load")
+    walk = page.locator(".walk")
+    await expect(walk.locator("h3")).to_have_text("Count each country's customers")
+    bars = walk.locator(".app-report li")
+    await expect(bars).to_have_count(4, timeout=30000)
+    await expect(bars.first.locator(".app-title")).to_have_text("India")
+    await expect(bars.first.locator(".app-amount")).to_have_text("17")
+    await expect(bars.first.locator(".app-bar-fill")).to_have_attribute("style", re.compile(r"width: 100%"))
+    await expect(bars.nth(1).locator(".app-bar-fill")).to_have_attribute("style", re.compile(r"width: 6%"))
+    await page.goto(BASE + "/sql/dates?step=two-kinds", wait_until="load")
+    walk = page.locator(".walk")
+    await expect(walk.locator("h3")).to_have_text("Two columns, two kinds of time")
+    await expect(walk.get_by_text("2026-03-31 14:54:00").first).to_be_visible(timeout=30000)
+    return "GROUP BY walkthrough: a report bar per country, India full width; dates: order 18 placed at 14:54 UTC in the browser"
+
+
+async def sql_rewind(page):
+    """Lesson 16's rewind: step 3's WHERE result sits in the Database panel, and the 10 rows ON brings back are marked."""
+    await page.goto(BASE + "/sql/left-join-where?step=on-test", wait_until="load")
+    walk = page.locator(".walk")
+    await expect(walk.locator("h3")).to_have_text("Move the test into ON")
+    rewind = walk.locator(".walk-rewind")
+    await expect(rewind).to_contain_text("Step 3, Test the status in WHERE", timeout=30000)
+    await expect(rewind.locator("tbody tr")).to_have_count(12)
+    await expect(rewind.locator(".rewind-note")).to_have_text("Step 3 returned 12 rows; this step returns 22. 10 rows are new.")
+    await expect(walk.locator("[data-panel='result'] tbody tr.m-new")).to_have_count(10)
+    return "LEFT JOIN rewind: step 3's 12 rows beside the fix, the 10 new rows marked"
+
+
+async def sql_beyond_replay(page):
+    """A UNION step can't be replayed, so the Database panel says why and shows the orders table; NOT IN's rewind counts 4 new rows."""
+    await page.goto(BASE + "/sql/set-operations?step=union", wait_until="load")
+    walk = page.locator(".walk")
+    await expect(walk.locator("h3")).to_have_text("UNION: in either")
+    db = walk.locator("[data-panel='database']")
+    await expect(db.locator(".walk-wait")).to_have_text("The replay can't follow UNION yet. These are the tables it reads.", timeout=30000)
+    await expect(db.locator(".walk-table-name")).to_have_text("orders")
+    await page.goto(BASE + "/sql/correlated-exists?step=not-exists-fix", wait_until="load")
+    walk = page.locator(".walk")
+    await expect(walk.locator(".rewind-note")).to_have_text("Step 5 returned 0 rows; this step returns 4. 4 rows are new.", timeout=30000)
+    return "UNION step: the replay's reason above the orders table; NOT EXISTS rewind: 4 new rows after NOT IN's none"
+
+
+async def sql_lanes(page):
+    """Transactions' lanes: the same failing order kept halfway with no transaction, undone in one; Upserts' form shows the changed row."""
+    await page.goto(BASE + "/sql/transactions?step=halfway", wait_until="load")
+    walk = page.locator(".walk")
+    await expect(walk.locator("h3")).to_have_text("A failure halfway, with and without a transaction")
+    lanes = walk.locator(".walk-lanes")
+    await expect(lanes.locator(".lane-stmt")).to_have_count(8, timeout=30000)
+    await expect(lanes.locator(".lane-head")).to_have_text(["No transaction", "In a transaction"])
+    await expect(lanes.locator(".lane-fail")).to_have_count(3)
+    await expect(lanes.locator(".lane-stmt").nth(7)).to_contain_text("Rolled back")
+    await expect(walk.locator("[data-panel='result']")).to_contain_text("39")
+    await page.goto(BASE + "/sql/upsert?step=do-update", wait_until="load")
+    form = page.locator(".walk .app-form")
+    await expect(form).to_contain_text("Mysuru", timeout=30000)
+    await expect(form).to_contain_text("Vihaan Rao")
+    return "Transactions lanes: 8 statements, 3 failures, the late COMMIT rolled back, the half-order left with 39 lamps; Upserts: the form shows Vihaan in Mysuru"
+
+
+async def sql_plan(page):
+    """The plan scene, covered until its prediction is answered; a meter covered the same way; a write's meter."""
+    await page.goto(BASE + "/sql/query-plan?step=join", wait_until="load")
+    walk = page.locator(".walk")
+    db = walk.locator("[data-panel='database']")
+    await expect(db).to_contain_text("Answer the question above", timeout=60000)
+    await walk.get_by_role("button", name="customers", exact=True).click()
+    await expect(walk.locator(".walk-verdict")).to_contain_text("Right.")
+    await expect(db.locator(".plan-node .plan-label")).to_have_text(["Hash Join", "Seq Scan on orders o", "Hash", "Seq Scan on customers c"], timeout=15000)
+    await expect(db.locator(".plan-note")).to_contain_text("Read it from the bottom up")
+    await page.goto(BASE + "/sql/create-index?step=index-read", wait_until="load")
+    db = page.locator(".walk [data-panel='database']")
+    await expect(db).to_contain_text("Answer the question above", timeout=60000)
+    await page.locator(".walk").get_by_role("button", name="1", exact=True).click()
+    await expect(db.locator("[data-measure='read']")).to_have_text("1 row read", timeout=15000)
+    await page.goto(BASE + "/sql/index-cost?step=one-index", wait_until="load")
+    await expect(page.locator(".walk [data-panel='database'] .meter-note")).to_have_text("Postgres went to a page 2,610 times to insert 1,000 rows.", timeout=60000)
+    return "Plan scene: covered until customers is picked, then 4 nodes read from the bottom up; the index meter covered until 1 is picked, then 1 row read; the insert meter says 2,610 page visits to insert 1,000 rows"
+
+
+async def sql_real_apps(page):
+    """Module 9: a step sent with $1, the N+1 page's requests capped at 50, two checkouts' lanes, and CONCURRENTLY refused."""
+    await page.goto(BASE + "/sql/sql-injection?step=parameter", wait_until="load")
+    walk = page.locator(".walk")
+    await expect(walk.locator(".walk-params")).to_have_text("Sent with $1 = ' OR '1'='1", timeout=60000)
+    await page.goto(BASE + "/sql/n-plus-one?step=n-plus-one", wait_until="load")
+    walk = page.locator(".walk")
+    await expect(walk.locator(".req-cap")).to_have_text("This page would send 61 requests; the walkthrough stops at 50.", timeout=60000)
+    await expect(walk.locator(".req-more")).to_have_text("and 47 more like it")
+    await page.goto(BASE + "/sql/two-users?step=lost-update", wait_until="load")
+    lanes = page.locator(".walk .walk-lanes")
+    await expect(lanes.locator(".lane-stmt")).to_have_count(6, timeout=60000)
+    await expect(lanes.locator(".lane-head")).to_have_text(["Aarav's checkout", "Priya's checkout"])
+    await expect(lanes.locator(".lane-stmt").nth(1).locator(".lane-ok")).to_have_text("Read stock = 1")
+    await page.goto(BASE + "/sql/two-users?step=for-update", wait_until="load")
+    await expect(page.locator(".walk .lane-wait")).to_have_text("Waits for 4", timeout=60000)
+    await page.goto(BASE + "/sql/live-schema?step=concurrently", wait_until="load")
+    await expect(page.locator(".walk [data-panel='result']")).to_contain_text("can't run inside a transaction block", timeout=60000)
+    return "Injection: the step shows what $1 carried; N+1: 61 requests wanted, 50 sent, 47 folded; two users: 6 statements, the second checkout reads 1, FOR UPDATE waits for 4; CONCURRENTLY refused inside a transaction"
 
 
 async def sql_flow(page):
@@ -3039,7 +3180,7 @@ async def main() -> None:
     failed = 0
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
-        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_flow, sql_timeout, sql_cheatsheet, sql_lessons, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow]:
+        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_flow, sql_timeout, sql_cheatsheet, sql_lessons, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow]:
             ctx = await browser.new_context(viewport={"width": 1440, "height": 900})
             page = await ctx.new_page()
             errors: list[str] = []

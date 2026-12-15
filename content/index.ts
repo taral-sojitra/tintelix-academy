@@ -22,6 +22,7 @@ import { bandwidthLesson } from "./networks/bandwidth/lesson";
 import { appAndDatabase } from "./sql/app-and-database/lesson";
 import { select } from "./sql/select/lesson";
 import { where } from "./sql/where/lesson";
+import { nullLesson } from "./sql/null/lesson";
 import { orderBy } from "./sql/order-by/lesson";
 import { distinct } from "./sql/distinct/lesson";
 import { limitOffset } from "./sql/limit-offset/lesson";
@@ -29,6 +30,21 @@ import { aggregates } from "./sql/aggregates/lesson";
 import { groupBy } from "./sql/group-by/lesson";
 import { having } from "./sql/having/lesson";
 import { caseWhen } from "./sql/case-when/lesson";
+import { dates } from "./sql/dates/lesson";
+import { queryOrder } from "./sql/query-order/lesson";
+import { leftJoinWhere } from "./sql/left-join-where/lesson";
+import { otherJoins } from "./sql/other-joins/lesson";
+import { rowExplosion } from "./sql/row-explosion/lesson";
+import { subqueries } from "./sql/subqueries/lesson";
+import { correlatedExists } from "./sql/correlated-exists/lesson";
+import { recursiveCte } from "./sql/recursive-cte/lesson";
+import { setOperations } from "./sql/set-operations/lesson";
+import { windowBasics } from "./sql/window-basics/lesson";
+import { rank } from "./sql/rank/lesson";
+import { runningTotals } from "./sql/running-totals/lesson";
+import { lagLead } from "./sql/lag-lead/lesson";
+import { upsert } from "./sql/upsert/lesson";
+import { transactions } from "./sql/transactions/lesson";
 import { innerJoin } from "./sql/inner-join/lesson";
 import { leftJoin } from "./sql/left-join/lesson";
 import { cte } from "./sql/cte/lesson";
@@ -37,8 +53,17 @@ import { insert } from "./sql/insert/lesson";
 import { update } from "./sql/update/lesson";
 import { remove } from "./sql/delete/lesson";
 import { createTable } from "./sql/create-table/lesson";
+import { constraints } from "./sql/constraints/lesson";
+import { foreignKeys } from "./sql/foreign-keys/lesson";
 import { alterTable } from "./sql/alter-table/lesson";
 import { createIndex } from "./sql/create-index/lesson";
+import { queryPlan } from "./sql/query-plan/lesson";
+import { compositeIndex } from "./sql/composite-index/lesson";
+import { indexCost } from "./sql/index-cost/lesson";
+import { sqlInjection } from "./sql/sql-injection/lesson";
+import { nPlusOne } from "./sql/n-plus-one/lesson";
+import { twoUsers } from "./sql/two-users/lesson";
+import { liveSchema } from "./sql/live-schema/lesson";
 import { dropTable } from "./sql/drop-table/lesson";
 import { truncate } from "./sql/truncate/lesson";
 import { subjects } from "./subjects";
@@ -110,7 +135,7 @@ export { BITS_CARD, DSA_PAGES, dsaCode, dsaLessons, FIFTY, INPUT_SIZES, isDsaPag
 export const lessons: Lesson[] = [latencyPercentiles, queueing, availability, estimation, scaling, loadBalancing, proxies, healthChecks, statelessServices, caching, cdn, sqlVsNosql, indexing, replication, sharding, consistentHashing, bloomFilters, objectStorage, capTheorem, consistencyModels, distributedTransactions, messageQueues, idempotency, rateLimiting, fanOut, apiGateway, monolithVsMicroservices, retriesAndCircuitBreakers, leaderElection, multiRegion, designMethod, urlShortener, uniqueIds, keyValueStore, distributedRateLimiter, webCrawler, searchEngine, searchAutocomplete, notificationService, photoFeed, chatApp, proximityService, nearbyFriends, rideHailing, mapsNavigation, videoStreaming, fileSync, objectStoreInternals, emailService, messageQueueDesign, metricsAlerting, clickAggregation, leaderboard, ragServing, hotelBooking, ordersInventory, paymentSystem, digitalWallet, stockExchange, osiLesson, tcpIpLesson, ipLesson, subnetLesson, arpLesson, dhcpLesson, tcpUdpLesson, handshakeLesson, portsLesson, dnsLesson, httpLesson, tlsLesson, switchLesson, routingLesson, natLesson, firewallLesson, vpnLesson, latencyLesson, bandwidthLesson];
 
 /** Every written SQL lesson (task lessons, not diagram lessons). */
-export const sqlLessons: SqlLesson[] = [appAndDatabase, select, where, orderBy, distinct, limitOffset, aggregates, groupBy, having, caseWhen, innerJoin, leftJoin, cte, rowNumber, insert, update, remove, createTable, alterTable, dropTable, truncate, createIndex];
+export const sqlLessons: SqlLesson[] = [appAndDatabase, select, where, nullLesson, orderBy, distinct, limitOffset, aggregates, groupBy, having, caseWhen, dates, queryOrder, innerJoin, leftJoin, leftJoinWhere, otherJoins, rowExplosion, subqueries, correlatedExists, cte, recursiveCte, setOperations, windowBasics, rowNumber, rank, runningTotals, lagLead, insert, update, remove, upsert, transactions, createTable, constraints, foreignKeys, alterTable, dropTable, truncate, createIndex, queryPlan, compositeIndex, indexCost, sqlInjection, nPlusOne, twoUsers, liveSchema];
 
 export function getSqlLesson(slug: string): SqlLesson | undefined {
   return sqlLessons.find((l) => l.slug === slug);

@@ -16,8 +16,25 @@ export const SqlTask = z
     /** Run after the learner's statement and after the solution; their results must match. */
     verify: z.string().optional(),
     kind: z.enum(["read", "change", "define"]).optional(),
+    /** A change task whose statement must also hand back the solution's rows (its RETURNING). */
+    returns: z.boolean().optional(),
+    /** A change task whose statement must also change as many rows as the solution's: the app reads that count (0 changed means sold out). */
+    countsChanges: z.boolean().optional(),
+    /** A change task whose statements must run between BEGIN and COMMIT. */
+    inTransaction: z.boolean().optional(),
+    /** A read task whose query must be planned without reading a whole table: right rows from a Seq Scan are turned away. */
+    usesIndex: z.boolean().optional(),
+    /** A read task whose query's plan must contain this node, such as LockRows for FOR UPDATE: right rows without it are turned away. */
+    planHas: z.string().min(1).optional(),
+    /** Parameter sets: the learner's query and the solution run once per set, with its values as $1, $2…, and must match each time. */
+    params: z.array(z.array(z.string()).min(1)).min(1).optional(),
   })
-  .refine((t) => (t.kind ?? "read") === "read" || !!t.verify, { message: "change and define tasks need a verify query" });
+  .refine((t) => (t.kind ?? "read") === "read" || !!t.verify, { message: "change and define tasks need a verify query" })
+  .refine((t) => !t.returns || t.kind === "change", { message: "only a change task can check the rows its statement returns" })
+  .refine((t) => !t.inTransaction || t.kind === "change", { message: "only a change task can ask for a transaction" })
+  .refine((t) => !t.countsChanges || t.kind === "change", { message: "only a change task can count the rows it changes" })
+  .refine((t) => !t.usesIndex || (t.kind ?? "read") === "read", { message: "only a read task can ask for an index" })
+  .refine((t) => !t.planHas || (t.kind ?? "read") === "read", { message: "only a read task can ask for a plan node" });
 export type SqlTask = z.infer<typeof SqlTask>;
 
 /** What kind of moment a walkthrough step is (LLD §13). */
@@ -31,17 +48,43 @@ export const SqlCallout = z.object({
 });
 export type SqlCallout = z.infer<typeof SqlCallout>;
 
-/** The screen a shop app would build from a step's result. Each field names a result column. */
+/**
+ * The screen a shop app would build from a step's result. Each field names a result column. A report draws a bar per
+ * row, measuring `amount`. unit says how amounts print: rupees (the default) or a plain number, for counts.
+ */
 export const AppView = z.object({
-  kind: z.enum(["cards", "list"]),
+  kind: z.enum(["cards", "list", "report", "form"]),
+  unit: z.enum(["rupees", "number"]).optional(),
   url: z.string().min(1),
   title: z.string().min(1),
   fields: z.object({ title: z.string(), meta: z.string().optional(), amount: z.string().optional(), badge: z.string().optional() }),
 });
 export type AppView = z.infer<typeof AppView>;
 
-/** A scene that takes the Database panel's place. requests: the app's calls to the database, counted. */
-export const SqlScene = z.object({ kind: z.literal("requests") });
+/**
+ * A scene that takes the Database panel's place. requests: the app's calls to the database, counted.
+ * meter: the rows the query read and the pages it touched, from EXPLAIN ANALYZE. rewind: an earlier step's query run
+ * again beside this step's own sql, the fix.
+ */
+export const SqlScene = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("requests"),
+    /** The N+1 shape: after the step's query, the app sends each.sql once per row, with that row's param column as $1. */
+    each: z.object({ sql: z.string().min(1), param: z.string().min(1) }).optional(),
+  }),
+  z.object({ kind: z.literal("meter") }),
+  /** plan: the query's plan from EXPLAIN, as a tree; analyze runs it and adds the actual rows. */
+  z.object({ kind: z.literal("plan"), analyze: z.boolean() }),
+  z.object({ kind: z.literal("rewind"), of: z.string().min(1) }),
+  /** lanes: two named lanes of statements, played in turn before the step's query; waitsFor draws one waiting on another. */
+  z.object({
+    kind: z.literal("lanes"),
+    names: z.tuple([z.string().min(1), z.string().min(1)]),
+    statements: z
+      .array(z.object({ lane: z.union([z.literal(0), z.literal(1)]), sql: z.string().min(1), note: z.string().min(1).max(90), waitsFor: z.number().int().nonnegative().optional() }))
+      .min(2),
+  }),
+]);
 export type SqlScene = z.infer<typeof SqlScene>;
 
 export const SqlStep = z.object({
@@ -51,6 +94,8 @@ export const SqlStep = z.object({
   /** Markdown, one to three sentences. */
   body: z.string().min(1),
   sql: z.string().min(1).optional(),
+    /** Values for the query's $1, $2…, sent apart from the SQL. */
+    params: z.array(z.string()).min(1).optional(),
   /** Lines of sql to highlight, counted from 1. */
   hl: z.array(z.number().int().positive()).optional(),
   /** A data-change step's DML, run before sql; it stays for every later step. */
@@ -59,7 +104,16 @@ export const SqlStep = z.object({
   tables: z.array(z.string()).optional(),
   /** What the body claims, checked against the real run. */
   expect: z
-    .object({ rows: z.number().int().min(0).optional(), first: z.array(z.unknown()).optional(), error: z.string().optional(), requests: z.number().int().positive().optional() })
+    .object({
+      rows: z.number().int().min(0).optional(),
+      first: z.array(z.unknown()).optional(),
+      error: z.string().optional(),
+      requests: z.number().int().positive().optional(),
+      /** A meter step: the rows the query reads. */
+      read: z.number().int().min(0).optional(),
+      /** A plan step: a node type the plan must contain, such as "Index Scan". */
+      plan: z.string().min(1).optional(),
+    })
     .optional(),
   predict: z
     .object({ ask: z.string().min(1), options: z.array(z.string().min(1)).min(2).max(4), answer: z.number().int().min(0), of: z.enum(["rows", "first", "free"]), why: z.string().min(1) })
@@ -94,6 +148,24 @@ function walkProblems(walk: SqlStep[]): string[] {
     if (s.tag === "predict" && !s.predict) say("a predict step needs predict");
     if (s.predict && s.predict.answer >= s.predict.options.length) say("the answer must be one of the options");
     if (s.tag === "data-change" && !s.change) say("a data-change step needs change");
+    if (s.scene?.kind === "meter" && s.expect?.read === undefined) say("a meter step needs expect.read");
+    if (s.expect?.plan !== undefined && s.scene?.kind !== "plan") say("expect.plan needs a plan scene");
+    const scene = s.scene;
+    if (scene?.kind === "rewind" && !walk.slice(0, walk.indexOf(s)).some((e) => e.id === scene.of && e.sql)) say("a rewind names an earlier step that has sql");
+    if (scene?.kind === "lanes") {
+      if (!scene.statements.some((x) => x.lane === 0) || !scene.statements.some((x) => x.lane === 1)) say("a lanes scene needs a statement in each lane");
+      if (scene.statements.some((x, k) => x.waitsFor !== undefined && x.waitsFor >= k)) say("a lane statement waits for an earlier statement");
+      // One connection: a savepoint opened by the second lane sits inside the first's, so their transactions can't overlap.
+      const open = [false, false];
+      let overlap = false;
+      for (const x of scene.statements) {
+        if (/^\s*(BEGIN|START)\b/i.test(x.sql)) {
+          if (open[1 - x.lane]) overlap = true;
+          open[x.lane] = true;
+        } else if (/^\s*(COMMIT|END|ABORT)\b|^\s*ROLLBACK\s*(;|$)/i.test(x.sql)) open[x.lane] = false;
+      }
+      if (overlap) say("one lane can't begin while the other's transaction is open: this database has one connection");
+    }
     if (s.title.length > MAX_STEP_TITLE) say(`keep the title to ${MAX_STEP_TITLE} characters`);
     if (s.callouts && s.callouts.length > 3) say("at most 3 callouts");
     if (s.callouts?.some((c) => c.text.length > MAX_CALLOUT)) say(`keep each callout to ${MAX_CALLOUT} characters`);
@@ -121,6 +193,10 @@ export const SqlLesson = z.object({
   walk: z.array(SqlStep).optional(),
   /** The App panel's default view for the walk's steps. */
   app: AppView.optional(),
+  /** SQL run once, committed, after the shop loads, such as a big generated table for index lessons. */
+  setup: z.string().min(1).optional(),
+  /** Lets the lesson's tasks use BEGIN, COMMIT and ROLLBACK, played on a savepoint inside the outer rollback. */
+  transactions: z.boolean().optional(),
 }).superRefine((l, ctx) => {
   if (!l.explain && !l.walk) ctx.addIssue({ code: "custom", message: "a lesson needs explain or a walk" });
   for (const message of l.walk ? walkProblems(l.walk) : []) ctx.addIssue({ code: "custom", message, path: ["walk"] });

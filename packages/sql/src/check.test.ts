@@ -26,6 +26,135 @@ const indexTask: SqlTask = {
 };
 
 describe("checkSqlTask", () => {
+  describe("a task run with parameters", () => {
+    const login: SqlTask = {
+      id: "login", prompt: "p", hint: "h", ordered: false, params: [["aarav.shah@example.com"], ["x' OR '1'='1"]],
+      starter: "SELECT id, name FROM customers WHERE email = 'aarav.shah@example.com';",
+      solution: "SELECT id, name FROM customers WHERE email = $1;",
+    };
+
+    it("passes a query that uses $1", async () => {
+      expect((await checkSqlTask(db, login, "SELECT id, name FROM customers WHERE email = $1")).feedback).toEqual({ ok: true });
+    });
+
+    it("turns away a value written into the SQL, naming the $1 it got wrong", async () => {
+      const { feedback } = await checkSqlTask(db, login, login.starter);
+      expect(feedback.ok).toBe(false);
+      expect(!feedback.ok && feedback.message).toMatch(/^With \$1 = 'x' OR '1'='1': /);
+    });
+
+    it("runs a change task once per set", async () => {
+      const sell: SqlTask = {
+        id: "sell", kind: "change", prompt: "p", hint: "h", ordered: false, params: [["8"], ["9"]],
+        starter: "UPDATE products SET stock = stock - 1 WHERE id = $1;",
+        solution: "UPDATE products SET stock = stock - 1 WHERE id = $1 AND stock > 0;",
+        verify: "SELECT id, stock FROM products",
+      };
+      expect((await checkSqlTask(db, sell, sell.solution)).feedback).toEqual({ ok: true });
+      const { feedback } = await checkSqlTask(db, sell, sell.starter);
+      expect(!feedback.ok && feedback.message).toMatch(/^With \$1 = '9': /);
+    });
+  });
+
+  describe("a change task that counts the rows it changes", () => {
+    const sell: SqlTask = {
+      id: "sell", kind: "change", prompt: "p", hint: "h", ordered: false, params: [["8"], ["9"]], countsChanges: true,
+      starter: "UPDATE products SET stock = stock - 1 WHERE id = $1;",
+      solution: "UPDATE products SET stock = stock - 1 WHERE id = $1 AND stock > 0;",
+      verify: "SELECT id, stock FROM products",
+    };
+
+    it("turns away a statement that leaves the table right but reports a change where there was none", async () => {
+      const { feedback } = await checkSqlTask(db, sell, "UPDATE products SET stock = GREATEST(stock - 1, 0) WHERE id = $1");
+      expect(feedback).toEqual({ ok: false, kind: "rows", message: "With $1 = '9': The table ends up right, but your statement changed 1 row where the answer changes 0. The app reads that count, so it would act as if a row changed." });
+    });
+
+    it("passes any statement that changes the same rows", async () => {
+      expect((await checkSqlTask(db, sell, "UPDATE products SET stock = stock - 1 WHERE id = $1 AND stock >= 1")).feedback).toEqual({ ok: true });
+    });
+  });
+
+  describe("LIMIT without ORDER BY", () => {
+    const fewest: SqlTask = {
+      id: "fewest", prompt: "p", hint: "h", ordered: false,
+      starter: "SELECT status FROM orders GROUP BY status ORDER BY status LIMIT 1;",
+      solution: "SELECT status, count(*) AS orders FROM orders GROUP BY status ORDER BY orders LIMIT 1;",
+    };
+
+    it("turns away an answer that limits without sorting, even when its rows happen to match", async () => {
+      const { feedback } = await checkSqlTask(db, fewest, "SELECT status, count(*) AS orders FROM orders GROUP BY status LIMIT 1");
+      expect(feedback).toEqual({ ok: false, kind: "order", message: "LIMIT without ORDER BY keeps whichever rows Postgres happens to produce first, and that can change from run to run. Add ORDER BY so LIMIT keeps the rows you mean." });
+    });
+
+    it("treats FETCH FIRST like LIMIT", async () => {
+      const { feedback } = await checkSqlTask(db, fewest, "SELECT status, count(*) AS orders FROM orders GROUP BY status FETCH FIRST 1 ROW ONLY");
+      expect(feedback).toMatchObject({ ok: false, kind: "order" });
+    });
+
+    it("isn't fooled by a semicolon inside a comment", async () => {
+      expect((await checkSqlTask(db, fewest, "SELECT status, count(*) AS orders FROM orders GROUP BY status ORDER BY orders /* fewest; first */ LIMIT 1")).feedback).toEqual({ ok: true });
+    });
+
+    it("still passes a sorted answer, and leaves LIMIT alone where the answer doesn't sort", async () => {
+      expect((await checkSqlTask(db, fewest, fewest.solution)).feedback).toEqual({ ok: true });
+      const any: SqlTask = { ...fewest, solution: "SELECT count(*) AS n FROM (SELECT 1 FROM orders LIMIT 5) AS five;" };
+      expect((await checkSqlTask(db, any, "SELECT count(*) AS n FROM (SELECT 1 FROM orders LIMIT 5) AS five;")).feedback).toEqual({ ok: true });
+    });
+  });
+
+  describe("a change task that must run in one transaction", () => {
+    const cancel: SqlTask = {
+      id: "cancel", kind: "change", inTransaction: true, prompt: "p", hint: "h", ordered: false,
+      starter: "BEGIN;\nUPDATE orders SET status = 'cancelled' WHERE id = 28;\nCOMMIT;",
+      solution: "BEGIN;\nUPDATE orders SET status = 'cancelled' WHERE id = 28;\nUPDATE products SET stock = stock + 1 WHERE id IN (5, 6, 11, 15);\nCOMMIT;",
+      verify: "SELECT (SELECT status FROM orders WHERE id = 28) AS status, (SELECT sum(stock) FROM products) AS stock",
+    };
+    const opts = { savepoints: true };
+
+    it("turns away the right changes made outside a transaction", async () => {
+      const bare = "UPDATE orders SET status = 'cancelled' WHERE id = 28;\nUPDATE products SET stock = stock + 1 WHERE id IN (5, 6, 11, 15);";
+      const { feedback } = await checkSqlTask(db, cancel, bare, opts);
+      expect(feedback).toMatchObject({ ok: false, kind: "kind", message: "The changes are right, but they aren't in one transaction. Put BEGIN before them and COMMIT after, so a failure halfway keeps none of them." });
+    });
+
+    it.each([
+      ["an empty transaction, then the writes", "BEGIN; COMMIT;\nUPDATE orders SET status = 'cancelled' WHERE id = 28;\nUPDATE products SET stock = stock + 1 WHERE id IN (5, 6, 11, 15);"],
+      ["one write before BEGIN", "UPDATE orders SET status = 'cancelled' WHERE id = 28;\nBEGIN;\nUPDATE products SET stock = stock + 1 WHERE id IN (5, 6, 11, 15);\nCOMMIT;"],
+      ["two transactions", "BEGIN;\nUPDATE orders SET status = 'cancelled' WHERE id = 28;\nCOMMIT;\nBEGIN;\nUPDATE products SET stock = stock + 1 WHERE id IN (5, 6, 11, 15);\nCOMMIT;"],
+    ])("turns away %s", async (_, answer) => {
+      const { feedback } = await checkSqlTask(db, cancel, answer, opts);
+      expect(feedback).toMatchObject({ ok: false, kind: "kind" });
+    });
+
+    it("passes them between BEGIN and COMMIT", async () => {
+      expect((await checkSqlTask(db, cancel, cancel.solution, opts)).feedback).toEqual({ ok: true });
+      expect((await checkSqlTask(db, cancel, cancel.solution.replace("BEGIN", "START TRANSACTION").replace("COMMIT", "END"), opts)).feedback).toEqual({ ok: true });
+    });
+  });
+
+  describe("a change task that returns rows", () => {
+    const signUp: SqlTask = {
+      id: "sign-up", kind: "change", returns: true, prompt: "p", hint: "h", ordered: false,
+      starter: "INSERT INTO customers (name, email, city, country, signed_up) VALUES ('Kiran Rao', 'kiran.rao@example.com', 'Pune', 'India', '2026-11-24')",
+      solution: "INSERT INTO customers (name, email, city, country, signed_up) VALUES ('Kiran Rao', 'kiran.rao@example.com', 'Pune', 'India', '2026-11-24') RETURNING id",
+      verify: "SELECT name, email FROM customers",
+    };
+
+    it("turns away a statement that changes the right rows but hands nothing back", async () => {
+      const { feedback } = await checkSqlTask(db, signUp, signUp.starter);
+      expect(feedback).toMatchObject({ ok: false, kind: "columns", message: "The rows changed the way they should, but the statement hands nothing back. Add RETURNING with the columns the task asks for." });
+    });
+
+    it("turns away the wrong returned columns", async () => {
+      const { feedback } = await checkSqlTask(db, signUp, `${signUp.starter} RETURNING id, name`);
+      expect(feedback).toMatchObject({ ok: false, kind: "columns", message: "Your result has 2 columns; this task wants 1." });
+    });
+
+    it("passes the solution", async () => {
+      expect((await checkSqlTask(db, signUp, signUp.solution)).feedback).toEqual({ ok: true });
+    });
+  });
+
   it("talks about indexes when checking indexes", async () => {
     const { feedback } = await checkSqlTask(db, indexTask, indexTask.starter);
     expect(feedback).toMatchObject({ ok: false, message: "After your statement, 1 index doesn't look the way it should." });
@@ -67,5 +196,17 @@ describe("checkSqlTask", () => {
     const wrong = await checkSqlTask(db, restock, restock.starter);
     expect(wrong.run.ok && wrong.run.rowCount).toBe(15);
     expect(wrong.feedback).toMatchObject({ ok: false, kind: "rows", message: "After your statement, 14 rows don't look the way they should." });
+  });
+});
+
+describe("checkSqlTask with savepoints", () => {
+  const task = { id: "t", prompt: "p", starter: "SELECT 1;", hint: "h", solution: "BEGIN;\nUPDATE products SET stock = 0 WHERE id = 1;\nCOMMIT;", kind: "change" as const, verify: "SELECT id, stock FROM products", ordered: false };
+  it("checks an answer wrapped in BEGIN … COMMIT when the lesson allows transactions", async () => {
+    const r = await checkSqlTask(db, task, "BEGIN; UPDATE products SET stock = 0 WHERE id = 1; COMMIT;", { savepoints: true });
+    expect(r.feedback.ok).toBe(true);
+  });
+  it("refuses transaction control in a lesson that doesn't teach it", async () => {
+    const r = await checkSqlTask(db, task, "BEGIN; UPDATE products SET stock = 0 WHERE id = 1; COMMIT;");
+    expect(r.feedback.ok).toBe(false);
   });
 });

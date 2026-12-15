@@ -5,10 +5,13 @@ const quoted = (message: string, n = 0): string => [...message.matchAll(/"([^"]*
 const RULES: Record<string, (message: string, detail?: string) => string> = {
   "42601": (m) => {
     const near = quoted(m);
+    const sides = /each (UNION|INTERSECT|EXCEPT) query must have the same number of columns/i.exec(m);
+    if (sides) return `Both sides of ${sides[1]!.toUpperCase()} must return the same number of columns.`;
     if (/at end of input/.test(m)) return "There's a typo: the query stops before it's finished. Is something missing at the end?";
     return `There's a typo near ${near || "that point"}: Postgres couldn't read the query from there.`;
   },
-  "42703": (m) => `There's no column called ${quoted(m)}. Check the spelling against the dataset card.`,
+  // Postgres quotes a plain name ("nmae") but not a qualified one (c.manager_id).
+  "42703": (m) => `There's no column called ${quoted(m) || /column (\S+) does not exist/.exec(m)?.[1] || "that"}. Check the spelling against the dataset card.`,
   "42P01": (m) => `There's no table called ${quoted(m)}. Check the spelling against the dataset card.`,
   "42803": (m) =>
     /not allowed in WHERE/i.test(m)
@@ -25,13 +28,22 @@ const RULES: Record<string, (message: string, detail?: string) => string> = {
   "23505": (m) => `That would put a duplicate where values must be unique (${quoted(m)}).`,
   "23502": (m) =>
     /contains null values/.test(m)
-      ? `${quoted(m)} can't be NOT NULL yet: the rows already in ${quoted(m, 1)} would have NULL in it. Give it a DEFAULT so they get a value.`
+      ? `${quoted(m)} can't be NOT NULL while rows in ${quoted(m, 1)} have NULL in it. A new column needs a DEFAULT; a column that's already there needs its NULLs filled with an UPDATE first.`
       : `${quoted(m)} can't be empty (NULL) in ${quoted(m, 1)}.`,
   "23503": (m) =>
     /^update or delete on/i.test(m)
       ? `Rows in ${quoted(m, 2)} still point at the ${quoted(m)} rows you're removing. Delete or change those first.`
       : `That ${quoted(m)} row would point at a row that doesn't exist (${quoted(m, 1)}).`,
-  "23514": (m) => `That value breaks a rule on the table (${quoted(m, 1) || quoted(m)}).`,
+  // 25001 also covers SET TRANSACTION sent too late or in a subtransaction, where "send it outside BEGIN" would be wrong advice.
+  "25001": (m) => {
+    const what = /^(.+?) cannot run inside a transaction block/.exec(m)?.[1];
+    if (!what) return `Postgres says: ${m}`;
+    return `${what} can't run inside a transaction block, and every run here is inside one. On a real database, send it on its own, outside BEGIN … COMMIT.`;
+  },
+  "23514": (m) =>
+    /is violated by some row/.test(m)
+      ? `Some rows already in ${quoted(m, 1)} break that rule, so it can't be added. Find them with a SELECT, then fix them or change the rule.`
+      : `That value breaks a rule on the table (${quoted(m, 1) || quoted(m)}).`,
   "2BP01": (m, detail) => {
     const what = /drop (?:table|view) (\S+)/.exec(m)?.[1] ?? "this table";
     const why = detail?.split("\n")[0]?.trim();
@@ -45,7 +57,10 @@ const RULES: Record<string, (message: string, detail?: string) => string> = {
       : "Another table points at this one. Empty both in the same TRUNCATE, or add CASCADE.";
   },
   "21000": () => "A subquery returned more than one row where only one fits.",
-  "42P10": () => "ORDER BY in a SELECT DISTINCT must use columns from the SELECT list.",
+  "42P10": (m) =>
+    /ON CONFLICT/i.test(m)
+      ? "ON CONFLICT needs a unique key or primary key on exactly the columns in its brackets, and this table has none there."
+      : "ORDER BY in a SELECT DISTINCT must use columns from the SELECT list.",
 };
 
 export function plainError(code: string | undefined, message: string, detail?: string): string {

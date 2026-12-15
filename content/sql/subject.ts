@@ -20,7 +20,7 @@ export const sql: Subject = {
         l("null", "NULL", "The value that isn't there", "A missing city is unknown, not empty, so = NULL matches nothing; IS NULL and COALESCE handle it.", ["where"]),
         l("order-by", "ORDER BY", "Who comes first?", "Rows slide into order; ties stay in any order until you add a second key.", ["select"]),
         l("distinct", "DISTINCT", "Every city, once", "Duplicate rows fold into one.", ["select"]),
-        l("limit-offset", "LIMIT and OFFSET", "The top five, then the next", "Sorted rows are cut to a page; OFFSET skips the first ones.", ["order-by"]),
+        l("limit-offset", "LIMIT, OFFSET and keyset paging", "The top five, then the next", "Sorted rows are cut to a page; keyset paging starts after the last row seen, so deep pages stay cheap.", ["order-by"]),
       ],
     },
     {
@@ -49,7 +49,7 @@ export const sql: Subject = {
       lessons: [
         l("subqueries", "Subqueries", "A query inside a query", "One value, a list for IN, or a whole table in FROM, each from its own SELECT.", ["aggregates", "inner-join"]),
         l("correlated-exists", "Correlated subqueries and EXISTS", "Does this customer have any orders?", "The inner query reruns for each row; EXISTS stops at the first match; NOT IN trips on NULL.", ["null", "subqueries"]),
-        l("cte", "WITH (CTE)", "Name a step, use it later", "A named step's result appears first, then the main query reads from it.", ["group-by"]),
+        l("cte", "WITH (CTE)", "Name a step, use it later", "A named step's result appears first, then the main query reads from it.", ["group-by", "subqueries"]),
         l("recursive-cte", "Recursive CTEs", "Walk the whole org chart", "Start from the founder and add the next level of staff each round, until nobody is left.", ["other-joins", "cte"]),
         l("set-operations", "UNION, INTERSECT and EXCEPT", "Stack two results together", "UNION removes repeats and UNION ALL keeps them; INTERSECT keeps the overlap, EXCEPT the difference.", ["select"]),
       ],
@@ -58,7 +58,7 @@ export const sql: Subject = {
       title: "Window functions",
       lessons: [
         l("window-basics", "OVER and PARTITION BY", "Totals without losing the rows", "Unlike GROUP BY, every row stays and gets its group's total beside it.", ["group-by"]),
-        l("row-number", "ROW_NUMBER() OVER", "Each customer's latest order", "Rows split by customer, sort by date and get numbered; keep number 1.", ["order-by", "group-by"]),
+        l("row-number", "ROW_NUMBER() OVER", "Each customer's latest order", "Rows split by customer, sort by date and get numbered; keep number 1.", ["order-by", "window-basics"]),
         l("rank", "RANK and DENSE_RANK", "Who's tied for first?", "Ties share a rank: RANK skips the next number, DENSE_RANK doesn't.", ["row-number"]),
         l("running-totals", "Running totals and moving averages", "Revenue so far, day by day", "SUM over an ordered window adds up as it goes; a frame of 3 rows gives a moving average.", ["dates", "window-basics"]),
         l("lag-lead", "LAG and LEAD", "How long since the last order?", "Each row can see the row before or after it, so the gap between orders is one subtraction.", ["window-basics"]),

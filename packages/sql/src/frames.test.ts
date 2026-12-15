@@ -27,6 +27,12 @@ async function endsOnRealResult(sql: string, r: Replay) {
 }
 
 describe("buildReplay", () => {
+  it("says it can't step through a transaction yet where transactions are allowed, instead of telling the learner to drop BEGIN", async () => {
+    const sql = "BEGIN;\nUPDATE products SET stock = 0 WHERE id = 1;\nCOMMIT;";
+    expect(await buildReplay(db, sql, { savepoints: true })).toEqual({ supported: false, reason: "The replay can't step through a transaction yet, so here's just its result." });
+    expect(await buildReplay(db, sql)).toEqual({ supported: false, reason: "Every run happens in its own transaction, so leave out BEGIN, COMMIT and ROLLBACK." });
+  });
+
   it("shows the whole table, then the columns SELECT picked", async () => {
     const sql = "SELECT name, city FROM customers";
     const r = await buildReplay(db, sql);

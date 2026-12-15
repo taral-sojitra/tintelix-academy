@@ -225,6 +225,28 @@ td > .pin:first-child { margin: 0 6px 0 0; }
 .app-meta { font-size: 12px; color: var(--muted); }
 .app-amount { font: 600 13px/1.4 var(--mono); color: var(--ink); }
 .app-badge { justify-self: start; padding: 0 7px; border-radius: 999px; background: var(--amber-soft); font-size: 11.5px; }
+.app-report { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.app-report li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; align-items: baseline; }
+.app-report .app-meta { grid-column: 1; }
+.app-report .app-amount, .app-report .app-badge { grid-column: 2; grid-row: 1; text-align: right; }
+.app-bar-track { grid-column: 1 / -1; height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.app-bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--primary); }
+.walk-rewind { display: grid; gap: 6px; }
+.walk-lanes { display: grid; gap: 8px; }
+.lanes-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+.lane-head { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.lane-stmt { display: grid; gap: 3px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.lane-n { font-size: 11px; color: var(--muted); }
+.lane-sql { font-size: 12px; white-space: pre-wrap; word-break: break-word; }
+.lane-note { font-size: 12.5px; }
+.lane-wait { font-size: 12px; color: var(--muted); font-style: italic; }
+.lane-ok { font-size: 12px; color: var(--muted); }
+.lane-fail { font-size: 12px; color: var(--red-ink); }
+.rewind-note { margin: 0; font-size: 12.5px; color: var(--muted); }
+.app-form { display: grid; gap: 8px; }
+.app-field { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.app-field-label { font-size: 11.5px; color: var(--muted); }
+.app-field-value { font-size: 13.5px; }
 .app-more, .app-empty { margin: 0; font-size: 12.5px; color: var(--muted); }
 @media (max-width: 959px) {
   .walk { padding: 14px; }
@@ -235,3 +257,22 @@ td > .pin:first-child { margin: 0 6px 0 0; }
   .walk-panel:not(.on) { display: none; }
   .walk-panel > h4 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
+/* The cost meter scene: rows read against rows returned. */
+.walk-meter { display: grid; gap: 8px; padding: 14px; border-radius: 12px; background: var(--stage); border: 1px solid var(--border); }
+.meter-line { margin: 0; font-size: 14px; color: var(--hud-ink); }
+.meter-line b { font: 700 24px/1.1 var(--mono); color: var(--ink); margin-right: 6px; }
+.meter-bar { height: 10px; border-radius: 5px; background: var(--red-soft); overflow: hidden; }
+.meter-bar span { display: block; height: 100%; background: var(--green); }
+.meter-note { margin: 0; font-size: 13px; color: var(--muted); }
+
+/* Plan scene: EXPLAIN's tree, root on top. */
+.walk-plan { display: grid; gap: 0.75rem; }
+.plan-tree { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; font-family: var(--mono, ui-monospace, monospace); font-size: 0.85rem; }
+.plan-node { display: grid; gap: 0.1rem; }
+.plan-node .plan-up { color: var(--muted, #888); }
+.plan-label { font-weight: 600; }
+.plan-detail, .plan-rows, .plan-removed { color: var(--muted, #666); font-size: 0.8rem; }
+.plan-removed { color: var(--red-ink, #a33); }
+.plan-note { margin: 0; font-size: 0.85rem; color: var(--muted, #666); }
+
+.walk-params { margin: 0.25rem 0 0; font-family: var(--mono, ui-monospace, monospace); font-size: 0.85rem; color: var(--muted, #666); }

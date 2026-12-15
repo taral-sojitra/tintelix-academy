@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SqlLesson, type SqlStep } from "./sql";
+import { SqlLesson, SqlTask, type SqlStep } from "./sql";
 
 const steps = (): SqlStep[] => [
   { id: "intro", tag: "concept", title: "The app asks", body: "Tables hold rows.", tables: ["products"], summary: "The products table." },
@@ -64,10 +64,109 @@ describe("SqlLesson walkthroughs", () => {
     expect(problems(withStep(5, { id: "all" }))).toContain("step id all is used twice");
   });
 
+  it("takes a lanes scene with a statement in each lane, waits that point back, and no overlapping transactions", () => {
+    const st = (lane: 0 | 1, sql: string, waitsFor?: number) => ({ lane, sql, note: "n", ...(waitsFor === undefined ? {} : { waitsFor }) });
+    const lanes = (statements: object[]) => withStep(5, { scene: { kind: "lanes", names: ["Checkout", "Stock"], statements } });
+    expect(problems(lanes([st(0, "SELECT 1"), st(1, "SELECT 2", 0)]))).toEqual([]);
+    expect(problems(lanes([st(0, "SELECT 1"), st(0, "SELECT 2")]))).toContain("step only: a lanes scene needs a statement in each lane");
+    expect(problems(lanes([st(0, "SELECT 1", 1), st(1, "SELECT 2")]))).toContain("step only: a lane statement waits for an earlier statement");
+    expect(problems(lanes([st(0, "BEGIN"), st(1, "BEGIN"), st(0, "COMMIT"), st(1, "COMMIT")]))).toContain("step only: one lane can't begin while the other's transaction is open: this database has one connection");
+  });
+
+  it("takes a rewind scene that names an earlier step with sql", () => {
+    const rule = (id: string) => `step ${id}: a rewind names an earlier step that has sql`;
+    expect(problems(withStep(5, { scene: { kind: "rewind", of: "all" } }))).toEqual([]);
+    expect(problems(withStep(1, { scene: { kind: "rewind", of: "all" } }))).toContain(rule("all"));
+    expect(problems(withStep(1, { scene: { kind: "rewind", of: "only" } }))).toContain(rule("all"));
+    expect(problems(withStep(5, { scene: { kind: "rewind", of: "nope" } }))).toContain(rule("only"));
+    expect(problems(withStep(5, { scene: { kind: "rewind", of: "intro" } }))).toContain(rule("only"));
+  });
+
+  it("takes a form view", () => {
+    expect(problems(lesson({ app: { kind: "form", url: "admin.tintelix.app/products/new", title: "Product saved", fields: { title: "name" } } }))).toEqual([]);
+  });
+
+  it("takes a report view, with a unit for its amounts, as the lesson's app or a step's", () => {
+    const report = { kind: "report", url: "admin.tintelix.app/reports", title: "Orders by status", fields: { title: "status", amount: "orders" }, unit: "number" };
+    expect(problems(lesson({ app: report }))).toEqual([]);
+    expect(problems(withStep(1, { app: { ...report, unit: "rupees" } }))).toEqual([]);
+    expect(problems(lesson({ app: { ...report, unit: "dollars" } }))).not.toEqual([]);
+  });
+
+  it("takes a requests scene with each: a follow-up query and the column it takes $1 from", () => {
+    expect(problems(withStep(5, { scene: { kind: "requests", each: { sql: "SELECT name FROM customers WHERE id = $1", param: "customer_id" } }, expect: { rows: 3, requests: 4 } }))).toEqual([]);
+  });
+
+  it("takes params on a step, as strings", () => {
+    expect(problems(withStep(5, { params: ["aarav.shah@example.com"] }))).toEqual([]);
+  });
+
+  it("takes a plan scene, and expect.plan only beside one", () => {
+    expect(problems(withStep(5, { scene: { kind: "plan", analyze: true }, expect: { rows: 3, plan: "Seq Scan" } }))).toEqual([]);
+    expect(problems(withStep(5, { expect: { rows: 3, plan: "Seq Scan" } }))).toContain("step only: expect.plan needs a plan scene");
+  });
+
+  it("takes a lesson setup and a meter scene, which needs expect.read", () => {
+    expect(problems(lesson({ setup: "CREATE TABLE t (id int)" }))).toEqual([]);
+    expect(problems(withStep(5, { scene: { kind: "meter" }, expect: { rows: 3, read: 15 } }))).toEqual([]);
+    expect(problems(withStep(5, { scene: { kind: "meter" } }))).toContain("step only: a meter step needs expect.read");
+  });
+
   it("keeps titles and callouts short, and callouts few", () => {
     expect(problems(withStep(1, { title: "x".repeat(61) }))).toContain("step all: keep the title to 60 characters");
     const callout = (text: string) => ({ on: { panel: "result", column: "name" }, text });
     expect(problems(withStep(1, { callouts: [callout("y".repeat(91))] }))).toContain("step all: keep each callout to 90 characters");
     expect(problems(withStep(1, { callouts: [callout("a"), callout("b"), callout("c"), callout("d")] }))).toContain("step all: at most 3 callouts");
+  });
+});
+
+describe("SqlTask returns", () => {
+  const task = { id: "t", prompt: "p", starter: "s", hint: "h", solution: "s", ordered: false, verify: "SELECT 1" };
+  it("is allowed on a change task", () => {
+    expect(SqlTask.safeParse({ ...task, kind: "change", returns: true }).success).toBe(true);
+  });
+  it("isn't allowed on a read or define task", () => {
+    expect(SqlTask.safeParse({ ...task, returns: true }).success).toBe(false);
+    expect(SqlTask.safeParse({ ...task, kind: "define", returns: true }).success).toBe(false);
+  });
+});
+
+describe("SqlTask inTransaction", () => {
+  const task = { id: "t", prompt: "p", starter: "s", hint: "h", solution: "s", ordered: false, verify: "SELECT 1" };
+  it("is allowed on a change task only", () => {
+    expect(SqlTask.safeParse({ ...task, kind: "change", inTransaction: true }).success).toBe(true);
+    expect(SqlTask.safeParse({ ...task, kind: "define", inTransaction: true }).success).toBe(false);
+  });
+});
+
+describe("SqlTask usesIndex", () => {
+  const task = { id: "t", prompt: "p", starter: "s", hint: "h", solution: "s", ordered: false };
+  it("is allowed on a read task only", () => {
+    expect(SqlTask.safeParse({ ...task, usesIndex: true }).success).toBe(true);
+    expect(SqlTask.safeParse({ ...task, kind: "change", verify: "SELECT 1", usesIndex: true }).success).toBe(false);
+  });
+});
+
+describe("SqlTask params", () => {
+  const task = { id: "t", prompt: "p", starter: "s", hint: "h", solution: "s", ordered: false };
+  it("is a list of parameter sets, each at least one value", () => {
+    expect(SqlTask.safeParse({ ...task, params: [["a"], ["b"]] }).success).toBe(true);
+    expect(SqlTask.safeParse({ ...task, params: [[]] }).success).toBe(false);
+  });
+});
+
+describe("SqlTask countsChanges", () => {
+  const task = { id: "t", prompt: "p", starter: "s", hint: "h", solution: "s", ordered: false };
+  it("is allowed on a change task only", () => {
+    expect(SqlTask.safeParse({ ...task, kind: "change", verify: "SELECT 1", countsChanges: true }).success).toBe(true);
+    expect(SqlTask.safeParse({ ...task, countsChanges: true }).success).toBe(false);
+  });
+});
+
+describe("SqlTask planHas", () => {
+  const task = { id: "t", prompt: "p", starter: "s", hint: "h", solution: "s", ordered: false };
+  it("is allowed on a read task only", () => {
+    expect(SqlTask.safeParse({ ...task, planHas: "LockRows" }).success).toBe(true);
+    expect(SqlTask.safeParse({ ...task, kind: "define", verify: "SELECT 1", planHas: "LockRows" }).success).toBe(false);
   });
 });

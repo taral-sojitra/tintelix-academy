@@ -21,6 +21,10 @@ export class SqlClient {
   private nextId = 1;
   private pending = new Map<number, (r: Reply) => void>();
   private queue: Promise<unknown> = Promise.resolve();
+  /** The lesson's setup, sent with every warm so a restarted worker rebuilds it too. */
+  private setupSql: string | undefined;
+  /** Whether the lesson's runs may use BEGIN, COMMIT and ROLLBACK, played on a savepoint; sent with warm, like the setup. */
+  private transactions = false;
 
   constructor(
     private readonly make: () => WorkerLike,
@@ -49,7 +53,7 @@ export class SqlClient {
     };
     w.onerror = () => this.stop("boot");
     this.worker = w;
-    this.warm = this.send("warm", {}, this.bootMs);
+    this.warm = this.send("warm", { ...(this.setupSql ? { setup: this.setupSql } : {}), ...(this.transactions ? { transactions: true } : {}) }, this.bootMs);
   }
 
   private send(op: string, body: object, ms: number): Promise<Reply> {
@@ -102,6 +106,16 @@ export class SqlClient {
     const r = await this.call("replay", { sql }, this.replayMs);
     if (r.ok) return r.data as Replay;
     return { supported: false, reason: r.error === "timeout" ? "The replay took too long to build, so here's just the result." : this.why(r) };
+  }
+
+  /** SQL the worker runs once after loading the shop, before anything else; call it before the first request. */
+  setSetup(sql: string | undefined) {
+    this.setupSql = sql;
+  }
+
+  /** Lets the lesson's runs and checks use transaction control; call it before the first request. */
+  setTransactions(on: boolean | undefined) {
+    this.transactions = !!on;
   }
 
   /** Step i of a walkthrough, worked out from a clean shop; it gets a replay's time, since it builds one. */

@@ -145,7 +145,12 @@ function build(): string {
   return out.join("\n");
 }
 
-export const SHOP_SQL: string = build();
+/**
+ * ANALYZE writes each table's row count in place, outside any transaction, so it can't be rolled back. Analyzing once
+ * here means the planner knows the real counts from the start, and nothing a step or task runs later (an ANALYZE, a
+ * CREATE INDEX) changes the estimates a lesson shows.
+ */
+export const SHOP_SQL: string = `${build()}\nANALYZE;`;
 
 /** A fresh shop in a new in-memory Postgres (Node and tests; the browser worker does the same itself). */
 export async function openShop(): Promise<Db> {

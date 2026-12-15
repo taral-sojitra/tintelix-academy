@@ -3,8 +3,12 @@
 import type { AppView, SqlStep } from "@tintelix/schema";
 import type { StepRun } from "@tintelix/sql";
 import { AppScreen } from "./AppScreen";
+import { CostMeter } from "./CostMeter";
+import { PlanTree } from "./PlanTree";
 import { ReplayStage } from "./Replay";
 import { Requests } from "./Requests";
+import { Lanes } from "./Lanes";
+import { Rewind } from "./Rewind";
 import { ResultTable, type Pin } from "./ResultTable";
 
 export type Panel = "database" | "result" | "app";
@@ -36,6 +40,7 @@ export function StepPanels({
   tab,
   onTab,
   reduced,
+  numberOf = () => 0,
 }: {
   step: SqlStep;
   view: AppView | null;
@@ -46,6 +51,8 @@ export function StepPanels({
   tab: Panel;
   onTab: (p: Panel) => void;
   reduced: boolean;
+  /** A step's number in the walk, from its id: a rewind names the step it replays. */
+  numberOf?: (id: string) => number;
 }) {
   const panels = panelsFor(step, view);
   const current = panels.includes(tab) ? tab : "result";
@@ -54,8 +61,16 @@ export function StepPanels({
 
   const database = !run ? (
     <p className="walk-wait">{waiting}</p>
+  ) : run.scene?.kind === "lanes" ? (
+    covered ? cover : <Lanes scene={run.scene} />
+  ) : run.scene?.kind === "rewind" ? (
+    covered ? cover : <Rewind scene={run.scene} n={numberOf(run.scene.of)} after={outcome} />
   ) : run.scene?.kind === "requests" ? (
-    <Requests scene={run.scene} />
+    covered ? cover : <Requests scene={run.scene} />
+  ) : run.scene?.kind === "meter" ? (
+    covered ? cover : <CostMeter scene={run.scene} />
+  ) : run.scene?.kind === "plan" ? (
+    covered ? cover : <PlanTree scene={run.scene} />
   ) : covered && run.replay?.supported ? (
     // Until the prediction is answered, only the tables as FROM reads them: later clauses would give it away.
     <div className="walk-table">
@@ -66,14 +81,17 @@ export function StepPanels({
   ) : run.replay?.supported ? (
     <ReplayStage replay={run.replay} label="Database" quiet autoplay={!reduced} startAtEnd={reduced} pins={pinsFor(step, "database")} />
   ) : run.snapshot?.length ? (
-    run.snapshot.map((t) => (
-      <div key={t.table} className="walk-table">
-        <span className="walk-table-name">{t.table}</span>
-        <ResultTable columns={t.columns} rows={t.rows} total={t.total} caption={`The ${t.table} table`} pins={pinsFor(step, "database", t.table)} />
-      </div>
-    ))
+    <>
+      {run.replay && !run.replay.supported && <p className="walk-wait">{`${run.replay.reason.replace(/, so here's just its result\.$/, ".")} These are the tables it reads.`}</p>}
+      {run.snapshot.map((t) => (
+        <div key={t.table} className="walk-table">
+          <span className="walk-table-name">{t.table}</span>
+          <ResultTable columns={t.columns} rows={t.rows} total={t.total} caption={`The ${t.table} table`} pins={pinsFor(step, "database", t.table)} />
+        </div>
+      ))}
+    </>
   ) : (
-    <p className="walk-wait">{run.replay && !run.replay.supported ? run.replay.reason : "Nothing to show for the tables in this step."}</p>
+    <p className="walk-wait">{run.replay && !run.replay.supported ? run.replay.reason.replace(/, so here's just its result\.$/, ".") : "Nothing to show for the tables in this step."}</p>
   );
 
   const result =
@@ -81,7 +99,7 @@ export function StepPanels({
     : !run ? <p className="walk-wait">The result shows here.</p>
     : !outcome ? <p className="walk-wait">Nothing runs in this step: it's about the idea.</p>
     : !outcome.ok ? <p className="walk-fail">{outcome.message}</p>
-    : outcome.result.columns.length ? <ResultTable columns={outcome.result.columns} rows={outcome.result.rows} caption="Result" pins={pinsFor(step, "result")} />
+    : outcome.result.columns.length ? <ResultTable columns={outcome.result.columns} rows={outcome.result.rows} marks={run.scene?.kind === "rewind" ? run.scene.afterMarks : undefined} caption="Result" pins={pinsFor(step, "result")} />
     : <p className="walk-wait">{outcome.rowCount} {outcome.rowCount === 1 ? "row" : "rows"} changed.</p>;
 
   const app =

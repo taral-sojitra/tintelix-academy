@@ -141,6 +141,7 @@ export function Walkthrough({ lesson, client }: { lesson: SqlLesson; client: Pic
             </code>
           </pre>
         )}
+        {step.params && <p className="walk-params">Sent with {step.params.map((v, i) => `$${i + 1} = ${v}`).join(", ")}</p>}
         {step.predict && <StepPredict key={step.id} predict={step.predict} chosen={answers[step.id]} onPick={(i) => setAnswers((a) => ({ ...a, [step.id]: i }))} />}
       </div>
       {failed(fetched) && (
@@ -170,6 +171,7 @@ export function Walkthrough({ lesson, client }: { lesson: SqlLesson; client: Pic
         tab={tabs[at] ?? firstTab(step.tag)}
         onTab={(p) => setTabs((t) => ({ ...t, [at]: p }))}
         reduced={reduced}
+        numberOf={(id) => walk.findIndex((x) => x.id === id) + 1}
       />
       {step.callouts && step.callouts.length > 0 && (
         <ol className="walk-callouts" aria-label="Notes on this step">
