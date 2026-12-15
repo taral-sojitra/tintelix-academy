@@ -1916,6 +1916,10 @@ SQL_LESSONS = [
     ("n-plus-one", "One query, not fifty", "WHERE kept 4 of 150 rows."),
     ("two-users", "Two shoppers, one last lamp", "The replay can't fill in $1 yet, so here's just its result."),
     ("live-schema", "Change the table while it's busy", "SELECT picked id and total."),
+    ("normalization", "One fact, one place", "UPDATE set city on 1 row."),
+    ("many-to-many", "Orders, products and the table between", "SELECT picked name."),
+    ("choosing-keys", "Which column makes a row unique?", "SELECT picked id and name."),
+    ("views", "Save a query, or save its answer", "GROUP BY put the 151 rows into 15 groups, one per p.name."),
     ("drop-table", "Gone, and what goes with it", "FROM starts with every row of coupons: 0 rows."),
     ("truncate", "Empty it in one go", "FROM starts with every row of order_items: 150 rows."),
 ]
@@ -2106,6 +2110,26 @@ async def sql_real_apps(page):
     await page.goto(BASE + "/sql/live-schema?step=concurrently", wait_until="load")
     await expect(page.locator(".walk [data-panel='result']")).to_contain_text("can't run inside a transaction block", timeout=60000)
     return "Injection: the step shows what $1 carried; N+1: 61 requests wanted, 50 sent, 47 folded; two users: 6 statements, the second checkout reads 1, FOR UPDATE waits for 4; CONCURRENTLY refused inside a transaction"
+
+
+async def sql_designing(page):
+    """Module 10: a lesson's setup table in the walk, a view's plan, a stale materialized view, and a wrong kind named."""
+    await page.goto(BASE + "/sql/normalization?step=sheet", wait_until="load")
+    walk = page.locator(".walk")
+    await expect(walk.locator("[data-panel='database'] .walk-table-name")).to_have_text("order_sheet", timeout=60000)
+    await page.goto(BASE + "/sql/views?step=view-plan", wait_until="load")
+    db = page.locator(".walk [data-panel='database']")
+    await expect(db.locator(".plan-node .plan-label")).to_have_text(["Subquery Scan", "HashAggregate", "Hash Join", "Seq Scan on orders o", "Hash", "Seq Scan on customers c"], timeout=60000)
+    await page.goto(BASE + "/sql/views?step=stale", wait_until="load")
+    result = page.locator(".walk [data-panel='result']")
+    await expect(result).to_contain_text("in_the_copy", timeout=60000)
+    await expect(result.locator("td")).to_have_text(["10", "11"])
+    await page.goto(BASE + "/sql/views", wait_until="load")
+    await sql_ready(page)
+    await type_sql(page, "CREATE TABLE product_units AS SELECT p.name, sum(i.quantity) AS units FROM products p JOIN order_items i ON i.product_id = p.id GROUP BY p.name")
+    await page.get_by_role("button", name="Run", exact=True).click()
+    await expect(page.locator(".fb-warn, .fb-error")).to_contain_text("Your statement made product_units a table; the task asks for a view.", timeout=15000)
+    return "Normalization shows its order_sheet; the view's plan scans orders and customers; the stale copy says 10 against 11; a table for a view is named"
 
 
 async def sql_flow(page):
@@ -3180,7 +3204,7 @@ async def main() -> None:
     failed = 0
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
-        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_flow, sql_timeout, sql_cheatsheet, sql_lessons, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow]:
+        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_timeout, sql_cheatsheet, sql_lessons, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow]:
             ctx = await browser.new_context(viewport={"width": 1440, "height": 900})
             page = await ctx.new_page()
             errors: list[str] = []

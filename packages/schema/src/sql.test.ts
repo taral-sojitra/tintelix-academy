@@ -36,13 +36,14 @@ const withStep = (i: number, change: Record<string, unknown>) => {
 };
 
 describe("SqlLesson walkthroughs", () => {
-  it("accepts a sound walk, and a lesson that still has explain instead", () => {
+  it("accepts a sound walk", () => {
     expect(problems(lesson())).toEqual([]);
-    expect(problems(lesson({ walk: undefined, explain: ["Prose."] }))).toEqual([]);
   });
 
-  it("needs explain or a walk", () => {
-    expect(problems(lesson({ walk: undefined }))).toContain("a lesson needs explain or a walk");
+  it("needs a walk: explain prose no longer stands in for one", () => {
+    expect(SqlLesson.safeParse(lesson({ walk: undefined })).success).toBe(false);
+    expect(SqlLesson.safeParse(lesson({ walk: undefined, explain: ["Prose."] })).success).toBe(false);
+    expect("explain" in (SqlLesson.parse(lesson({ explain: ["Prose."] })) as object)).toBe(false);
   });
 
   it("checks each step's tag against what it carries", () => {

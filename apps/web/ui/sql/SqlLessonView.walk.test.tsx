@@ -18,9 +18,7 @@ vi.mock("@tintelix/content", async (actual) => {
       const made = new Map<string, SqlLesson>();
       const make = (slug: string): SqlLesson | undefined => {
         const l = content.getSqlLesson(slug);
-        if (slug === "select") return { ...l, explain: undefined, walk } as SqlLesson;
-        // Every written lesson has a walk now; this one stands in for a lesson still written as explain prose.
-        if (slug === "create-index") return { ...l, walk: undefined, explain: ["An index is a sorted lookup beside the table."] } as SqlLesson;
+        if (slug === "select") return { ...l, walk } as SqlLesson;
         return l;
       };
       return (slug: string) => {
@@ -40,20 +38,13 @@ const client = () => ({
 });
 
 describe("SqlLessonView with a walkthrough", () => {
-  it("puts the walkthrough above the tasks, links past it, and drops the explain prose", async () => {
+  it("puts the walkthrough above the tasks and links past it", async () => {
     const c = client();
     const { container } = render(<SqlLessonView slug="select" makeClient={() => c as unknown as SqlClient} />);
     expect(screen.getByRole("heading", { name: "Walkthrough" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Skip to tasks" }).getAttribute("href")).toBe("#tasks");
     expect(container.querySelector("#tasks")).not.toBeNull();
     expect(container.querySelector(".walk")!.compareDocumentPosition(container.querySelector("#tasks")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(container.querySelector(".sql-explain")).toBeNull();
     await waitFor(() => expect(c.step).toHaveBeenCalledWith(walk, 0));
-  });
-
-  it("keeps the explain prose and shows no walkthrough for a lesson without one", () => {
-    const { container } = render(<SqlLessonView slug="create-index" makeClient={() => client() as unknown as SqlClient} />);
-    expect(container.querySelector(".walk")).toBeNull();
-    expect(container.querySelector(".sql-explain")).not.toBeNull();
   });
 });

@@ -93,6 +93,16 @@ export async function checkSqlTask(db: Db, task: SqlTask, input: string, opts: R
     return { run: mine.outcome, feedback: compareResults(want.outcome.result, mine.outcome.result, { ordered: task.ordered }) };
   }
   const cols = want.after.result.columns;
+  // A verify that ends in relation_kind asks for a view or a materialized view: a table with the right rows is the wrong kind.
+  if (!feedback.ok && cols.at(-1) === "relation_kind") {
+    const made = mine.after.result.rows[0]?.at(-1);
+    const asked = want.after.result.rows[0]?.at(-1);
+    if (made && asked && made !== asked) {
+      const name = /relname = '([^']+)'/.exec(task.verify ?? "")?.[1] ?? "it";
+      const message = `Your statement made ${name} a ${made}; the task asks for a ${asked}.`;
+      return { run: mine.outcome, feedback: { ok: false, kind: "kind", message } };
+    }
+  }
   if (!feedback.ok && cols[0] === "reads_whole_table") return { run: mine.outcome, feedback: planFeedback(want.after.result.rows[0] ?? [], mine.after.result.rows[0] ?? []) };
   if (!feedback.ok && feedback.kind === "rows") {
     const missing = minus(want.after.result.rows, mine.after.result.rows).length;

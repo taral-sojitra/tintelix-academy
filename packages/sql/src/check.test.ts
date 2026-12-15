@@ -74,6 +74,20 @@ describe("checkSqlTask", () => {
     });
   });
 
+  describe("a define task that asks for a view", () => {
+    const view: SqlTask = {
+      id: "v", kind: "define", prompt: "p", hint: "h", ordered: false,
+      starter: "SELECT name FROM products;",
+      solution: "CREATE VIEW cheap AS SELECT name FROM products WHERE price < 1000;",
+      verify: "SELECT v.name, CASE r.relkind WHEN 'v' THEN 'view' WHEN 'm' THEN 'materialized view' ELSE 'table' END AS relation_kind FROM cheap v, pg_class r WHERE r.relname = 'cheap'",
+    };
+
+    it("says it made a table when the rows are right but a view was asked for", async () => {
+      const { feedback } = await checkSqlTask(db, view, "CREATE TABLE cheap AS SELECT name FROM products WHERE price < 1000");
+      expect(feedback).toEqual({ ok: false, kind: "kind", message: "Your statement made cheap a table; the task asks for a view." });
+    });
+  });
+
   describe("LIMIT without ORDER BY", () => {
     const fewest: SqlTask = {
       id: "fewest", prompt: "p", hint: "h", ordered: false,

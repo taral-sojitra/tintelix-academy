@@ -41,7 +41,7 @@ function dropStepLink() {
  * Each step is worked out by the worker from a clean shop; the next one is fetched while this one is read.
  */
 export function Walkthrough({ lesson, client }: { lesson: SqlLesson; client: Pick<SqlClient, "step"> | null }) {
-  const walk = lesson.walk!;
+  const walk = lesson.walk;
   const [at, setAt] = useState(0);
   const [opened, setOpened] = useState(false);
   const [runs, setRuns] = useState<Record<number, Fetched>>({});

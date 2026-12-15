@@ -32,13 +32,19 @@ const RULES: Record<string, (message: string, detail?: string) => string> = {
       : `${quoted(m)} can't be empty (NULL) in ${quoted(m, 1)}.`,
   "23503": (m) =>
     /^update or delete on/i.test(m)
-      ? `Rows in ${quoted(m, 2)} still point at the ${quoted(m)} rows you're removing. Delete or change those first.`
+      ? `Rows in ${quoted(m, 2)} still point at those ${quoted(m)} rows, so Postgres won't remove them or change their key: the links would point at nothing.`
       : `That ${quoted(m)} row would point at a row that doesn't exist (${quoted(m, 1)}).`,
   // 25001 also covers SET TRANSACTION sent too late or in a subtransaction, where "send it outside BEGIN" would be wrong advice.
   "25001": (m) => {
     const what = /^(.+?) cannot run inside a transaction block/.exec(m)?.[1];
     if (!what) return `Postgres says: ${m}`;
     return `${what} can't run inside a transaction block, and every run here is inside one. On a real database, send it on its own, outside BEGIN … COMMIT.`;
+  },
+  "55000": (m) => {
+    const view = /cannot refresh materialized view "(?:[^".]+\.)?([^"]+)" concurrently/.exec(m)?.[1];
+    return view
+      ? `${view} can't be refreshed CONCURRENTLY: that needs a unique index on the materialized view. Use a plain REFRESH, or add the index first.`
+      : `Postgres says: ${m}`;
   },
   "23514": (m) =>
     /is violated by some row/.test(m)

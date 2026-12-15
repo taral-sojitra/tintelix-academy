@@ -151,7 +151,7 @@ describe("module 4's text", () => {
   });
 
   it("pins the months step's first row with ORDER BY, and lists everyone with UNION ALL as the lesson advises", () => {
-    expect(getSqlLesson("recursive-cte")!.walk!.find((st) => st.id === "months")!.sql).toMatch(/ORDER BY month/);
+    expect(getSqlLesson("recursive-cte")!.walk.find((st) => st.id === "months")!.sql).toMatch(/ORDER BY month/);
     expect(getSqlLesson("set-operations")!.tasks.find((t) => t.id === "everyone-named")!.solution).toMatch(/UNION ALL/);
   });
 });
@@ -188,21 +188,21 @@ describe("module 5's text", () => {
   it("makes no claim Postgres or the shop contradicts", () => {
     expect(text("running-totals")).not.toContain("the day's total, not the order's");
     expect(text("row-number")).not.toContain("Number, rank and total");
-    expect(getSqlLesson("lag-lead")!.walk!.find((st) => st.id === "no-partition")!.sql).not.toContain("ORDER BY customer_id, ordered_at, id) AS days");
+    expect(getSqlLesson("lag-lead")!.walk.find((st) => st.id === "no-partition")!.sql).not.toContain("ORDER BY customer_id, ordered_at, id) AS days");
   });
 });
 
 describe("walk steps and tasks", () => {
-  it.each(sqlLessons.filter((l) => l.walk).map((l) => [l.slug, l] as const))("%s highlights only lines its steps' SQL has, none of them blank", (_, lesson) => {
-    const bad = lesson.walk!.flatMap((st) => (st.hl ?? []).filter((n) => !(st.sql ?? "").split("\n")[n - 1]?.trim()).map((n) => `${st.id} line ${n}`));
+  it.each(sqlLessons.map((l) => [l.slug, l] as const))("%s highlights only lines its steps' SQL has, none of them blank", (_, lesson) => {
+    const bad = lesson.walk.flatMap((st) => (st.hl ?? []).filter((n) => !(st.sql ?? "").split("\n")[n - 1]?.trim()).map((n) => `${st.id} line ${n}`));
     expect(bad).toEqual([]);
   });
 
-  it.each(sqlLessons.filter((l) => l.walk).map((l) => [l.slug, l] as const))("no step of %s's walk passes one of its tasks", async (_, lesson) => {
+  it.each(sqlLessons.map((l) => [l.slug, l] as const))("no step of %s's walk passes one of its tasks", async (_, lesson) => {
     const shop = lesson.setup ? await openShop() : db;
     if (lesson.setup) await shop.exec(lesson.setup);
     const passing: string[] = [];
-    for (const step of lesson.walk!) {
+    for (const step of lesson.walk) {
       if (!step.sql || step.change || step.expect?.error) continue;
       for (const task of lesson.tasks) if ((await checkSqlTask(shop, task, step.sql, { savepoints: !!lesson.transactions })).feedback.ok) passing.push(`${step.id} passes ${task.id}`);
     }
@@ -245,17 +245,17 @@ describe("module 7's lessons", () => {
 
   it("no walk summary, syntax note or cheatsheet line hands over the whole stock-rule answer", () => {
     const lesson = getSqlLesson("constraints")!;
-    const text = [...lesson.walk!.map((st) => st.summary), ...lesson.syntax!.notes, ...lesson.cheatsheet!.flatMap((c) => c.text)].join("\n");
+    const text = [...lesson.walk.map((st) => st.summary), ...lesson.syntax!.notes, ...lesson.cheatsheet!.flatMap((c) => c.text)].join("\n");
     expect(text).not.toMatch(/stock >= 0/);
   });
 
   it("the orphans step doesn't say a link already in place can now be added", () => {
-    const step = getSqlLesson("foreign-keys")!.walk!.find((st) => st.id === "orphans")!;
+    const step = getSqlLesson("foreign-keys")!.walk.find((st) => st.id === "orphans")!;
     expect(step.summary).not.toMatch(/can go in|can be added/);
   });
 
   it("shows the float's real sum beside numeric's exact one, which rounding would hide", async () => {
-    const step = getSqlLesson("create-table")!.walk!.find((st) => st.id === "float-money")!;
+    const step = getSqlLesson("create-table")!.walk.find((st) => st.id === "float-money")!;
     const { outcome } = await runInRollback(db, step.sql!);
     expect(outcome.ok && outcome.result.rows[0]!.map(String)).toEqual(["0.30000000000000004", "0.3"]);
   });
@@ -263,7 +263,7 @@ describe("module 7's lessons", () => {
 
 describe("module 8's text", () => {
   const text = (slug: string) => JSON.stringify(getSqlLesson(slug));
-  const step = (slug: string, id: string) => getSqlLesson(slug)!.walk!.find((s) => s.id === id)!;
+  const step = (slug: string, id: string) => getSqlLesson(slug)!.walk.find((s) => s.id === id)!;
 
   it("doesn't say a DELETE, or any UPDATE, changes every index", () => {
     expect(text("index-cost")).not.toMatch(/every DELETE|every UPDATE of its columns|an UPDATE, the ones on its columns/);
@@ -312,7 +312,7 @@ describe("module 6's checkers", () => {
   });
 
   it("says where order 61's id comes from only as the SQL shown can give it", () => {
-    const step = getSqlLesson("transactions")!.walk!.find((st) => st.id === "begin-commit")!;
+    const step = getSqlLesson("transactions")!.walk.find((st) => st.id === "begin-commit")!;
     if (!/RETURNING/i.test(step.sql!)) expect(step.body).not.toMatch(/got 61 back|61 came back|returned 61/i);
   });
 
@@ -342,7 +342,7 @@ describe("module 2's text", () => {
   });
 
   it("still teaches CASE in ORDER BY in the walk, which the custom-order task needs", () => {
-    const bodies = getSqlLesson("case-when")!.walk!.map((st) => st.body).join(" ");
+    const bodies = getSqlLesson("case-when")!.walk.map((st) => st.body).join(" ");
     expect(bodies).toContain("ORDER BY");
   });
 });
@@ -407,14 +407,67 @@ describe("module 9's checkers", () => {
   });
 
   it("live-schema's require step shows the rule at work, not a replay of the system catalog", () => {
-    const step = getSqlLesson("live-schema")!.walk!.find((st) => st.id === "require")!;
+    const step = getSqlLesson("live-schema")!.walk.find((st) => st.id === "require")!;
     expect(step.sql).not.toContain("information_schema");
     expect(step.expect?.error).toBe("item_count can't be empty (NULL) in orders");
   });
 
   it("live-schema's refused step says why the error's DEFAULT advice doesn't fit here", () => {
-    const body = getSqlLesson("live-schema")!.walk!.find((st) => st.id === "required-now")!.body;
+    const body = getSqlLesson("live-schema")!.walk.find((st) => st.id === "required-now")!.body;
     expect(body).toContain("The error suggests a DEFAULT");
+  });
+});
+
+describe("module 10's checkers and text", () => {
+  const lessonDb = async (slug: string) => {
+    const shop = await openShop();
+    const setup = getSqlLesson(slug)!.setup;
+    if (setup) await shop.exec(setup);
+    return shop;
+  };
+  const verdict = async (slug: string, id: string, sql: string) => {
+    const shop = await lessonDb(slug);
+    const { feedback } = await checkSqlTask(shop, getSqlLesson(slug)!.tasks.find((t) => t.id === id)!, sql);
+    await shop.close?.();
+    return feedback;
+  };
+
+  it("turns away a key table whose first pair column can be empty", async () => {
+    expect((await verdict("choosing-keys", "wishlist", "CREATE TABLE wishlist (id serial PRIMARY KEY, customer_id integer REFERENCES customers(id), product_id integer NOT NULL REFERENCES products(id), UNIQUE (customer_id, product_id))")).ok).toBe(false);
+    expect((await verdict("many-to-many", "tags", "CREATE TABLE tags (id serial PRIMARY KEY, name text NOT NULL UNIQUE); CREATE TABLE product_tags (id serial PRIMARY KEY, product_id integer REFERENCES products(id), tag_id integer NOT NULL REFERENCES tags(id), UNIQUE (product_id, tag_id))")).ok).toBe(false);
+  });
+
+  it("turns away the wrong kind of relation where a table or materialized view is asked for", async () => {
+    expect(await verdict("views", "refresh-report", "DROP MATERIALIZED VIEW category_sales; CREATE TABLE category_sales AS SELECT p.category, sum(i.quantity) AS units, sum(i.quantity * i.unit_price) AS sales FROM order_items i JOIN products p ON p.id = i.product_id GROUP BY p.category"))
+      .toMatchObject({ ok: false, message: "Your statement made category_sales a table; the task asks for a materialized view." });
+    expect(await verdict("normalization", "pull-out-customers", "CREATE VIEW sheet_customers AS SELECT DISTINCT email, customer AS name, city FROM order_sheet"))
+      .toMatchObject({ ok: false, message: "Your statement made sheet_customers a view; the task asks for a table." });
+  });
+
+  it("doesn't name the check's own alias when a view lacks a column", async () => {
+    const feedback = await verdict("views", "product-units", "CREATE VIEW product_units AS SELECT p.name, sum(i.quantity) FROM products p JOIN order_items i ON i.product_id = p.id GROUP BY p.name");
+    expect(feedback.ok).toBe(false);
+    expect(feedback.ok ? "" : feedback.message).not.toContain("v.units");
+  });
+
+  it("calls only a real copy denormalizing: orders.total, not the price paid", () => {
+    const lesson = getSqlLesson("normalization")!;
+    const paid = lesson.walk.find((st) => st.id === "price-paid")!;
+    expect(paid.body).not.toMatch(/denormaliz/i);
+    const total = lesson.walk.find((st) => st.id === "orders-total")!;
+    expect(total.body).toMatch(/denormalizing/);
+    expect(JSON.stringify(lesson.cheatsheet)).not.toMatch(/unit_price[^"]*denormaliz/i);
+  });
+
+  it("counts the joins a step's title promises", () => {
+    const step = getSqlLesson("many-to-many")!.walk.find((st) => st.id === "customers-to-products")!;
+    expect(step.title).toMatch(/three joins/);
+    expect(step.sql!.match(/\bJOIN\b/g)).toHaveLength(3);
+  });
+
+  it("doesn't let a quantity change pass as the whole story when orders.total depends on it", () => {
+    const step = getSqlLesson("choosing-keys")!.walk.find((st) => st.id === "change-the-pair")!;
+    expect(step.body).toContain("orders.total");
   });
 });
 
@@ -434,9 +487,9 @@ describe("module 1's keyset paging", () => {
   });
 
   it("shows the same rows on the deep page and the keyset step", async () => {
-    const at = (id: string) => lesson.walk!.findIndex((st) => st.id === id);
+    const at = (id: string) => lesson.walk.findIndex((st) => st.id === id);
     const rows = async (i: number) => {
-      const r = await runStep(shop, lesson.walk!, i);
+      const r = await runStep(shop, lesson.walk, i);
       return r.outcome?.ok ? r.outcome.result.rows : [];
     };
     const deep = await rows(at("deep-page"));
@@ -457,10 +510,10 @@ describe("module 1's text", () => {
 
 /**
  * Lessons whose subject is a query the replay can't take apart: a subquery, EXISTS, WITH RECURSIVE, UNION, or a window
- * frame (ROWS BETWEEN, which its parser can't read). Their tasks show the result and the replay's reason instead, and
- * their walk steps show the tables they list.
+ * frame (ROWS BETWEEN, which its parser can't read); or a statement that isn't a query, like CREATE VIEW and REFRESH.
+ * Their tasks show the result and the replay's reason instead, and their walk steps show the tables they list.
  */
-const BEYOND_REPLAY = new Set(["subqueries", "correlated-exists", "recursive-cte", "set-operations", "running-totals", "transactions", "composite-index"]);
+const BEYOND_REPLAY = new Set(["subqueries", "correlated-exists", "recursive-cte", "set-operations", "running-totals", "transactions", "composite-index", "views"]);
 
 /**
  * How long work takes in this process's CPU time, in ms. The build runs many test files at once, and the wall clock would
@@ -494,8 +547,8 @@ describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, 
       .toEqual({ slug: stub!.slug, topic: stub!.topic, title: stub!.title, buildsOn: stub!.buildsOn });
   });
 
-  it.each((lesson.walk ?? []).map((st, i) => [st.id, i] as const))("walk step %s runs and shows what it says", async (_, i) => {
-    const walk = lesson.walk!;
+  it.each(lesson.walk.map((st, i) => [st.id, i] as const))("walk step %s runs and shows what it says", async (_, i) => {
+    const walk = lesson.walk;
     const step = walk[i]!;
     const { value: run, ms } = await cpuTime(() => runStep(shop(), walk, i));
     expect(ms, "runs within 500 ms of work").toBeLessThan(500);

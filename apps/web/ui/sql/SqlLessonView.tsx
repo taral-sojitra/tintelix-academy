@@ -145,19 +145,10 @@ export function SqlLessonView({ slug, makeClient = workerClient }: { slug: strin
 
   return (
     <>
-      {lesson.walk && <Walkthrough lesson={lesson} client={walkClient} />}
+      <Walkthrough lesson={lesson} client={walkClient} />
       <div className="sql-grid" id="tasks" tabIndex={-1}>
         <div className="sql-learn">
           <div className="sql-intro">
-            {lesson.explain && (
-              <section className="sql-explain">
-                {lesson.explain.map((p, i) => (
-                  <p key={i}>
-                    <Md text={p} />
-                  </p>
-                ))}
-              </section>
-            )}
             <section className="sql-syntax" aria-labelledby="syntax-title">
               <h3 id="syntax-title" className="eyebrow">
                 Syntax

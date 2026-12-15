@@ -182,15 +182,13 @@ export const SqlLesson = z.object({
   promise: z.string().min(1),
   minutes: z.number().int().positive(),
   level: z.union([z.literal(1), z.literal(2), z.literal(3)]),
-  /** Prose before the tasks; a lesson with a walk doesn't show it (LLD §13). */
-  explain: z.array(z.string().min(1)).min(1).optional(),
   syntax: z.object({ code: z.string().min(1), notes: z.array(z.string()) }),
   mistake: z.string().min(1),
   tasks: z.array(SqlTask).min(3).max(5),
   buildsOn: z.array(z.string()),
   cheatsheet: z.array(z.object({ heading: z.string(), text: z.array(z.string()) })).min(1),
-  /** The guided walkthrough before the tasks: 6 to 12 steps. */
-  walk: z.array(SqlStep).optional(),
+  /** The guided walkthrough before the tasks: 6 to 12 steps. Every lesson has one. */
+  walk: z.array(SqlStep),
   /** The App panel's default view for the walk's steps. */
   app: AppView.optional(),
   /** SQL run once, committed, after the shop loads, such as a big generated table for index lessons. */
@@ -198,7 +196,6 @@ export const SqlLesson = z.object({
   /** Lets the lesson's tasks use BEGIN, COMMIT and ROLLBACK, played on a savepoint inside the outer rollback. */
   transactions: z.boolean().optional(),
 }).superRefine((l, ctx) => {
-  if (!l.explain && !l.walk) ctx.addIssue({ code: "custom", message: "a lesson needs explain or a walk" });
-  for (const message of l.walk ? walkProblems(l.walk) : []) ctx.addIssue({ code: "custom", message, path: ["walk"] });
+  for (const message of walkProblems(l.walk)) ctx.addIssue({ code: "custom", message, path: ["walk"] });
 });
 export type SqlLesson = z.infer<typeof SqlLesson>;
