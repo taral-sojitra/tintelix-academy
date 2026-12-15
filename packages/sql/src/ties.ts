@@ -9,7 +9,7 @@ type Node = { type?: string; name?: string; table?: unknown; value?: number };
  * A build check: an ordered task's answer must sort to one order only, or a right answer could come back
  * in a different order and fail.
  */
-export async function sortTies(db: Db, sql: string): Promise<number> {
+export async function sortTies(db: Db, sql: string, params?: string[]): Promise<number> {
   const ast = parse(sql)[0];
   let select: Statement | undefined;
   let wrap: (s: SelectFromStatement) => Statement;
@@ -32,7 +32,7 @@ export async function sortTies(db: Db, sql: string): Promise<number> {
     return { expr: by as unknown as Expr, alias: { name: `__k${i}` } };
   });
   const probe = toSql.statement(wrap({ ...select, columns: [...cols, ...keys], limit: undefined }));
-  const { rows } = await db.query(probe);
+  const { rows } = await db.query(probe, params);
   let ties = 0;
   let previous = "";
   rows.forEach((r, i) => {

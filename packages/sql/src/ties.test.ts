@@ -8,6 +8,10 @@ beforeAll(async () => { db = await openShop(); }, 30000);
 afterAll(async () => { await db.close?.(); });
 
 describe("sortTies", () => {
+  it("runs a query sent with parameters, with them", async () => {
+    expect(await sortTies(db, "SELECT name, price FROM products WHERE price < $1 ORDER BY price", ["600"])).toBe(1);
+    expect(await sortTies(db, "SELECT name, price FROM products WHERE price < $1 ORDER BY price, name", ["600"])).toBe(0);
+  });
   it("counts rows that tie on every sort key", async () => {
     // 1299 (twice), 899 (twice) and 499 (twice) tie on price alone.
     expect(await sortTies(db, "SELECT name, price FROM products ORDER BY price DESC")).toBe(3);
