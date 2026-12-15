@@ -141,7 +141,7 @@ export const alterTable: SqlLesson = {
       kind: "define",
       prompt: "Drop the **coupon** column from orders. The starter only looks at it.",
       starter: "SELECT id, coupon\nFROM orders\nWHERE coupon IS NOT NULL;",
-      hint: "ALTER TABLE orders DROP COLUMN coupon;",
+      hint: "ALTER TABLE takes DROP COLUMN followed by the column's name.",
       solution: "ALTER TABLE orders\n  DROP COLUMN coupon;",
       ordered: false,
       verify: describeTable("orders"),
@@ -151,7 +151,7 @@ export const alterTable: SqlLesson = {
       kind: "define",
       prompt: "Add a rule to products: **price** must be greater than 0. The starter checks that no product breaks it yet.",
       starter: "SELECT name, price\nFROM products\nWHERE price <= 0;",
-      hint: "ALTER TABLE products ADD CONSTRAINT price_positive CHECK (price > 0);",
+      hint: "ADD CONSTRAINT with a name you choose, then CHECK and a test on price that 0 fails.",
       solution: "ALTER TABLE products\n  ADD CONSTRAINT price_positive CHECK (price > 0);",
       ordered: true,
       verify: probeWrites([

@@ -2095,7 +2095,7 @@ async def sql_real_apps(page):
     """Module 9: a step sent with $1, the N+1 page's requests capped at 50, two checkouts' lanes, and CONCURRENTLY refused."""
     await page.goto(BASE + "/sql/sql-injection?step=parameter", wait_until="load")
     walk = page.locator(".walk")
-    await expect(walk.locator(".walk-params")).to_have_text("Sent with $1 = ' OR '1'='1", timeout=60000)
+    await expect(walk.locator(".walk-params")).to_have_text("Sent with $1 = “' OR '1'='1”", timeout=60000)
     await page.goto(BASE + "/sql/n-plus-one?step=n-plus-one", wait_until="load")
     walk = page.locator(".walk")
     await expect(walk.locator(".req-cap")).to_have_text("This page would send 61 requests; the walkthrough stops at 50.", timeout=60000)

@@ -45,6 +45,21 @@ describe("probeWrites", () => {
     expect(after?.ok && after.result.rows).toEqual([["review product 999", "refused: foreign key"], ["review nothing", "done"], ["read its product", "NULL"]]);
   });
 
+  it("reads a restrict refusal as a foreign key, too many rows plainly, and a read-only WITH as a read", async () => {
+    const { after } = await runInRollback(db, "CREATE TABLE reviews (id serial PRIMARY KEY, product_id integer REFERENCES products(id) ON DELETE RESTRICT); INSERT INTO reviews (product_id) VALUES (1), (2);", probeWrites([
+      { label: "delete product 1", sql: "DELETE FROM products WHERE id = 1" },
+      { label: "read a product id", sql: "SELECT product_id FROM reviews WHERE product_id = (SELECT product_id FROM reviews)" },
+      { label: "count them", sql: "WITH r AS (SELECT * FROM reviews) SELECT count(*) FROM r" },
+    ]));
+    expect(after?.ok && after.result.rows).toEqual([["delete product 1", "refused: foreign key"], ["read a product id", "error: more than one row"], ["count them", "2"]]);
+  });
+
+  it("labels test-write rows by what should and did come out", async () => {
+    const task: SqlTask = { id: "p", kind: "define", prompt: "p", hint: "h", ordered: true, verify: probes, starter: "SELECT 1", solution: RULED };
+    const { feedback } = await checkSqlTask(db, task, "CREATE TABLE coupons (code text PRIMARY KEY, percent_off integer NOT NULL)");
+    expect(!feedback.ok && feedback.labels).toEqual(["Should come out", "Came out"]);
+  });
+
   describe("as a task's verify", () => {
     const task: SqlTask = {
       id: "percent", kind: "define", prompt: "p", hint: "h", ordered: true, verify: probes,

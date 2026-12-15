@@ -128,12 +128,12 @@ export const sqlInjection: SqlLesson = {
     },
     {
       id: "orders-of",
-      prompt: "A customer's order history page: return the **id** and **total** of customer **$1**'s orders, oldest first. The checker sends 3, then 12. The starter writes 3 into the SQL.",
+      prompt: "A customer's order history page: return the **id** and **total** of customer **$1**'s orders, oldest first. The checker sends 3, then 9. The starter writes 3 into the SQL.",
       starter: "SELECT id, total\nFROM orders\nWHERE customer_id = 3\nORDER BY ordered_at, id;",
       hint: "WHERE customer_id = $1. Postgres reads it as a number, because customer_id is one.",
       solution: "SELECT id, total\nFROM orders\nWHERE customer_id = $1\nORDER BY ordered_at, id;",
       ordered: true,
-      params: [["3"], ["12"]],
+      params: [["3"], ["9"]],
     },
     {
       id: "name-search",

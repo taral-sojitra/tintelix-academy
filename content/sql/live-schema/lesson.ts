@@ -138,7 +138,7 @@ export const liveSchema: SqlLesson = {
       kind: "define",
       prompt: "Add **item_count** to orders: an integer that stays empty (NULL) for now, so the change is quick. The starter only looks at orders.",
       starter: "SELECT id, total\nFROM orders;",
-      hint: "ALTER TABLE orders ADD COLUMN item_count integer;",
+      hint: "ALTER TABLE orders ADD COLUMN, then the name and its type, with no NOT NULL or DEFAULT.",
       solution: `${ADD};`,
       ordered: false,
       verify: COLUMN("orders", "item_count"),

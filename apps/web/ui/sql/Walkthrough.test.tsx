@@ -300,7 +300,7 @@ describe("Walkthrough", () => {
     window.history.replaceState(null, "", "/sql/x?step=only");
     const { container } = render(<Walkthrough lesson={{ ...lesson, walk: steps } as SqlLesson} client={{ step: vi.fn(async (_w: SqlStep[], i: number) => runs[i]!) }} />);
     await waitFor(() => expect(container.querySelector(".walk-params")).not.toBeNull());
-    expect(container.querySelector(".walk-params")!.textContent).toBe("Sent with $1 = ' OR '1'='1");
+    expect(container.querySelector(".walk-params")!.textContent).toBe("Sent with $1 = “' OR '1'='1”");
   });
 
   it("folds a long run of requests: the first three, how many more, and where the walkthrough stopped", async () => {

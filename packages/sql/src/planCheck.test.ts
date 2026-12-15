@@ -68,6 +68,16 @@ describe("usesIndex", () => {
   });
 });
 
+describe("usesIndex and planner settings", () => {
+  it("turns away a query that switches planner settings to get an index", async () => {
+    const task: SqlTask = { id: "one-day", prompt: "p", hint: "h", ordered: false, usesIndex: true, starter: "SELECT 1;", solution: "SELECT count(*) FROM page_views WHERE viewed_at >= '2026-03-01' AND viewed_at < '2026-03-02';" };
+    await db.exec("CREATE INDEX IF NOT EXISTS pv_at ON page_views (viewed_at)");
+    expect((await checkSqlTask(db, task, "SET enable_seqscan = off; SELECT count(*) FROM page_views WHERE viewed_at >= '2026-03-01' AND viewed_at < '2026-03-02'")).feedback).toEqual({
+      ok: false, kind: "kind", message: "Planner settings like enable_seqscan only hide the problem. Leave them alone and give Postgres an index it chooses to use.",
+    });
+  });
+});
+
 describe("planHas", () => {
   const lock: SqlTask = {
     id: "lock", prompt: "p", hint: "h", ordered: false, planHas: "LockRows",

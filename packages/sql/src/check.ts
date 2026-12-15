@@ -2,7 +2,7 @@ import type { SqlTask } from "@tintelix/schema";
 import { compareResults, minus, type Feedback } from "./compare";
 import type { Db } from "./db";
 import { explainLast, type Json } from "./plan";
-import { codeOnly, hasTransactionControl, runInRollback, splitStatements, statementKinds, type RunOptions, type RunOutcome } from "./run";
+import { codeOnly, hasTransactionControl, runInRollback, usesParams, splitStatements, statementKinds, type RunOptions, type RunOutcome } from "./run";
 
 /** Statements that change data or tables; a reading task refuses these. Anything else (typos included) goes to Postgres. */
 const WRITE = new Set(["INSERT", "UPDATE", "DELETE", "MERGE", "CREATE", "ALTER", "DROP", "TRUNCATE", "GRANT", "REVOKE", "COPY", "VACUUM", "REINDEX", "CLUSTER", "COMMENT", "SECURITY", "REFRESH", "LOCK"]);
@@ -17,12 +17,18 @@ export interface Checked {
 export async function checkSqlTask(db: Db, task: SqlTask, input: string, opts: RunOptions = {}): Promise<Checked> {
   // A task with parameter sets runs once per set; only a query that really uses $1 matches every one.
   if (task.params?.length && !opts.params) {
+    // $1 written inside quotes is the text "$1", not the value sent: say so before the rows mislead.
+    if (!usesParams(input) && /\$\d/.test(input)) {
+      const message = "$1 inside quotes is just the text $1, not the value sent with the query. Put it outside the quotes and join the pieces, like '%' || $1 || '%'.";
+      const run = await runInRollback(db, input, undefined, { ...opts, params: undefined });
+      return { run: run.outcome, feedback: { ok: false, kind: "kind", message } };
+    }
     let first: Checked | undefined;
     for (const set of task.params) {
       const checked = await checkSqlTask(db, task, input, { ...opts, params: set });
       first ??= checked;
       if (!checked.feedback.ok) {
-        const sent = set.map((v, i) => `$${i + 1} = '${v}'`).join(", ");
+        const sent = set.map((v, i) => `$${i + 1} = “${v}”`).join(", ");
         return { ...checked, feedback: { ...checked.feedback, message: `With ${sent}: ${checked.feedback.message}` } };
       }
     }
@@ -40,6 +46,10 @@ export async function checkSqlTask(db: Db, task: SqlTask, input: string, opts: R
   if (kind === "read") {
     const mine = await runInRollback(db, input, undefined, opts);
     if (!mine.outcome.ok) return { run: mine.outcome, feedback: { ok: false, kind: "error", message: mine.outcome.message } };
+    if (task.usesIndex && /\bSET\s+(LOCAL\s+|SESSION\s+)?enable_\w+/i.test(codeOnly(input))) {
+      const message = "Planner settings like enable_seqscan only hide the problem. Leave them alone and give Postgres an index it chooses to use.";
+      return { run: mine.outcome, feedback: { ok: false, kind: "kind", message } };
+    }
     const want = await runInRollback(db, task.answer ?? task.solution, undefined, opts);
     if (!want.outcome.ok) throw new Error(`Task ${task.id}: the answer fails: ${want.outcome.message}`);
     if (limitsWithoutSorting(input) && sortsThenLimits(task.answer ?? task.solution)) {
@@ -47,6 +57,8 @@ export async function checkSqlTask(db: Db, task: SqlTask, input: string, opts: R
       return { run: mine.outcome, feedback: { ok: false, kind: "order", message } };
     }
     const feedback = compareResults(want.outcome.result, mine.outcome.result, { ordered: task.ordered, namedColumns: task.namedColumns });
+    const missing = feedback.ok ? missingConstruct(task, input) : null;
+    if (missing) return { run: mine.outcome, feedback: { ok: false, kind: "kind", message: missing } };
     if (feedback.ok && task.planHas && !planNodes(await explainLast(db, "", input, false)).includes(task.planHas)) {
       const why = PLAN_HAS_WHY[task.planHas];
       const message = `The rows are right, but the query's plan has no ${task.planHas} step${why ? `: ${why}` : ""}.`;
@@ -76,6 +88,12 @@ export async function checkSqlTask(db: Db, task: SqlTask, input: string, opts: R
   const want = await runInRollback(db, task.solution, task.verify, opts);
   if (!want.outcome.ok || !want.after?.ok) throw new Error(`Task ${task.id}: the solution or its verify query fails`);
   const feedback = compareResults(want.after.result, mine.after.result, { ordered: task.ordered });
+  const lacking = feedback.ok ? missingConstruct(task, input) : null;
+  if (lacking) return { run: mine.outcome, feedback: { ok: false, kind: "kind", message: lacking } };
+  if (feedback.ok && task.returns && splitStatements(input).filter((s) => s.text.trim()).length > 1) {
+    const message = "The rows are right, but the task asks for one statement that changes the rows and hands them back: add RETURNING to it, rather than a separate SELECT.";
+    return { run: mine.outcome, feedback: { ok: false, kind: "kind", message } };
+  }
   if (feedback.ok && task.countsChanges && mine.outcome.rowCount !== want.outcome.rowCount) {
     const rows = (n: number) => `${n} ${n === 1 ? "row" : "rows"}`;
     const message = `The table ends up right, but your statement changed ${rows(mine.outcome.rowCount)} where the answer changes ${want.outcome.rowCount}. The app reads that count, so it would act as if ${mine.outcome.rowCount > want.outcome.rowCount ? "a row changed" : "nothing changed"}.`;
@@ -98,7 +116,8 @@ export async function checkSqlTask(db: Db, task: SqlTask, input: string, opts: R
     const made = mine.after.result.rows[0]?.at(-1);
     const asked = want.after.result.rows[0]?.at(-1);
     if (made && asked && made !== asked) {
-      const name = /relname = '([^']+)'/.exec(task.verify ?? "")?.[1] ?? "it";
+      const named = cols.indexOf("relation_name");
+      const name = (named >= 0 ? want.after.result.rows[0]?.[named] : /relname = '([^']+)'/.exec(task.verify ?? "")?.[1]) ?? "it";
       const message = `Your statement made ${name} a ${made}; the task asks for a ${asked}.`;
       return { run: mine.outcome, feedback: { ok: false, kind: "kind", message } };
     }
@@ -113,6 +132,7 @@ export async function checkSqlTask(db: Db, task: SqlTask, input: string, opts: R
     const look = probe ? "come out" : "look";
     const count = (n: number) => `${n} ${n === 1 ? unit : units}`;
     const parts = [missing ? `${count(missing)} missing` : "", extra ? `${count(extra)} that shouldn't be there` : ""].filter(Boolean);
+    if (probe) feedback.labels = ["Should come out", "Came out"];
     feedback.message = missing === extra
       ? `After your statement, ${count(missing)} ${missing === 1 ? "doesn't" : "don't"} ${look} the way ${missing === 1 ? "it" : "they"} should.`
       : `After your statement, the check finds ${parts.join(" and ")}.`;
@@ -168,6 +188,13 @@ const sortsThenLimits = (sql: string) => new RegExp(`\\bORDER\\s+BY\\b[\\s\\S]*$
 
 /** What a missing plan node means, where there's a plain way to say it. */
 const PLAN_HAS_WHY: Record<string, string> = { LockRows: "nothing is locked" };
+
+/** The task's required construct, when the learner's SQL (strings and comments aside) doesn't have it: the sentence that says why. */
+function missingConstruct(task: SqlTask, input: string): string | null {
+  if (!task.requires || new RegExp(task.requires.sql, "i").test(codeOnly(input))) return null;
+  const why = task.requires.why;
+  return `The rows are right, but ${why[0]!.toLowerCase()}${why.slice(1)}`;
+}
 
 /** Every node type in a plan. */
 function planNodes(plan: Json): string[] {

@@ -471,6 +471,42 @@ describe("module 10's checkers and text", () => {
   });
 });
 
+describe("deferred items: checkers", () => {
+  const task = (slug: string, id: string) => getSqlLesson(slug)!.tasks.find((t) => t.id === id)!;
+  const solo = (sql: string) => sql.replace(/;\s*$/, "").replace(/\s+/g, " ").trim().toLowerCase();
+
+  it("no hint is its task's whole solution", () => {
+    const giveaways = sqlLessons.flatMap((l) => l.tasks.filter((t) => solo(t.hint) === solo(t.solution)).map((t) => `${l.slug}/${t.id}`));
+    expect(giveaways).toEqual([]);
+  });
+
+  it("lag-lead long-gaps turns away >= where the prompt says more than", async () => {
+    const t = task("lag-lead", "long-gaps");
+    const atLeast = t.solution.replace(/days > (\d+)/, "days >= $1");
+    expect(atLeast).not.toBe(t.solution);
+    expect((await checkSqlTask(db, t, atLeast)).feedback.ok).toBe(false);
+  });
+
+  it("every parameter set of a read task returns rows, so each set checks something", async () => {
+    const empty: string[] = [];
+    for (const l of sqlLessons) for (const t of l.tasks) {
+      if (!t.params || (t.kind ?? "read") !== "read") continue;
+      for (const set of t.params) {
+        // An attack string is meant to find nothing; the check is that ordinary values do.
+        if (set.some((v) => v.includes("'"))) continue;
+        const { outcome } = await runInRollback(db, t.solution, undefined, { params: set });
+        if (outcome.ok && outcome.result.rows.length === 0) empty.push(`${l.slug}/${t.id} $1 = ${set[0]}`);
+      }
+    }
+    expect(empty).toEqual([]);
+  });
+
+  it("the upsert tasks require ON CONFLICT; pune-by-in invites IN without demanding it", () => {
+    expect(task("subqueries", "pune-by-in").prompt).not.toMatch(/using IN/);
+    for (const id of ["update-city", "cart-add", "skip-taken"]) expect(task("upsert", id).requires?.sql, id).toMatch(/CONFLICT/);
+  });
+});
+
 describe("module 1's keyset paging", () => {
   const lesson = getSqlLesson("limit-offset")!;
   let shop: Db;

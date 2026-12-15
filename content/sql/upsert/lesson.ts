@@ -100,6 +100,7 @@ export const upsert: SqlLesson = {
   tasks: [
     {
       id: "update-city",
+      requires: { sql: "\\bON\\s+CONFLICT\\b", why: "This task asks for one statement with ON CONFLICT, so nothing can slip in between a check and an insert." },
       kind: "change",
       prompt: "Aarav Shah signs up again with **aarav.shah@example.com**, now living in **Mumbai** (India, 2026-12-05). Add him, or if the email is taken, change the city of the customer who has it. The starter skips him instead.",
       starter: "INSERT INTO customers (name, email, city, country, signed_up)\nVALUES ('Aarav Shah', 'aarav.shah@example.com', 'Mumbai', 'India', '2026-12-05')\nON CONFLICT (email) DO NOTHING;",
@@ -110,6 +111,7 @@ export const upsert: SqlLesson = {
     },
     {
       id: "cart-add",
+      requires: { sql: "\\bON\\s+CONFLICT\\b", why: "This task asks for one statement with ON CONFLICT, so nothing can slip in between a check and an insert." },
       kind: "change",
       prompt: "Order **28**'s cart gets **2** more USB-C Cables (product **5**, ₹499). The line is already there with 1: add to its quantity, so it ends at 3. The starter replaces the quantity instead.",
       starter: "INSERT INTO order_items (order_id, product_id, quantity, unit_price)\nVALUES (28, 5, 2, 499)\nON CONFLICT (order_id, product_id)\nDO UPDATE SET quantity = EXCLUDED.quantity;",
@@ -120,6 +122,7 @@ export const upsert: SqlLesson = {
     },
     {
       id: "skip-taken",
+      requires: { sql: "\\bON\\s+CONFLICT\\b", why: "This task asks for one statement with ON CONFLICT, so nothing can slip in between a check and an insert." },
       kind: "change",
       returns: true,
       prompt: "Three people sign up at once, all in India on **2026-12-05**: **Ishita Nair** (ishita.nair@example.com, Kochi), **Sameer Khanna** (sameer.khanna@example.com, Jaipur) and **Om Chauhan** (om.chauhan@example.com, Surat). Add them in one statement, skip any email that's taken, and hand back the **name** and **email** of each customer actually added.",

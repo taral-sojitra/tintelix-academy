@@ -9,7 +9,7 @@ export type FeedbackKind = "error" | "columns" | "rows" | "order" | "kind" | "pl
 
 export type Feedback =
   | { ok: true }
-  | { ok: false; kind: FeedbackKind; message: string; missing?: unknown[][]; extra?: unknown[][]; shouldBe?: number[] };
+  | { ok: false; kind: FeedbackKind; message: string; missing?: unknown[][]; extra?: unknown[][]; shouldBe?: number[]; labels?: [string, string] };
 
 const NUMERIC = /^-?\d+(\.\d+)?$/;
 

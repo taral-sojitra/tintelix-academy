@@ -156,6 +156,14 @@ describe("SqlTask params", () => {
   });
 });
 
+describe("SqlTask requires", () => {
+  const task = { id: "t", prompt: "p", starter: "s", hint: "h", solution: "s", ordered: false };
+  it("takes a pattern and the sentence that says why", () => {
+    expect(SqlTask.safeParse({ ...task, requires: { sql: "\\bON\\s+CONFLICT\\b", why: "Use ON CONFLICT." } }).success).toBe(true);
+    expect(SqlTask.safeParse({ ...task, requires: { sql: "(" , why: "Bad." } }).success).toBe(false);
+  });
+});
+
 describe("SqlTask countsChanges", () => {
   const task = { id: "t", prompt: "p", starter: "s", hint: "h", solution: "s", ordered: false };
   it("is allowed on a change task only", () => {

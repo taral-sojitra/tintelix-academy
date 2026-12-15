@@ -15,6 +15,11 @@ describe("FeedbackCard", () => {
     render(<FeedbackCard feedback={{ ok: false, kind: "plan", message: "The rows are right, but Postgres still reads every row of page_views (a Seq Scan), so no index is used. Run EXPLAIN on your query to see the plan." }} />);
     expect(screen.getByText("Check the plan")).toBeTruthy();
   });
+  it("labels row lists as the checker names them", () => {
+    render(<FeedbackCard feedback={{ ok: false, kind: "rows", message: "1 test write doesn't come out the way it should.", missing: [["add MEGA", "refused: check"]], extra: [["add MEGA", "done"]], labels: ["Should come out", "Came out"] }} />);
+    expect(screen.getByText("Should come out")).toBeTruthy();
+    expect(screen.getByText("Came out")).toBeTruthy();
+  });
   it("shows a Postgres error", () => {
     const { container } = render(<FeedbackCard feedback={{ ok: false, kind: "error", message: "There's no column called nme." }} />);
     expect(container.querySelector(".fb-error")).not.toBeNull();

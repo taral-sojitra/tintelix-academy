@@ -114,7 +114,7 @@ export const insert: SqlLesson = {
       kind: "change",
       prompt: "Add a product: **Desk Mat**, category **Home**, price ₹799, **30** in stock.",
       starter: "SELECT *\nFROM products;",
-      hint: "INSERT INTO products (name, category, price, stock) VALUES ('Desk Mat', 'Home', 799, 30);",
+      hint: "List the four columns after INSERT INTO products, then give VALUES in the same order; the name and category are text in quotes.",
       solution: "INSERT INTO products (name, category, price, stock)\nVALUES ('Desk Mat', 'Home', 799, 30);",
       ordered: false,
       verify: "SELECT name, category, price, stock FROM products",

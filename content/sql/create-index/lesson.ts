@@ -118,7 +118,7 @@ export const createIndex: SqlLesson = {
       kind: "define",
       prompt: "Customers are often looked up by **city**. Add an index on customers' city. The starter is the slow lookup.",
       starter: "SELECT name\nFROM customers\nWHERE city = 'Pune';",
-      hint: "CREATE INDEX customers_city ON customers (city);",
+      hint: "CREATE INDEX, a name you choose, then ON the table with the column in brackets.",
       solution: "CREATE INDEX customers_city ON customers (city);",
       ordered: false,
       verify: describeIndexes("customers"),

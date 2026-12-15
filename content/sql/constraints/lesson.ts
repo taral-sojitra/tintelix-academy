@@ -93,7 +93,7 @@ export const constraints: SqlLesson = {
       title: "A rule the rows already break can't be added",
       body: "ALTER TABLE can add a rule later, but every row already there must pass it. One product is out of stock, so \"stock > 0\" is refused.",
       sql: "ALTER TABLE products\n  ADD CHECK (stock > 0)",
-      expect: { error: "Some rows already in products break that rule" },
+      expect: { error: "Some rows in products break that rule" },
       summary: "An error: some rows already in products break that rule, so it can't be added.",
     },
     {
@@ -174,7 +174,7 @@ export const constraints: SqlLesson = {
       kind: "define",
       prompt: "Stock can't go below zero: add a rule to **products** that refuses a negative stock and still allows 0 (the Spice Box is at 0). The starter only looks. (Try CHECK (stock > 0) to see why it can't go in.)",
       starter: "SELECT name, stock\nFROM products\nWHERE stock < 0;",
-      hint: "ALTER TABLE products ADD CHECK (stock >= 0);",
+      hint: "ALTER TABLE products ADD CHECK (…), with a test on stock that 0 passes and -1 fails.",
       solution: "ALTER TABLE products\n  ADD CHECK (stock >= 0);",
       ordered: true,
       verify: probeWrites([

@@ -154,7 +154,7 @@ export const views: SqlLesson = {
       kind: "change",
       prompt: "**category_sales** is a materialized view that was built before the last order came in, so its Electronics numbers are behind. Bring it up to date. The starter only reads it.",
       starter: "SELECT category, units, sales\nFROM category_sales;",
-      hint: "REFRESH MATERIALIZED VIEW category_sales;",
+      hint: "A materialized view keeps its stored rows until it's refreshed; the walkthrough's REFRESH step shows the command.",
       solution: "REFRESH MATERIALIZED VIEW category_sales;",
       ordered: false,
       verify: rowsAndKind("category_sales", ["category", "units", "sales"]),
