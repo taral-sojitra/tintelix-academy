@@ -118,6 +118,25 @@ describe("runStep", () => {
     expect(r.scene).toMatchObject({ kind: "meter", command: "INSERT", rowsRead: 0, returned: 100 });
   });
 
+  describe("a requests scene with each", () => {
+    const each = { sql: "SELECT name FROM customers WHERE id = $1", param: "customer_id" };
+
+    it("sends the follow-up once per row with that row's value as $1, and stops at 50 sends", async () => {
+      const r = await runStep(db, [s({ id: "n1", tag: "query", sql: "SELECT id, customer_id FROM orders ORDER BY id", expect: { rows: 60, requests: 50 }, scene: { kind: "requests", each } })], 0);
+      if (r.scene?.kind !== "requests") throw new Error("no requests");
+      expect(r.scene.sent).toHaveLength(50);
+      expect(r.scene).toMatchObject({ capped: true, wanted: 61 });
+      expect(r.scene.sent[0]).toMatchObject({ sql: "SELECT id, customer_id FROM orders ORDER BY id", rows: 60 });
+      expect(r.scene.sent[1]).toMatchObject({ sql: each.sql, param: "6", rows: 1 });
+    });
+
+    it("sends all of a short loop", async () => {
+      const r = await runStep(db, [s({ id: "n1", tag: "query", sql: "SELECT id, customer_id FROM orders WHERE id <= 3 ORDER BY id", expect: { rows: 3, requests: 4 }, scene: { kind: "requests", each } })], 0);
+      expect(r.scene).toMatchObject({ kind: "requests", wanted: 4 });
+      expect(r.scene?.kind === "requests" && [r.scene.sent.length, r.scene.capped]).toEqual([4, undefined]);
+    });
+  });
+
   it("meters only a query that runs", async () => {
     const r = await runStep(db, [s({ id: "m", tag: "watch-out", sql: "SELECT nope FROM products", expect: { error: "nope" }, scene: { kind: "meter" } })], 0);
     expect(r.outcome?.ok).toBe(false);

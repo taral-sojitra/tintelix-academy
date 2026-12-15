@@ -93,6 +93,10 @@ describe("SqlLesson walkthroughs", () => {
     expect(problems(lesson({ app: { ...report, unit: "dollars" } }))).not.toEqual([]);
   });
 
+  it("takes a requests scene with each: a follow-up query and the column it takes $1 from", () => {
+    expect(problems(withStep(5, { scene: { kind: "requests", each: { sql: "SELECT name FROM customers WHERE id = $1", param: "customer_id" } }, expect: { rows: 3, requests: 4 } }))).toEqual([]);
+  });
+
   it("takes params on a step, as strings", () => {
     expect(problems(withStep(5, { params: ["aarav.shah@example.com"] }))).toEqual([]);
   });

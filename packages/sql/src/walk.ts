@@ -20,7 +20,7 @@ export interface TableSnapshot {
  * the earlier result lacked marked new. Marks are empty when either run failed or their columns differ.
  */
 export type SceneRun =
-  | { kind: "requests"; sent: { sql: string; rows: number; ms: number }[] }
+  | { kind: "requests"; sent: { sql: string; rows: number; ms: number; param?: string }[]; capped?: true; wanted?: number }
   | { kind: "meter"; rowsRead: number; pages: number; returned: number; command?: string }
   | { kind: "plan"; analyze: boolean; root: PlanTreeNode }
   | { kind: "rewind"; of: string; title: string; before: RunOutcome; beforeMarks: Mark[]; afterMarks: Mark[] }
@@ -222,6 +222,27 @@ export async function runStep(db: Db, walk: SqlStep[], i: number): Promise<StepR
   if (step.scene?.kind === "meter" && outcome.ok) run.scene = { kind: "meter", ...(await meter(db, prelude, step.sql)), returned: outcome.rowCount, command: outcome.command };
   if (step.scene?.kind === "plan" && outcome.ok) run.scene = { kind: "plan", analyze: step.scene.analyze, root: planTree(await explainLast(db, prelude, step.sql, step.scene.analyze)) };
   if (step.scene?.kind === "rewind") run.scene = await rewind(db, walk, step.scene.of, prelude, outcome);
-  if (step.scene?.kind === "requests") run.scene = { kind: "requests", sent: [{ sql: step.sql, rows: outcome.ok ? outcome.rowCount : 0, ms: outcome.ok ? outcome.ms : 0 }] };
+  if (step.scene?.kind === "requests") run.scene = await sendRequests(db, prelude, step.sql, outcome, step.scene.each);
   return run;
+}
+
+/** At most this many sends are played for a requests scene (LLD §13). */
+const MAX_SENDS = 50;
+
+/**
+ * The requests scene: the step's query, then, for the N+1 shape, each.sql once per row with that row's param column as
+ * $1, each in its own rollback after the prelude. Stops at MAX_SENDS and says how many the page would have sent.
+ */
+async function sendRequests(db: Db, prelude: string, sql: string, outcome: RunOutcome, each?: { sql: string; param: string }): Promise<SceneRun> {
+  const sent: { sql: string; rows: number; ms: number; param?: string }[] = [{ sql, rows: outcome.ok ? outcome.rowCount : 0, ms: outcome.ok ? outcome.ms : 0 }];
+  if (!each || !outcome.ok) return { kind: "requests", sent };
+  const col = outcome.result.columns.indexOf(each.param);
+  const rows = col < 0 ? [] : outcome.result.rows;
+  for (const row of rows.slice(0, MAX_SENDS - 1)) {
+    const param = String(row[col]);
+    const { outcome: r } = await runInRollback(db, each.sql, undefined, { params: [param], prelude: prelude || undefined });
+    sent.push({ sql: each.sql, param, rows: r.ok ? r.rowCount : 0, ms: r.ok ? r.ms : 0 });
+  }
+  const wanted = 1 + rows.length;
+  return wanted > MAX_SENDS ? { kind: "requests", sent, capped: true, wanted } : { kind: "requests", sent, wanted };
 }

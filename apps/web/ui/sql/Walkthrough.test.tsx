@@ -303,6 +303,21 @@ describe("Walkthrough", () => {
     expect(container.querySelector(".walk-params")!.textContent).toBe("Sent with $1 = ' OR '1'='1");
   });
 
+  it("folds a long run of requests: the first three, how many more, and where the walkthrough stopped", async () => {
+    const steps = [...walk.slice(0, 5), s({ id: "only", tag: "query", title: "N+1", sql: "SELECT id, customer_id FROM orders ORDER BY id", expect: { rows: 60, requests: 50 }, scene: { kind: "requests", each: { sql: "SELECT name FROM customers WHERE id = $1", param: "customer_id" } }, app: null })];
+    const sent = [{ sql: "SELECT id, customer_id FROM orders ORDER BY id", rows: 60, ms: 1 }, ...Array.from({ length: 49 }, (_, k) => ({ sql: "SELECT name FROM customers WHERE id = $1", param: String(k + 1), rows: 1, ms: 1 }))];
+    const runs = [...RUNS.slice(0, 5), { ...ok([[1, 1]]), scene: { kind: "requests", sent, capped: true, wanted: 61 } } as StepRun];
+    window.history.replaceState(null, "", "/sql/x?step=only");
+    const { container } = render(<Walkthrough lesson={{ ...lesson, walk: steps } as SqlLesson} client={{ step: vi.fn(async (_w: SqlStep[], i: number) => runs[i]!) }} />);
+    await waitFor(() => expect(panel(container, "database").querySelector(".walk-requests")).not.toBeNull());
+    const db = panel(container, "database");
+    expect(db.querySelectorAll(".walk-requests li")).toHaveLength(3);
+    expect(db.querySelectorAll(".req-sql")[1]!.textContent).toBe("SELECT name FROM customers WHERE id = $1   ($1 = 1)");
+    expect(db.querySelector(".req-more")!.textContent).toBe("and 47 more like it");
+    expect(db.querySelector(".req-count")!.textContent).toBe("50 requests sent");
+    expect(db.querySelector(".req-cap")!.textContent).toBe("This page would send 61 requests; the walkthrough stops at 50.");
+  });
+
   it("says 1 row read, not 1 rows", async () => {
     const metered = [...walk.slice(0, 5), s({ id: "only", tag: "pattern", title: "One row", sql: "SELECT id FROM page_views WHERE id = 1", expect: { rows: 1, read: 1 }, scene: { kind: "meter" }, app: null })];
     const runs = [...RUNS.slice(0, 5), { ...ok([[1]]), scene: { kind: "meter", rowsRead: 1, pages: 3, returned: 1 } } as StepRun];

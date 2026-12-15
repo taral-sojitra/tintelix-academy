@@ -61,7 +61,11 @@ export type AppView = z.infer<typeof AppView>;
  * again beside this step's own sql, the fix.
  */
 export const SqlScene = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("requests") }),
+  z.object({
+    kind: z.literal("requests"),
+    /** The N+1 shape: after the step's query, the app sends each.sql once per row, with that row's param column as $1. */
+    each: z.object({ sql: z.string().min(1), param: z.string().min(1) }).optional(),
+  }),
   z.object({ kind: z.literal("meter") }),
   /** plan: the query's plan from EXPLAIN, as a tree; analyze runs it and adds the actual rows. */
   z.object({ kind: z.literal("plan"), analyze: z.boolean() }),
