@@ -17,7 +17,25 @@ const RULES: Record<string, (message: string, detail?: string) => string> = {
     /not allowed in WHERE/i.test(m)
       ? "Summaries like count(*) can't go in WHERE, because WHERE runs before rows are grouped. Test them in HAVING."
       : `Every column in SELECT must be in GROUP BY or inside a summary like SUM. ${quoted(m)} is neither.`,
-  "42P20": () => "Window functions can't go in WHERE, because they're worked out after it. Number the rows in a WITH step, then filter in the main query.",
+  "42P20": (m) => {
+    const where = /not allowed in (WHERE|HAVING|GROUP BY|JOIN conditions)/i.exec(m)?.[1];
+    // Other 42P20s are about a window's frame or nesting, not where it sits: Postgres's own words fit those.
+    if (!where) return `Postgres says: ${m}`;
+    const clause = /^JOIN/i.test(where) ? "a join's ON condition" : where.toUpperCase();
+    return `Window functions can't go in ${clause}, because they're worked out after it. Number the rows in a WITH step, then filter in the main query.`;
+  },
+  "42P18": (m) => {
+    const p = /parameter (\$\d+)/.exec(m)?.[1] ?? "$1";
+    return `Postgres can't tell what type ${p} is here. Add a cast, like ${p}::text or ${p}::int.`;
+  },
+  "08P01": (m) => {
+    const sent = Number(/supplies (\d+) parameters?/.exec(m)?.[1]);
+    const needs = Number(/requires (\d+)/.exec(m)?.[1]);
+    if (!sent || !needs) return `Postgres says: ${m}`;
+    const list = Array.from({ length: sent }, (_, i) => `$${i + 1}`);
+    const named = list.length === 1 ? list[0] : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`;
+    return `This query uses $${needs}, but only ${named} ${sent === 1 ? "is" : "are"} sent with it.`;
+  },
   "42702": (m) => `${quoted(m)} is in more than one table here. Say which one you mean, like o.id or c.id.`,
   "42883": (m) => `Postgres has no function or operator that fits here (${m}). The types may not match: text and numbers don't mix.`,
   "42704": (m) => (/^type /.test(m) ? `There's no type called ${quoted(m)}. Common ones: integer, numeric(10,2), text, date, boolean.` : `Postgres says: ${m}`),
@@ -48,7 +66,7 @@ const RULES: Record<string, (message: string, detail?: string) => string> = {
   },
   "23514": (m) =>
     /is violated by some row/.test(m)
-      ? `Some rows already in ${quoted(m, 1)} break that rule, so it can't be added. Find them with a SELECT, then fix them or change the rule.`
+      ? `Some rows in ${quoted(m, 1)} break that rule, so it can't be added. Rows already there, or a new column's DEFAULT, may be what breaks it: find them with a SELECT, then fix them or change the rule.`
       : `That value breaks a rule on the table (${quoted(m, 1) || quoted(m)}).`,
   "2BP01": (m, detail) => {
     const what = /drop (?:table|view) (\S+)/.exec(m)?.[1] ?? "this table";

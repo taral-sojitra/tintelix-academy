@@ -6,7 +6,10 @@ const ORDER_SHEET = `CREATE TABLE order_sheet AS
 SELECT o.id AS order_id, o.ordered_at, c.name AS customer, c.email, c.city, o.total
 FROM orders o JOIN customers c ON c.id = o.customer_id
 ORDER BY o.id;
-ALTER TABLE order_sheet ADD PRIMARY KEY (order_id);`;
+ALTER TABLE order_sheet ADD PRIMARY KEY (order_id);
+CREATE TABLE old_sheet AS SELECT * FROM order_sheet ORDER BY order_id;
+UPDATE old_sheet SET city = 'Mysuru' WHERE order_id = 54;
+UPDATE old_sheet SET city = 'Vadodara' WHERE order_id = 57;`;
 
 const KABIR = "kabir.mehta@example.com";
 const KABIR_ORDERS = `SELECT o.id, c.name, c.city\nFROM orders o\nJOIN customers c ON c.id = o.customer_id\nWHERE c.id = 3\nORDER BY o.id`;
@@ -152,6 +155,14 @@ export const normalization: SqlLesson = {
       solution: "UPDATE customers\nSET city = 'Vadodara'\nWHERE id = 2;",
       ordered: false,
       verify: "SELECT id, city FROM customers",
+    },
+    {
+      id: "find-drift",
+      prompt: "**old_sheet** is a copy of the sheet that someone kept editing by hand, and it has drifted. List each **email** whose rows give more than one city, with the number of different **cities**. The starter counts the cities for every email.",
+      starter: "SELECT email, count(DISTINCT city) AS cities\nFROM old_sheet\nGROUP BY email;",
+      hint: "Keep only the groups whose count is more than 1: that test on a group goes in HAVING.",
+      solution: "SELECT email, count(DISTINCT city) AS cities\nFROM old_sheet\nGROUP BY email\nHAVING count(DISTINCT city) > 1;",
+      ordered: false,
     },
     {
       id: "pull-out-customers",

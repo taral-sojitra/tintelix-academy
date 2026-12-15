@@ -60,8 +60,8 @@ export function FeedbackCard({ feedback, onNext, nextLabel = "Next task" }: { fe
         {TITLE[feedback.kind]}
       </h3>
       <p>{feedback.message}</p>
-      <Rows label="Missing" rows={feedback.missing ?? []} />
-      <Rows label="Shouldn't be there" rows={feedback.extra ?? []} />
+      <Rows label={feedback.labels?.[0] ?? "Missing"} rows={feedback.missing ?? []} />
+      <Rows label={feedback.labels?.[1] ?? "Shouldn't be there"} rows={feedback.extra ?? []} />
     </section>
   );
 }

@@ -147,8 +147,9 @@ function build(): string {
 
 /**
  * ANALYZE writes each table's row count in place, outside any transaction, so it can't be rolled back. Analyzing once
- * here means the planner knows the real counts from the start, and nothing a step or task runs later (an ANALYZE, a
- * CREATE INDEX) changes the estimates a lesson shows.
+ * here means the planner knows the real counts from the start. Not everything later is undone, though: CREATE INDEX
+ * still writes a table's page counts in place, and the pages that a rolled-back insert added stay in the file, so a
+ * page count (144 for page_views) can grow during one visit after a learner's own inserts.
  */
 export const SHOP_SQL: string = `${build()}\nANALYZE;`;
 

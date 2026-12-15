@@ -9,7 +9,7 @@ export type FeedbackKind = "error" | "columns" | "rows" | "order" | "kind" | "pl
 
 export type Feedback =
   | { ok: true }
-  | { ok: false; kind: FeedbackKind; message: string; missing?: unknown[][]; extra?: unknown[][]; shouldBe?: number[] };
+  | { ok: false; kind: FeedbackKind; message: string; missing?: unknown[][]; extra?: unknown[][]; shouldBe?: number[]; labels?: [string, string] };
 
 const NUMERIC = /^-?\d+(\.\d+)?$/;
 
@@ -30,7 +30,8 @@ export function normalise(v: unknown): string {
   return JSON.stringify(v);
 }
 
-const rowKey = (row: unknown[]) => JSON.stringify(row.map(normalise));
+/** A row as one string of normalised values, so equal rows match however Postgres sent them. */
+export const rowKey = (row: unknown[]) => JSON.stringify(row.map(normalise));
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Multiset difference: rows of `a` not matched by a row of `b`, duplicates counted. */

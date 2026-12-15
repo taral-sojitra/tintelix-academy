@@ -249,6 +249,13 @@ describe("buildReplay", () => {
     expect(Number((await db.query("SELECT count(*) FROM order_items")).rows[0]?.[0])).toBe(150);
   });
 
+  it("names WITH RECURSIVE, INTERSECT and EXCEPT when the parser can't read them", async () => {
+    const reason = async (sql: string) => { const r = await buildReplay(db, sql); return r.supported ? "" : r.reason; };
+    expect(await reason("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3) SELECT i FROM n")).toBe("The replay can't follow WITH RECURSIVE yet, so here's just its result.");
+    expect(await reason("SELECT customer_id FROM orders INTERSECT SELECT id FROM customers")).toBe("The replay can't follow INTERSECT yet, so here's just its result.");
+    expect(await reason("SELECT id FROM customers EXCEPT SELECT customer_id FROM orders")).toBe("The replay can't follow EXCEPT yet, so here's just its result.");
+  });
+
   it("shows only the result for shapes it can't follow yet", async () => {
     for (const sql of [
       "WITH RECURSIVE n AS (SELECT 1 AS i UNION ALL SELECT i + 1 FROM n WHERE i < 3) SELECT i FROM n",

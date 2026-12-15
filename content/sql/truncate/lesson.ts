@@ -101,7 +101,7 @@ export const truncate: SqlLesson = {
       kind: "define",
       prompt: "Empty **order_items** in one go. The starter only counts its rows.",
       starter: "SELECT count(*)\nFROM order_items;",
-      hint: "TRUNCATE order_items;",
+      hint: "One command empties a whole table without going row by row; it's the subject of this lesson.",
       solution: "TRUNCATE order_items;",
       ordered: false,
       verify: "SELECT count(*) FROM order_items",

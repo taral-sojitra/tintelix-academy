@@ -258,6 +258,8 @@ describe("module 7's lessons", () => {
     const step = getSqlLesson("create-table")!.walk.find((st) => st.id === "float-money")!;
     const { outcome } = await runInRollback(db, step.sql!);
     expect(outcome.ok && outcome.result.rows[0]!.map(String)).toEqual(["0.30000000000000004", "0.3"]);
+    // The right option is the float as printed; "0.3" would only match once rounded, so pin the index too.
+    expect(step.predict!.options[step.predict!.answer]).toBe(outcome.ok ? String(outcome.result.rows[0]![0]) : "");
   });
 });
 
@@ -471,6 +473,86 @@ describe("module 10's checkers and text", () => {
   });
 });
 
+describe("deferred items: checkers", () => {
+  const task = (slug: string, id: string) => getSqlLesson(slug)!.tasks.find((t) => t.id === id)!;
+  const solo = (sql: string) => sql.replace(/;\s*$/, "").replace(/\s+/g, " ").trim().toLowerCase();
+
+  it("no hint is its task's whole solution", () => {
+    const giveaways = sqlLessons.flatMap((l) => l.tasks.filter((t) => solo(t.hint) === solo(t.solution)).map((t) => `${l.slug}/${t.id}`));
+    expect(giveaways).toEqual([]);
+  });
+
+  it("lag-lead long-gaps turns away >= where the prompt says more than", async () => {
+    const t = task("lag-lead", "long-gaps");
+    const atLeast = t.solution.replace(/days > (\d+)/, "days >= $1");
+    expect(atLeast).not.toBe(t.solution);
+    expect((await checkSqlTask(db, t, atLeast)).feedback.ok).toBe(false);
+  });
+
+  it("every parameter set of a read task returns rows, so each set checks something", async () => {
+    const empty: string[] = [];
+    for (const l of sqlLessons) for (const t of l.tasks) {
+      if (!t.params || (t.kind ?? "read") !== "read") continue;
+      for (const set of t.params) {
+        // An attack string is meant to find nothing; the check is that ordinary values do.
+        if (set.some((v) => v.includes("'"))) continue;
+        const { outcome } = await runInRollback(db, t.solution, undefined, { params: set });
+        if (outcome.ok && outcome.result.rows.length === 0) empty.push(`${l.slug}/${t.id} $1 = ${set[0]}`);
+      }
+    }
+    expect(empty).toEqual([]);
+  });
+
+  it("the upsert tasks require ON CONFLICT; pune-by-in invites IN without demanding it", () => {
+    expect(task("subqueries", "pune-by-in").prompt).not.toMatch(/using IN/);
+    for (const id of ["update-city", "cart-add", "skip-taken"]) expect(task("upsert", id).requires?.sql, id).toMatch(/CONFLICT/);
+  });
+});
+
+describe("deferred items: text", () => {
+  const lesson = (slug: string) => getSqlLesson(slug)!;
+  const step = (slug: string, id: string) => lesson(slug).walk.find((st) => st.id === id)!;
+
+  it("lesson 1 counts the cards the App panel shows", () => {
+    expect(step("app-and-database", "one-request").summary).not.toContain("15 product cards");
+  });
+
+  it("GROUP BY opens without a count the walk never made, and doesn't say it sorts", () => {
+    expect(step("group-by", lesson("group-by").walk[0]!.id).body).not.toContain("20 customers");
+    expect(JSON.stringify(lesson("group-by"))).not.toMatch(/sorts the rows into/i);
+  });
+
+  it("running totals mention ties from the start and explain sum(sum(total))", () => {
+    expect(lesson("running-totals").walk[0]!.body).toMatch(/same date|tie/i);
+    expect(step("running-totals", "by-day").body).toContain("sum(sum(total))");
+  });
+
+  it("the plan lesson tells EXPLAIN's ANALYZE option from the ANALYZE command", () => {
+    expect(JSON.stringify(lesson("query-plan").walk)).toMatch(/ANALYZE command/);
+  });
+
+  it("the injection lesson says names can't be parameters", () => {
+    expect(lesson("sql-injection").syntax.notes.join(" ")).toMatch(/column name/i);
+  });
+
+  it("the IS NULL step's filter changes who comes back", () => {
+    const st = step("left-join-where", "is-null");
+    expect(st.sql).toContain("'shipped'");
+    expect(st.expect?.rows).toBe(10);
+  });
+
+  it("normalization has a task that hunts drift with GROUP BY … HAVING", () => {
+    const t = lesson("normalization").tasks.find((x) => x.id === "find-drift");
+    expect(t?.solution).toMatch(/HAVING count\(DISTINCT city\) > 1/);
+  });
+});
+
+describe("deferred items: review", () => {
+  it("the view's plan step explains why a LEFT JOIN shows as a Right Join", () => {
+    expect(getSqlLesson("views")!.walk.find((st) => st.id === "view-plan")!.body).toMatch(/Right Join/);
+  });
+});
+
 describe("module 1's keyset paging", () => {
   const lesson = getSqlLesson("limit-offset")!;
   let shop: Db;
@@ -617,6 +699,13 @@ describe.each(sqlLessons.map((l) => [l.slug, l] as const))("SQL lesson %s", (_, 
     if (!BEYOND_REPLAY.has(lesson.slug) && !task.params) {
       const replay = await buildReplay(shop(), task.solution);
       expect(replay.supported ? "" : replay.reason, "the solution can be replayed").toBe("");
+    } else if (!task.params) {
+      // Beyond the replay is fine, but only for a reason the replay gives on purpose, not a fault.
+      const replay = await buildReplay(shop(), task.solution);
+      if (!replay.supported) {
+        expect(replay.reason, "a reason the replay gives on purpose").toMatch(/^(The replay |There's no table|Every run happens)/);
+        expect(replay.reason, "not a replay fault").not.toMatch(/^The replay (didn't match|couldn't follow this query)/);
+      }
     }
   }, 20000);
 });

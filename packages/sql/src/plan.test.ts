@@ -32,6 +32,19 @@ describe("planTree", () => {
     expect(planTree({ "Node Type": "Sort", "Plan Rows": 20000, "Sort Key": ["viewed_at DESC"] }).detail).toBe("Sort Key: viewed_at DESC");
   });
 
+  it("prints a join's type, the name a CTE, function or subquery scan reads, and every condition", () => {
+    const leaf = (n: Record<string, unknown>) => planTree({ "Plan Rows": 1, ...n });
+    expect(leaf({ "Node Type": "Hash Join", "Join Type": "Left" }).label).toBe("Hash Left Join");
+    expect(leaf({ "Node Type": "Hash Join", "Join Type": "Anti" }).label).toBe("Hash Anti Join");
+    expect(leaf({ "Node Type": "Nested Loop", "Join Type": "Semi" }).label).toBe("Nested Loop Semi Join");
+    expect(leaf({ "Node Type": "Merge Join", "Join Type": "Right" }).label).toBe("Merge Right Join");
+    expect(leaf({ "Node Type": "CTE Scan", "CTE Name": "daily", Alias: "d" }).label).toBe("CTE Scan on daily d");
+    expect(leaf({ "Node Type": "Function Scan", "Function Name": "generate_series", Alias: "g" }).label).toBe("Function Scan on generate_series g");
+    expect(leaf({ "Node Type": "Subquery Scan", Alias: "customer_totals" }).label).toBe("Subquery Scan on customer_totals");
+    expect(leaf({ "Node Type": "Index Scan", "Index Name": "pv_at", "Relation Name": "page_views", Alias: "page_views", "Index Cond": "(viewed_at > now())", Filter: "(customer_id = 3)" }).detail)
+      .toBe("Index Cond: (viewed_at > now()) · Filter: (customer_id = 3)");
+  });
+
   it("leaves actual rows out when the plan wasn't run", () => {
     expect(planTree({ "Node Type": "Seq Scan", "Relation Name": "products", Alias: "products", "Plan Rows": 233 })).toEqual({ type: "Seq Scan", label: "Seq Scan on products", est: 233, children: [] });
   });

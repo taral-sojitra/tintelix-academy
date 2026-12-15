@@ -139,12 +139,13 @@ WHERE n.nspname = 'public' AND c.relkind IN ('r', 'v', 'm')`;
  */
 export function rowsAndKind(name: string, columns: string[]): string {
   const kind = `(SELECT CASE relkind WHEN 'v' THEN 'view' WHEN 'm' THEN 'materialized view' ELSE 'table' END FROM pg_class WHERE relname = ${quote(name)})`;
-  return `SELECT ${columns.join(", ")}, ${kind} AS relation_kind\nFROM ${name}`;
+  return `SELECT ${columns.join(", ")}, ${quote(name)} AS relation_name, ${kind} AS relation_kind\nFROM ${name}`;
 }
 
 /** How a refused probe reads, by SQLSTATE. */
 const REFUSED = `CASE SQLSTATE WHEN '23502' THEN 'refused: not null' WHEN '23505' THEN 'refused: unique' WHEN '23514' THEN 'refused: check'
-  WHEN '23503' THEN 'refused: foreign key' WHEN '42P01' THEN 'no table' WHEN '42703' THEN 'no column' ELSE 'error ' || SQLSTATE END`;
+  WHEN '23503' THEN 'refused: foreign key' WHEN '23001' THEN 'refused: foreign key' WHEN '21000' THEN 'error: more than one row'
+  WHEN '42P01' THEN 'no table' WHEN '42703' THEN 'no column' ELSE 'error ' || SQLSTATE END`;
 
 /**
  * A verify query for tasks that define rules: it tries each labelled write after the learner's statement and returns
@@ -155,7 +156,8 @@ const REFUSED = `CASE SQLSTATE WHEN '23502' THEN 'refused: not null' WHEN '23505
 export function probeWrites(probes: { label: string; sql: string }[]): string {
   const blocks = probes.map(({ label, sql }, i) => {
     const n = i + 1;
-    const run = /^\s*SELECT\b/i.test(sql)
+    const reads = /^\s*SELECT\b/i.test(sql) || (/^\s*WITH\b/i.test(sql) && !/\b(INSERT|UPDATE|DELETE|MERGE)\b/i.test(sql));
+    const run = reads
       ? `INSERT INTO probe_out SELECT ${n}, ${quote(label)}, coalesce((${sql})::text, 'NULL');`
       : `${sql};\n    INSERT INTO probe_out VALUES (${n}, ${quote(label)}, 'done');`;
     return `  BEGIN\n    ${run}\n  EXCEPTION WHEN others THEN\n    INSERT INTO probe_out VALUES (${n}, ${quote(label)}, ${REFUSED});\n  END;`;

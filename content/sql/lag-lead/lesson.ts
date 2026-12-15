@@ -114,10 +114,10 @@ export const lagLead: SqlLesson = {
     },
     {
       id: "long-gaps",
-      prompt: "Which orders came more than **90 days** after the same customer's previous order? Show **customer_id**, **id** and the gap as `days`.",
+      prompt: "Which orders came more than **60 days** after the same customer's previous order? Show **customer_id**, **id** and the gap as `days`.",
       starter: "SELECT customer_id, id,\n       " + GAP + "\nFROM orders;",
-      hint: "Put the starter in a WITH step and keep WHERE days > 90 in the main query.",
-      solution: "WITH g AS (\n  SELECT customer_id, id,\n         " + GAP + "\n  FROM orders\n)\nSELECT customer_id, id, days\nFROM g\nWHERE days > 90;",
+      hint: "Put the starter in a WITH step and keep WHERE days > 60 in the main query.",
+      solution: "WITH g AS (\n  SELECT customer_id, id,\n         " + GAP + "\n  FROM orders\n)\nSELECT customer_id, id, days\nFROM g\nWHERE days > 60;",
       ordered: false,
       namedColumns: ["customer_id", "id", "days"],
     },

@@ -1,5 +1,6 @@
 import type { SqlTask } from "@tintelix/schema";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { rowsAndKind } from "./tables";
 import { checkSqlTask } from "./check";
 import type { Db } from "./db";
 import { openShop } from "./seed";
@@ -40,7 +41,16 @@ describe("checkSqlTask", () => {
     it("turns away a value written into the SQL, naming the $1 it got wrong", async () => {
       const { feedback } = await checkSqlTask(db, login, login.starter);
       expect(feedback.ok).toBe(false);
-      expect(!feedback.ok && feedback.message).toMatch(/^With \$1 = 'x' OR '1'='1': /);
+      expect(!feedback.ok && feedback.message).toMatch(/^With \$1 = “x' OR '1'='1”: /);
+    });
+
+    it("says $1 inside quotes is plain text", async () => {
+      const { feedback } = await checkSqlTask(db, login, "SELECT id, name FROM customers WHERE email = '$1'");
+      expect(feedback).toEqual({ ok: false, kind: "kind", message: "'$1' in quotes is just the text $1. Write $1 without quotes, and the value sent fills it." });
+      const joined = await checkSqlTask(db, login, "SELECT id, name FROM customers WHERE email LIKE '%$1%'");
+      expect(joined.feedback).toEqual({ ok: false, kind: "kind", message: "$1 inside a longer string is just the text $1. Put it outside the quotes and join the pieces, like '%' || $1 || '%'." });
+      const commented = await checkSqlTask(db, login, "-- this should use $1\nSELECT id, name FROM customers WHERE email = 'aarav.shah@example.com'");
+      expect(!commented.feedback.ok && commented.feedback.message).not.toMatch(/inside|in quotes/);
     });
 
     it("runs a change task once per set", async () => {
@@ -52,7 +62,7 @@ describe("checkSqlTask", () => {
       };
       expect((await checkSqlTask(db, sell, sell.solution)).feedback).toEqual({ ok: true });
       const { feedback } = await checkSqlTask(db, sell, sell.starter);
-      expect(!feedback.ok && feedback.message).toMatch(/^With \$1 = '9': /);
+      expect(!feedback.ok && feedback.message).toMatch(/^With \$1 = “9”: /);
     });
   });
 
@@ -66,7 +76,7 @@ describe("checkSqlTask", () => {
 
     it("turns away a statement that leaves the table right but reports a change where there was none", async () => {
       const { feedback } = await checkSqlTask(db, sell, "UPDATE products SET stock = GREATEST(stock - 1, 0) WHERE id = $1");
-      expect(feedback).toEqual({ ok: false, kind: "rows", message: "With $1 = '9': The table ends up right, but your statement changed 1 row where the answer changes 0. The app reads that count, so it would act as if a row changed." });
+      expect(feedback).toEqual({ ok: false, kind: "rows", message: "With $1 = “9”: The table ends up right, but your statement changed 1 row where the answer changes 0. The app reads that count, so it would act as if a row changed." });
     });
 
     it("passes any statement that changes the same rows", async () => {
@@ -85,6 +95,51 @@ describe("checkSqlTask", () => {
     it("says it made a table when the rows are right but a view was asked for", async () => {
       const { feedback } = await checkSqlTask(db, view, "CREATE TABLE cheap AS SELECT name FROM products WHERE price < 1000");
       expect(feedback).toEqual({ ok: false, kind: "kind", message: "Your statement made cheap a table; the task asks for a view." });
+    });
+  });
+
+  describe("a task that requires a construct", () => {
+    const pune: SqlTask = {
+      id: "pune", prompt: "p", hint: "h", ordered: false,
+      requires: { sql: "\\bIN\\s*\\(\\s*SELECT\\b", why: "This task practises IN with a subquery: put a SELECT inside IN ( … )." },
+      starter: "SELECT id FROM orders;",
+      solution: "SELECT id FROM orders WHERE customer_id IN (SELECT id FROM customers WHERE city = 'Pune');",
+    };
+
+    it("turns away right rows made without it, saying why, and passes any spelling of it", async () => {
+      expect((await checkSqlTask(db, pune, "SELECT o.id FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c.city = 'Pune'")).feedback)
+        .toEqual({ ok: false, kind: "kind", message: "The rows are right, but this task practises IN with a subquery: put a SELECT inside IN ( … )." });
+      expect((await checkSqlTask(db, pune, "select id from orders where customer_id in(select id from customers where city = 'Pune')")).feedback).toEqual({ ok: true });
+      expect((await checkSqlTask(db, pune, "SELECT o.id FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c.city = 'Pune' AND 'IN (SELECT' <> ''")).feedback.ok).toBe(false);
+    });
+  });
+
+  describe("a task whose statement must hand back rows", () => {
+    const back: SqlTask = {
+      id: "back", kind: "change", returns: true, prompt: "p", hint: "h", ordered: false,
+      starter: "INSERT INTO products (name, category, price, stock) VALUES ('Desk Fan', 'Home', 1899, 30);",
+      solution: "INSERT INTO products (name, category, price, stock) VALUES ('Desk Fan', 'Home', 1899, 30) RETURNING id;",
+      verify: "SELECT name FROM products",
+    };
+
+    it("passes a right INSERT … RETURNING with a leftover SELECT above it", async () => {
+      const { feedback } = await checkSqlTask(db, back, "SELECT id FROM products; INSERT INTO products (name, category, price, stock) VALUES ('Desk Fan', 'Home', 1899, 30) RETURNING id");
+      expect(feedback).toEqual({ ok: true });
+    });
+
+    it("turns away an INSERT followed by a separate SELECT", async () => {
+      const { feedback } = await checkSqlTask(db, back, "INSERT INTO products (name, category, price, stock) VALUES ('Desk Fan', 'Home', 1899, 30); SELECT id FROM products WHERE name = 'Desk Fan'");
+      expect(feedback).toEqual({ ok: false, kind: "kind", message: "The rows are right, but the task asks for one statement that changes the rows and hands them back: add RETURNING to it, rather than a separate SELECT." });
+    });
+  });
+
+  describe("a verify that names its relation", () => {
+    it("names the relation from relation_name, whatever the verify's text", async () => {
+      const t: SqlTask = { id: "n", kind: "define", prompt: "p", hint: "h", ordered: false, starter: "SELECT 1;",
+        solution: "CREATE VIEW cheap AS SELECT name FROM products WHERE price < 1000;",
+        verify: rowsAndKind("cheap", ["name"]) };
+      expect((await checkSqlTask(db, t, "CREATE TABLE cheap AS SELECT name FROM products WHERE price < 1000")).feedback)
+        .toEqual({ ok: false, kind: "kind", message: "Your statement made cheap a table; the task asks for a view." });
     });
   });
 

@@ -30,7 +30,7 @@ export const appAndDatabase: SqlLesson = {
       sql: PRODUCTS,
       expect: { rows: 15, requests: 1 },
       scene: { kind: "requests" },
-      summary: "One request goes from the app to the database and 15 rows come back. The result has each product's name, category and price, and the app shows them as 15 product cards.",
+      summary: "One request goes from the app to the database and 15 rows come back. The result has each product's name, category and price, and the app turns each into a product card: 12 on the screen, and 3 more below.",
     },
     {
       id: "rows-columns",

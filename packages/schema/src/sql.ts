@@ -26,6 +26,13 @@ export const SqlTask = z
     usesIndex: z.boolean().optional(),
     /** A read task whose query's plan must contain this node, such as LockRows for FOR UPDATE: right rows without it are turned away. */
     planHas: z.string().min(1).optional(),
+    /** A construct the task practises: once the result is right, the learner's SQL (strings and comments aside) must match this pattern, or the why is shown. */
+    requires: z
+      .object({
+        sql: z.string().min(1).refine((p) => { try { new RegExp(p, "i"); return true; } catch { return false; } }, { message: "requires.sql is a regular expression" }),
+        why: z.string().min(1),
+      })
+      .optional(),
     /** Parameter sets: the learner's query and the solution run once per set, with its values as $1, $2…, and must match each time. */
     params: z.array(z.array(z.string()).min(1)).min(1).optional(),
   })
@@ -143,6 +150,11 @@ function walkProblems(walk: SqlStep[]): string[] {
     if (seen.has(s.id)) out.push(`step id ${s.id} is used twice`);
     seen.add(s.id);
     if (s.tag === "concept" && s.sql) say("a concept step has no sql");
+    // A change is replayed inside the step's rollback; a COMMIT there would keep it for good.
+    if (s.change && s.change.split(";").some((st) => /^\s*(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE|START|END|ABORT)\b/i.test(st)))
+      say("a change can't hold BEGIN, COMMIT or ROLLBACK: it would escape the step's rollback");
+    if (s.scene?.kind === "plan" && !s.expect?.plan) say("a plan scene needs expect.plan, the node the plan must show");
+    if (s.scene?.kind === "lanes" && s.tables?.length) say("a lanes step shows its lanes, not tables");
     if (s.tag !== "concept" && !s.sql) say(`a ${s.tag} step needs sql`);
     if (s.sql && s.expect?.rows === undefined && s.expect?.error === undefined) say("a step with sql needs expect.rows or expect.error");
     if (s.tag === "predict" && !s.predict) say("a predict step needs predict");

@@ -113,6 +113,7 @@ export const sqlInjection: SqlLesson = {
       "$1, $2… mark where values go; the app sends the values separately.",
       "A value is never read as SQL, whatever quotes or semicolons it has.",
       "Every value from outside is a parameter: forms, URLs, cookies, files.",
+      "Only values can be parameters: a column name or ASC/DESC can't be $1, so the app picks those from a fixed list.",
     ],
   },
   mistake: "Escaping quotes by hand instead of using parameters. One forgotten escape, one odd character set, and the input is SQL again. Every database driver has parameters: use them for every value.",
@@ -128,12 +129,12 @@ export const sqlInjection: SqlLesson = {
     },
     {
       id: "orders-of",
-      prompt: "A customer's order history page: return the **id** and **total** of customer **$1**'s orders, oldest first. The checker sends 3, then 12. The starter writes 3 into the SQL.",
+      prompt: "A customer's order history page: return the **id** and **total** of customer **$1**'s orders, oldest first. The checker sends 3, then 9. The starter writes 3 into the SQL.",
       starter: "SELECT id, total\nFROM orders\nWHERE customer_id = 3\nORDER BY ordered_at, id;",
       hint: "WHERE customer_id = $1. Postgres reads it as a number, because customer_id is one.",
       solution: "SELECT id, total\nFROM orders\nWHERE customer_id = $1\nORDER BY ordered_at, id;",
       ordered: true,
-      params: [["3"], ["12"]],
+      params: [["3"], ["9"]],
     },
     {
       id: "name-search",

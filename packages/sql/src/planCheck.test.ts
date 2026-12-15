@@ -68,6 +68,33 @@ describe("usesIndex", () => {
   });
 });
 
+describe("usesIndex and planner settings", () => {
+  it("turns away a query that switches planner settings to get an index", async () => {
+    const task: SqlTask = { id: "one-day", prompt: "p", hint: "h", ordered: false, usesIndex: true, starter: "SELECT 1;", solution: "SELECT count(*) FROM page_views WHERE viewed_at >= '2026-03-01' AND viewed_at < '2026-03-02';" };
+    await db.exec("CREATE INDEX IF NOT EXISTS pv_at ON page_views (viewed_at)");
+    expect((await checkSqlTask(db, task, "SET enable_seqscan = off; SELECT count(*) FROM page_views WHERE viewed_at >= '2026-03-01' AND viewed_at < '2026-03-02'")).feedback).toEqual({
+      ok: false, kind: "kind", message: "Planner settings like enable_seqscan only hide the problem. Leave them alone and give Postgres an index it chooses to use.",
+    });
+  });
+});
+
+describe("plan checks on a task sent with parameters", () => {
+  it("plans the query with the values sent, rather than failing on $1", async () => {
+    const lock: SqlTask = { id: "lock", prompt: "p", hint: "h", ordered: false, planHas: "LockRows", params: [["8"], ["9"]],
+      starter: "SELECT stock FROM products WHERE id = $1;", solution: "SELECT stock FROM products WHERE id = $1 FOR UPDATE;" };
+    expect((await checkSqlTask(db, lock, lock.solution)).feedback).toEqual({ ok: true });
+    expect((await checkSqlTask(db, lock, lock.starter)).feedback).toMatchObject({ ok: false, kind: "plan" });
+  });
+
+  it("gives feedback, not a crash, when the value is written in instead of sent", async () => {
+    const lock: SqlTask = { id: "lock", prompt: "p", hint: "h", ordered: false, planHas: "LockRows", params: [["8"], ["9"]],
+      starter: "SELECT stock FROM products WHERE id = $1;", solution: "SELECT stock FROM products WHERE id = $1 FOR UPDATE;" };
+    const { feedback } = await checkSqlTask(db, lock, "SELECT stock FROM products WHERE id = 8 FOR UPDATE");
+    expect(feedback).toMatchObject({ ok: false });
+    expect(!feedback.ok && feedback.message).toMatch(/^With \$1 = “9”: /);
+  });
+});
+
 describe("planHas", () => {
   const lock: SqlTask = {
     id: "lock", prompt: "p", hint: "h", ordered: false, planHas: "LockRows",

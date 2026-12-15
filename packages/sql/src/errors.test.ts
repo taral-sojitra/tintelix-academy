@@ -2,6 +2,28 @@ import { describe, expect, it } from "vitest";
 import { plainError } from "./errors";
 
 describe("plainError", () => {
+  it("names the clause a window function landed in", () => {
+    expect(plainError("42P20", "window functions are not allowed in HAVING")).toBe("Window functions can't go in HAVING, because they're worked out after it. Number the rows in a WITH step, then filter in the main query.");
+    expect(plainError("42P20", "window functions are not allowed in WHERE")).toContain("can't go in WHERE");
+  });
+
+  it("names GROUP BY and a join's ON for window functions, and keeps Postgres's words for a frame mistake", () => {
+    expect(plainError("42P20", "window functions are not allowed in GROUP BY")).toContain("can't go in GROUP BY");
+    expect(plainError("42P20", "window functions are not allowed in JOIN conditions")).toContain("can't go in a join's ON condition");
+    expect(plainError("42P20", "RANGE with offset PRECEDING/FOLLOWING requires exactly one ORDER BY column")).toBe("Postgres says: RANGE with offset PRECEDING/FOLLOWING requires exactly one ORDER BY column");
+  });
+
+  it("allows that a new column's own default can break a CHECK being added", () => {
+    expect(plainError("23514", 'check constraint "x" of relation "products" is violated by some row')).toBe(
+      "Some rows in products break that rule, so it can't be added. Rows already there, or a new column's DEFAULT, may be what breaks it: find them with a SELECT, then fix them or change the rule.",
+    );
+  });
+
+  it("explains parameter mistakes plainly", () => {
+    expect(plainError("42P18", "could not determine data type of parameter $1")).toBe("Postgres can't tell what type $1 is here. Add a cast, like $1::text or $1::int.");
+    expect(plainError("08P01", 'bind message supplies 1 parameters, but prepared statement "" requires 2')).toBe("This query uses $2, but only $1 is sent with it.");
+  });
+
   it("says a CONCURRENTLY refresh needs a unique index", () => {
     expect(plainError("55000", 'cannot refresh materialized view "public.category_sales" concurrently')).toBe(
       "category_sales can't be refreshed CONCURRENTLY: that needs a unique index on the materialized view. Use a plain REFRESH, or add the index first.",
@@ -20,7 +42,7 @@ describe("plainError", () => {
   });
   it("says the rows already there break a CHECK being added, not a value the learner wrote", () => {
     expect(plainError("23514", 'check constraint "products_stock_check" of relation "products" is violated by some row')).toBe(
-      "Some rows already in products break that rule, so it can't be added. Find them with a SELECT, then fix them or change the rule.",
+      "Some rows in products break that rule, so it can't be added. Rows already there, or a new column's DEFAULT, may be what breaks it: find them with a SELECT, then fix them or change the rule.",
     );
   });
   it("explains ON CONFLICT on columns with no unique key, not DISTINCT", () => {

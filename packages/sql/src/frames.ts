@@ -2,7 +2,7 @@ import { parse, toSql, type Expr, type SelectedColumn, type SelectFromStatement,
 import { changeFrames, type Change } from "./changes";
 import { normalise } from "./compare";
 import { ddlFrames, dropFrames } from "./ddl";
-import { hasTransactionControl, splitStatements, usesParams, type RunOptions } from "./run";
+import { hasTransactionControl, splitStatements, usesParams, type RunOptions, codeOnly } from "./run";
 import type { Db, QueryResult } from "./db";
 
 /**
@@ -166,7 +166,14 @@ export async function buildReplay(db: Db, sql: string, opts: RunOptions = {}): P
   try {
     last = parse(lastSql, { locationTracking: true })[0];
   } catch {
-    if (!dropView) return no("The replay can't read this query yet, so here's just its result.");
+    if (!dropView) {
+      // The parser can't read these, so name them rather than give the general reason.
+      const code = codeOnly(lastSql);
+      if (/\bWITH\s+RECURSIVE\b/i.test(code)) return no("The replay can't follow WITH RECURSIVE yet, so here's just its result.");
+      const setOp = /\b(INTERSECT|EXCEPT)\b/i.exec(code)?.[1];
+      if (setOp) return no(`The replay can't follow ${setOp.toUpperCase()} yet, so here's just its result.`);
+      return no("The replay can't read this query yet, so here's just its result.");
+    }
   }
   const text = (n: unknown): string => {
     const loc = (n as Located)._location;

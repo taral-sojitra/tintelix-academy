@@ -118,7 +118,7 @@ export const subqueries: SqlLesson = {
     },
     {
       id: "pune-by-in",
-      prompt: "Show the **id** and **total** of every order placed by a customer who lives in **Pune**, using IN with a subquery.",
+      prompt: "Show the **id** and **total** of every order placed by a customer who lives in **Pune**. Try it with IN and a subquery; a join or EXISTS counts too.",
       starter: "SELECT id, total\nFROM orders;",
       hint: "WHERE customer_id IN (SELECT id FROM customers WHERE city = 'Pune').",
       solution: "SELECT id, total\nFROM orders\nWHERE customer_id IN (SELECT id FROM customers WHERE city = 'Pune');",
