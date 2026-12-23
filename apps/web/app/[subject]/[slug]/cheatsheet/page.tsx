@@ -1,9 +1,9 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { components, dsaCode, dsaLessons, getDsaLesson, getLesson, getSqlLesson, getSubject, lessonFacts, lessons, sqlLessons, type LessonFacts } from "@tintelix/content";
+import { apiLessons, components, dsaCode, dsaLessons, getApiLesson, getDsaLesson, getLesson, getSqlLesson, getSubject, lessonFacts, lessons, sqlLessons, type LessonFacts } from "@tintelix/content";
 import { cheatsheetCounts, parseListing } from "@tintelix/dsa";
-import type { DsaLesson, SqlLesson } from "@tintelix/schema";
+import type { DsaLesson } from "@tintelix/schema";
 import { Icon } from "../../../../ui/Icon";
 import { RichText } from "../../../../ui/lesson/StepNarrative";
 import { Md } from "../../../../ui/sql/Md";
@@ -12,7 +12,7 @@ import "../../../../ui/dsa/dsa.css";
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return [...lessons, ...sqlLessons, ...dsaLessons].map((l) => ({ subject: l.home, slug: l.slug }));
+  return [...lessons, ...sqlLessons, ...apiLessons, ...dsaLessons].map((l) => ({ subject: l.home, slug: l.slug }));
 }
 
 type Params = Promise<{ subject: string; slug: string }>;
@@ -25,9 +25,9 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 export default async function CheatsheetPage({ params }: { params: Params }) {
   const { subject: subjectId, slug } = await params;
-  const sqlLesson = subjectId === "sql" ? getSqlLesson(slug) : undefined;
+  const taskLesson = subjectId === "sql" ? getSqlLesson(slug) : subjectId === "apis" ? getApiLesson(slug) : undefined;
   const subject = getSubject(subjectId);
-  if (sqlLesson && subject) return <SqlCheatsheet lesson={sqlLesson} subject={subject} />;
+  if (taskLesson && subject) return <TaskCheatsheet lesson={taskLesson} subject={subject} />;
   const dsaLesson = subjectId === "dsa" ? getDsaLesson(slug) : undefined;
   if (dsaLesson && subject) return <DsaCheatsheet lesson={dsaLesson} subject={subject} />;
   const lesson = getLesson(subjectId, slug);
@@ -98,8 +98,19 @@ function SheetHead({ subjectId, subjectTitle, slug, lesson }: { subjectId: strin
   );
 }
 
-/** A SQL lesson's cheatsheet: the syntax card, the notes and the mistake to avoid. */
-function SqlCheatsheet({ lesson, subject }: { lesson: SqlLesson; subject: { id: string; title: string } }) {
+/** What a task lesson's cheatsheet shows: SQL and API lessons both have these. */
+interface TaskSheet {
+  slug: string;
+  title: string;
+  topic: string;
+  promise: string;
+  syntax: { code: string; notes: string[] };
+  cheatsheet: { heading: string; text: string[] }[];
+  mistake: string;
+}
+
+/** A task lesson's cheatsheet (SQL or APIs): the syntax card, the notes and the mistake to avoid. */
+function TaskCheatsheet({ lesson, subject }: { lesson: TaskSheet; subject: { id: string; title: string } }) {
   return (
     <main className="page narrow sheet">
       <SheetHead subjectId={subject.id} subjectTitle={subject.title} slug={lesson.slug} lesson={lesson} />
@@ -128,7 +139,11 @@ function SqlCheatsheet({ lesson, subject }: { lesson: SqlLesson; subject: { id: 
         </section>
       </div>
       <footer className="sheet-foot">
-        <p>Every query in this lesson runs against the Tintelix Shop, in a real Postgres in your browser.</p>
+        <p>
+          {subject.id === "apis"
+            ? "Every request in this lesson goes to the Tintelix Shop API, a mock that runs in your browser."
+            : "Every query in this lesson runs against the Tintelix Shop, in a real Postgres in your browser."}
+        </p>
         <Link className="btn primary" href={`/${subject.id}/${lesson.slug}`}>
           <Icon name="play" />
           Back to the lesson

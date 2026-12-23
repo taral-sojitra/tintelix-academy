@@ -7,10 +7,14 @@ interface Props {
   value: string;
   onChange: (sql: string) => void;
   onRun: () => void;
+  /** sql: Postgres highlighting; http: a plain HTTP request, with no language loaded. */
+  lang?: "sql" | "http";
 }
 
-/** CodeMirror 6 with Postgres highlighting, loaded on SQL pages only; a plain textarea until it arrives. */
-export function QueryEditor({ value, onChange, onRun }: Props) {
+const LABELS = { sql: "SQL query. Ctrl or Command plus Enter runs it.", http: "HTTP request. Ctrl or Command plus Enter sends it." } as const;
+
+/** CodeMirror 6, with Postgres highlighting for SQL; loaded on lesson pages only, a plain textarea until it arrives. */
+export function QueryEditor({ value, onChange, onRun, lang = "sql" }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const latest = useRef({ onChange, onRun, value });
@@ -20,8 +24,15 @@ export function QueryEditor({ value, onChange, onRun }: Props) {
   useEffect(() => {
     let gone = false;
     void (async () => {
-      const [{ EditorView: View, keymap, lineNumbers, highlightActiveLine }, { EditorState }, { defaultKeymap, history, historyKeymap }, { sql, PostgreSQL }, { syntaxHighlighting }, { classHighlighter }] =
-        await Promise.all([import("@codemirror/view"), import("@codemirror/state"), import("@codemirror/commands"), import("@codemirror/lang-sql"), import("@codemirror/language"), import("@lezer/highlight")]);
+      const [{ EditorView: View, keymap, lineNumbers, highlightActiveLine }, { EditorState }, { defaultKeymap, history, historyKeymap }, language, { syntaxHighlighting }, { classHighlighter }] =
+        await Promise.all([
+          import("@codemirror/view"),
+          import("@codemirror/state"),
+          import("@codemirror/commands"),
+          lang === "sql" ? import("@codemirror/lang-sql").then(({ sql, PostgreSQL }) => [sql({ dialect: PostgreSQL, upperCaseKeywords: true })]) : Promise.resolve([]),
+          import("@codemirror/language"),
+          import("@lezer/highlight"),
+        ]);
       if (gone || !host.current) return;
       view.current = new View({
         parent: host.current,
@@ -32,10 +43,10 @@ export function QueryEditor({ value, onChange, onRun }: Props) {
             highlightActiveLine(),
             history(),
             keymap.of([{ key: "Mod-Enter", preventDefault: true, run: () => (latest.current.onRun(), true) }, ...defaultKeymap, ...historyKeymap]),
-            sql({ dialect: PostgreSQL, upperCaseKeywords: true }),
+            ...language,
             syntaxHighlighting(classHighlighter),
             View.lineWrapping,
-            View.contentAttributes.of({ "aria-label": "SQL query. Ctrl or Command plus Enter runs it." }),
+            View.contentAttributes.of({ "aria-label": LABELS[lang] }),
             View.updateListener.of((u) => {
               if (u.docChanged) latest.current.onChange(u.state.doc.toString());
             }),
@@ -49,6 +60,7 @@ export function QueryEditor({ value, onChange, onRun }: Props) {
       view.current?.destroy();
       view.current = null;
     };
+    // The language is fixed for the editor's life: a lesson page has one kind of editor.
   }, []);
 
   // A new task, a reset or "put the solution in the editor" replaces the text.
@@ -61,7 +73,7 @@ export function QueryEditor({ value, onChange, onRun }: Props) {
     <div className="sql-editor" data-ready={ready || undefined}>
       {!ready && (
         <textarea
-          aria-label="SQL query. Ctrl or Command plus Enter runs it."
+          aria-label={LABELS[lang]}
           spellCheck={false}
           value={value}
           onChange={(e) => onChange(e.target.value)}
