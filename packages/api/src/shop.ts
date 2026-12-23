@@ -1,54 +1,19 @@
 import { shopData, type ShopData } from "@tintelix/sql/shop";
-import type { HttpRequest, HttpResponse } from "./http";
+import { customerFields, customerProblems, emailOwner, jsonBody } from "./customers";
+import { header, type HttpRequest, type HttpResponse } from "./http";
+import { json, problem } from "./reply";
 
-/** The reason phrase sent with each status the shop uses. */
-export const STATUS_TEXT: Record<number, string> = {
-  200: "OK",
-  201: "Created",
-  202: "Accepted",
-  204: "No Content",
-  301: "Moved Permanently",
-  302: "Found",
-  304: "Not Modified",
-  307: "Temporary Redirect",
-  308: "Permanent Redirect",
-  400: "Bad Request",
-  401: "Unauthorized",
-  403: "Forbidden",
-  404: "Not Found",
-  405: "Method Not Allowed",
-  406: "Not Acceptable",
-  409: "Conflict",
-  410: "Gone",
-  412: "Precondition Failed",
-  415: "Unsupported Media Type",
-  422: "Unprocessable Content",
-  428: "Precondition Required",
-  429: "Too Many Requests",
-  500: "Internal Server Error",
-  501: "Not Implemented",
-  502: "Bad Gateway",
-  503: "Service Unavailable",
-  504: "Gateway Timeout",
-};
+export { problem, STATUS_TEXT } from "./reply";
 
 export interface Shop {
   handle(req: HttpRequest): HttpResponse;
 }
 
+/** The shop's fixed today: what a new customer's signed_up says. */
+const TODAY = "2026-11-01";
 const PAGE = 20;
 const MAX_PAGE = 100;
 
-const reply = (status: number, contentType: string, body: string, extra: [string, string][] = []): HttpResponse => ({
-  status,
-  statusText: STATUS_TEXT[status] ?? "",
-  headers: [["Content-Type", contentType], ...extra],
-  body,
-});
-const json = (status: number, value: unknown, extra: [string, string][] = []) => reply(status, "application/json", JSON.stringify(value), extra);
-/** RFC 9457 problem details: what went wrong, in a sentence. */
-export const problem = (status: number, detail: string, extra: [string, string][] = []) =>
-  reply(status, "application/problem+json", JSON.stringify({ type: "about:blank", title: STATUS_TEXT[status] ?? "Error", status, detail }), extra);
 
 const cursorFor = (id: number) => btoa(String(id)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 function afterCursor(cursor: string): number | null {
@@ -102,8 +67,50 @@ export const decodedSegment = (raw: string) => {
   }
 };
 
+const byId = <T extends { id: number }>(rows: T[], raw: string) => (/^\d+$/.test(raw) ? rows.find((r) => r.id === Number(raw)) : undefined);
+const FILTERS = ["category", "min_price", "max_price", "in_stock"];
+const withHeader = (res: HttpResponse, name: string, value: string): HttpResponse => ({ ...res, headers: [...res.headers, [name, value]] });
+
+/** QUERY /v1/products: the body's filters, checked one by one, then the products that pass them all. */
+function search(req: HttpRequest, products: ShopData["products"]): HttpResponse {
+  const got = jsonBody(req, '{"category": "Books"}');
+  if (!got.ok) return got.res;
+  const f = got.value;
+  const unknown = Object.keys(f).find((k) => !FILTERS.includes(k));
+  if (unknown !== undefined) return problem(422, `The shop can't filter by ${unknown}. It filters by category, min_price, max_price and in_stock.`);
+  if (f.category !== undefined && typeof f.category !== "string") return problem(422, 'category must be text, like "Books".');
+  for (const k of ["min_price", "max_price"] as const) {
+    const v = f[k];
+    if (v !== undefined && (typeof v !== "number" || !Number.isFinite(v)))
+      return problem(422, typeof v === "string" ? `${k} must be a number, like 600, not text like ${JSON.stringify(v)}.` : `${k} must be a number, like 600.`);
+  }
+  if (f.in_stock !== undefined && typeof f.in_stock !== "boolean") return problem(422, "in_stock must be true or false, without quotes.");
+  const hits = products.filter(
+    (p) =>
+      (f.category === undefined || p.category === f.category) &&
+      (f.min_price === undefined || p.price >= (f.min_price as number)) &&
+      (f.max_price === undefined || p.price <= (f.max_price as number)) &&
+      (f.in_stock === undefined || p.stock > 0 === f.in_stock),
+  );
+  return page(req, hits);
+}
+
+/** Whether the request's Accept header (if any) takes JSON. */
+function takesJson(req: HttpRequest): boolean {
+  const accept = header(req.headers, "Accept");
+  if (accept === undefined) return true;
+  return accept.split(",").some((range) => ["*/*", "application/*", "application/json"].includes(range.split(";")[0]!.trim().toLowerCase()));
+}
+
 function routes(db: ShopData): Route[] {
-  const byId = <T extends { id: number }>(rows: T[], raw: string) => (/^\d+$/.test(raw) ? rows.find((r) => r.id === Number(raw)) : undefined);
+  let nextCustomer = Math.max(0, ...db.customers.map((c) => c.id)) + 1;
+  const customer = (raw: string) => byId(db.customers, raw);
+  const noCustomer = (raw: string) => problem(404, `No customer has id ${decodedSegment(raw)}.`);
+  const clash = (email: string, self?: number) => {
+    const owner = emailOwner(db.customers, email, self);
+    return owner ? problem(409, `Customer ${owner.id} already has that email.`) : null;
+  };
+  const CUSTOMER_EXAMPLE = '{"name": "Asha Rao"}';
   const one = <T extends { id: number }>(rows: T[], noun: string, raw: string, show: (row: T) => unknown = (r) => r) => {
     const row = byId(rows, raw);
     return row ? json(200, show(row)) : problem(404, `No ${noun} has id ${decodedSegment(raw)}.`);
@@ -113,17 +120,79 @@ function routes(db: ShopData): Route[] {
     return want === undefined ? rows : rows.filter((r) => r[field] === want);
   };
   return [
-    { template: "/v1/products", pattern: /^\/v1\/products$/, handlers: { GET: (req) => page(req, where(db.products, req, "category")) } },
+    {
+      template: "/v1/products",
+      pattern: /^\/v1\/products$/,
+      handlers: {
+        GET: (req) => withHeader(page(req, where(db.products, req, "category")), "Accept-Query", "application/json"),
+        QUERY: (req) => withHeader(search(req, db.products), "Accept-Query", "application/json"),
+      },
+    },
     { template: "/v1/products/{id}", pattern: /^\/v1\/products\/([^/]+)$/, handlers: { GET: (_, [id]) => one(db.products, "product", id!) } },
-    { template: "/v1/customers", pattern: /^\/v1\/customers$/, handlers: { GET: (req) => page(req, db.customers) } },
-    { template: "/v1/customers/{id}", pattern: /^\/v1\/customers\/([^/]+)$/, handlers: { GET: (_, [id]) => one(db.customers, "customer", id!) } },
+    {
+      template: "/v1/customers",
+      pattern: /^\/v1\/customers$/,
+      handlers: {
+        GET: (req) => page(req, db.customers),
+        POST: (req) => {
+          const got = jsonBody(req, CUSTOMER_EXAMPLE);
+          if (!got.ok) return got.res;
+          const v = customerFields(got.value, "replace");
+          if (!v.ok) return customerProblems(v.errors);
+          const taken = clash(v.fields.email);
+          if (taken) return taken;
+          const row = { id: nextCustomer++, ...v.fields, signed_up: TODAY };
+          db.customers.push(row);
+          return json(201, row, [["Location", `/v1/customers/${row.id}`]]);
+        },
+      },
+    },
+    {
+      template: "/v1/customers/{id}",
+      pattern: /^\/v1\/customers\/([^/]+)$/,
+      handlers: {
+        GET: (_, [id]) => one(db.customers, "customer", id!),
+        PUT: (req, [id]) => {
+          const c = customer(id!);
+          if (!c) return noCustomer(id!);
+          const got = jsonBody(req, CUSTOMER_EXAMPLE);
+          if (!got.ok) return got.res;
+          const v = customerFields(got.value, "replace");
+          if (!v.ok) return customerProblems(v.errors);
+          const taken = clash(v.fields.email, c.id);
+          if (taken) return taken;
+          Object.assign(c, v.fields);
+          return json(200, c);
+        },
+        PATCH: (req, [id]) => {
+          const c = customer(id!);
+          if (!c) return noCustomer(id!);
+          const got = jsonBody(req, CUSTOMER_EXAMPLE, ["application/merge-patch+json", "application/json"]);
+          if (!got.ok) return got.res;
+          const v = customerFields(got.value, "patch", c);
+          if (!v.ok) return customerProblems(v.errors);
+          const taken = clash(v.fields.email, c.id);
+          if (taken) return taken;
+          Object.assign(c, v.fields);
+          return json(200, c);
+        },
+        DELETE: (_, [id]) => {
+          const c = customer(id!);
+          if (!c) return noCustomer(id!);
+          const orders = db.orders.filter((o) => o.customer_id === c.id).length;
+          if (orders) return problem(409, `Customer ${c.id} has ${orders} order${orders === 1 ? "" : "s"}, so the shop keeps them.`);
+          db.customers.splice(db.customers.indexOf(c), 1);
+          return { status: 204, statusText: "No Content", headers: [], body: "" };
+        },
+      },
+    },
     {
       template: "/v1/customers/{id}/orders",
       pattern: /^\/v1\/customers\/([^/]+)\/orders$/,
       handlers: {
         GET: (req, [id]) => {
-          const c = byId(db.customers, id!);
-          return c ? page(req, db.orders.filter((o) => o.customer_id === c.id)) : problem(404, `No customer has id ${decodedSegment(id!)}.`);
+          const c = customer(id!);
+          return c ? page(req, db.orders.filter((o) => o.customer_id === c.id)) : noCustomer(id!);
         },
       },
     },
@@ -177,6 +246,7 @@ export function createShop(): Shop {
         const allowed = methodsOf(route);
         return problem(405, `${req.path} can't take a ${req.method}. It allows ${list(allowed)}.`, [["Allow", allowed.join(", ")]]);
       }
+      if (!takesJson(req)) return problem(406, "The shop answers in JSON only. Send Accept: application/json, or leave Accept off.");
       const res = handler(req, params);
       return head ? { ...res, body: "" } : res;
     },
