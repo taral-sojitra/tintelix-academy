@@ -111,6 +111,17 @@ function schemas(options: ShopOptions): Record<string, Schema> {
           },
         }
       : {}),
+    ...(options.idempotency
+      ? {
+          Payment: {
+            type: "object",
+            required: ["id", "order_id", "amount", "status", "created"],
+            properties: { id: { type: "integer" }, order_id: { type: "integer" }, amount: { type: "number", description: "In rupees: the order's total." }, status: { type: "string", enum: ["captured"] }, created: { type: "string", format: "date-time" } },
+          },
+          NewPayment: { type: "object", required: ["order_id", "amount"], properties: { order_id: { type: "integer" }, amount: { type: "number" } } },
+          PaymentList: listOf("Payment"),
+        }
+      : {}),
     SalesMonth: {
       type: "object",
       required: ["month", "orders", "revenue"],
@@ -136,7 +147,7 @@ const ID = { name: "id", in: "path", required: true, schema: { type: "integer", 
 const PROBLEM = { description: "A problem, as RFC 9457 problem details.", content: content("application/problem+json", "Problem") };
 
 /** What an operation takes and sends, beyond its line. */
-function shape(e: Endpoint): { body?: Record<string, unknown>; status: string; reply?: string; query?: Param[]; created?: string; gone?: string; security?: object[]; errors?: object } {
+function shape(e: Endpoint): { body?: Record<string, unknown>; status: string; reply?: string; query?: Param[]; created?: string; gone?: string; security?: object[]; errors?: object; headers?: object[] } {
   const key = `${e.method} ${e.path}`;
   const list = LIST_PARAMS[e.path];
   if (e.method === "GET" && list) {
@@ -174,6 +185,26 @@ function shape(e: Endpoint): { body?: Record<string, unknown>; status: string; r
       return { status: "200", reply: "Customer", security: [{ oauth2: ["profile"] }] };
     case "PATCH /v1/me":
       return { body: content("application/merge-patch+json", "CustomerPatch"), status: "200", reply: "Customer", security: [{ oauth2: ["profile:write"] }] };
+    case "POST /v1/payments":
+      return {
+        body: content("application/json", "NewPayment"),
+        status: "201",
+        reply: "Payment",
+        created: "Created: the payment, with its address in Location. A repeated Idempotency-Key replays it, with Idempotent-Replayed: true.",
+        headers: [
+          {
+            name: "Idempotency-Key",
+            in: "header",
+            required: false,
+            description: "A value new for each payment, repeated on its retries (draft-ietf-httpapi-idempotency-key-header). Kept 24 hours.",
+            schema: { type: "string" },
+          },
+        ],
+      };
+    case "GET /v1/payments/{id}":
+      return { status: "200", reply: "Payment" };
+    case "GET /v1/orders/{id}/payments":
+      return { status: "200", reply: "PaymentList" };
     case "DELETE /v1/keys/{id}":
       return { status: "204", gone: "No Content: the key is revoked." };
   }
@@ -191,7 +222,7 @@ export function openApiDocument(options: ShopOptions = {}): object {
   const paths: Record<string, Record<string, unknown>> = {};
   for (const e of endpoints(options)) {
     const s = shape(e);
-    const parameters = [...(e.path.includes("{id}") ? [ID] : []), ...(s.query ?? []).map(queryParam)];
+    const parameters = [...(e.path.includes("{id}") ? [ID] : []), ...(s.query ?? []).map(queryParam), ...(s.headers ?? [])];
     const reply = s.reply ? { content: content("application/json", s.reply) } : e.path === "/v1/openapi.json" ? { content: { "application/json": { schema: { type: "object" } } } } : {};
     (paths[e.path] ??= {})[e.method.toLowerCase()] = {
       summary: e.does[0]!.toUpperCase() + e.does.slice(1),

@@ -55,13 +55,17 @@ export function ExchangeView({ exchange, part, host }: { exchange: Exchange; par
   );
 }
 
+/** A wait as people say it: 10 s, 2 min, 25 h. */
+const waitText = (s: number) => (s % 3600 === 0 ? `${s / 3600} h` : s % 60 === 0 ? `${s / 60} min` : `${s} s`);
+
 /** Every exchange of a run, one side of each; all but the last folded away. */
 export function ExchangeList({ exchanges, part, host }: { exchanges: Exchange[]; part: "request" | "response"; host?: string }) {
   if (exchanges.length === 1) return <ExchangeView exchange={exchanges[0]!} part={part} host={host} />;
   return (
     <ol className="api-exchanges">
       {exchanges.map((x, i) => {
-        const label = `${part === "request" ? "Request" : "Reply"} ${i + 1}: ${part === "request" ? `${x.request.method} ${x.request.target}` : `${x.response.status} ${x.response.statusText}`}`;
+        const waited = x.request.wait ? `, after a ${waitText(x.request.wait)} wait` : "";
+        const label = `${part === "request" ? "Request" : "Reply"} ${i + 1}: ${part === "request" ? `${x.request.method} ${x.request.target}${waited}` : `${x.response.status} ${x.response.statusText}`}`;
         return (
           <li key={i}>
             {i < exchanges.length - 1 ? (

@@ -17,7 +17,7 @@ describe("the OpenAPI document", () => {
     expect(doc()).toMatchObject({ openapi: "3.2.1", info: { title: "Tintelix Shop API", version: "1.0.0" }, servers: [{ url: "/sandbox/api" }] });
   });
 
-  it.each([[{}], [{ versioning: true }], [{ apiKeys: true }], [{ oauth: true }]])("has one operation per endpoint line and no others (%o)", (options) => {
+  it.each([[{}], [{ versioning: true }], [{ apiKeys: true }], [{ oauth: true }], [{ idempotency: true }]])("has one operation per endpoint line and no others (%o)", (options) => {
     const lines = endpoints(options).map((e) => `${e.method} ${e.path}`);
     expect(operations(doc(options)).sort()).toEqual([...lines].sort());
     for (const e of endpoints(options)) {

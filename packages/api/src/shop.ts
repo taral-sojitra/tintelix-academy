@@ -2,7 +2,10 @@ import { shopData, type ShopData } from "@tintelix/sql/shop";
 import { customerFields, customerProblems, emailOwner, jsonBody } from "./customers";
 import { header, type HttpRequest, type HttpResponse } from "./http";
 import { keyRing, type KeyRing } from "./keys";
+import { limiter } from "./limits";
+import { paymentRoutes } from "./payments";
 import { oauthServer, type OAuthServer } from "./oauth";
+import { NOW } from "./time";
 import { openApiDocument } from "./openapi";
 import { LIST_PARAMS, paging, PRODUCT_SORTS, readParams, type Param, type ParamValues } from "./params";
 import { json, problem } from "./reply";
@@ -11,6 +14,8 @@ export { problem, STATUS_TEXT } from "./reply";
 
 export interface Shop {
   handle(req: HttpRequest): HttpResponse;
+  /** Moves the shop's clock on, for a `### wait` in a run. */
+  wait?(seconds: number): void;
 }
 
 /** What a lesson's shop has beyond the plain one. versioning: /v2/products, and deprecation headers on /v1/products. */
@@ -22,6 +27,10 @@ export interface ShopOptions {
   oauth?: boolean;
   /** Answers preflights, and lets the shop's own sites read replies with Access-Control-Allow-Origin. */
   cors?: boolean;
+  /** 5 requests per 10 seconds per key (or for everyone, without keys): 429 with Retry-After past that. */
+  rateLimit?: boolean;
+  /** /v1/payments, where a repeated Idempotency-Key within 24 hours replays the first payment. */
+  idempotency?: boolean;
 }
 
 /** The sites whose pages may read the shop's replies. */
@@ -277,8 +286,9 @@ function takesJson(req: HttpRequest): boolean {
 function routes(
   db: ShopData,
   options: ShopOptions = {},
-  ring: KeyRing | null = options.apiKeys ? keyRing(TODAY) : null,
+  ring: KeyRing | null = options.apiKeys ? keyRing(TODAY, () => NOW) : null,
   oauth: OAuthServer | null = options.oauth ? oauthServer() : null,
+  now: () => number = () => NOW,
 ): Route[] {
   let nextCustomer = Math.max(0, ...db.customers.map((c) => c.id)) + 1;
   const customer = (raw: string) => byId(db.customers, raw);
@@ -302,6 +312,7 @@ function routes(
   const table: Route[] = [
     ...(ring?.routes ?? []),
     ...(oauth?.routes ?? []),
+    ...(options.idempotency ? paymentRoutes(db, now) : []),
     {
       template: "/v1/products",
       pattern: /^\/v1\/products$/,
@@ -437,8 +448,18 @@ const EMPTY: ShopData = { customers: [], products: [], orders: [], orderItems: [
 
 /** A fresh Tintelix Shop: the SQL seed's rows, served as JSON. Every shop starts the same and changes only itself. */
 export function createShop(options?: ShopOptions): Shop {
-  const ring = options?.apiKeys ? keyRing(TODAY) : null;
-  const table = routes(shopData(), options, ring);
+  const clock = { now: NOW };
+  const ring = options?.apiKeys ? keyRing(TODAY, () => clock.now) : null;
+  const limits = options?.rateLimit ? limiter(() => clock.now) : null;
+  /** The rate-limit headers the reply to the request being answered carries. */
+  let limitHeaders: [string, string][] = [];
+  const take = (client: string, who: string): HttpResponse | null => {
+    const t = limits!.take(client, who);
+    if (!t.ok) return t.res;
+    limitHeaders = t.headers;
+    return null;
+  };
+  const table = routes(shopData(), options, ring, undefined, () => clock.now);
   const cors = options?.cors ?? false;
 
   /** OPTIONS in a CORS shop: a preflight (which carries no key or token, so it comes before they're checked), or the methods. */
@@ -448,8 +469,15 @@ export function createShop(options?: ShopOptions): Shop {
       : withCors(req, { status: 204, statusText: "No Content", headers: [["Allow", methodsOf(route, true).join(", ")]], body: "" });
 
   const answer = (req: HttpRequest): HttpResponse => {
+    limitHeaders = [];
+    const res = answerRequest(req);
+    return limitHeaders.length ? { ...res, headers: [...res.headers, ...limitHeaders] } : res;
+  };
+
+  const answerRequest = (req: HttpRequest): HttpResponse => {
     const route = table.find((r) => r.pattern.test(req.path));
-    const refused = ring?.check(req);
+    // The key first, then the rate limit, then the quota: a refused request spends neither.
+    const refused = ring ? ring.check(req, limits ? (key) => take(key, "this key") : undefined) : limits ? take("everyone", "this client") : null;
     if (refused) return refused;
     if (!route)
       return problem(
@@ -478,6 +506,9 @@ export function createShop(options?: ShopOptions): Shop {
   };
 
   return {
+    wait(seconds) {
+      clock.now += seconds;
+    },
     handle(req) {
       if (!cors) return answer(req);
       const route = req.method === "OPTIONS" ? table.find((r) => r.pattern.test(req.path)) : undefined;

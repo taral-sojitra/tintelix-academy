@@ -29,7 +29,10 @@ export interface ApiChecked {
 /** Requests sent in order, each waiting for the last. */
 export async function sendAll(shop: Shop, requests: HttpRequest[], send: Send = direct): Promise<Exchange[]> {
   const out: Exchange[] = [];
-  for (const request of requests) out.push({ request, response: await send(shop, request) });
+  for (const request of requests) {
+    if (request.wait) shop.wait?.(request.wait);
+    out.push({ request, response: await send(shop, request) });
+  }
   return out;
 }
 

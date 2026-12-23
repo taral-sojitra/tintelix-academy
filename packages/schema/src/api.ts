@@ -110,7 +110,9 @@ export const ApiLesson = z
     /** The App panel's default view for the walk's steps. */
     app: AppView.optional(),
     /** The shop this lesson's requests go to, when it isn't the plain one (see ShopOptions): /v2, API keys, OAuth, CORS. */
-    shop: z.object({ versioning: z.boolean().optional(), apiKeys: z.boolean().optional(), oauth: z.boolean().optional(), cors: z.boolean().optional() }).optional(),
+    shop: z
+      .object({ versioning: z.boolean().optional(), apiKeys: z.boolean().optional(), oauth: z.boolean().optional(), cors: z.boolean().optional(), rateLimit: z.boolean().optional(), idempotency: z.boolean().optional() })
+      .optional(),
   })
   .superRefine((l, ctx) => {
     for (const message of walkProblems(l.walk)) ctx.addIssue({ code: "custom", message, path: ["walk"] });

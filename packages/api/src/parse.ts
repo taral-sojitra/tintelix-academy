@@ -8,6 +8,8 @@ export const MAX_REQUESTS = 20;
 const TOKEN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 const HEADER = /^([!#$%&'*+.^_`|~0-9A-Za-z-]+):[ \t]*(.*?)[ \t]*$/;
 const SEPARATOR = /^###/;
+const MAX_WAIT = 7 * 86400;
+const UNITS: Record<string, number> = { s: 1, m: 60, h: 3600 };
 const COMMENT = /^\s*(#|\/\/)/;
 const BLANK = /^\s*$/;
 /** Request headers the Fetch standard keeps for the browser: set by hand, they're silently dropped. */
@@ -97,14 +99,26 @@ export function parseRequests(text: string): Parsed {
   const lines = text.split(/\r?\n/);
   const requests: HttpRequest[] = [];
   let from = 0;
+  let wait: number | undefined;
   for (let k = 0; k <= lines.length; k++) {
     if (k < lines.length && !SEPARATOR.test(lines[k]!)) continue;
     const got = parseOne(lines.slice(from, k), from + 1);
     from = k + 1;
-    if (!got) continue;
-    if ("ok" in got) return got;
-    if (requests.length === MAX_REQUESTS) return fail(got.line, `Send at most ${MAX_REQUESTS} requests at a time.`);
-    requests.push(got);
+    if (got && "ok" in got) return got;
+    if (got) {
+      if (requests.length === MAX_REQUESTS) return fail(got.line, `Send at most ${MAX_REQUESTS} requests at a time.`);
+      requests.push(wait === undefined ? got : { ...got, wait });
+    }
+    // `### wait 10s` lets the shop's clock move on before the next request; other text after ### is a name, and ignored.
+    const rest = k < lines.length ? lines[k]!.replace(SEPARATOR, "").trim() : "";
+    wait = undefined;
+    // "wait" followed by anything but a letter is a wait ("wait10s" too); "waiting room" stays a name.
+    if (/^wait(?![a-z])/i.test(rest)) {
+      const m = /^wait\s*(\d+)\s*([smh])$/i.exec(rest);
+      const seconds = m ? Number(m[1]) * UNITS[m[2]!.toLowerCase()]! : 0;
+      if (seconds < 1 || seconds > MAX_WAIT) return fail(k + 1, "Write a wait as ### wait 10s, with s, m or h, up to 7 days.");
+      wait = seconds;
+    }
   }
   if (!requests.length) return fail(1, "Write a request: a method and a path, like GET /v1/products.");
   return { ok: true, requests };
