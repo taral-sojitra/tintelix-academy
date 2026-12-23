@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessToken, NOW, OAUTH } from "@tintelix/api";
+import { accessToken, checkApiTask, NOW, OAUTH } from "@tintelix/api";
 import { EXPIRED_TOKEN, KABIR_TOKEN, oauthJwtLesson, TAMPERED_TOKEN } from "./lesson";
 
 const payload = (token: string) => JSON.parse(Buffer.from(token.split(".")[1]!, "base64url").toString());
@@ -36,5 +36,13 @@ describe("lesson 14's recorded values match the shop", () => {
     expect(new Date(p.exp * 1000).toISOString()).toBe("2026-11-01T11:00:00.000Z");
     expect(text).toContain(`jti ${p.jti}`);
     expect(oauthJwtLesson.tasks.find((t) => t.id === "refresh")!.prompt).toContain(OAUTH.refresh);
+  });
+
+  it("passes the report job's task with HTTP Basic, and fails it with a scope the job can't have", async () => {
+    const task = oauthJwtLesson.tasks.find((t) => t.id === "report-job")!;
+    const basic = Buffer.from(`${OAUTH.jobId}:${OAUTH.jobSecret}`).toString("base64");
+    const withBasic = `POST /oauth/token\nContent-Type: application/x-www-form-urlencoded\nAuthorization: Basic ${basic}\n\ngrant_type=client_credentials&scope=reports:read`;
+    expect((await checkApiTask(task, withBasic, undefined, oauthJwtLesson.shop)).feedback).toEqual({ ok: true });
+    expect((await checkApiTask(task, task.solution.replace("scope=reports:read", "scope=admin"), undefined, oauthJwtLesson.shop)).feedback.ok).toBe(false);
   });
 });

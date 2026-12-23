@@ -22,7 +22,7 @@ export const corsLesson: ApiLesson = {
       id: "same-origin",
       tag: "concept",
       title: "Pages can't read other sites",
-      body: "A browser won't let a page read replies from another site unless that site says it may: the **same-origin policy**. An origin is scheme, host and port, so `https://admin.tintelix.app` and `https://shop.tintelix.app` are different origins from the API's. **CORS** is how the API says yes. Browsers write the `Origin` header themselves, so these requests are answered inside this page.",
+      body: "A browser won't let a page read replies from another site unless that site says it may: the **same-origin policy**. An origin is scheme, host and port, so the shop's sites, `https://shop.tintelix.app` and `https://admin.tintelix.app`, are different origins from the API at `https://api.tintelix.app`. **CORS** is how the API says yes. Browsers write the `Origin` header themselves, so these requests are answered inside this page.",
       summary: "The endpoint list. The shop's API lets two origins read its replies: https://shop.tintelix.app and https://admin.tintelix.app.",
     },
     {
@@ -122,6 +122,7 @@ export const corsLesson: ApiLesson = {
       starter: `OPTIONS /v1/customers\nOrigin: ${SHOP}`,
       hint: "Say which method and headers the real request will use: Access-Control-Request-Method and Access-Control-Request-Headers.",
       solution: `OPTIONS /v1/customers\nOrigin: ${SHOP}\nAccess-Control-Request-Method: POST\nAccess-Control-Request-Headers: content-type`,
+      sends: ["Origin", "Access-Control-Request-Method", "Access-Control-Request-Headers"],
       headers: ["Access-Control-Allow-Origin", "Access-Control-Allow-Methods", "Access-Control-Allow-Headers"],
     },
     {
@@ -130,6 +131,7 @@ export const corsLesson: ApiLesson = {
       starter: `GET /v1/orders/7\nOrigin: ${QUIZ}`,
       hint: "Only the Origin changes.",
       solution: `GET /v1/orders/7\nOrigin: ${SHOP}`,
+      sends: ["Origin"],
       headers: ["Access-Control-Allow-Origin"],
     },
     {
@@ -138,6 +140,7 @@ export const corsLesson: ApiLesson = {
       starter: `OPTIONS /v1/reports/sales\nOrigin: ${ADMIN}\nAccess-Control-Request-Method: GET`,
       hint: "List the header the real request will carry, in lowercase, in Access-Control-Request-Headers.",
       solution: `OPTIONS /v1/reports/sales\nOrigin: ${ADMIN}\nAccess-Control-Request-Method: GET\nAccess-Control-Request-Headers: authorization`,
+      sends: ["Origin", "Access-Control-Request-Method", "Access-Control-Request-Headers"],
       headers: ["Access-Control-Allow-Headers"],
     },
   ],

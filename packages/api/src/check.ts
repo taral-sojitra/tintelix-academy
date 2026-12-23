@@ -82,6 +82,12 @@ function sameValue(name: string, mine: string, theirs: string): boolean {
         .filter(Boolean)
         .map((x) => (n === "accept" ? x.split(";")[0]!.trim().toLowerCase() : x.replace(/^W\//, ""))),
     );
+  // A preflight's declarations are the point of a CORS task: the origin and method exactly, the headers as a set in any case.
+  if (n === "origin" || n === "access-control-request-method") return mine.trim() === theirs.trim();
+  if (n === "access-control-request-headers") {
+    const set = (v: string) => [...new Set(v.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean))].sort().join(",");
+    return set(mine) === set(theirs);
+  }
   if (n !== "accept" && n !== "if-none-match") return true;
   const a = items(mine);
   const b = items(theirs);

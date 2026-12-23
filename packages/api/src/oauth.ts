@@ -7,7 +7,8 @@ import type { Route } from "./shop";
 export const NOW = 1793527200;
 
 const ISSUER = "https://auth.tintelix.app";
-const AUDIENCE = "https://shop.tintelix.app";
+/** The API the tokens are for. The shop's sites (shop., admin.tintelix.app) are other origins, as lesson 15 says. */
+const AUDIENCE = "https://api.tintelix.app";
 /** The sign-in server's signing secret. Only servers hold it; in the sandbox it lives in the page. */
 const SECRET = "tintelix-sandbox-signing-key-2026";
 const LIFETIME = 3600;
@@ -46,6 +47,30 @@ export function accessToken(claims: Claims, headerOverride: Record<string, unkno
     { iss: ISSUER, sub: claims.sub, aud: claims.aud ?? AUDIENCE, client_id: claims.client_id, scope: claims.scope, iat, exp: claims.exp ?? iat + LIFETIME, jti: claims.jti },
     SECRET,
   );
+}
+
+/** id and secret from Authorization: Basic, each form-urldecoded (RFC 6749 §2.3.1), or null if it isn't that. */
+function basicCredentials(auth: string): [string, string] | null {
+  const m = /^Basic\s+([A-Za-z0-9+/]+={0,2})$/i.exec(auth.trim());
+  if (!m) return null;
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(atob(m[1]!), (c) => c.charCodeAt(0)));
+  } catch {
+    return null;
+  }
+  const colon = text.indexOf(":");
+  if (colon < 0) return null;
+  const decode = (s: string) => {
+    try {
+      return decodeURIComponent(s.replace(/\+/g, " "));
+    } catch {
+      return null;
+    }
+  };
+  const id = decode(text.slice(0, colon));
+  const secret = decode(text.slice(colon + 1));
+  return id === null || secret === null ? null : [id, secret];
 }
 
 const oauthError = (error: string, description: string) => json(400, { error, error_description: description }, [["Cache-Control", "no-store"]]);
@@ -104,9 +129,25 @@ export function oauthServer(): OAuthServer {
       return ok(pair(`kabir-${generation}`));
     }
     if (grant === "client_credentials") {
-      const gap = missing(form, ["client_id", "client_secret"]);
-      if (gap) return gap;
-      if (form.get("client_id") !== OAUTH.jobId || form.get("client_secret") !== OAUTH.jobSecret) return oauthError("invalid_client", "The client_id and client_secret don't match.");
+      // RFC 6749 §2.3.1: the server must take HTTP Basic, and may take the credentials in the form; never both.
+      const auth = header(req.headers, "Authorization");
+      const inForm = form.has("client_id") || form.has("client_secret");
+      if (auth !== undefined && inForm) return oauthError("invalid_request", "Send the client's credentials one way: in Authorization: Basic or in the form, not both.");
+      let id: string | null;
+      let secret: string | null;
+      if (auth !== undefined) {
+        const pair = basicCredentials(auth);
+        if (!pair || pair[0] !== OAUTH.jobId || pair[1] !== OAUTH.jobSecret)
+          return json(401, { error: "invalid_client", error_description: "The client's credentials don't match." }, [["Cache-Control", "no-store"], ["WWW-Authenticate", 'Basic realm="tintelix"']]);
+        [id, secret] = pair;
+      } else {
+        const gap = missing(form, ["client_id", "client_secret"]);
+        if (gap) return gap;
+        [id, secret] = [form.get("client_id"), form.get("client_secret")];
+      }
+      if (id !== OAUTH.jobId || secret !== OAUTH.jobSecret) return oauthError("invalid_client", "The client_id and client_secret don't match.");
+      const asked = form.get("scope");
+      if (asked && asked.split(" ").some((s) => s !== "reports:read")) return oauthError("invalid_scope", "report-job may ask for reports:read only.");
       jobTokens++;
       return ok({ access_token: accessToken({ sub: OAUTH.jobId, client_id: OAUTH.jobId, scope: "reports:read", jti: `job-${jobTokens}` }), token_type: "Bearer", expires_in: LIFETIME, scope: "reports:read" });
     }

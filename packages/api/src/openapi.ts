@@ -107,7 +107,7 @@ function schemas(options: ShopOptions): Record<string, Schema> {
           OAuthError: {
             type: "object",
             required: ["error"],
-            properties: { error: { type: "string", enum: ["invalid_request", "invalid_client", "invalid_grant", "unsupported_grant_type"] }, error_description: { type: "string" } },
+            properties: { error: { type: "string", enum: ["invalid_request", "invalid_client", "invalid_grant", "unsupported_grant_type", "invalid_scope"] }, error_description: { type: "string" } },
           },
         }
       : {}),

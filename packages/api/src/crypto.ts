@@ -90,7 +90,7 @@ export function b64url(bytes: Uint8Array): string {
   return out;
 }
 
-/** The bytes of unpadded base64url text, or null if it isn't. */
+/** The bytes of unpadded, canonical base64url text, or null if it isn't: leftover bits must be zero, so each value has one spelling. */
 export function fromB64url(s: string): Uint8Array | null {
   if (!/^[A-Za-z0-9_-]*$/.test(s) || s.length % 4 === 1) return null;
   const out = new Uint8Array(Math.floor((s.length * 3) / 4));
@@ -100,7 +100,7 @@ export function fromB64url(s: string): Uint8Array | null {
     const n = [...chunk].reduce((acc, c, j) => acc | (ALPHABET.indexOf(c) << (18 - 6 * j)), 0);
     for (let j = 0; j < chunk.length - 1; j++) out[o++] = (n >> (16 - 8 * j)) & 255;
   }
-  return out;
+  return b64url(out) === s ? out : null;
 }
 
 /** PKCE's S256 code challenge for a verifier (RFC 7636 §4.2). */

@@ -28,6 +28,9 @@ describe("base64url", () => {
     expect(fromB64url("Zm9vYg==")).toBeNull();
     expect(fromB64url("+/8")).toBeNull();
     expect(fromB64url("Z")).toBeNull();
+    expect(fromB64url("YR"), "leftover bits must be zero").toBeNull();
+    expect(fromB64url("Zm9vYh"), "leftover bits must be zero").toBeNull();
+    expect(new TextDecoder().decode(fromB64url("YQ")!)).toBe("a");
   });
 });
 
@@ -58,6 +61,9 @@ describe("JWTs", () => {
     const edited = `${h}.${b64url(utf8(JSON.stringify({ ...payload, sub: "18" })))}.${s}`;
     expect(readJwt(edited, "secret")).toEqual({ ok: false, why: "signature" });
     expect(readJwt(token, "other")).toEqual({ ok: false, why: "signature" });
+    const last = token.at(-1)!;
+    for (const c of "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".replace(last, ""))
+      expect(readJwt(token.slice(0, -1) + c, "secret").ok, `last character ${last} → ${c}`).toBe(false);
     expect(readJwt(signJwt({ alg: "none" }, payload, "secret"), "secret")).toEqual({ ok: false, why: "alg" });
     expect(readJwt(signJwt({ alg: "HS512" }, payload, "secret"), "secret")).toEqual({ ok: false, why: "alg" });
     const unsigned = `${b64url(utf8('{"alg":"none"}'))}.${b64url(utf8(JSON.stringify(payload)))}.`;

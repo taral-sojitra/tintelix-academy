@@ -46,7 +46,7 @@ describe("a shop with API keys", () => {
   });
 
   it("says who is calling and counts every call", () => {
-    expect(body(ask(withKey(LIVE, "GET /v1/keys/current")))).toEqual({ id: 1, app: "Tintelix Android", quota: 10000, used: 1, resets_at: "2026-11-02T00:00:00Z" });
+    expect(body(ask(withKey(LIVE, "GET /v1/keys/current")))).toEqual({ id: 1, app: "Tintelix storefront server", quota: 10000, used: 1, resets_at: "2026-11-02T00:00:00Z" });
     const runs = sendAll(createShop(K), [withKey(LIVE, "GET /v1/products/3"), withKey(LIVE, "GET /v1/nowhere"), "GET /v1/products/3", withKey(OLD, "GET /v1/products/3"), withKey(LIVE, "GET /v1/keys/current")].join("\n\n###\n"));
     expect(body(runs.at(-1)!).used).toBe(3);
   });
@@ -65,8 +65,8 @@ describe("a shop with API keys", () => {
   it("lists, makes and revokes the app's keys", () => {
     expect(body(ask(withKey(LIVE, "GET /v1/keys")))).toEqual({
       data: [
-        { id: 1, app: "Tintelix Android", ends_with: "7a1b", created: "2026-03-04", revoked: null },
-        { id: 3, app: "Tintelix Android", ends_with: "44f8", created: "2025-11-12", revoked: "2026-10-28" },
+        { id: 1, app: "Tintelix storefront server", ends_with: "7a1b", created: "2026-03-04", revoked: null },
+        { id: 3, app: "Tintelix storefront server", ends_with: "44f8", created: "2025-11-12", revoked: "2026-10-28" },
       ],
       next: null,
     });
@@ -77,7 +77,7 @@ describe("a shop with API keys", () => {
     );
     expect(made!.status).toBe(201);
     expect(header(made!.headers, "Location")).toBe("/v1/keys/4");
-    expect(body(made!)).toEqual({ id: 4, app: "Tintelix Android", key: NEW, ends_with: "0f85", created: "2026-11-01", revoked: null });
+    expect(body(made!)).toEqual({ id: 4, app: "Tintelix storefront server", key: NEW, ends_with: "0f85", created: "2026-11-01", revoked: null });
     expect([gone!.status, gone!.body]).toEqual([204, ""]);
     expect(detail(oldKey!)).toEqual([401, "That API key was revoked on 2026-11-01. Use the key that replaced it."]);
     expect(newKey!.status).toBe(200);

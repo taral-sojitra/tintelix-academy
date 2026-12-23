@@ -2,13 +2,13 @@ import type { ApiLesson } from "@tintelix/schema";
 
 /** Kabir's access token, as the token endpoint issues it at the shop's 10:00 UTC. */
 export const KABIR_TOKEN =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6IjIwMjYtMTEifQ.eyJpc3MiOiJodHRwczovL2F1dGgudGludGVsaXguYXBwIiwic3ViIjoiMyIsImF1ZCI6Imh0dHBzOi8vc2hvcC50aW50ZWxpeC5hcHAiLCJjbGllbnRfaWQiOiJzaG9wLWFuZHJvaWQiLCJzY29wZSI6Im9yZGVyczpyZWFkIHByb2ZpbGUiLCJpYXQiOjE3OTM1MjcyMDAsImV4cCI6MTc5MzUzMDgwMCwianRpIjoia2FiaXItMSJ9.SGMQICSZOh15yglpd3k2byArVZvAOmWjUgl2FijdYfw";
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6IjIwMjYtMTEifQ.eyJpc3MiOiJodHRwczovL2F1dGgudGludGVsaXguYXBwIiwic3ViIjoiMyIsImF1ZCI6Imh0dHBzOi8vYXBpLnRpbnRlbGl4LmFwcCIsImNsaWVudF9pZCI6InNob3AtYW5kcm9pZCIsInNjb3BlIjoib3JkZXJzOnJlYWQgcHJvZmlsZSIsImlhdCI6MTc5MzUyNzIwMCwiZXhwIjoxNzkzNTMwODAwLCJqdGkiOiJrYWJpci0xIn0.pKuILjcipUSTgF6OhuFdSuB48FtjbwzNQ8_pL020Zn4";
 /** The token the app held before: issued at 08:00, expired at 09:00 UTC. */
 export const EXPIRED_TOKEN =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6IjIwMjYtMTEifQ.eyJpc3MiOiJodHRwczovL2F1dGgudGludGVsaXguYXBwIiwic3ViIjoiMyIsImF1ZCI6Imh0dHBzOi8vc2hvcC50aW50ZWxpeC5hcHAiLCJjbGllbnRfaWQiOiJzaG9wLWFuZHJvaWQiLCJzY29wZSI6Im9yZGVyczpyZWFkIHByb2ZpbGUiLCJpYXQiOjE3OTM1MjAwMDAsImV4cCI6MTc5MzUyMzYwMCwianRpIjoia2FiaXItMCJ9.9aLq16KY5QrdPAFgkExuLspySAsMJL8UMOaTLwYXA1o";
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6IjIwMjYtMTEifQ.eyJpc3MiOiJodHRwczovL2F1dGgudGludGVsaXguYXBwIiwic3ViIjoiMyIsImF1ZCI6Imh0dHBzOi8vYXBpLnRpbnRlbGl4LmFwcCIsImNsaWVudF9pZCI6InNob3AtYW5kcm9pZCIsInNjb3BlIjoib3JkZXJzOnJlYWQgcHJvZmlsZSIsImlhdCI6MTc5MzUyMDAwMCwiZXhwIjoxNzkzNTIzNjAwLCJqdGkiOiJrYWJpci0wIn0.6APIHifbKer8K1Vq4u1oMl4AykdBdgcgDaYj6FSZCqU";
 /** Kabir's token with its payload edited to say sub 18, keeping the old signature. */
 export const TAMPERED_TOKEN =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6IjIwMjYtMTEifQ.eyJpc3MiOiJodHRwczovL2F1dGgudGludGVsaXguYXBwIiwic3ViIjoiMTgiLCJhdWQiOiJodHRwczovL3Nob3AudGludGVsaXguYXBwIiwiY2xpZW50X2lkIjoic2hvcC1hbmRyb2lkIiwic2NvcGUiOiJvcmRlcnM6cmVhZCBwcm9maWxlIiwiaWF0IjoxNzkzNTI3MjAwLCJleHAiOjE3OTM1MzA4MDAsImp0aSI6ImthYmlyLTEifQ.SGMQICSZOh15yglpd3k2byArVZvAOmWjUgl2FijdYfw";
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6IjIwMjYtMTEifQ.eyJpc3MiOiJodHRwczovL2F1dGgudGludGVsaXguYXBwIiwic3ViIjoiMTgiLCJhdWQiOiJodHRwczovL2FwaS50aW50ZWxpeC5hcHAiLCJjbGllbnRfaWQiOiJzaG9wLWFuZHJvaWQiLCJzY29wZSI6Im9yZGVyczpyZWFkIHByb2ZpbGUiLCJpYXQiOjE3OTM1MjcyMDAsImV4cCI6MTc5MzUzMDgwMCwianRpIjoia2FiaXItMSJ9.pKuILjcipUSTgF6OhuFdSuB48FtjbwzNQ8_pL020Zn4";
 const AUTHORIZE =
   "GET https://auth.tintelix.app/authorize?response_type=code&client_id=shop-android&redirect_uri=https%3A%2F%2Fshop.tintelix.app%2Fcallback&scope=orders%3Aread%20profile&state=Xy7pQ2&code_challenge=UuNgjqvmI1hz2qDmVu0RZjts7QBEtkX_jp7iojxbktA&code_challenge_method=S256";
 const FORM = "POST /oauth/token\nContent-Type: application/x-www-form-urlencoded\n\n";
@@ -58,7 +58,7 @@ export const oauthJwtLesson: ApiLesson = {
       tag: "concept",
       title: "What's inside the token",
       body: 'The access token is a **JWT**: three base64url parts joined by dots. The header names the signing method, HS256. The payload holds claims: `"sub": "3"` (Kabir), `"scope": "orders:read profile"`, `"exp": 1793530800` (11:00 UTC). The signature is a hash of both, made with a key only the sign-in server and the API hold. The parts are encoded, not encrypted: anyone holding a token can read it.',
-      summary: "The endpoint list. The token's payload: iss auth.tintelix.app, sub 3, aud shop.tintelix.app, client_id shop-android, scope orders:read profile, iat 1793527200, exp 1793530800, jti kabir-1.",
+      summary: "The endpoint list. The token's payload: iss auth.tintelix.app, sub 3, aud api.tintelix.app, client_id shop-android, scope orders:read profile, iat 1793527200, exp 1793530800, jti kabir-1.",
     },
     {
       id: "use-it",
@@ -111,7 +111,7 @@ export const oauthJwtLesson: ApiLesson = {
       id: "no-lookup",
       tag: "concept",
       title: "Checked without a lookup",
-      body: "The API checked each token on its own: the signature proves the sign-in server issued it, and `exp` and `scope` say the rest. No database call per request, which is why JWTs scale. The cost: a token can't be cancelled before it expires, so they're kept short, and refresh tokens do the long-term work.",
+      body: "The API checked each token on its own: the signature shows it was made with the key only the sign-in server and the API hold, and `exp`, `aud` and `scope` say the rest. No database call per request, which is why JWTs scale. The cost: a token can't be cancelled before it expires, so they're kept short, and refresh tokens do the long-term work.",
       summary: "The endpoint list again: /v1/me and /v1/me/orders need a token, POST /oauth/token issues them.",
     },
   ],
@@ -143,7 +143,7 @@ export const oauthJwtLesson: ApiLesson = {
       id: "report-job",
       prompt: "The nightly sales report job runs with no one signed in, so there's no code to swap. Get it a token with its own credentials: client `report-job`, secret `cs_report_4e1b9d`, scope `reports:read`.",
       starter: `${FORM}grant_type=authorization_code&client_id=report-job`,
-      hint: "The grant for a client acting as itself is client_credentials; send client_id, client_secret and scope.",
+      hint: "The grant for a client acting as itself is client_credentials. Send client_id and client_secret in the form, or as Authorization: Basic, which RFC 6749 prefers; and scope.",
       solution: `${FORM}grant_type=client_credentials&client_id=report-job&client_secret=cs_report_4e1b9d&scope=reports:read`,
     },
   ],

@@ -35,7 +35,7 @@ describe("the token endpoint", () => {
   it("signs an RFC 9068 access token", () => {
     const [h, p] = KABIR.split(".").slice(0, 2).map((part) => JSON.parse(Buffer.from(part!, "base64url").toString()));
     expect(h).toEqual({ alg: "HS256", typ: "at+jwt", kid: "2026-11" });
-    expect(p).toEqual({ iss: "https://auth.tintelix.app", sub: "3", aud: "https://shop.tintelix.app", client_id: "shop-android", scope: "orders:read profile", iat: NOW, exp: NOW + 3600, jti: "kabir-1" });
+    expect(p).toEqual({ iss: "https://auth.tintelix.app", sub: "3", aud: "https://api.tintelix.app", client_id: "shop-android", scope: "orders:read profile", iat: NOW, exp: NOW + 3600, jti: "kabir-1" });
     expect(readJwt(KABIR, "wrong").ok).toBe(false);
     expect(NOW).toBe(1793527200);
   });
@@ -68,6 +68,23 @@ describe("the token endpoint", () => {
     expect(oauthError(ask(form(`grant_type=refresh_token&refresh_token=${OAUTH.refresh}`)))).toEqual([400, "invalid_request", "The token request is missing client_id."]);
   });
 
+  it("takes the client's credentials as HTTP Basic too, as RFC 6749 requires", () => {
+    const basic = (id: string, secret: string) => `Authorization: Basic ${Buffer.from(`${id}:${secret}`).toString("base64")}`;
+    const job = (auth: string, fields: string) => `POST /oauth/token\nContent-Type: application/x-www-form-urlencoded\n${auth}\n\n${fields}`;
+    const r = ask(job(basic(OAUTH.jobId, OAUTH.jobSecret), "grant_type=client_credentials&scope=reports%3Aread"));
+    expect([r.status, body(r).scope]).toEqual([200, "reports:read"]);
+    const bad = ask(job(basic(OAUTH.jobId, "nope"), "grant_type=client_credentials"));
+    expect([bad.status, body(bad).error, header(bad.headers, "WWW-Authenticate")]).toEqual([401, "invalid_client", 'Basic realm="tintelix"']);
+    expect(oauthError(ask(job(basic(OAUTH.jobId, OAUTH.jobSecret), `grant_type=client_credentials&client_id=${OAUTH.jobId}&client_secret=${OAUTH.jobSecret}`)))).toEqual([400, "invalid_request", "Send the client's credentials one way: in Authorization: Basic or in the form, not both."]);
+    expect(ask(job("Authorization: Basic !!!", "grant_type=client_credentials")).status).toBe(401);
+  });
+
+  it("gives a job only the scope it may have", () => {
+    expect(oauthError(ask(form(`grant_type=client_credentials&client_id=${OAUTH.jobId}&client_secret=${OAUTH.jobSecret}&scope=admin`)))).toEqual([400, "invalid_scope", "report-job may ask for reports:read only."]);
+    expect(oauthError(ask(form(`grant_type=client_credentials&client_id=${OAUTH.jobId}&client_secret=${OAUTH.jobSecret}&scope=orders:read`)))[1]).toBe("invalid_scope");
+    expect(body(ask(form(`grant_type=client_credentials&client_id=${OAUTH.jobId}&client_secret=${OAUTH.jobSecret}`))).scope).toBe("reports:read");
+  });
+
   it("gives a job with no user a token of its own", () => {
     const r = ask(form(`grant_type=client_credentials&client_id=${OAUTH.jobId}&client_secret=${OAUTH.jobSecret}&scope=reports:read`));
     expect(body(r)).toEqual({ access_token: accessToken({ sub: "report-job", client_id: "report-job", scope: "reports:read", jti: "job-1" }), token_type: "Bearer", expires_in: 3600, scope: "reports:read" });
@@ -97,7 +114,7 @@ describe("routes that need an access token", () => {
 
   it.each([
     ["an expired token", EXPIRED, "The access token expired"],
-    ["an edited payload", `${KABIR.split(".")[0]}.${b64url(utf8(JSON.stringify({ iss: "https://auth.tintelix.app", sub: "18", aud: "https://shop.tintelix.app", client_id: "shop-android", scope: "orders:read profile", iat: NOW, exp: NOW + 3600, jti: "kabir-1" })))}.${KABIR.split(".")[2]}`, "The signature doesn't match"],
+    ["an edited payload", `${KABIR.split(".")[0]}.${b64url(utf8(JSON.stringify({ iss: "https://auth.tintelix.app", sub: "18", aud: "https://api.tintelix.app", client_id: "shop-android", scope: "orders:read profile", iat: NOW, exp: NOW + 3600, jti: "kabir-1" })))}.${KABIR.split(".")[2]}`, "The signature doesn't match"],
     ["alg none", `${b64url(utf8('{"alg":"none","typ":"at+jwt"}'))}.${KABIR.split(".")[1]}.`, "The token isn't signed with HS256"],
     ["HS512", accessToken({ sub: "3", client_id: "shop-android", scope: "orders:read profile", jti: "x" }, { alg: "HS512" }), "The token isn't signed with HS256"],
     ["a cut-short token", KABIR.slice(0, 80), "The token isn't a JWT"],
