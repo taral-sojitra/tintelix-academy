@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { appRows, runApiStep, type ApiStepRun, type Send } from "@tintelix/api";
+import { appRows, builtByBrowser, runApiStep, type ApiStepRun, type Send } from "@tintelix/api";
 import type { ApiLesson, ApiStep, AppView } from "@tintelix/schema";
 import { Icon } from "../Icon";
 import { AppScreen } from "../sql/AppScreen";
@@ -118,7 +118,7 @@ export function ApiWalkthrough({ lesson, send }: { lesson: ApiLesson; send: Send
       ) : exchanges ? (
         <>
           <ExchangeList exchanges={exchanges} part="request" host={host} />
-          <p className="api-note">What your browser sent. Open your browser&apos;s Network tab to see it there too.</p>
+          {!exchanges.some((x) => builtByBrowser(x.request)) && <p className="api-note">What your browser sent. Open your browser&apos;s Network tab to see it there too.</p>}
         </>
       ) : (
         waiting

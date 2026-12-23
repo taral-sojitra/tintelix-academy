@@ -105,7 +105,7 @@ export const headersLesson: ApiLesson = {
       id: "browser-headers",
       tag: "watch-out",
       title: "Some headers are the browser's",
-      body: "`Host`, `Content-Length`, `Cookie`, `Origin` and a few others are set by the browser itself. Write your own and the browser drops it silently, so this sandbox stops you instead.",
+      body: "`Host`, `Content-Length`, `Cookie` and a few others are set by the browser itself. Write your own and the browser drops it silently, so this sandbox stops you instead.",
       request: "GET /v1/products/3\nHost: shop.example",
       hl: [2],
       expect: { error: "Browsers set Host themselves" },

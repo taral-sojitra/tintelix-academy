@@ -12,8 +12,15 @@ const COMMENT = /^\s*(#|\/\/)/;
 const BLANK = /^\s*$/;
 /** Request headers the Fetch standard keeps for the browser: set by hand, they're silently dropped. */
 const BROWSER_HEADERS = new Set(
-  "accept-charset accept-encoding access-control-request-headers access-control-request-method connection content-length cookie cookie2 date dnt expect host keep-alive origin referer set-cookie te trailer transfer-encoding upgrade via".split(" "),
+  "accept-charset accept-encoding connection content-length cookie cookie2 date dnt expect host keep-alive referer set-cookie te trailer transfer-encoding upgrade via".split(" "),
 );
+/**
+ * The headers a browser writes for CORS. A page can't send them either, but the CORS lesson has to show them, so they
+ * parse, and the sandbox answers such a request inside the page, as the shop would see it arrive from another site.
+ */
+const CORS_REQUEST_HEADERS = new Set(["origin", "access-control-request-method", "access-control-request-headers"]);
+/** Whether a request carries headers only a browser writes, so `fetch` can't send it. */
+export const builtByBrowser = (req: HttpRequest) => req.headers.some(([k]) => CORS_REQUEST_HEADERS.has(k.toLowerCase()));
 const setByBrowser = (name: string) => {
   const n = name.toLowerCase();
   return BROWSER_HEADERS.has(n) || n.startsWith("proxy-") || n.startsWith("sec-");

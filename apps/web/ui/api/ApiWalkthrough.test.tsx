@@ -34,6 +34,15 @@ describe("ApiWalkthrough", () => {
     expect(container.querySelector(".app-more")!.textContent).toBe("and 3 more");
   });
 
+  it("doesn't point at the Network tab for a request answered in the page", async () => {
+    const cors = { ...lesson, walk: lesson.walk.map((s, i) => (i === 1 ? { ...s, request: "GET /v1/products\nOrigin: https://quiz.example" } : s)) };
+    const { container } = render(<ApiWalkthrough lesson={cors} send={direct} />);
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(panel(container, "response").querySelector(".api-status")!.textContent).toBe("200 OK"));
+    expect(panel(container, "request").textContent).toContain("answered inside the page");
+    expect(panel(container, "request").textContent).not.toContain("Open your browser's Network tab");
+  });
+
   it("covers the reply until the prediction is answered", async () => {
     const { container } = render(<ApiWalkthrough lesson={lesson} send={direct} />);
     fireEvent.click(screen.getByRole("button", { name: "Step 4: Kabir's orders" }));

@@ -11,7 +11,14 @@ const exchange = (text: string): Exchange => {
   return { request, response: createShop().handle(request) };
 };
 
+const IN_PAGE = "Browsers write Origin and the Access-Control-Request headers themselves, so this request was answered inside the page, as the shop would see it from another site. It isn't in your Network tab.";
+
 describe("ExchangeView", () => {
+  it("says when a request only a browser could write was answered in the page", () => {
+    expect(render(<ExchangeView exchange={exchange("GET /v1/products/3\nOrigin: https://quiz.example")} part="request" />).container.textContent).toContain(IN_PAGE);
+    expect(render(<ExchangeView exchange={exchange("GET /v1/products/3")} part="request" />).container.textContent).not.toContain("answered inside the page");
+  });
+
   it("shows the reply's status line, headers and pretty body", () => {
     const { container } = render(<ExchangeView exchange={exchange("GET /v1/products/3")} part="response" />);
     const status = container.querySelector(".api-status")!;
