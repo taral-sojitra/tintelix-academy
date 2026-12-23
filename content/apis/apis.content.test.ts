@@ -1,4 +1,4 @@
-import { appRows, checkApiTask, itemCount, jsonAt, parseRequests, runApiStep, sameJson } from "@tintelix/api";
+import { appRows, checkApiTask, headerClaims, itemCount, jsonAt, parseRequests, runApiStep, sameJson } from "@tintelix/api";
 import { ApiLesson } from "@tintelix/schema";
 import { describe, expect, it } from "vitest";
 import { apiLessons, getApiLesson, getSubject, lessonFacts, lessonSummaries } from "../index";
@@ -51,6 +51,15 @@ describe("the APIs subject", () => {
   });
 });
 
+describe("lesson 1's Home task", () => {
+  it("needs the filter: a cursor page of the end of the list doesn't pass", async () => {
+    const task = getApiLesson("what-is-an-api")!.tasks.find((t) => t.id === "home")!;
+    expect(task.solution).toBe("GET /v1/products?category=Home");
+    expect((await checkApiTask(task, "GET /v1/products?cursor=MTI")).feedback.ok).toBe(false);
+    expect((await checkApiTask(task, "GET /v1/products?limit=4&cursor=NQ")).feedback.ok).toBe(false);
+  });
+});
+
 /** Work in this process's CPU time, in ms (see the SQL content test). */
 async function cpuTime<T>(work: () => Promise<T>): Promise<{ value: T; ms: number }> {
   const start = process.cpuUsage();
@@ -83,6 +92,7 @@ describe.each(apiLessons.map((l) => [l.slug, l] as const))("API lesson %s", (_, 
     const reply = run.exchanges.at(-1)!.response;
     expect(reply.status, "expect.status").toBe(step.expect!.status);
     if (step.expect?.items !== undefined) expect(itemCount(reply.body), "expect.items").toBe(step.expect.items);
+    expect(headerClaims(reply, step.expect?.headers ?? {}), "expect.headers").toEqual([]);
     for (const c of step.expect?.json ?? []) {
       const at = jsonAt(reply.body, c.pointer);
       if (c.exists !== undefined) expect(at.found, `${c.pointer} exists`).toBe(c.exists);

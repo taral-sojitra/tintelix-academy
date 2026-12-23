@@ -17,7 +17,7 @@ export const whatIsAnApi: ApiLesson = {
       tag: "concept",
       title: "The app asks the API, not the database",
       body: "The shop's app never reads the database. It asks the shop's **API**: a fixed list of requests the server promises to answer, each a method and a path. Here's the whole list.",
-      summary: "The shop API's endpoint list: seven requests, each a method, a path and what it does, from GET /v1/products to GET /v1/orders/{id}.",
+      summary: "The shop API's endpoint list: every request it answers, each a method, a path and what it does.",
     },
     {
       id: "products",
@@ -123,11 +123,11 @@ export const whatIsAnApi: ApiLesson = {
       solution: "GET /v1/customers/2/orders",
     },
     {
-      id: "fitness",
-      prompt: "Ask for only the **Fitness** products.",
+      id: "home",
+      prompt: "Ask for only the **Home** products.",
       starter: "GET /v1/products",
       hint: "Add ?category= to the path, then the category's name, as the books step did.",
-      solution: "GET /v1/products?category=Fitness",
+      solution: "GET /v1/products?category=Home",
     },
   ],
   buildsOn: [],

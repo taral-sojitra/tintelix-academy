@@ -123,5 +123,10 @@ describe("routes and the endpoint list", () => {
     const templates = new Set(SHOP_API.map((e) => e.path));
     for (const p of ["/v1/products", "/v1/products/1", "/v1/customers", "/v1/customers/1", "/v1/customers/1/orders", "/v1/orders", "/v1/orders/1"]) expect(templates).toContain(matchRoute(p)!.template);
     expect(SHOP_API.every((e) => /^[a-z]/.test(e.does))).toBe(true);
+    // Every method a route takes, HEAD aside, has its own line.
+    for (const p of ["/v1/products", "/v1/customers", "/v1/customers/1"]) {
+      const m = matchRoute(p)!;
+      for (const method of m.methods.filter((x) => x !== "HEAD")) expect(SHOP_API.some((e) => e.path === m.template && e.method === method), `${method} ${m.template}`).toBe(true);
+    }
   });
 });

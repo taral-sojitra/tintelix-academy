@@ -83,6 +83,12 @@ describe("ApiLesson", () => {
     expect(problems(withStep(1, { title: "x".repeat(61) }))).toContain("step all: keep the title to 60 characters");
   });
 
+  it("takes claims about the reply's headers", () => {
+    const l = withStep(1, { expect: { status: 200, headers: { "Content-Type": "application/json" } } });
+    expect(problems(l)).toEqual([]);
+    expect(ApiLesson.parse(l).walk[1]!.expect!.headers).toEqual({ "Content-Type": "application/json" });
+  });
+
   it("wants JSON pointers in RFC 6901 form", () => {
     expect(problems(withStep(3, { expect: { status: 404, json: [{ pointer: "detail", equals: "x" }] } })).length).toBeGreaterThan(0);
     expect(problems(withStep(3, { expect: { status: 404, json: [{ pointer: "", exists: true }] } }))).toEqual([]);

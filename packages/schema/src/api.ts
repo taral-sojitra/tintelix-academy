@@ -48,6 +48,8 @@ export const ApiStep = z.object({
       status: z.number().int().min(100).max(599).optional(),
       items: z.number().int().min(0).optional(),
       json: z.array(JsonCheck).optional(),
+      /** Reply header values, names matched in any case. */
+      headers: z.record(z.string(), z.string()).optional(),
       error: z.string().min(1).optional(),
     })
     .optional(),

@@ -54,8 +54,42 @@ export function compareHeaders(names: string[], want: HttpResponse, got: HttpRes
   return null;
 }
 
+const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+const SAFE = new Set(["GET", "HEAD", "QUERY"]);
+
+/**
+ * The exchange a task judges: the last one, unless the solution ends with a write and the learner followed theirs with
+ * reads to check it (lesson 2 teaches that habit). Then it's the learner's last write; `verify` checks what it changed.
+ */
+function judged(exchanges: Exchange[], solution: HttpRequest): Exchange {
+  const last = exchanges.at(-1)!;
+  if (SAFE.has(solution.method) || !SAFE.has(last.request.method)) return last;
+  return exchanges.findLast((x) => !SAFE.has(x.request.method)) ?? last;
+}
+
+/**
+ * Whether a header the task asks for carries the solution's meaning. Accept compares media types (any case, parameters
+ * aside) and If-None-Match compares tags (W/ aside), as sets; any other header need only be there, since a task can't
+ * know which value (an idempotency key, say) a learner picks.
+ */
+function sameValue(name: string, mine: string, theirs: string): boolean {
+  const n = name.toLowerCase();
+  const items = (v: string) =>
+    new Set(
+      v
+        .split(",")
+        .map((x) => x.trim())
+        .filter(Boolean)
+        .map((x) => (n === "accept" ? x.split(";")[0]!.trim().toLowerCase() : x.replace(/^W\//, ""))),
+    );
+  if (n !== "accept" && n !== "if-none-match") return true;
+  const a = items(mine);
+  const b = items(theirs);
+  return a.size === b.size && [...a].every((x) => b.has(x));
+}
+
 const article = (word: string) => (/^[AEIOU]/i.test(word) ? `an ${word}` : `a ${word}`);
-const does = (method: string, template: string) => (SHOP_API.find((e) => e.path === template && e.method === method) ?? SHOP_API.find((e) => e.path === template))?.does;
+const does = (method: string, template: string) => SHOP_API.find((e) => e.path === template && e.method === (method === "HEAD" ? "GET" : method))?.does;
 const parsed = (text: string, what: string) => {
   const p = parseRequests(text);
   if (!p.ok) throw new Error(`${what} doesn't parse: line ${p.line}: ${p.message}`);
@@ -73,7 +107,7 @@ export async function checkApiTask(task: ApiTask, input: string, send: Send = di
   const solutionShop = createShop();
   const exchanges = await sendAll(learnerShop, mine.requests, send);
   const want = (await sendAll(solutionShop, parsed(task.solution, `task ${task.id}'s solution`))).at(-1)!;
-  const got = exchanges.at(-1)!;
+  const got = judged(exchanges, want.request);
   const done = (feedback: ApiFeedback): ApiChecked => ({ feedback, exchanges });
   const no = (kind: Exclude<ApiFeedback, { ok: true }>["kind"], message: string, diff?: DiffLine[]) => done({ ok: false, kind, message, ...(diff ? { diff } : {}) });
 
@@ -85,14 +119,17 @@ export async function checkApiTask(task: ApiTask, input: string, send: Send = di
   const theirRoute = matchRoute(want.request.path)!;
   if (!myRoute) return no("path", `The shop answered ${got.response.status}: ${problemDetail(got.response) ?? "it has no such path."} Its endpoints are listed under Shop API.`);
   if (myRoute.template !== theirRoute.template) {
-    const mineDoes = does(got.request.method, myRoute.template);
-    return no(
-      "path",
-      `Your request went to ${got.request.method} ${myRoute.template}${mineDoes ? `, which ${mineDoes}` : ""}. This task needs the endpoint that ${does(want.request.method, theirRoute.template) ?? "the task describes"}.`,
-    );
+    const mine = myRoute.methods.includes(got.request.method) ? does(got.request.method, myRoute.template) : undefined;
+    const went = mine ? `, which ${mine}` : myRoute.methods.includes(got.request.method) ? "" : `, which only takes ${list(myRoute.methods)}`;
+    return no("path", `Your request went to ${got.request.method} ${myRoute.template}${went}. This task needs the endpoint that ${does(want.request.method, theirRoute.template) ?? "the task describes"}.`);
   }
   if (got.request.method !== want.request.method) return no("method", `This task needs ${article(want.request.method)}; your request sent ${got.request.method}.`);
-  for (const name of task.sends ?? []) if (header(got.request.headers, name) === undefined) return no("header", `Your request has no ${name} header.`);
+  for (const name of task.sends ?? []) {
+    const mine = header(got.request.headers, name);
+    if (mine === undefined) return no("header", `Your request has no ${name} header.`);
+    const theirs = header(want.request.headers, name);
+    if (theirs !== undefined && !sameValue(name, mine, theirs)) return no("header", `Your request's ${name} header is ${mine}, which isn't what this task asks for.`);
+  }
 
   if (got.response.status !== want.response.status) {
     const detail = problemDetail(got.response);
@@ -104,7 +141,8 @@ export async function checkApiTask(task: ApiTask, input: string, send: Send = di
         (lacking ? ` Your request has no ${lacking} header, and the task's request sends one.` : ""),
     );
   }
-  const replyHeader = compareHeaders(task.headers ?? [], want.response, got.response);
+  // A 304 has no body to compare, so its ETag is what says which thing it's about.
+  const replyHeader = compareHeaders([...(task.headers ?? []), ...(want.response.status === 304 ? ["ETag"] : [])], want.response, got.response);
   if (replyHeader) return no("reply-header", replyHeader);
   if (!sameBody(want.response.body, got.response.body))
     return no("body", "The reply isn't the one the task wants: lines marked − should come back, lines marked + came back instead.", bodyDiff(want.response.body, got.response.body));
