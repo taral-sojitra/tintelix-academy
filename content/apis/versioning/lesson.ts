@@ -61,7 +61,7 @@ export const versioningLesson: ApiLesson = {
       id: "deprecation",
       tag: "request",
       title: "v1 says it's going, and where to go",
-      body: "Every v1 product reply carries three headers. `Deprecation` says since when v1 is discouraged (the number counts seconds since 1970: 1 November 2026). `Sunset` says when it stops answering. `Link` names the v2 path that replaces it.",
+      body: "Every GET of a v1 product gets three headers back. `Deprecation` says since when v1 is discouraged (the number counts seconds since 1970: 1 November 2026). `Sunset` says when it stops answering. `Link` names the v2 path that replaces it.",
       request: "GET /v1/products/5",
       expect: {
         status: 200,
@@ -84,11 +84,11 @@ export const versioningLesson: ApiLesson = {
       id: "migrate",
       tag: "pattern",
       title: "Move one call at a time",
-      body: "v2 lists take the same filters, sorting and paging as v1, so an app can move one call at a time. Here are the Books, prices in paise.",
-      request: "GET /v2/products?category=Books",
-      expect: { status: 200, items: 3, json: [{ pointer: "/data/0/price/amount", equals: 59900 }] },
+      body: "v2 lists take v1's parameters, so an app can move one call at a time. One thing changes with the prices: `min_price` and `max_price` are in paise too. The Books at ₹600 or less are `max_price=60000`.",
+      request: "GET /v2/products?category=Books&max_price=60000",
+      expect: { status: 200, items: 2, json: [{ pointer: "/data/0/price/amount", equals: 59900 }] },
       app: null,
-      summary: "GET /v2/products?category=Books gets the three Books: The Pragmatic Coder at 59900 paise, Data at Scale at 89900 and the Notebook Pack at 24900.",
+      summary: "GET /v2/products?category=Books&max_price=60000 gets two Books: The Pragmatic Coder at 59900 paise and the Notebook Pack at 24900.",
     },
     {
       id: "ways-to-version",
@@ -115,7 +115,7 @@ export const versioningLesson: ApiLesson = {
       id: "v2-books",
       prompt: "Move this call to v2: the **Books**, **cheapest first**.",
       starter: "GET /v1/products?category=Books&sort=price",
-      hint: "v2 takes the same query parameters.",
+      hint: "v2 takes the same query parameters; only the price filters change, to paise.",
       solution: "GET /v2/products?category=Books&sort=price",
     },
     {
@@ -129,6 +129,6 @@ export const versioningLesson: ApiLesson = {
   cheatsheet: [
     { heading: "When", text: ["New version for breaking changes only: renamed, removed or retyped fields. Adding a field isn't one."] },
     { heading: "Headers", text: ["`Deprecation: @<seconds>` since when, `Sunset: <date>` gone after, `Link: <…>; rel=\"successor-version\"` where to go."] },
-    { heading: "Moving", text: ["v1 and v2 run side by side; move one call at a time, before the Sunset date."] },
+    { heading: "Moving", text: ["v1 and v2 run side by side; move one call at a time, before the Sunset date. Units follow the version: v2's price filters are in paise."] },
   ],
 };

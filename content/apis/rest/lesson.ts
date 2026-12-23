@@ -27,7 +27,7 @@ export const restLesson: ApiLesson = {
       request: "GET /v1/orders/7",
       expect: { status: 200, json: [{ pointer: "/status", equals: "delivered" }, { pointer: "/total", equals: 6897 }] },
       app: { kind: "form", url: "shop.tintelix.app/account/orders/7", title: "Order 7", fields: { title: "status", meta: "ordered_at", amount: "total" } },
-      summary: "GET /v1/orders/7 gets 200 OK: order 7, customer 4's, delivered on 8 February, ₹6,897, with one line of three Dumbbell Pairs.",
+      summary: "GET /v1/orders/7 gets 200 OK: order 7, customer 4's, ordered on 8 February and delivered, ₹6,897, with one line of three Dumbbell Pairs.",
     },
     {
       id: "verbs-in-paths",

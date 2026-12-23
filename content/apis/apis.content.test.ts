@@ -113,4 +113,10 @@ describe.each(apiLessons.map((l) => [l.slug, l] as const))("API lesson %s", (_, 
     expect((await checkApiTask(task, task.solution, undefined, lesson.shop)).feedback, "the solution passes its own check").toEqual({ ok: true });
     for (const step of lesson.walk.filter((s) => s.request)) expect((await checkApiTask(task, step.request!, undefined, lesson.shop)).feedback.ok, `walk step ${step.id} passes ${task.id}`).toBe(false);
   });
+
+  it.each(lesson.tasks.filter((t) => /\?[^\s]*&/.test(t.solution)).map((t) => [t.id, t] as const))("task %s: the solution passes with its query in another order", async (_, task) => {
+    const flipped = task.solution.replace(/^(\S+ [^?\s]+\?)(\S+)$/gm, (_, head: string, query: string) => head + query.split("&").reverse().join("&"));
+    expect(flipped).not.toBe(task.solution);
+    expect((await checkApiTask(task, flipped, undefined, lesson.shop)).feedback).toEqual({ ok: true });
+  });
 });

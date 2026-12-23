@@ -108,7 +108,7 @@ describe("runners take the lesson's shop", () => {
   });
 
   it("sends a walk step to a versioning shop", async () => {
-    const step: ApiStep = { id: "v2", tag: "request", title: "v2", body: "v2", request: "GET /v2/products/1", expect: { status: 200 } };
+    const step: ApiStep = { id: "v2", tag: "request", title: "v2", body: "v2", request: "GET /v2/products/1", expect: { status: 200 }, summary: "Product 1 from v2." };
     const run = await runApiStep(step, undefined, V);
     expect(run.kind === "sent" && run.exchanges[0]!.response.status).toBe(200);
     const plain = await runApiStep(step);

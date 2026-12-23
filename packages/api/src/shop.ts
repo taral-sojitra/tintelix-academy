@@ -62,7 +62,7 @@ function readCursor(code: string): Cursor | null {
  * asked direction, ties by id; a cursor starts strictly after the item it names, so items added elsewhere can't repeat
  * or skip one. `next` keeps the request's other query values.
  */
-function page<T extends { id: number }>(req: HttpRequest, items: T[], values: ParamValues, show: (row: T) => unknown = (r) => r): HttpResponse {
+function page<T extends { id: number }>(req: HttpRequest, items: T[], values: ParamValues, names: string[], show: (row: T) => unknown = (r) => r): HttpResponse {
   const sort = typeof values.sort === "string" ? values.sort : "id";
   const desc = sort.startsWith("-");
   const field = desc ? sort.slice(1) : sort;
@@ -82,7 +82,7 @@ function page<T extends { id: number }>(req: HttpRequest, items: T[], values: Pa
   const data = rest.slice(0, limit);
   let next: string | null = null;
   if (rest.length > limit) {
-    const params = new URLSearchParams(req.query.filter(([k]) => k !== "cursor" && k !== "offset"));
+    const params = nextQuery(req, names);
     const last = data.at(-1)!;
     if (typeof values.offset === "number") params.set("offset", String(values.offset + limit));
     else params.set("cursor", cursorFor(sort, keyOf(last), last.id));
@@ -91,11 +91,26 @@ function page<T extends { id: number }>(req: HttpRequest, items: T[], values: Pa
   return json(200, { data: data.map(show), next });
 }
 
+/**
+ * The query a list's `next` keeps: the list's own parameters in its table's order, then any others as written, so
+ * requests that differ only in order get the same reply. The default sort is left out, and cursor or offset go last.
+ */
+function nextQuery(req: HttpRequest, names: string[]): URLSearchParams {
+  const query = new Map(req.query);
+  const out = new URLSearchParams();
+  for (const name of names) {
+    const v = query.get(name);
+    if (v !== undefined && name !== "cursor" && name !== "offset" && !(name === "sort" && v === "id")) out.set(name, v);
+  }
+  for (const [k, v] of req.query) if (!names.includes(k)) out.append(k, v);
+  return out;
+}
+
 /** A list route's handler: check the query against the list's parameters, filter, then page. */
 function listed<T extends { id: number }>(params: Param[], rows: (values: ParamValues) => T[], show?: (row: T) => unknown) {
   return (req: HttpRequest): HttpResponse => {
     const got = readParams(req, params);
-    return got.ok ? page(req, rows(got.values), got.values, show) : got.res;
+    return got.ok ? page(req, rows(got.values), got.values, params.map((p) => p.name), show) : got.res;
   };
 }
 
@@ -167,9 +182,10 @@ function search(req: HttpRequest, products: ShopData["products"]): HttpResponse 
       return problem(422, typeof v === "string" ? `${k} must be a number, like 600, not text like ${JSON.stringify(v)}.` : `${k} must be a number, like 600.`);
   }
   if (f.in_stock !== undefined && typeof f.in_stock !== "boolean") return problem(422, "in_stock must be true or false, without quotes.");
-  const q = readParams(req, paging(PRODUCT_SORTS));
+  const table = paging(PRODUCT_SORTS);
+  const q = readParams(req, table);
   if (!q.ok) return q.res;
-  return page(req, filterProducts(products, f), q.values);
+  return page(req, filterProducts(products, f), q.values, table.map((p) => p.name));
 }
 
 /** A reply's ETag: FNV-1a (32 bits) of the body's UTF-8 bytes, in quotes. Same body, same tag, in every shop. */

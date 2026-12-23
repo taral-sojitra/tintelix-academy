@@ -105,6 +105,20 @@ describe("paging", () => {
   });
 });
 
+describe("next links", () => {
+  it("are the same however the request orders its query", () => {
+    expect(list(ask("GET /v1/customers?limit=3&sort=-id")).next).toBe(list(ask("GET /v1/customers?sort=-id&limit=3")).next);
+    expect(list(ask("GET /v1/products?limit=3&sort=-price&category=Books")).next).toBeNull();
+    expect(list(ask("GET /v1/products?limit=2&sort=-price&category=Electronics")).next).toMatch(/^\/v1\/products\?category=Electronics&sort=-price&limit=2&cursor=/);
+    expect(list(ask("GET /v1/orders?offset=5&limit=5")).next).toBe("/v1/orders?limit=5&offset=10");
+  });
+
+  it("keep unknown parameters, and leave out the default sort", () => {
+    expect(list(ask("GET /v1/orders?limit=10&sort=id")).next).toBe(list(ask("GET /v1/orders?limit=10")).next);
+    expect(list(ask("GET /v1/orders?debug=1&limit=10")).next).toBe("/v1/orders?limit=10&debug=1&cursor=MTA");
+  });
+});
+
 describe("LIST_PARAMS", () => {
   it("describes each list's parameters once", () => {
     expect(Object.keys(LIST_PARAMS)).toEqual(["/v1/products", "/v1/customers", "/v1/orders", "/v1/customers/{id}/orders", "/v2/products"]);
