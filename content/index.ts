@@ -3,11 +3,13 @@ import { endpointsLesson } from "./apis/endpoints/lesson";
 import { headersLesson } from "./apis/headers/lesson";
 import { httpMethods } from "./apis/http-methods/lesson";
 import { jsonLesson } from "./apis/json/lesson";
+import { openapiLesson } from "./apis/openapi/lesson";
 import { paginationLesson } from "./apis/pagination/lesson";
 import { parametersLesson } from "./apis/parameters/lesson";
 import { requestAndResponse } from "./apis/request-and-response/lesson";
 import { restLesson } from "./apis/rest/lesson";
 import { statusCodes } from "./apis/status-codes/lesson";
+import { versioningLesson } from "./apis/versioning/lesson";
 import { whatIsAnApi } from "./apis/what-is-an-api/lesson";
 import { components } from "./components";
 import { osiLesson } from "./networks/osi-model/lesson";
@@ -156,7 +158,7 @@ export function getSqlLesson(slug: string): SqlLesson | undefined {
 }
 
 /** Every written API lesson (task lessons against the mock shop). */
-export const apiLessons: ApiLesson[] = [whatIsAnApi, requestAndResponse, httpMethods, statusCodes, headersLesson, jsonLesson, restLesson, endpointsLesson, parametersLesson, paginationLesson];
+export const apiLessons: ApiLesson[] = [whatIsAnApi, requestAndResponse, httpMethods, statusCodes, headersLesson, jsonLesson, restLesson, endpointsLesson, parametersLesson, paginationLesson, versioningLesson, openapiLesson];
 
 export function getApiLesson(slug: string): ApiLesson | undefined {
   return apiLessons.find((l) => l.slug === slug);
