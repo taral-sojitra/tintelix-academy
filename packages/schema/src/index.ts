@@ -7,3 +7,4 @@ export type { Inputs, Model, Outputs } from "./model";
 export { LessonStub, Subject, SubjectId, SUBJECT_IDS } from "./subject";
 export { AppView, SqlCallout, SqlLesson, SqlScene, SqlStep, SqlTask, StepTag } from "./sql";
 export { Anchor, DsaLesson, DsaPractice, DsaPredict, DsaPreset, DsaRun, DsaStep, Field, InputSpec, MARKS, PatternCard, type CallFrame, type ForestNode, type Frame, type GraphEdge, type IntervalBar, type GraphNode, type ListNode, type Mark, type TreeNode, type Pointer, type Snapshot, type Value } from "./dsa";
+export { ApiLesson, ApiStep, ApiStepTag, ApiTask, JsonCheck } from "./api";
