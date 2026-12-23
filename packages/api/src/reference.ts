@@ -1,3 +1,6 @@
+import { LIST_PARAMS, PAGING } from "./params";
+import type { ShopOptions } from "./shop";
+
 /** One endpoint of the shop API, as its docs list it. */
 export interface Endpoint {
   method: string;
@@ -8,19 +11,39 @@ export interface Endpoint {
   note?: string;
 }
 
-/** Every endpoint the Tintelix Shop API has, in the order its docs list them. A test keeps this and the router in step. */
-export const SHOP_API: Endpoint[] = [
-  { method: "GET", path: "/v1/products", does: "lists the products", note: "?category= keeps one category." },
-  { method: "QUERY", path: "/v1/products", does: "searches the products with a JSON body", note: "Filters: category, min_price, max_price, in_stock." },
-  { method: "GET", path: "/v1/products/{id}", does: "gets one product" },
-  { method: "GET", path: "/v1/customers", does: "lists the customers" },
-  { method: "POST", path: "/v1/customers", does: "creates a customer", note: "Send JSON with name and email." },
-  { method: "GET", path: "/v1/customers/{id}", does: "gets one customer" },
-  { method: "PUT", path: "/v1/customers/{id}", does: "replaces a customer", note: "Send every field: what you leave out goes back to its default." },
-  { method: "PATCH", path: "/v1/customers/{id}", does: "changes part of a customer", note: "Send only what changes, as a merge patch." },
-  { method: "DELETE", path: "/v1/customers/{id}", does: "deletes a customer", note: "Only customers with no orders." },
-  { method: "GET", path: "/v1/customers/{id}/orders", does: "lists one customer's orders" },
-  { method: "GET", path: "/v1/reports/sales", does: "gets monthly sales, for staff", note: "Send Authorization: Bearer and a staff token." },
-  { method: "GET", path: "/v1/orders", does: "lists the orders", note: "?status= keeps one status." },
-  { method: "GET", path: "/v1/orders/{id}", does: "gets one order and its items" },
-];
+/** A list's line: the filters it takes from LIST_PARAMS, then its paging. */
+function listNote(template: string): string {
+  const filters = LIST_PARAMS[template]!.map((p) => p.name).filter((n) => !PAGING.includes(n));
+  return `${filters.length ? `Filters: ${filters.join(", ")}. ` : ""}Pages with sort, limit, cursor or offset.`;
+}
+
+/**
+ * Every endpoint a shop has, in the order its docs list them: the plain shop's, and /v2's in a shop with versioning.
+ * A test keeps this and the router in step.
+ */
+export function endpoints(options: ShopOptions = {}): Endpoint[] {
+  return [
+    { method: "GET", path: "/v1/products", does: "lists the products", note: listNote("/v1/products") },
+    { method: "QUERY", path: "/v1/products", does: "searches the products with a JSON body", note: "Filters: category, min_price, max_price, in_stock." },
+    { method: "GET", path: "/v1/products/{id}", does: "gets one product" },
+    ...(options.versioning
+      ? [
+          { method: "GET", path: "/v2/products", does: "lists the products, prices in paise", note: `${listNote("/v2/products")} min_price and max_price are in paise too.` },
+          { method: "GET", path: "/v2/products/{id}", does: "gets one product, its price in paise" },
+        ]
+      : []),
+    { method: "GET", path: "/v1/customers", does: "lists the customers", note: listNote("/v1/customers") },
+    { method: "POST", path: "/v1/customers", does: "creates a customer", note: "Send JSON with name and email." },
+    { method: "GET", path: "/v1/customers/{id}", does: "gets one customer" },
+    { method: "PUT", path: "/v1/customers/{id}", does: "replaces a customer", note: "Send every field: what you leave out goes back to its default." },
+    { method: "PATCH", path: "/v1/customers/{id}", does: "changes part of a customer", note: "Send only what changes, as a merge patch." },
+    { method: "DELETE", path: "/v1/customers/{id}", does: "deletes a customer", note: "Only customers with no orders." },
+    { method: "GET", path: "/v1/customers/{id}/orders", does: "lists one customer's orders", note: listNote("/v1/customers/{id}/orders") },
+    { method: "GET", path: "/v1/reports/sales", does: "gets monthly sales, for staff", note: "Send Authorization: Bearer and a staff token." },
+    { method: "GET", path: "/v1/orders", does: "lists the orders", note: listNote("/v1/orders") },
+    { method: "GET", path: "/v1/orders/{id}", does: "gets one order and its items" },
+  ];
+}
+
+/** The plain shop's endpoints. */
+export const SHOP_API: Endpoint[] = endpoints();

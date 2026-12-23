@@ -10,6 +10,11 @@ export interface Shop {
   handle(req: HttpRequest): HttpResponse;
 }
 
+/** What a lesson's shop has beyond the plain one. versioning: /v2/products, and deprecation headers on /v1/products. */
+export interface ShopOptions {
+  versioning?: boolean;
+}
+
 /** The shop's fixed today: what a new customer's signed_up says. */
 const TODAY = "2026-11-01";
 const PAGE = 20;
@@ -56,7 +61,7 @@ function readCursor(code: string): Cursor | null {
  * asked direction, ties by id; a cursor starts strictly after the item it names, so items added elsewhere can't repeat
  * or skip one. `next` keeps the request's other query values.
  */
-function page<T extends { id: number }>(req: HttpRequest, items: T[], values: ParamValues): HttpResponse {
+function page<T extends { id: number }>(req: HttpRequest, items: T[], values: ParamValues, show: (row: T) => unknown = (r) => r): HttpResponse {
   const sort = typeof values.sort === "string" ? values.sort : "id";
   const desc = sort.startsWith("-");
   const field = desc ? sort.slice(1) : sort;
@@ -82,16 +87,37 @@ function page<T extends { id: number }>(req: HttpRequest, items: T[], values: Pa
     else params.set("cursor", cursorFor(sort, keyOf(last), last.id));
     next = `${req.path}?${params}`;
   }
-  return json(200, { data, next });
+  return json(200, { data: data.map(show), next });
 }
 
 /** A list route's handler: check the query against the list's parameters, filter, then page. */
-function listed<T extends { id: number }>(params: Param[], rows: (values: ParamValues) => T[]) {
+function listed<T extends { id: number }>(params: Param[], rows: (values: ParamValues) => T[], show?: (row: T) => unknown) {
   return (req: HttpRequest): HttpResponse => {
     const got = readParams(req, params);
-    return got.ok ? page(req, rows(got.values), got.values) : got.res;
+    return got.ok ? page(req, rows(got.values), got.values, show) : got.res;
   };
 }
+
+type Product = ShopData["products"][number];
+/** A product as /v2 shows it: the same fields in the same order, its price in paise with the currency named. */
+const productV2 = (p: Product) => Object.fromEntries(Object.entries(p).map(([k, v]) => (k === "price" ? [k, { amount: Math.round(p.price * 100), currency: "INR" }] : [k, v])));
+/** /v2's price filters, which are in paise, as the rupees the rows hold. */
+const inRupees = (v: ParamValues): ParamValues => ({
+  ...v,
+  ...(typeof v.min_price === "number" ? { min_price: v.min_price / 100 } : {}),
+  ...(typeof v.max_price === "number" ? { max_price: v.max_price / 100 } : {}),
+});
+
+/** v1 products' deprecation (RFC 9745), the date it goes (RFC 8594) and where to go instead (RFC 8288). */
+const DEPRECATION = "@1793491200";
+const SUNSET = "Wed, 30 Jun 2027 23:59:59 GMT";
+const deprecated =
+  (handler: Handler): Handler =>
+  (req, params) => {
+    const res = handler(req, params);
+    const successor = req.path.replace(/^\/v1\//, "/v2/");
+    return { ...res, headers: [...res.headers, ["Deprecation", DEPRECATION], ["Sunset", SUNSET], ["Link", `<${successor}>; rel="successor-version"`]] };
+  };
 
 type Handler = (req: HttpRequest, params: string[]) => HttpResponse;
 interface Route {
@@ -191,7 +217,7 @@ function takesJson(req: HttpRequest): boolean {
   return accept.split(",").some((range) => ["*/*", "application/*", "application/json"].includes(range.split(";")[0]!.trim().toLowerCase()));
 }
 
-function routes(db: ShopData): Route[] {
+function routes(db: ShopData, options: ShopOptions = {}): Route[] {
   let nextCustomer = Math.max(0, ...db.customers.map((c) => c.id)) + 1;
   const customer = (raw: string) => byId(db.customers, raw);
   const noCustomer = (raw: string) => problem(404, `No customer has id ${decodedSegment(raw)}.`);
@@ -204,16 +230,24 @@ function routes(db: ShopData): Route[] {
     const row = byId(rows, raw);
     return row ? json(200, show(row)) : problem(404, `No ${noun} has id ${decodedSegment(raw)}.`);
   };
+  const v1 = (handler: Handler) => (options.versioning ? deprecated(handler) : handler);
+  const v2: Route[] = options.versioning
+    ? [
+        { template: "/v2/products", pattern: /^\/v2\/products$/, handlers: { GET: listed(LIST_PARAMS["/v2/products"]!, (v) => filterProducts(db.products, inRupees(v)), productV2) } },
+        { template: "/v2/products/{id}", pattern: /^\/v2\/products\/([^/]+)$/, handlers: { GET: (_, [id]) => one(db.products, "product", id!, productV2) } },
+      ]
+    : [];
   return [
     {
       template: "/v1/products",
       pattern: /^\/v1\/products$/,
       handlers: {
-        GET: (req) => withHeader(listed(LIST_PARAMS["/v1/products"]!, (v) => filterProducts(db.products, v))(req), "Accept-Query", "application/json"),
+        GET: v1((req) => withHeader(listed(LIST_PARAMS["/v1/products"]!, (v) => filterProducts(db.products, v))(req), "Accept-Query", "application/json")),
         QUERY: (req) => withHeader(search(req, db.products), "Accept-Query", "application/json"),
       },
     },
-    { template: "/v1/products/{id}", pattern: /^\/v1\/products\/([^/]+)$/, handlers: { GET: (_, [id]) => one(db.products, "product", id!) } },
+    { template: "/v1/products/{id}", pattern: /^\/v1\/products\/([^/]+)$/, handlers: { GET: v1((_, [id]) => one(db.products, "product", id!)) } },
+    ...v2,
     {
       template: "/v1/customers",
       pattern: /^\/v1\/customers$/,
@@ -310,22 +344,22 @@ const methodsOf = (r: Route) => {
 const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
 /** The route a path belongs to, by template, whatever the method. */
-export function matchRoute(path: string): { template: string; methods: string[] } | null {
-  const r = routes(EMPTY).find((x) => x.pattern.test(path));
+export function matchRoute(path: string, options?: ShopOptions): { template: string; methods: string[] } | null {
+  const r = routes(EMPTY, options).find((x) => x.pattern.test(path));
   return r ? { template: r.template, methods: methodsOf(r) } : null;
 }
 const EMPTY: ShopData = { customers: [], products: [], orders: [], orderItems: [], staff: [] };
 
 /** A fresh Tintelix Shop: the SQL seed's rows, served as JSON. Every shop starts the same and changes only itself. */
-export function createShop(): Shop {
-  const table = routes(shopData());
+export function createShop(options?: ShopOptions): Shop {
+  const table = routes(shopData(), options);
   return {
     handle(req) {
       const route = table.find((r) => r.pattern.test(req.path));
       if (!route)
         return problem(
           404,
-          req.path === "/v1" || req.path.startsWith("/v1/")
+          /^\/v\d+(\/|$)/.test(req.path)
             ? `There's no ${req.path} on the shop API.`
             : `There's no ${req.path} on the shop API. Every path starts with a version, like /v1/products.`,
         );

@@ -107,7 +107,7 @@ describe("paging", () => {
 
 describe("LIST_PARAMS", () => {
   it("describes each list's parameters once", () => {
-    expect(Object.keys(LIST_PARAMS)).toEqual(["/v1/products", "/v1/customers", "/v1/orders", "/v1/customers/{id}/orders"]);
+    expect(Object.keys(LIST_PARAMS)).toEqual(["/v1/products", "/v1/customers", "/v1/orders", "/v1/customers/{id}/orders", "/v2/products"]);
     for (const [t, ps] of Object.entries(LIST_PARAMS)) {
       expect(new Set(ps.map((p) => p.name)).size, t).toBe(ps.length);
       expect(ps.map((p) => p.name).slice(-4), t).toEqual(["sort", "limit", "cursor", "offset"]);

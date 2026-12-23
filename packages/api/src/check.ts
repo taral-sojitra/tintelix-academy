@@ -4,8 +4,8 @@ import { bodyDiff, sameBody, type DiffLine } from "./diff";
 export { bodyDiff, type DiffLine } from "./diff";
 import { header, type HttpRequest, type HttpResponse } from "./http";
 import { parseRequests } from "./parse";
-import { SHOP_API } from "./reference";
-import { createShop, decodedSegment, matchRoute, type Shop } from "./shop";
+import { endpoints, type Endpoint } from "./reference";
+import { createShop, decodedSegment, matchRoute, type Shop, type ShopOptions } from "./shop";
 
 /** How a request reaches a shop: straight to it in tests, through the browser's fetch on the page. */
 export type Send = (shop: Shop, req: HttpRequest) => Promise<HttpResponse>;
@@ -89,7 +89,7 @@ function sameValue(name: string, mine: string, theirs: string): boolean {
 }
 
 const article = (word: string) => (/^[AEIOU]/i.test(word) ? `an ${word}` : `a ${word}`);
-const does = (method: string, template: string) => SHOP_API.find((e) => e.path === template && e.method === (method === "HEAD" ? "GET" : method))?.does;
+const does = (api: Endpoint[], method: string, template: string) => api.find((e) => e.path === template && e.method === (method === "HEAD" ? "GET" : method))?.does;
 const parsed = (text: string, what: string) => {
   const p = parseRequests(text);
   if (!p.ok) throw new Error(`${what} doesn't parse: line ${p.line}: ${p.message}`);
@@ -100,11 +100,12 @@ const parsed = (text: string, what: string) => {
  * Checks a learner's request against the task's solution. Each goes to a fresh shop, the learner's through `send`; the
  * last replies are compared and the first problem is reported (the APIs design, "Tasks and the checker").
  */
-export async function checkApiTask(task: ApiTask, input: string, send: Send = direct): Promise<ApiChecked> {
+export async function checkApiTask(task: ApiTask, input: string, send: Send = direct, options?: ShopOptions): Promise<ApiChecked> {
   const mine = parseRequests(input);
   if (!mine.ok) return { feedback: { ok: false, kind: "parse", message: `Line ${mine.line}: ${mine.message}` }, exchanges: [] };
-  const learnerShop = createShop();
-  const solutionShop = createShop();
+  const learnerShop = createShop(options);
+  const solutionShop = createShop(options);
+  const api = endpoints(options);
   const exchanges = await sendAll(learnerShop, mine.requests, send);
   const want = (await sendAll(solutionShop, parsed(task.solution, `task ${task.id}'s solution`))).at(-1)!;
   const got = judged(exchanges, want.request);
@@ -115,13 +116,13 @@ export async function checkApiTask(task: ApiTask, input: string, send: Send = di
   const written = decodedSegment(got.request.path);
   const placeholder = /\{[^}/]*\}/.exec(written);
   if (placeholder) return no("path", `${placeholder[0]} in the endpoint list stands for an id: put a real one in its place, like ${written.replace(/\{[^}/]*\}/g, "3")}.`);
-  const myRoute = matchRoute(got.request.path);
-  const theirRoute = matchRoute(want.request.path)!;
+  const myRoute = matchRoute(got.request.path, options);
+  const theirRoute = matchRoute(want.request.path, options)!;
   if (!myRoute) return no("path", `The shop answered ${got.response.status}: ${problemDetail(got.response) ?? "it has no such path."} Its endpoints are listed under Shop API.`);
   if (myRoute.template !== theirRoute.template) {
-    const mine = myRoute.methods.includes(got.request.method) ? does(got.request.method, myRoute.template) : undefined;
+    const mine = myRoute.methods.includes(got.request.method) ? does(api, got.request.method, myRoute.template) : undefined;
     const went = mine ? `, which ${mine}` : myRoute.methods.includes(got.request.method) ? "" : `, which only takes ${list(myRoute.methods)}`;
-    return no("path", `Your request went to ${got.request.method} ${myRoute.template}${went}. This task needs the endpoint that ${does(want.request.method, theirRoute.template) ?? "the task describes"}.`);
+    return no("path", `Your request went to ${got.request.method} ${myRoute.template}${went}. This task needs the endpoint that ${does(api, want.request.method, theirRoute.template) ?? "the task describes"}.`);
   }
   if (got.request.method !== want.request.method) return no("method", `This task needs ${article(want.request.method)}; your request sent ${got.request.method}.`);
   for (const name of task.sends ?? []) {

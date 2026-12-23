@@ -57,6 +57,13 @@ export const LIST_PARAMS: Record<string, Param[]> = {
   ],
   "/v1/customers/{id}/orders": paging(ORDER_SORTS),
 };
+// /v2/products takes v1's parameters, with its price filters in paise like its prices.
+LIST_PARAMS["/v2/products"] = LIST_PARAMS["/v1/products"]!.map((p) =>
+  p.name === "min_price" || p.name === "max_price" ? { ...p, example: Number(p.example) * 100, does: p.does.replace("rupees", "paise") } : p,
+);
+
+/** The names of the paging parameters, which every list takes after its filters. */
+export const PAGING = ["sort", "limit", "cursor", "offset"];
 
 export type ParamValues = Record<string, string | number | boolean>;
 

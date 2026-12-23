@@ -40,6 +40,12 @@ describe("ApiLesson", () => {
     expect(problems(lesson())).toEqual([]);
   });
 
+  it("takes the shop a lesson needs", () => {
+    expect(ApiLesson.parse(lesson({ shop: { versioning: true } })).shop).toEqual({ versioning: true });
+    expect(ApiLesson.parse(lesson()).shop).toBeUndefined();
+    expect(problems(lesson({ shop: { versioning: "yes" } })).length).toBeGreaterThan(0);
+  });
+
   it("keeps ids, home and the hook title in shape", () => {
     expect(problems(lesson({ id: "sql-example" })).length).toBeGreaterThan(0);
     expect(problems(lesson({ home: "sql" })).length).toBeGreaterThan(0);
