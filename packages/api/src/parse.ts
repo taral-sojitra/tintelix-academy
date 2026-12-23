@@ -10,6 +10,14 @@ const HEADER = /^([!#$%&'*+.^_`|~0-9A-Za-z-]+):[ \t]*(.*?)[ \t]*$/;
 const SEPARATOR = /^###/;
 const COMMENT = /^\s*(#|\/\/)/;
 const BLANK = /^\s*$/;
+/** Request headers the Fetch standard keeps for the browser: set by hand, they're silently dropped. */
+const BROWSER_HEADERS = new Set(
+  "accept-charset accept-encoding access-control-request-headers access-control-request-method connection content-length cookie cookie2 date dnt expect host keep-alive origin referer set-cookie te trailer transfer-encoding upgrade via".split(" "),
+);
+const setByBrowser = (name: string) => {
+  const n = name.toLowerCase();
+  return BROWSER_HEADERS.has(n) || n.startsWith("proxy-") || n.startsWith("sec-");
+};
 /** Methods the Fetch standard forbids: a browser throws rather than send them. */
 const FORBIDDEN = new Set(["CONNECT", "TRACE", "TRACK"]);
 
@@ -43,6 +51,7 @@ function parseOne(lines: string[], first: number): HttpRequest | Fail | null {
   const line = first + i;
   const words = lines[i]!.trim().split(/\s+/);
   const shape = "The first line is a method, a space and a path, like GET /v1/products.";
+  if (words.length === 3 && /^HTTP\//i.test(words[2]!) && !/^HTTP\/(1\.1|2|3)$/.test(words[2]!)) return fail(line, "Use HTTP/1.1, HTTP/2 or HTTP/3 after the path, or leave the version off.");
   if (words.length < 2 || words.length > 3 || (words.length === 3 && !/^HTTP\/(1\.1|2|3)$/.test(words[2]!))) return fail(line, shape);
   const [method, rawTarget] = words as [string, string];
   if (/^[A-Za-z]+$/.test(method) && method !== method.toUpperCase()) return fail(line, `Methods are written in capitals: ${method.toUpperCase()}, not ${method}.`);
@@ -59,6 +68,7 @@ function parseOne(lines: string[], first: number): HttpRequest | Fail | null {
     if (COMMENT.test(text)) continue;
     const m = HEADER.exec(text);
     if (!m) return fail(first + i, "This line isn't a header: a header is a name, a colon and a value, like Content-Type: application/json. Leave a blank line before the body.");
+    if (setByBrowser(m[1]!)) return fail(first + i, `Browsers set ${m[1]} themselves, so they won't send yours: leave it out.`);
     const value = m[2]!;
     const odd = /[^\t\x20-\x7e]/.exec(value);
     if (odd) return fail(first + i, `Header values here are plain ASCII: browsers won't send ${odd[0]} in a header.`);

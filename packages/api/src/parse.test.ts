@@ -129,6 +129,16 @@ describe("parseRequests", () => {
     expect(fails("GET /v1/products\nX-Name: Ásha")).toMatchObject({ line: 2, message: expect.stringContaining("plain ASCII") });
   });
 
+  it("refuses headers browsers set themselves", () => {
+    expect(fails("GET /v1/products\nHost: shop.example")).toEqual({ ok: false, line: 2, message: "Browsers set Host themselves, so they won't send yours: leave it out." });
+    for (const h of ["Content-Length", "cookie", "ORIGIN", "Connection", "Sec-Fetch-Mode", "Proxy-Authorization"])
+      expect(fails(`GET /v1/products\n${h}: x`).message, h).toBe(`Browsers set ${h} themselves, so they won't send yours: leave it out.`);
+  });
+
+  it("names the versions it takes", () => {
+    for (const v of ["HTTP/1.0", "http/1.1"]) expect(fails(`GET /v1/products/5 ${v}`).message).toBe("Use HTTP/1.1, HTTP/2 or HTTP/3 after the path, or leave the version off.");
+  });
+
   it("sends at most 20 requests", () => {
     expect(fails(Array.from({ length: 21 }, (_, i) => `GET /v1/products/${i + 1}`).join("\n###\n")).message).toContain("at most 20 requests");
   });
