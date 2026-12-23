@@ -42,6 +42,7 @@ export function ApiLessonView({ slug, open = openSandbox }: { slug: string; open
   const task = lesson.tasks[current]!;
   const draft = drafts[task.id] ?? task.starter;
   const showing = useRef(task.id);
+  const acted = useRef(false);
   showing.current = task.id;
   const setDraft = useCallback((text: string) => setDrafts((d) => ({ ...d, [task.id]: text })), [task.id]);
 
@@ -57,8 +58,9 @@ export function ApiLessonView({ slug, open = openSandbox }: { slug: string; open
     void (async () => {
       const done = await store.getPref<string[]>(prefKey, []);
       if (!live) return;
-      setSolved(done);
-      setCurrent(Math.max(0, lesson.tasks.findIndex((t) => !done.includes(t.id))));
+      // Saved progress can arrive after the learner has already sent or picked: merge it, and leave their place alone.
+      setSolved((now) => [...new Set([...done, ...now])]);
+      if (!acted.current) setCurrent(Math.max(0, lesson.tasks.findIndex((t) => !done.includes(t.id))));
       if (!(await store.getProgress(lesson.id))) void store.saveStep(lesson.id, 0, lesson.tasks.length);
     })();
     return () => {
@@ -69,6 +71,7 @@ export function ApiLessonView({ slug, open = openSandbox }: { slug: string; open
 
   const run = useCallback(async () => {
     if (!box || busy) return;
+    acted.current = true;
     const id = task.id;
     setBusy(true);
     setFailed(false);
@@ -76,11 +79,13 @@ export function ApiLessonView({ slug, open = openSandbox }: { slug: string; open
       const result = await checkApiTask(task, draft, box.send);
       setRan((r) => (r.includes(id) ? r : [...r, id]));
       if (result.feedback.ok && !solved.includes(id)) {
-        const next = [...solved, id];
-        setSolved(next);
-        const store = getStore();
-        void store.setPref(prefKey, next);
-        void store.saveStep(lesson.id, next.length - 1, lesson.tasks.length);
+        setSolved((now) => {
+          const next = now.includes(id) ? now : [...now, id];
+          const store = getStore();
+          void store.setPref(prefKey, next);
+          void store.saveStep(lesson.id, next.length - 1, lesson.tasks.length);
+          return next;
+        });
       }
       // Switched away while it ran: keep the progress, but don't show this task's result on another task.
       if (showing.current === id) setChecked(result);
@@ -94,6 +99,7 @@ export function ApiLessonView({ slug, open = openSandbox }: { slug: string; open
   const pick = useCallback(
     (i: number) => {
       if (i === current) return;
+      acted.current = true;
       setCurrent(i);
       setChecked(null);
       setFailed(false);
