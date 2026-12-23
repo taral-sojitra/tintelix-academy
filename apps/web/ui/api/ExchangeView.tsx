@@ -12,7 +12,7 @@ export function prettyBody(body: string): string {
 /** The status family, for colour: 2 went well, 3 look elsewhere, 4 the request was wrong, 5 the server failed. */
 export const family = (status: number) => Math.min(5, Math.max(1, Math.floor(status / 100)));
 
-function Reply({ response }: { response: HttpResponse }) {
+export function Reply({ response }: { response: HttpResponse }) {
   return (
     <div className="api-reply">
       <p className={`api-status st-${family(response.status)}`}>

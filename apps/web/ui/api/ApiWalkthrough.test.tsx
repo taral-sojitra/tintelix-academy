@@ -43,6 +43,24 @@ describe("ApiWalkthrough", () => {
     expect(panel(container, "request").textContent).not.toContain("Open your browser's Network tab");
   });
 
+  it("shows a recorded exchange, marked as recorded, with no App panel", async () => {
+    const recorded = {
+      ...lesson,
+      walk: lesson.walk.map((s, i) =>
+        i === 1
+          ? { id: "sign-in", tag: "request" as const, title: "The sign-in page", body: "b", summary: "s", recorded: { request: "GET https://auth.tintelix.app/authorize?client_id=shop-android", response: "HTTP/1.1 302 Found\nLocation: https://shop.tintelix.app/callback?code=QzX4mT8vK2pL\n" } }
+          : s,
+      ),
+    };
+    const { container } = render(<ApiWalkthrough lesson={recorded} send={direct} />);
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(panel(container, "response").querySelector(".api-status")!.textContent).toBe("302 Found"));
+    expect(container.querySelector(".walk-req")!.textContent).toBe("GET https://auth.tintelix.app/authorize?client_id=shop-android");
+    expect(panel(container, "response").textContent).toContain("https://shop.tintelix.app/callback?code=QzX4mT8vK2pL");
+    expect(panel(container, "request").textContent).toContain("Recorded: this part happens between the browser and the sign-in server, outside the sandbox.");
+    expect(panel(container, "app")).toBeNull();
+  });
+
   it("covers the reply until the prediction is answered", async () => {
     const { container } = render(<ApiWalkthrough lesson={lesson} send={direct} />);
     fireEvent.click(screen.getByRole("button", { name: "Step 4: Kabir's orders" }));
