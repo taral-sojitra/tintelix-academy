@@ -93,3 +93,9 @@ export function parseRequests(text: string): Parsed {
   if (!requests.length) return fail(1, "Write a request: a method and a path, like GET /v1/products.");
   return { ok: true, requests };
 }
+
+/** A request rebuilt from what a browser sent: its method, full URL, headers and body. */
+export function requestFromParts(method: string, url: string, headers: [string, string][], body: string): HttpRequest {
+  const t = splitTarget(url) ?? { target: "/", path: "/", search: "" };
+  return { method, target: t.target, path: t.path, query: [...new URLSearchParams(t.search)], headers, body, line: 1 };
+}
