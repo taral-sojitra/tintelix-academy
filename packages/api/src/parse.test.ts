@@ -99,7 +99,13 @@ describe("parseRequests", () => {
 
   it("wants a method, a space and a path", () => {
     expect(fails("GET").message).toContain("a method, a space and a path");
-    expect(fails("GET /v1/products extra words").message).toContain("a method, a space and a path");
+  });
+
+  it("says how to write a space inside a path", () => {
+    const space = "The path ends at the first space. Write a space inside it as %20, like ?q=water%20bottle.";
+    expect(fails("GET /v1/products?q=water bottle")).toEqual({ ok: false, line: 1, message: space });
+    expect(fails("GET /v1/products extra words").message).toBe(space);
+    expect(fails("GET /v1/products HTTP/1.0").message).toBe("Use HTTP/1.1, HTTP/2 or HTTP/3 after the path, or leave the version off.");
   });
 
   it("wants the path to start with /", () => {

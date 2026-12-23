@@ -52,7 +52,10 @@ function parseOne(lines: string[], first: number): HttpRequest | Fail | null {
   const words = lines[i]!.trim().split(/\s+/);
   const shape = "The first line is a method, a space and a path, like GET /v1/products.";
   if (words.length === 3 && /^HTTP\//i.test(words[2]!) && !/^HTTP\/(1\.1|2|3)$/.test(words[2]!)) return fail(line, "Use HTTP/1.1, HTTP/2 or HTTP/3 after the path, or leave the version off.");
-  if (words.length < 2 || words.length > 3 || (words.length === 3 && !/^HTTP\/(1\.1|2|3)$/.test(words[2]!))) return fail(line, shape);
+  const isVersion = (w: string) => /^HTTP\//i.test(w);
+  if (words.length >= 3 && !(words.length === 3 && isVersion(words[2]!)) && /^(\/|https?:\/\/)/i.test(words[1]!))
+    return fail(line, "The path ends at the first space. Write a space inside it as %20, like ?q=water%20bottle.");
+  if (words.length < 2 || words.length > 3 || (words.length === 3 && !/^HTTP\/(1\.1|2|3)$/.test(words[2]!) && !isVersion(words[2]!))) return fail(line, shape);
   const [method, rawTarget] = words as [string, string];
   if (/^[A-Za-z]+$/.test(method) && method !== method.toUpperCase()) return fail(line, `Methods are written in capitals: ${method.toUpperCase()}, not ${method}.`);
   if (!TOKEN.test(method)) return fail(line, `${method} isn't a method. Start with one, like GET or POST.`);
