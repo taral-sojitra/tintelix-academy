@@ -3,6 +3,7 @@ import { customerFields, customerProblems, emailOwner, jsonBody } from "./custom
 import { header, type HttpRequest, type HttpResponse } from "./http";
 import { graphqlEndpoint } from "./graphql";
 import { keyRing, type KeyRing } from "./keys";
+import { rpcEndpoint } from "./rpc";
 import { limiter } from "./limits";
 import { paymentRoutes } from "./payments";
 import { oauthServer, type OAuthServer } from "./oauth";
@@ -34,6 +35,8 @@ export interface ShopOptions {
   idempotency?: boolean;
   /** POST /graphql over the shop's data, counting its resolvers' database calls. */
   graphql?: boolean;
+  /** The shop as a Connect RPC service: POST /tintelix.shop.v1.<Service>/<Method>. */
+  rpc?: boolean;
 }
 
 /** The sites whose pages may read the shop's replies. */
@@ -321,6 +324,7 @@ function routes(
     ...(oauth?.routes ?? []),
     ...(options.idempotency ? paymentRoutes(db, now) : []),
     ...(options.graphql ? [{ template: "/graphql", pattern: /^\/graphql$/, handlers: { POST: graphqlEndpoint(db) } }] : []),
+    ...(options.rpc ? [{ template: "/tintelix.shop.v1.{Service}/{Method}", pattern: /^\/tintelix\.shop\.v1\.(\w+\/\w+)$/, handlers: { POST: rpcEndpoint(db) } }] : []),
     {
       template: "/v1/products",
       pattern: /^\/v1\/products$/,

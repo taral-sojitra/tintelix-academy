@@ -1,4 +1,5 @@
 import { LIST_PARAMS, paging, PRODUCT_SORTS, type Param } from "./params";
+import { RPC_PACKAGE } from "./rpc";
 import { endpoints, type Endpoint } from "./reference";
 import type { ShopOptions } from "./shop";
 
@@ -122,6 +123,20 @@ function schemas(options: ShopOptions): Record<string, Schema> {
           PaymentList: listOf("Payment"),
         }
       : {}),
+    ...(options.rpc
+      ? {
+          GetProductRequest: { type: "object", properties: { id: { type: "integer" } } },
+          ListProductsRequest: { type: "object", properties: { category: { type: "string" }, pageSize: { type: "integer" } } },
+          ListOrdersRequest: { type: "object", properties: { customerId: { type: "integer" } } },
+          RpcProduct: { type: "object", description: "proto3 JSON: a field holding its zero value is left out.", properties: { id: { type: "integer" }, name: { type: "string" }, category: { type: "string" }, price: { type: "integer" }, stock: { type: "integer" } } },
+          ListProductsResponse: { type: "object", properties: { products: { type: "array", items: ref("RpcProduct") } } },
+          ListOrdersResponse: {
+            type: "object",
+            properties: { orders: { type: "array", items: { type: "object", properties: { id: { type: "integer" }, customerId: { type: "integer" }, orderedAt: { type: "string" }, status: { type: "string" }, total: { type: "integer" } } } } },
+          },
+          ConnectError: { type: "object", required: ["code"], properties: { code: { type: "string" }, message: { type: "string" }, details: { type: "array" } } },
+        }
+      : {}),
     ...(options.graphql
       ? {
           GraphQLRequest: {
@@ -161,6 +176,7 @@ const queryParam = (p: Param) => ({
   schema: { type: p.type, ...(p.enum ? { enum: p.enum } : {}), ...(p.minimum !== undefined ? { minimum: p.minimum } : {}), ...(p.maximum !== undefined ? { maximum: p.maximum } : {}) },
 });
 const ID = { name: "id", in: "path", required: true, schema: { type: "integer", minimum: 1 } };
+const CONNECT_ERROR = { description: "A Connect error: its code, and a message.", content: content("application/json", "ConnectError") };
 const PROBLEM = { description: "A problem, as RFC 9457 problem details.", content: content("application/problem+json", "Problem") };
 
 /** What an operation takes and sends, beyond its line. */
@@ -230,6 +246,13 @@ function shape(e: Endpoint): { body?: Record<string, unknown>; status: string; r
         mediaType: "application/graphql-response+json",
         errors: { description: "A request that can't run (bad JSON, a syntax or validation error): 400 with errors and no data.", content: content("application/graphql-response+json", "GraphQLResponse") },
       };
+    case `POST /${RPC_PACKAGE}.ProductService/GetProduct`:
+    case `POST /${RPC_PACKAGE}.ProductService/ListProducts`:
+    case `POST /${RPC_PACKAGE}.OrderService/ListOrders`: {
+      const method = e.path.split("/").pop()!;
+      const replyName = method === "GetProduct" ? "RpcProduct" : `${method}Response`;
+      return { body: content("application/json", `${method}Request`), status: "200", reply: replyName, errors: CONNECT_ERROR };
+    }
     case "DELETE /v1/keys/{id}":
       return { status: "204", gone: "No Content: the key is revoked." };
   }
