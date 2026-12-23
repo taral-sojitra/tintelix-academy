@@ -45,7 +45,7 @@ const fetchVia = (c: ReturnType<typeof fakeContainer>, delay = 0) =>
     await new Promise((r) => setTimeout(r, delay));
     const body = init.body ? new TextDecoder().decode(init.body as Uint8Array) : "";
     const res = await c.deliver({ type: "tintelix-api", method: String(init.method), url: `http://localhost${url}`, headers: (init.headers ?? []) as [string, string][], body });
-    return new Response(res.body || null, { status: res.status, statusText: res.statusText, headers: res.headers.map(([k, v]) => [k.toLowerCase(), v]) });
+    return new Response(res.body || null, { status: res.status, statusText: res.statusText, headers: res.headers.map(([k, v]): [string, string] => [k.toLowerCase(), v]) });
   }) as unknown as typeof fetch;
 
 describe("fetchInit", () => {
