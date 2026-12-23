@@ -1,0 +1,30 @@
+import { SHOP_API } from "@tintelix/api";
+
+/** The shop API's endpoint list, as its docs would show it. */
+export function ApiReference({ caption = "The Tintelix Shop API" }: { caption?: string }) {
+  return (
+    <div className="api-ref">
+      <table className="sql-table">
+        <caption>{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Request</th>
+            <th scope="col">What it does</th>
+          </tr>
+        </thead>
+        <tbody>
+          {SHOP_API.map((e) => (
+            <tr key={`${e.method} ${e.path}`}>
+              <td>
+                <span className="api-method">{e.method}</span> {e.path}
+              </td>
+              <td className="api-does">
+                {e.does[0]!.toUpperCase() + e.does.slice(1)}.{e.note ? ` ${e.note}` : ""}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

@@ -20,6 +20,7 @@
     "@fontsource/ibm-plex-mono": "^5.2.7",
     "@fontsource/inter": "^5.2.8",
     "@lezer/highlight": "^1.2.5",
+    "@tintelix/api": "workspace:*",
     "@tintelix/content": "workspace:*",
     "@tintelix/dsa": "workspace:*",
     "@tintelix/schema": "workspace:*",

@@ -1,0 +1,124 @@
+import type { ApiTask } from "@tintelix/schema";
+import { bodyDiff, sameBody, type DiffLine } from "./diff";
+
+export { bodyDiff, type DiffLine } from "./diff";
+import { header, type HttpRequest, type HttpResponse } from "./http";
+import { parseRequests } from "./parse";
+import { SHOP_API } from "./reference";
+import { createShop, decodedSegment, matchRoute, type Shop } from "./shop";
+
+/** How a request reaches a shop: straight to it in tests, through the browser's fetch on the page. */
+export type Send = (shop: Shop, req: HttpRequest) => Promise<HttpResponse>;
+export const direct: Send = async (shop, req) => shop.handle(req);
+
+export interface Exchange {
+  request: HttpRequest;
+  response: HttpResponse;
+}
+
+export type ApiFeedback =
+  | { ok: true }
+  | { ok: false; kind: "parse" | "method" | "path" | "header" | "status" | "reply-header" | "body" | "after"; message: string; diff?: DiffLine[] };
+
+export interface ApiChecked {
+  feedback: ApiFeedback;
+  /** The learner's requests and the shop's replies, in order. */
+  exchanges: Exchange[];
+}
+
+/** Requests sent in order, each waiting for the last. */
+export async function sendAll(shop: Shop, requests: HttpRequest[], send: Send = direct): Promise<Exchange[]> {
+  const out: Exchange[] = [];
+  for (const request of requests) out.push({ request, response: await send(shop, request) });
+  return out;
+}
+
+/** The problem detail a reply carries, when it's RFC 9457 JSON with one. */
+export function problemDetail(res: HttpResponse): string | undefined {
+  try {
+    const d = (JSON.parse(res.body) as { detail?: unknown }).detail;
+    return typeof d === "string" ? d : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The first named reply header whose value differs from the solution's, said plainly; null when they all match. */
+export function compareHeaders(names: string[], want: HttpResponse, got: HttpResponse): string | null {
+  for (const name of names) {
+    const w = header(want.headers, name);
+    const g = header(got.headers, name);
+    if (w === g) continue;
+    return g === undefined ? `The reply has no ${name} header; it should be ${w}.` : `The reply's ${name} header is ${g}; it should be ${w ?? "absent"}.`;
+  }
+  return null;
+}
+
+const article = (word: string) => (/^[AEIOU]/i.test(word) ? `an ${word}` : `a ${word}`);
+const does = (method: string, template: string) => (SHOP_API.find((e) => e.path === template && e.method === method) ?? SHOP_API.find((e) => e.path === template))?.does;
+const parsed = (text: string, what: string) => {
+  const p = parseRequests(text);
+  if (!p.ok) throw new Error(`${what} doesn't parse: line ${p.line}: ${p.message}`);
+  return p.requests;
+};
+
+/**
+ * Checks a learner's request against the task's solution. Each goes to a fresh shop, the learner's through `send`; the
+ * last replies are compared and the first problem is reported (the APIs design, "Tasks and the checker").
+ */
+export async function checkApiTask(task: ApiTask, input: string, send: Send = direct): Promise<ApiChecked> {
+  const mine = parseRequests(input);
+  if (!mine.ok) return { feedback: { ok: false, kind: "parse", message: `Line ${mine.line}: ${mine.message}` }, exchanges: [] };
+  const learnerShop = createShop();
+  const solutionShop = createShop();
+  const exchanges = await sendAll(learnerShop, mine.requests, send);
+  const want = (await sendAll(solutionShop, parsed(task.solution, `task ${task.id}'s solution`))).at(-1)!;
+  const got = exchanges.at(-1)!;
+  const done = (feedback: ApiFeedback): ApiChecked => ({ feedback, exchanges });
+  const no = (kind: Exclude<ApiFeedback, { ok: true }>["kind"], message: string, diff?: DiffLine[]) => done({ ok: false, kind, message, ...(diff ? { diff } : {}) });
+
+  // {id} copied from the endpoint list: say what it stands for before anything else.
+  const written = decodedSegment(got.request.path);
+  const placeholder = /\{[^}/]*\}/.exec(written);
+  if (placeholder) return no("path", `${placeholder[0]} in the endpoint list stands for an id: put a real one in its place, like ${written.replace(/\{[^}/]*\}/g, "3")}.`);
+  const myRoute = matchRoute(got.request.path);
+  const theirRoute = matchRoute(want.request.path)!;
+  if (!myRoute) return no("path", `The shop answered ${got.response.status}: ${problemDetail(got.response) ?? "it has no such path."} Its endpoints are listed under Shop API.`);
+  if (myRoute.template !== theirRoute.template) {
+    const mineDoes = does(got.request.method, myRoute.template);
+    return no(
+      "path",
+      `Your request went to ${got.request.method} ${myRoute.template}${mineDoes ? `, which ${mineDoes}` : ""}. This task needs the endpoint that ${does(want.request.method, theirRoute.template) ?? "the task describes"}.`,
+    );
+  }
+  if (got.request.method !== want.request.method) return no("method", `This task needs ${article(want.request.method)}; your request sent ${got.request.method}.`);
+  for (const name of task.sends ?? []) if (header(got.request.headers, name) === undefined) return no("header", `Your request has no ${name} header.`);
+
+  if (got.response.status !== want.response.status) {
+    const detail = problemDetail(got.response);
+    const lacking = want.request.headers.find(([name]) => header(got.request.headers, name) === undefined)?.[0];
+    return no(
+      "status",
+      `The shop answered ${got.response.status} ${got.response.statusText}; the task's request gets ${want.response.status} ${want.response.statusText}.` +
+        (detail ? ` It said: ${detail}` : "") +
+        (lacking ? ` Your request has no ${lacking} header, and the task's request sends one.` : ""),
+    );
+  }
+  const replyHeader = compareHeaders(task.headers ?? [], want.response, got.response);
+  if (replyHeader) return no("reply-header", replyHeader);
+  if (!sameBody(want.response.body, got.response.body))
+    return no("body", "The reply isn't the one the task wants: lines marked − should come back, lines marked + came back instead.", bodyDiff(want.response.body, got.response.body));
+
+  if (task.verify) {
+    const check = parsed(task.verify, `task ${task.id}'s verify`);
+    const after = (await sendAll(learnerShop, check)).at(-1)!;
+    const expected = (await sendAll(solutionShop, check)).at(-1)!;
+    if (after.response.status !== expected.response.status || !sameBody(expected.response.body, after.response.body))
+      return no(
+        "after",
+        `The reply looks right, but the shop isn't the same afterwards: ${after.request.method} ${after.request.target} gets a different answer.`,
+        bodyDiff(expected.response.body, after.response.body),
+      );
+  }
+  return done({ ok: true });
+}

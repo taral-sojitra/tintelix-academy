@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { DSA_PAGES, dsaLessons, getDsaLesson, getLesson, getSqlLesson, getSubject, isDsaPage, lessonFacts, lessonSummaries, lessons, sqlLessons } from "@tintelix/content";
+import { apiLessons, DSA_PAGES, dsaLessons, getApiLesson, getDsaLesson, getLesson, getSqlLesson, getSubject, isDsaPage, lessonFacts, lessonSummaries, lessons, sqlLessons } from "@tintelix/content";
 import { Icon } from "../../../ui/Icon";
 import { LessonList } from "../../../ui/lesson/LessonList";
 import { LessonPlayer } from "../../../ui/lesson/LessonPlayer";
@@ -9,14 +9,16 @@ import { DsaLessonView } from "../../../ui/dsa/DsaLessonView";
 import { FiftyTable, PatternsSheet } from "../../../ui/dsa/DsaGuides";
 import { WhichPattern } from "../../../ui/dsa/WhichPattern";
 import { SqlLessonView } from "../../../ui/sql/SqlLessonView";
+import { ApiLessonView } from "../../../ui/api/ApiLessonView";
 import "../../../ui/lesson/lesson.css";
 import "../../../ui/sql/sql.css";
 import "../../../ui/dsa/dsa.css";
+import "../../../ui/api/api.css";
 
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return [...[...lessons, ...sqlLessons, ...dsaLessons].map((l) => ({ subject: l.home, slug: l.slug })), ...DSA_PAGES.map((p) => ({ subject: "dsa", slug: p.slug }))];
+  return [...[...lessons, ...sqlLessons, ...apiLessons, ...dsaLessons].map((l) => ({ subject: l.home, slug: l.slug })), ...DSA_PAGES.map((p) => ({ subject: "dsa", slug: p.slug }))];
 }
 
 type Params = Promise<{ subject: string; slug: string }>;
@@ -33,14 +35,15 @@ export default async function LessonPage({ params }: { params: Params }) {
   const { subject: subjectId, slug } = await params;
   if (subjectId === "dsa" && isDsaPage(slug)) return <DsaGuidePage slug={slug} />;
   const sqlLesson = subjectId === "sql" ? getSqlLesson(slug) : undefined;
+  const apiLesson = subjectId === "apis" ? getApiLesson(slug) : undefined;
   const dsaLesson = subjectId === "dsa" ? getDsaLesson(slug) : undefined;
-  const lesson = sqlLesson ?? dsaLesson ?? getLesson(subjectId, slug);
+  const lesson = sqlLesson ?? apiLesson ?? dsaLesson ?? getLesson(subjectId, slug);
   const subject = getSubject(subjectId);
   if (!lesson || !subject) notFound();
   const all = lessonSummaries(subjectId);
   const me = all.find((l) => l.id === lesson.id)!;
   return (
-    <div className={`lesson-page${sqlLesson ? " sql-page" : ""}${dsaLesson ? " dsa-page" : ""}`}>
+    <div className={`lesson-page${sqlLesson ? " sql-page" : ""}${apiLesson ? " sql-page api-page" : ""}${dsaLesson ? " dsa-page" : ""}`}>
       <LessonList subject={subjectId} title={subject.title} lessons={all} current={lesson.id} />
       <main className="lesson-content">
         <header className="lesson-head">
@@ -63,7 +66,7 @@ export default async function LessonPage({ params }: { params: Params }) {
           </div>
           <p className="promise">{lesson.promise}</p>
         </header>
-        {sqlLesson ? <SqlLessonView key={lesson.id} slug={slug} /> : dsaLesson ? <DsaLessonView key={lesson.id} slug={slug} /> : <LessonPlayer key={lesson.id} subject={subjectId} slug={slug} />}
+        {sqlLesson ? <SqlLessonView key={lesson.id} slug={slug} /> : apiLesson ? <ApiLessonView key={lesson.id} slug={slug} /> : dsaLesson ? <DsaLessonView key={lesson.id} slug={slug} /> : <LessonPlayer key={lesson.id} subject={subjectId} slug={slug} />}
       </main>
     </div>
   );
