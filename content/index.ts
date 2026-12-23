@@ -1,5 +1,6 @@
 import type { ApiLesson, DsaLesson, Lesson, SqlLesson, Subject } from "@tintelix/schema";
 import { apiKeysLesson } from "./apis/api-keys/lesson";
+import { corsLesson } from "./apis/cors/lesson";
 import { endpointsLesson } from "./apis/endpoints/lesson";
 import { headersLesson } from "./apis/headers/lesson";
 import { httpMethods } from "./apis/http-methods/lesson";
@@ -160,7 +161,7 @@ export function getSqlLesson(slug: string): SqlLesson | undefined {
 }
 
 /** Every written API lesson (task lessons against the mock shop). */
-export const apiLessons: ApiLesson[] = [whatIsAnApi, requestAndResponse, httpMethods, statusCodes, headersLesson, jsonLesson, restLesson, endpointsLesson, parametersLesson, paginationLesson, versioningLesson, openapiLesson, apiKeysLesson, oauthJwtLesson];
+export const apiLessons: ApiLesson[] = [whatIsAnApi, requestAndResponse, httpMethods, statusCodes, headersLesson, jsonLesson, restLesson, endpointsLesson, parametersLesson, paginationLesson, versioningLesson, openapiLesson, apiKeysLesson, oauthJwtLesson, corsLesson];
 
 export function getApiLesson(slug: string): ApiLesson | undefined {
   return apiLessons.find((l) => l.slug === slug);
