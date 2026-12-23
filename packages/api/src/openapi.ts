@@ -122,6 +122,23 @@ function schemas(options: ShopOptions): Record<string, Schema> {
           PaymentList: listOf("Payment"),
         }
       : {}),
+    ...(options.graphql
+      ? {
+          GraphQLRequest: {
+            type: "object",
+            required: ["query"],
+            properties: { query: { type: "string" }, variables: { type: ["object", "null"] }, operationName: { type: ["string", "null"] } },
+          },
+          GraphQLResponse: {
+            type: "object",
+            properties: {
+              data: { type: ["object", "null"] },
+              errors: { type: "array", items: { type: "object", required: ["message"], properties: { message: { type: "string" }, locations: { type: "array" } } } },
+              extensions: { type: "object", properties: { sqlQueries: { type: "integer", description: "Database calls the resolvers made." } } },
+            },
+          },
+        }
+      : {}),
     SalesMonth: {
       type: "object",
       required: ["month", "orders", "revenue"],
@@ -147,7 +164,7 @@ const ID = { name: "id", in: "path", required: true, schema: { type: "integer", 
 const PROBLEM = { description: "A problem, as RFC 9457 problem details.", content: content("application/problem+json", "Problem") };
 
 /** What an operation takes and sends, beyond its line. */
-function shape(e: Endpoint): { body?: Record<string, unknown>; status: string; reply?: string; query?: Param[]; created?: string; gone?: string; security?: object[]; errors?: object; headers?: object[] } {
+function shape(e: Endpoint): { body?: Record<string, unknown>; status: string; reply?: string; query?: Param[]; created?: string; gone?: string; security?: object[]; errors?: object; headers?: object[]; mediaType?: string } {
   const key = `${e.method} ${e.path}`;
   const list = LIST_PARAMS[e.path];
   if (e.method === "GET" && list) {
@@ -205,6 +222,14 @@ function shape(e: Endpoint): { body?: Record<string, unknown>; status: string; r
       return { status: "200", reply: "Payment" };
     case "GET /v1/orders/{id}/payments":
       return { status: "200", reply: "PaymentList" };
+    case "POST /graphql":
+      return {
+        body: content("application/json", "GraphQLRequest"),
+        status: "200",
+        reply: "GraphQLResponse",
+        mediaType: "application/graphql-response+json",
+        errors: { description: "A request that can't run (bad JSON, a syntax or validation error): 400 with errors and no data.", content: content("application/graphql-response+json", "GraphQLResponse") },
+      };
     case "DELETE /v1/keys/{id}":
       return { status: "204", gone: "No Content: the key is revoked." };
   }
@@ -223,7 +248,7 @@ export function openApiDocument(options: ShopOptions = {}): object {
   for (const e of endpoints(options)) {
     const s = shape(e);
     const parameters = [...(e.path.includes("{id}") ? [ID] : []), ...(s.query ?? []).map(queryParam), ...(s.headers ?? [])];
-    const reply = s.reply ? { content: content("application/json", s.reply) } : e.path === "/v1/openapi.json" ? { content: { "application/json": { schema: { type: "object" } } } } : {};
+    const reply = s.reply ? { content: content(s.mediaType ?? "application/json", s.reply) } : e.path === "/v1/openapi.json" ? { content: { "application/json": { schema: { type: "object" } } } } : {};
     (paths[e.path] ??= {})[e.method.toLowerCase()] = {
       summary: e.does[0]!.toUpperCase() + e.does.slice(1),
       ...(e.note ? { description: e.note } : {}),

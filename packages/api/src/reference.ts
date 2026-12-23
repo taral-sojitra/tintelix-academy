@@ -65,6 +65,7 @@ export function endpoints(options: ShopOptions = {}): Endpoint[] {
           { method: "GET", path: "/v1/orders/{id}/payments", does: "lists one order's payments" },
         ]
       : []),
+    ...(options.graphql ? [{ method: "POST", path: "/graphql", does: "answers a GraphQL query", note: 'Send JSON: {"query": "{ product(id: 3) { name } }"}. Only the fields you ask for come back.' }] : []),
     { method: "GET", path: "/v1/openapi.json", does: "gets this API's OpenAPI document", note: "Every endpoint above, its parameters and its replies, as OpenAPI 3.2." },
   ];
 }

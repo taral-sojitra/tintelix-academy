@@ -111,7 +111,7 @@ export const ApiLesson = z
     app: AppView.optional(),
     /** The shop this lesson's requests go to, when it isn't the plain one (see ShopOptions): /v2, API keys, OAuth, CORS. */
     shop: z
-      .object({ versioning: z.boolean().optional(), apiKeys: z.boolean().optional(), oauth: z.boolean().optional(), cors: z.boolean().optional(), rateLimit: z.boolean().optional(), idempotency: z.boolean().optional() })
+      .object({ versioning: z.boolean().optional(), apiKeys: z.boolean().optional(), oauth: z.boolean().optional(), cors: z.boolean().optional(), rateLimit: z.boolean().optional(), idempotency: z.boolean().optional(), graphql: z.boolean().optional(), rpc: z.boolean().optional(), webhooks: z.boolean().optional() })
       .optional(),
   })
   .superRefine((l, ctx) => {

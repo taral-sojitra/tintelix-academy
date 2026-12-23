@@ -1,6 +1,7 @@
 import { shopData, type ShopData } from "@tintelix/sql/shop";
 import { customerFields, customerProblems, emailOwner, jsonBody } from "./customers";
 import { header, type HttpRequest, type HttpResponse } from "./http";
+import { graphqlEndpoint } from "./graphql";
 import { keyRing, type KeyRing } from "./keys";
 import { limiter } from "./limits";
 import { paymentRoutes } from "./payments";
@@ -31,6 +32,8 @@ export interface ShopOptions {
   rateLimit?: boolean;
   /** /v1/payments, where a repeated Idempotency-Key within 24 hours replays the first payment. */
   idempotency?: boolean;
+  /** POST /graphql over the shop's data, counting its resolvers' database calls. */
+  graphql?: boolean;
 }
 
 /** The sites whose pages may read the shop's replies. */
@@ -280,7 +283,11 @@ function salesReport(req: HttpRequest, orders: ShopData["orders"], oauth: OAuthS
 function takesJson(req: HttpRequest): boolean {
   const accept = header(req.headers, "Accept");
   if (accept === undefined) return true;
-  return accept.split(",").some((range) => ["*/*", "application/*", "application/json"].includes(range.split(";")[0]!.trim().toLowerCase()));
+  return accept.split(",").some((range) => {
+    const type = range.split(";")[0]!.trim().toLowerCase();
+    // application/graphql-response+json and other +json types are JSON too (RFC 6839).
+    return ["*/*", "application/*", "application/json"].includes(type) || /^application\/[\w.-]+\+json$/.test(type);
+  });
 }
 
 function routes(
@@ -313,6 +320,7 @@ function routes(
     ...(ring?.routes ?? []),
     ...(oauth?.routes ?? []),
     ...(options.idempotency ? paymentRoutes(db, now) : []),
+    ...(options.graphql ? [{ template: "/graphql", pattern: /^\/graphql$/, handlers: { POST: graphqlEndpoint(db) } }] : []),
     {
       template: "/v1/products",
       pattern: /^\/v1\/products$/,
