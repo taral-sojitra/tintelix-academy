@@ -41,7 +41,14 @@ export const ApiStep = z.object({
   /** The request or requests the step sends, as plain HTTP; ### separates several. */
   request: z.string().min(1).optional(),
   /** An exchange shown from a recording instead of sent: one the sandbox can't run, like a sign-in server's redirect. */
-  recorded: z.object({ request: z.string().min(1), response: z.string().min(1) }).optional(),
+  recorded: z
+    .object({
+      request: z.string().min(1),
+      response: z.string().min(1),
+      /** Why it's a recording, finishing "Recorded: …". */
+      note: z.string().min(1).optional(),
+    })
+    .optional(),
   /** Lines of request to highlight, counted from 1. */
   hl: z.array(z.number().int().positive()).optional(),
   /** What the body claims about the last reply, checked against the real run; error is the parse error a broken request gets. */

@@ -6,7 +6,7 @@ const call = (method: string, body: string) => `POST /tintelix.shop.v1.${method}
 /** GetProduct for product 3 over gRPC, as recorded: protobuf bytes in gRPC's frames (checked against protobuf.ts in the lesson's test). */
 export const GRPC_REQUEST = "POST /tintelix.shop.v1.ProductService/GetProduct HTTP/2\ncontent-type: application/grpc\nte: trailers\n\n00 00 00 00 02 08 03";
 export const GRPC_RESPONSE =
-  "HTTP/2 200\ncontent-type: application/grpc\n\n00 00 00 00 21 08 03 12 0a 50 6f 77 65 72 20 42 61 6e 6b 1a 0b 45 6c 65 63 74 72 6f 6e 69 63 73 20 93 0a 28 c8 01\n\ngrpc-status: 0";
+  "HTTP/2 200\ncontent-type: application/grpc\n\n00 00 00 00 21 08 03 12 0a 50 6f 77 65 72 20 42\n61 6e 6b 1a 0b 45 6c 65 63 74 72 6f 6e 69 63 73\n20 93 0a 28 c8 01\n\ngrpc-status: 0";
 /** A server stream, as Connect sends it: each message after a flag byte and four bytes of length; flag 02 ends it. */
 export const STREAM_REQUEST = 'POST /tintelix.shop.v1.OrderService/WatchOrder HTTP/1.1\nContent-Type: application/connect+json\nConnect-Protocol-Version: 1\n\n[00 00 00 00 0e] {"orderId":31}';
 export const STREAM_RESPONSE = 'HTTP/1.1 200 OK\nContent-Type: application/connect+json\n\n[00 00 00 00 13] {"status":"packed"}\n[00 00 00 00 14] {"status":"shipped"}\n[02 00 00 00 02] {}';
@@ -36,7 +36,7 @@ export const grpcLesson: ApiLesson = {
       tag: "pattern",
       title: "What gRPC sends",
       body: "gRPC is a POST over HTTP/2 to `/package.Service/Method`, with `content-type: application/grpc`. The body is the message in Protocol Buffers' binary form, after five bytes of framing. The outcome comes last, in a trailer: `grpc-status: 0` means OK.",
-      recorded: { request: GRPC_REQUEST, response: GRPC_RESPONSE },
+      recorded: { request: GRPC_REQUEST, response: GRPC_RESPONSE, note: "the sandbox speaks Connect over HTTP/1.1, not raw gRPC over HTTP/2, so this call was saved." },
       summary:
         "A recorded gRPC call: POST /tintelix.shop.v1.ProductService/GetProduct over HTTP/2 with the 7 bytes 00 00 00 00 02 08 03. The reply: 200, application/grpc, 38 bytes holding Power Bank, Electronics, 1299 and 200, then the trailer grpc-status: 0.",
     },
@@ -100,7 +100,7 @@ export const grpcLesson: ApiLesson = {
       tag: "pattern",
       title: "One request, a stream of replies",
       body: "A method declared `returns (stream OrderUpdate)` sends many messages on one response, each framed with a flag byte and its length; a frame flagged `02` ends the stream. Connect writes the messages as JSON here; gRPC sends the same frames as protobuf, and streams can also run from client to server, or both ways at once.",
-      recorded: { request: STREAM_REQUEST, response: STREAM_RESPONSE },
+      recorded: { request: STREAM_REQUEST, response: STREAM_RESPONSE, note: "the shop's service has no streaming methods, so this stream was saved." },
       summary: 'A recorded server stream: WatchOrder for order 31 gets one 200 response with two messages, {"status":"packed"} and {"status":"shipped"}, then an end-of-stream frame.',
     },
     {

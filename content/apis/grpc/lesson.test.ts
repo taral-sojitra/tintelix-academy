@@ -16,7 +16,9 @@ describe("lesson 19's recordings", () => {
       { num: 5, type: "varint", value: 200 },
     ]);
     const reply = parseResponse(GRPC_RESPONSE);
-    expect(reply.ok && reply.response.body.split("\n")[0]).toBe(hex(grpcFrame(product)));
+    // Written 16 bytes to a line, as a hex dump.
+    expect(reply.ok && reply.response.body.split("\n\n")[0]!.split("\n").join(" ")).toBe(hex(grpcFrame(product)));
+    expect(reply.ok && reply.response.body.split("\n\n")[0]!.split("\n").every((line) => line.split(" ").length <= 16)).toBe(true);
     expect(product.length).toBe(0x21);
   });
 
