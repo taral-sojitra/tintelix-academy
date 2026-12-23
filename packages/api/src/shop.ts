@@ -2,6 +2,7 @@ import { shopData, type ShopData } from "@tintelix/sql/shop";
 import { customerFields, customerProblems, emailOwner, jsonBody } from "./customers";
 import { header, type HttpRequest, type HttpResponse } from "./http";
 import { keyRing, type KeyRing } from "./keys";
+import { limiter } from "./limits";
 import { oauthServer, type OAuthServer } from "./oauth";
 import { NOW } from "./time";
 import { openApiDocument } from "./openapi";
@@ -25,6 +26,10 @@ export interface ShopOptions {
   oauth?: boolean;
   /** Answers preflights, and lets the shop's own sites read replies with Access-Control-Allow-Origin. */
   cors?: boolean;
+  /** 5 requests per 10 seconds per key (or for everyone, without keys): 429 with Retry-After past that. */
+  rateLimit?: boolean;
+  /** /v1/payments, where a repeated Idempotency-Key within 24 hours replays the first payment. */
+  idempotency?: boolean;
 }
 
 /** The sites whose pages may read the shop's replies. */
@@ -442,6 +447,15 @@ const EMPTY: ShopData = { customers: [], products: [], orders: [], orderItems: [
 export function createShop(options?: ShopOptions): Shop {
   const clock = { now: NOW };
   const ring = options?.apiKeys ? keyRing(TODAY, () => clock.now) : null;
+  const limits = options?.rateLimit ? limiter(() => clock.now) : null;
+  /** The rate-limit headers the reply to the request being answered carries. */
+  let limitHeaders: [string, string][] = [];
+  const take = (client: string, who: string): HttpResponse | null => {
+    const t = limits!.take(client, who);
+    if (!t.ok) return t.res;
+    limitHeaders = t.headers;
+    return null;
+  };
   const table = routes(shopData(), options, ring);
   const cors = options?.cors ?? false;
 
@@ -452,8 +466,15 @@ export function createShop(options?: ShopOptions): Shop {
       : withCors(req, { status: 204, statusText: "No Content", headers: [["Allow", methodsOf(route, true).join(", ")]], body: "" });
 
   const answer = (req: HttpRequest): HttpResponse => {
+    limitHeaders = [];
+    const res = answerRequest(req);
+    return limitHeaders.length ? { ...res, headers: [...res.headers, ...limitHeaders] } : res;
+  };
+
+  const answerRequest = (req: HttpRequest): HttpResponse => {
     const route = table.find((r) => r.pattern.test(req.path));
-    const refused = ring?.check(req);
+    // The key first, then the rate limit, then the quota: a refused request spends neither.
+    const refused = ring ? ring.check(req, limits ? (key) => take(key, "this key") : undefined) : limits ? take("everyone", "this client") : null;
     if (refused) return refused;
     if (!route)
       return problem(

@@ -26,8 +26,8 @@ const refuse = (detail: string) => problem(401, detail, [CHALLENGE]);
 const shown = (k: ApiKey) => ({ id: k.id, app: k.app, ends_with: k.key.slice(-4), created: k.created, revoked: k.revoked });
 
 export interface KeyRing {
-  /** Checks a request's key and counts it; a refusal is the reply to send instead. */
-  check(req: HttpRequest): HttpResponse | null;
+  /** Checks a request's key, then the rate limit if given, then counts it against the quota; a refusal is the reply to send instead. */
+  check(req: HttpRequest, limit?: (key: string) => HttpResponse | null): HttpResponse | null;
   /** /v1/keys and friends, answering for the key that passed the last check. */
   routes: Route[];
 }
@@ -47,13 +47,15 @@ export function keyRing(today: string, now: () => number): KeyRing {
   let caller = keys[0]!;
   let nextId = keys.length + 1;
 
-  const check = (req: HttpRequest): HttpResponse | null => {
+  const check = (req: HttpRequest, limit?: (key: string) => HttpResponse | null): HttpResponse | null => {
     if (req.query.some(([k]) => k === "api_key" || k === "key")) return refuse("Send the key in the X-API-Key header, not the URL: URLs are saved in logs and browser history.");
     const given = header(req.headers, "X-API-Key");
     if (given === undefined) return refuse("Send your app's API key in the X-API-Key header.");
     const key = keys.find((k) => k.key === given);
     if (!key) return refuse("That API key isn't one the shop issued. Check you copied all of it.");
     if (key.revoked) return refuse(`That API key was revoked on ${key.revoked}. Use the key that replaced it.`);
+    const slowed = limit?.(key.key);
+    if (slowed) return slowed;
     freshDay();
     const count = used.get(key.id) ?? 0;
     if (count >= key.quota)
