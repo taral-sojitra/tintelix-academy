@@ -2,16 +2,16 @@ import type { ApiStep } from "@tintelix/schema";
 import { direct, sendAll, type Exchange, type Send } from "./check";
 import { header, SANDBOX_BASE, type HttpRequest, type HttpResponse } from "./http";
 import { parseRequests } from "./parse";
-import { createShop } from "./shop";
+import { createShop, type ShopOptions } from "./shop";
 
 export type ApiStepRun = { kind: "none" } | { kind: "parse"; line: number; message: string } | { kind: "sent"; exchanges: Exchange[] };
 
-/** A walkthrough step's requests, sent in order to a fresh shop; a concept step sends nothing. */
-export async function runApiStep(step: ApiStep, send: Send = direct): Promise<ApiStepRun> {
+/** A walkthrough step's requests, sent in order to a fresh shop (the lesson's kind); a concept step sends nothing. */
+export async function runApiStep(step: ApiStep, send: Send = direct, options?: ShopOptions): Promise<ApiStepRun> {
   if (!step.request) return { kind: "none" };
   const p = parseRequests(step.request);
   if (!p.ok) return { kind: "parse", line: p.line, message: p.message };
-  return { kind: "sent", exchanges: await sendAll(createShop(), p.requests, send) };
+  return { kind: "sent", exchanges: await sendAll(createShop(options), p.requests, send) };
 }
 
 const parsed = (body: string): { ok: true; value: unknown } | { ok: false } => {

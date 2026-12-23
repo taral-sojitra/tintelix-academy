@@ -42,6 +42,6 @@ describe("ApiReference", () => {
   it("lists every endpoint with what it does", () => {
     render(<ApiReference />);
     expect(screen.getByText("/v1/customers/{id}/orders", { exact: false })).toBeTruthy();
-    expect(screen.getByText("Lists the products. ?category= keeps one category.")).toBeTruthy();
+    expect(screen.getByText("Lists the products. Filters: category, q, min_price, max_price, in_stock. Pages with sort, limit, cursor or offset.")).toBeTruthy();
   });
 });

@@ -1,7 +1,7 @@
-import { SHOP_API } from "@tintelix/api";
+import { endpoints, type ShopOptions } from "@tintelix/api";
 
-/** The shop API's endpoint list, as its docs would show it. */
-export function ApiReference({ caption = "The Tintelix Shop API" }: { caption?: string }) {
+/** The shop API's endpoint list, as its docs would show it: the lesson's shop's, when it has more than the plain one. */
+export function ApiReference({ caption = "The Tintelix Shop API", options }: { caption?: string; options?: ShopOptions }) {
   return (
     <div className="api-ref">
       <table className="sql-table">
@@ -13,7 +13,7 @@ export function ApiReference({ caption = "The Tintelix Shop API" }: { caption?: 
           </tr>
         </thead>
         <tbody>
-          {SHOP_API.map((e) => (
+          {endpoints(options).map((e) => (
             <tr key={`${e.method} ${e.path}`}>
               <td>
                 <span className="api-method">{e.method}</span> {e.path}

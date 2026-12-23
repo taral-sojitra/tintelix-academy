@@ -1,6 +1,8 @@
 import { shopData, type ShopData } from "@tintelix/sql/shop";
 import { customerFields, customerProblems, emailOwner, jsonBody } from "./customers";
 import { header, type HttpRequest, type HttpResponse } from "./http";
+import { openApiDocument } from "./openapi";
+import { LIST_PARAMS, paging, PRODUCT_SORTS, readParams, type Param, type ParamValues } from "./params";
 import { json, problem } from "./reply";
 
 export { problem, STATUS_TEXT } from "./reply";
@@ -9,47 +11,129 @@ export interface Shop {
   handle(req: HttpRequest): HttpResponse;
 }
 
+/** What a lesson's shop has beyond the plain one. versioning: /v2/products, and deprecation headers on /v1/products. */
+export interface ShopOptions {
+  versioning?: boolean;
+}
+
 /** The shop's fixed today: what a new customer's signed_up says. */
 const TODAY = "2026-11-01";
 const PAGE = 20;
-const MAX_PAGE = 100;
 
 
-const cursorFor = (id: number) => btoa(String(id)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-function afterCursor(cursor: string): number | null {
+/** base64url of text's UTF-8 bytes, and back (null when it isn't). */
+function b64url(text: string): string {
+  let bin = "";
+  for (const b of new TextEncoder().encode(text)) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function unb64url(code: string): string | null {
   try {
-    const text = atob(cursor.replace(/-/g, "+").replace(/_/g, "/"));
-    return /^\d+$/.test(text) ? Number(text) : null;
+    const bin = atob(code.replace(/-/g, "+").replace(/_/g, "/"));
+    return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
   } catch {
     return null;
   }
 }
 
-/** One page of a list, sorted by id, with `next` when more remain; the request's other query values ride along in next. */
-function page<T extends { id: number }>(req: HttpRequest, items: T[]): HttpResponse {
-  const q = new Map(req.query);
-  let limit = PAGE;
-  if (q.has("limit")) {
-    const l = q.get("limit")!;
-    if (!/^\d+$/.test(l) || Number(l) < 1 || Number(l) > MAX_PAGE) return problem(400, `limit must be a whole number from 1 to ${MAX_PAGE}.`);
-    limit = Number(l);
+type Key = string | number;
+interface Cursor {
+  s: string;
+  k: Key;
+  i: number;
+}
+
+/** A cursor names the sort, the last item's key and its id. The default order (id) keeps PR 1's plain-id cursor. */
+const cursorFor = (sort: string, key: Key, id: number) => (sort === "id" ? b64url(String(id)) : b64url(JSON.stringify({ s: sort, k: key, i: id })));
+function readCursor(code: string): Cursor | null {
+  const text = unb64url(code);
+  if (text === null) return null;
+  if (/^\d+$/.test(text)) return { s: "id", k: Number(text), i: Number(text) };
+  try {
+    const c = JSON.parse(text) as Cursor;
+    return typeof c.s === "string" && (typeof c.k === "string" || typeof c.k === "number") && Number.isInteger(c.i) ? c : null;
+  } catch {
+    return null;
   }
-  let after = 0;
-  if (q.has("cursor")) {
-    const a = afterCursor(q.get("cursor")!);
-    if (a === null) return problem(400, "That cursor isn't one the shop gave out.");
-    after = a;
-  }
-  const rest = items.filter((x) => x.id > after).sort((a, b) => a.id - b.id);
+}
+
+/**
+ * One page of a list, as the request's (already checked) sort, limit, cursor or offset ask: sorted by the key in the
+ * asked direction, ties by id; a cursor starts strictly after the item it names, so items added elsewhere can't repeat
+ * or skip one. `next` keeps the request's other query values.
+ */
+function page<T extends { id: number }>(req: HttpRequest, items: T[], values: ParamValues, names: string[], show: (row: T) => unknown = (r) => r): HttpResponse {
+  const sort = typeof values.sort === "string" ? values.sort : "id";
+  const desc = sort.startsWith("-");
+  const field = desc ? sort.slice(1) : sort;
+  const keyOf = (x: T) => (x as unknown as Record<string, Key>)[field]!;
+  const order = (ka: Key, ia: number, kb: Key, ib: number) => (ka < kb ? (desc ? 1 : -1) : ka > kb ? (desc ? -1 : 1) : ia - ib);
+  const sorted = [...items].sort((a, b) => order(keyOf(a), a.id, keyOf(b), b.id));
+  const limit = typeof values.limit === "number" ? values.limit : PAGE;
+  const code = new Map(req.query).get("cursor");
+  if (code !== undefined && values.offset !== undefined) return problem(400, "Use cursor or offset, not both.");
+  let rest = sorted;
+  if (code !== undefined) {
+    const c = readCursor(code);
+    if (!c) return problem(400, "That cursor isn't one the shop gave out.");
+    if (c.s !== sort) return problem(400, `That cursor belongs to a list sorted by ${c.s}. Keep the same sort when you follow it.`);
+    rest = sorted.filter((x) => order(keyOf(x), x.id, c.k, c.i) > 0);
+  } else if (typeof values.offset === "number") rest = sorted.slice(values.offset);
   const data = rest.slice(0, limit);
   let next: string | null = null;
   if (rest.length > limit) {
-    const params = new URLSearchParams(req.query.filter(([k]) => k !== "cursor"));
-    params.set("cursor", cursorFor(data.at(-1)!.id));
+    const params = nextQuery(req, names);
+    const last = data.at(-1)!;
+    if (typeof values.offset === "number") params.set("offset", String(values.offset + limit));
+    else params.set("cursor", cursorFor(sort, keyOf(last), last.id));
     next = `${req.path}?${params}`;
   }
-  return json(200, { data, next });
+  return json(200, { data: data.map(show), next });
 }
+
+/**
+ * The query a list's `next` keeps: the list's own parameters in its table's order, then any others as written, so
+ * requests that differ only in order get the same reply. The default sort is left out, and cursor or offset go last.
+ */
+function nextQuery(req: HttpRequest, names: string[]): URLSearchParams {
+  const query = new Map(req.query);
+  const out = new URLSearchParams();
+  for (const name of names) {
+    const v = query.get(name);
+    if (v !== undefined && name !== "cursor" && name !== "offset" && !(name === "sort" && v === "id")) out.set(name, v);
+  }
+  for (const [k, v] of req.query) if (!names.includes(k)) out.append(k, v);
+  return out;
+}
+
+/** A list route's handler: check the query against the list's parameters, filter, then page. */
+function listed<T extends { id: number }>(params: Param[], rows: (values: ParamValues) => T[], show?: (row: T) => unknown) {
+  return (req: HttpRequest): HttpResponse => {
+    const got = readParams(req, params);
+    return got.ok ? page(req, rows(got.values), got.values, params.map((p) => p.name), show) : got.res;
+  };
+}
+
+type Product = ShopData["products"][number];
+/** A product as /v2 shows it: the same fields in the same order, its price in paise with the currency named. */
+const productV2 = (p: Product) => Object.fromEntries(Object.entries(p).map(([k, v]) => (k === "price" ? [k, { amount: Math.round(p.price * 100), currency: "INR" }] : [k, v])));
+/** /v2's price filters, which are in paise, as the rupees the rows hold. */
+const inRupees = (v: ParamValues): ParamValues => ({
+  ...v,
+  ...(typeof v.min_price === "number" ? { min_price: v.min_price / 100 } : {}),
+  ...(typeof v.max_price === "number" ? { max_price: v.max_price / 100 } : {}),
+});
+
+/** v1 products' deprecation (RFC 9745), the date it goes (RFC 8594) and where to go instead (RFC 8288). */
+const DEPRECATION = "@1793491200";
+const SUNSET = "Wed, 30 Jun 2027 23:59:59 GMT";
+const deprecated =
+  (handler: Handler): Handler =>
+  (req, params) => {
+    const res = handler(req, params);
+    const successor = req.path.replace(/^\/v1\//, "/v2/");
+    return { ...res, headers: [...res.headers, ["Deprecation", DEPRECATION], ["Sunset", SUNSET], ["Link", `<${successor}>; rel="successor-version"`]] };
+  };
 
 type Handler = (req: HttpRequest, params: string[]) => HttpResponse;
 interface Route {
@@ -71,6 +155,19 @@ const byId = <T extends { id: number }>(rows: T[], raw: string) => (/^\d+$/.test
 const FILTERS = ["category", "min_price", "max_price", "in_stock"];
 const withHeader = (res: HttpResponse, name: string, value: string): HttpResponse => ({ ...res, headers: [...res.headers, [name, value]] });
 
+/** Products that pass every filter given (GET's query and QUERY's body share these). */
+function filterProducts(products: ShopData["products"], f: Record<string, unknown>) {
+  const q = typeof f.q === "string" ? f.q.toLowerCase() : undefined;
+  return products.filter(
+    (p) =>
+      (f.category === undefined || p.category === f.category) &&
+      (q === undefined || p.name.toLowerCase().includes(q)) &&
+      (f.min_price === undefined || p.price >= (f.min_price as number)) &&
+      (f.max_price === undefined || p.price <= (f.max_price as number)) &&
+      (f.in_stock === undefined || p.stock > 0 === f.in_stock),
+  );
+}
+
 /** QUERY /v1/products: the body's filters, checked one by one, then the products that pass them all. */
 function search(req: HttpRequest, products: ShopData["products"]): HttpResponse {
   const got = jsonBody(req, '{"category": "Books"}');
@@ -85,14 +182,10 @@ function search(req: HttpRequest, products: ShopData["products"]): HttpResponse 
       return problem(422, typeof v === "string" ? `${k} must be a number, like 600, not text like ${JSON.stringify(v)}.` : `${k} must be a number, like 600.`);
   }
   if (f.in_stock !== undefined && typeof f.in_stock !== "boolean") return problem(422, "in_stock must be true or false, without quotes.");
-  const hits = products.filter(
-    (p) =>
-      (f.category === undefined || p.category === f.category) &&
-      (f.min_price === undefined || p.price >= (f.min_price as number)) &&
-      (f.max_price === undefined || p.price <= (f.max_price as number)) &&
-      (f.in_stock === undefined || p.stock > 0 === f.in_stock),
-  );
-  return page(req, hits);
+  const table = paging(PRODUCT_SORTS);
+  const q = readParams(req, table);
+  if (!q.ok) return q.res;
+  return page(req, filterProducts(products, f), q.values, table.map((p) => p.name));
 }
 
 /** A reply's ETag: FNV-1a (32 bits) of the body's UTF-8 bytes, in quotes. Same body, same tag, in every shop. */
@@ -141,7 +234,7 @@ function takesJson(req: HttpRequest): boolean {
   return accept.split(",").some((range) => ["*/*", "application/*", "application/json"].includes(range.split(";")[0]!.trim().toLowerCase()));
 }
 
-function routes(db: ShopData): Route[] {
+function routes(db: ShopData, options: ShopOptions = {}): Route[] {
   let nextCustomer = Math.max(0, ...db.customers.map((c) => c.id)) + 1;
   const customer = (raw: string) => byId(db.customers, raw);
   const noCustomer = (raw: string) => problem(404, `No customer has id ${decodedSegment(raw)}.`);
@@ -154,25 +247,29 @@ function routes(db: ShopData): Route[] {
     const row = byId(rows, raw);
     return row ? json(200, show(row)) : problem(404, `No ${noun} has id ${decodedSegment(raw)}.`);
   };
-  const where = <T,>(rows: T[], req: HttpRequest, field: keyof T & string) => {
-    const want = new Map(req.query).get(field);
-    return want === undefined ? rows : rows.filter((r) => r[field] === want);
-  };
+  const v1 = (handler: Handler) => (options.versioning ? deprecated(handler) : handler);
+  const v2: Route[] = options.versioning
+    ? [
+        { template: "/v2/products", pattern: /^\/v2\/products$/, handlers: { GET: listed(LIST_PARAMS["/v2/products"]!, (v) => filterProducts(db.products, inRupees(v)), productV2) } },
+        { template: "/v2/products/{id}", pattern: /^\/v2\/products\/([^/]+)$/, handlers: { GET: (_, [id]) => one(db.products, "product", id!, productV2) } },
+      ]
+    : [];
   return [
     {
       template: "/v1/products",
       pattern: /^\/v1\/products$/,
       handlers: {
-        GET: (req) => withHeader(page(req, where(db.products, req, "category")), "Accept-Query", "application/json"),
+        GET: v1((req) => withHeader(listed(LIST_PARAMS["/v1/products"]!, (v) => filterProducts(db.products, v))(req), "Accept-Query", "application/json")),
         QUERY: (req) => withHeader(search(req, db.products), "Accept-Query", "application/json"),
       },
     },
-    { template: "/v1/products/{id}", pattern: /^\/v1\/products\/([^/]+)$/, handlers: { GET: (_, [id]) => one(db.products, "product", id!) } },
+    { template: "/v1/products/{id}", pattern: /^\/v1\/products\/([^/]+)$/, handlers: { GET: v1((_, [id]) => one(db.products, "product", id!)) } },
+    ...v2,
     {
       template: "/v1/customers",
       pattern: /^\/v1\/customers$/,
       handlers: {
-        GET: (req) => page(req, db.customers),
+        GET: listed(LIST_PARAMS["/v1/customers"]!, (v) => db.customers.filter((c) => (v.city === undefined || c.city === v.city) && (v.country === undefined || c.country === v.country))),
         POST: (req) => {
           const got = jsonBody(req, CUSTOMER_EXAMPLE);
           if (!got.ok) return got.res;
@@ -231,12 +328,17 @@ function routes(db: ShopData): Route[] {
       handlers: {
         GET: (req, [id]) => {
           const c = customer(id!);
-          return c ? page(req, db.orders.filter((o) => o.customer_id === c.id)) : noCustomer(id!);
+          return c ? listed(LIST_PARAMS["/v1/customers/{id}/orders"]!, () => db.orders.filter((o) => o.customer_id === c.id))(req) : noCustomer(id!);
         },
       },
     },
     { template: "/v1/reports/sales", pattern: /^\/v1\/reports\/sales$/, handlers: { GET: (req) => salesReport(req, db.orders) } },
-    { template: "/v1/orders", pattern: /^\/v1\/orders$/, handlers: { GET: (req) => page(req, where(db.orders, req, "status")) } },
+    {
+      template: "/v1/orders",
+      pattern: /^\/v1\/orders$/,
+      handlers: { GET: listed(LIST_PARAMS["/v1/orders"]!, (v) => db.orders.filter((o) => (v.status === undefined || o.status === v.status) && (v.customer_id === undefined || o.customer_id === v.customer_id))) },
+    },
+    { template: "/v1/openapi.json", pattern: /^\/v1\/openapi\.json$/, handlers: { GET: () => json(200, openApiDocument(options)) } },
     {
       template: "/v1/orders/{id}",
       pattern: /^\/v1\/orders\/([^/]+)$/,
@@ -260,22 +362,22 @@ const methodsOf = (r: Route) => {
 const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
 /** The route a path belongs to, by template, whatever the method. */
-export function matchRoute(path: string): { template: string; methods: string[] } | null {
-  const r = routes(EMPTY).find((x) => x.pattern.test(path));
+export function matchRoute(path: string, options?: ShopOptions): { template: string; methods: string[] } | null {
+  const r = routes(EMPTY, options).find((x) => x.pattern.test(path));
   return r ? { template: r.template, methods: methodsOf(r) } : null;
 }
 const EMPTY: ShopData = { customers: [], products: [], orders: [], orderItems: [], staff: [] };
 
 /** A fresh Tintelix Shop: the SQL seed's rows, served as JSON. Every shop starts the same and changes only itself. */
-export function createShop(): Shop {
-  const table = routes(shopData());
+export function createShop(options?: ShopOptions): Shop {
+  const table = routes(shopData(), options);
   return {
     handle(req) {
       const route = table.find((r) => r.pattern.test(req.path));
       if (!route)
         return problem(
           404,
-          req.path === "/v1" || req.path.startsWith("/v1/")
+          /^\/v\d+(\/|$)/.test(req.path)
             ? `There's no ${req.path} on the shop API.`
             : `There's no ${req.path} on the shop API. Every path starts with a version, like /v1/products.`,
         );

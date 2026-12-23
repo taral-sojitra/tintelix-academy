@@ -79,7 +79,7 @@ describe.each(apiLessons.map((l) => [l.slug, l] as const))("API lesson %s", (_, 
 
   it.each(lesson.walk.map((st, i) => [st.id, i] as const))("walk step %s sends and shows what it says", async (_, i) => {
     const step = lesson.walk[i]!;
-    const { value: run, ms } = await cpuTime(() => runApiStep(step));
+    const { value: run, ms } = await cpuTime(() => runApiStep(step, undefined, lesson.shop));
     expect(ms, "runs within 500 ms of work").toBeLessThan(500);
     if (!step.request) return expect(run.kind).toBe("none");
     if (step.expect?.error !== undefined) {
@@ -109,8 +109,14 @@ describe.each(apiLessons.map((l) => [l.slug, l] as const))("API lesson %s", (_, 
 
   it.each(lesson.tasks.map((t) => [t.id, t] as const))("task %s: starter parses, solution passes, the walk gives nothing away", async (_, task) => {
     expect(parseRequests(task.starter).ok, "the starter parses").toBe(true);
-    expect((await checkApiTask(task, task.starter)).feedback.ok, "the starter doesn't already pass").toBe(false);
-    expect((await checkApiTask(task, task.solution)).feedback, "the solution passes its own check").toEqual({ ok: true });
-    for (const step of lesson.walk.filter((s) => s.request)) expect((await checkApiTask(task, step.request!)).feedback.ok, `walk step ${step.id} passes ${task.id}`).toBe(false);
+    expect((await checkApiTask(task, task.starter, undefined, lesson.shop)).feedback.ok, "the starter doesn't already pass").toBe(false);
+    expect((await checkApiTask(task, task.solution, undefined, lesson.shop)).feedback, "the solution passes its own check").toEqual({ ok: true });
+    for (const step of lesson.walk.filter((s) => s.request)) expect((await checkApiTask(task, step.request!, undefined, lesson.shop)).feedback.ok, `walk step ${step.id} passes ${task.id}`).toBe(false);
+  });
+
+  it.each(lesson.tasks.filter((t) => /\?[^\s]*&/.test(t.solution)).map((t) => [t.id, t] as const))("task %s: the solution passes with its query in another order", async (_, task) => {
+    const flipped = task.solution.replace(/^(\S+ [^?\s]+\?)(\S+)$/gm, (_, head: string, query: string) => head + query.split("&").reverse().join("&"));
+    expect(flipped).not.toBe(task.solution);
+    expect((await checkApiTask(task, flipped, undefined, lesson.shop)).feedback).toEqual({ ok: true });
   });
 });

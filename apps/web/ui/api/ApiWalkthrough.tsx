@@ -67,14 +67,14 @@ export function ApiWalkthrough({ lesson, send }: { lesson: ApiLesson; send: Send
     for (const i of [at, at + 1]) {
       if (i >= walk.length || runs[i] || asked.current.steps.has(i)) continue;
       asked.current.steps.add(i);
-      void runApiStep(walk[i]!, send)
+      void runApiStep(walk[i]!, send, lesson.shop)
         .catch((): Fetched => ({ kind: "error", message: "The practice API didn't answer." }))
         .then((r) => {
           if (r.kind === "error") asked.current.steps.delete(i);
           setRuns((prev) => ({ ...prev, [i]: r }));
         });
     }
-  }, [send, opened, at, attempt, walk, runs]);
+  }, [send, opened, at, attempt, walk, runs, lesson.shop]);
 
   const go = useCallback((i: number) => setAt((now) => (i < 0 || i >= walk.length ? now : i)), [walk.length]);
 
@@ -106,7 +106,7 @@ export function ApiWalkthrough({ lesson, send }: { lesson: ApiLesson; send: Send
   const reply = exchanges?.at(-1)?.response;
 
   const body: Record<ApiPanel, React.ReactNode> = {
-    api: <ApiReference />,
+    api: <ApiReference options={lesson.shop} />,
     request:
       run?.kind === "parse" ? (
         <>

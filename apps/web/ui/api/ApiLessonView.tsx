@@ -76,7 +76,7 @@ export function ApiLessonView({ slug, open = openSandbox }: { slug: string; open
     setBusy(true);
     setFailed(false);
     try {
-      const result = await checkApiTask(task, draft, box.send);
+      const result = await checkApiTask(task, draft, box.send, lesson.shop);
       setRan((r) => (r.includes(id) ? r : [...r, id]));
       if (result.feedback.ok && !solved.includes(id)) {
         setSolved((now) => {
@@ -247,7 +247,7 @@ export function ApiLessonView({ slug, open = openSandbox }: { slug: string; open
           </section>
           <section className="sql-dataset api-ref-card" aria-labelledby="api-ref-title">
             <h3 id="api-ref-title">Shop API</h3>
-            <ApiReference caption="Every request the shop answers" />
+            <ApiReference caption="Every request the shop answers" options={lesson.shop} />
           </section>
           <div className="nav-btns">
             {nextIndex >= 0 ? (

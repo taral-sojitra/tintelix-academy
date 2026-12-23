@@ -1,0 +1,150 @@
+import { LIST_PARAMS, paging, PRODUCT_SORTS, type Param } from "./params";
+import { endpoints, type Endpoint } from "./reference";
+import type { ShopOptions } from "./shop";
+
+type Schema = Record<string, unknown>;
+const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
+const content = (type: string, name: string) => ({ [type]: { schema: ref(name) } });
+const listOf = (item: string): Schema => ({
+  type: "object",
+  required: ["data", "next"],
+  properties: { data: { type: "array", items: ref(item) }, next: { type: ["string", "null"], description: "The next page's path, or null on the last page." } },
+});
+
+const product = (price: Schema): Schema => ({
+  type: "object",
+  required: ["id", "name", "category", "price", "stock"],
+  properties: { id: { type: "integer" }, name: { type: "string" }, category: { type: "string" }, price, stock: { type: "integer", minimum: 0 } },
+});
+const customer: Schema = {
+  id: { type: "integer" },
+  name: { type: "string" },
+  email: { type: "string", format: "email" },
+  city: { type: ["string", "null"] },
+  country: { type: "string", default: "India" },
+  signed_up: { type: "string", format: "date" },
+};
+const { id: _id, signed_up: _signed, ...writable } = customer;
+
+/** The shapes the shop sends and takes, named for $ref. */
+function schemas(options: ShopOptions): Record<string, Schema> {
+  const order: Schema = {
+    type: "object",
+    required: ["id", "customer_id", "ordered_at", "status", "total", "coupon"],
+    properties: {
+      id: { type: "integer" },
+      customer_id: { type: "integer" },
+      ordered_at: { type: "string", format: "date" },
+      status: { type: "string", enum: ["placed", "shipped", "delivered", "cancelled"] },
+      total: { type: "number", description: "In rupees." },
+      coupon: { type: ["string", "null"] },
+    },
+  };
+  return {
+    Product: product({ type: "number", description: "In rupees." }),
+    ProductList: listOf("Product"),
+    ...(options.versioning
+      ? {
+          Price: { type: "object", required: ["amount", "currency"], properties: { amount: { type: "integer", description: "In paise: 100 to the rupee." }, currency: { type: "string", enum: ["INR"] } } },
+          ProductV2: product(ref("Price")),
+          ProductV2List: listOf("ProductV2"),
+        }
+      : {}),
+    ProductFilter: {
+      type: "object",
+      additionalProperties: false,
+      properties: { category: { type: "string" }, min_price: { type: "number" }, max_price: { type: "number" }, in_stock: { type: "boolean" } },
+    },
+    Customer: { type: "object", required: Object.keys(customer), properties: customer },
+    CustomerList: listOf("Customer"),
+    NewCustomer: { type: "object", required: ["name", "email"], properties: writable },
+    CustomerPatch: { type: "object", description: "A JSON merge patch (RFC 7396): only the fields that change.", properties: writable },
+    Order: order,
+    OrderList: listOf("Order"),
+    OrderItem: {
+      type: "object",
+      required: ["product_id", "quantity", "unit_price"],
+      properties: { product_id: { type: "integer" }, quantity: { type: "integer", minimum: 1 }, unit_price: { type: "number", description: "In rupees." } },
+    },
+    OrderWithItems: { allOf: [ref("Order"), { type: "object", required: ["items"], properties: { items: { type: "array", items: ref("OrderItem") } } }] },
+    SalesMonth: {
+      type: "object",
+      required: ["month", "orders", "revenue"],
+      properties: { month: { type: "string", pattern: "^\\d{4}-\\d{2}$" }, orders: { type: "integer" }, revenue: { type: "number", description: "In rupees." } },
+    },
+    SalesReport: listOf("SalesMonth"),
+    Problem: {
+      type: "object",
+      description: "RFC 9457 problem details.",
+      required: ["type", "title", "status", "detail"],
+      properties: { type: { type: "string" }, title: { type: "string" }, status: { type: "integer" }, detail: { type: "string" } },
+    },
+  };
+}
+
+const queryParam = (p: Param) => ({
+  name: p.name,
+  in: "query",
+  description: p.does,
+  schema: { type: p.type, ...(p.enum ? { enum: p.enum } : {}), ...(p.minimum !== undefined ? { minimum: p.minimum } : {}), ...(p.maximum !== undefined ? { maximum: p.maximum } : {}) },
+});
+const ID = { name: "id", in: "path", required: true, schema: { type: "integer", minimum: 1 } };
+const PROBLEM = { description: "A problem, as RFC 9457 problem details.", content: content("application/problem+json", "Problem") };
+
+/** What an operation takes and sends, beyond its line. */
+function shape(e: Endpoint): { body?: Record<string, unknown>; status: string; reply?: string; query?: Param[] } {
+  const key = `${e.method} ${e.path}`;
+  const list = LIST_PARAMS[e.path];
+  if (e.method === "GET" && list) {
+    const item = { "/v1/products": "Product", "/v2/products": "ProductV2", "/v1/customers": "Customer" }[e.path] ?? "Order";
+    return { status: "200", reply: `${item}List`, query: list };
+  }
+  switch (key) {
+    case "QUERY /v1/products":
+      return { body: content("application/json", "ProductFilter"), status: "200", reply: "ProductList", query: paging(PRODUCT_SORTS) };
+    case "POST /v1/customers":
+    case "PUT /v1/customers/{id}":
+      return { body: content("application/json", "NewCustomer"), status: e.method === "POST" ? "201" : "200", reply: "Customer" };
+    case "PATCH /v1/customers/{id}":
+      return { body: { ...content("application/merge-patch+json", "CustomerPatch"), ...content("application/json", "CustomerPatch") }, status: "200", reply: "Customer" };
+    case "DELETE /v1/customers/{id}":
+      return { status: "204" };
+    case "GET /v1/reports/sales":
+      return { status: "200", reply: "SalesReport" };
+    case "GET /v1/openapi.json":
+      return { status: "200" };
+  }
+  const one: Record<string, string> = { "/v1/products/{id}": "Product", "/v2/products/{id}": "ProductV2", "/v1/customers/{id}": "Customer", "/v1/orders/{id}": "OrderWithItems" };
+  return { status: "200", reply: one[e.path]! };
+}
+
+const REPLY: Record<string, string> = { "200": "OK", "201": "Created: the new customer, with its address in Location.", "204": "No Content: it's gone." };
+
+/**
+ * The shop's OpenAPI 3.2 description, built from the same endpoint lines and query parameter table the shop checks
+ * requests against, so the two can't disagree. QUERY sits under the path item's `query` field, new in 3.2.
+ */
+export function openApiDocument(options: ShopOptions = {}): object {
+  const paths: Record<string, Record<string, unknown>> = {};
+  for (const e of endpoints(options)) {
+    const s = shape(e);
+    const parameters = [...(e.path.includes("{id}") ? [ID] : []), ...(s.query ?? []).map(queryParam)];
+    const reply = s.reply ? { content: content("application/json", s.reply) } : e.path === "/v1/openapi.json" ? { content: { "application/json": { schema: { type: "object" } } } } : {};
+    (paths[e.path] ??= {})[e.method.toLowerCase()] = {
+      summary: e.does[0]!.toUpperCase() + e.does.slice(1),
+      ...(e.note ? { description: e.note } : {}),
+      ...(options.versioning && e.method === "GET" && /^\/v1\/products(\/\{id\})?$/.test(e.path) ? { deprecated: true } : {}),
+      ...(parameters.length ? { parameters } : {}),
+      ...(s.body ? { requestBody: { required: true, content: s.body } } : {}),
+      ...(e.path === "/v1/reports/sales" ? { security: [{ bearer: [] }] } : {}),
+      responses: { [s.status]: { description: REPLY[s.status], ...reply }, default: PROBLEM },
+    };
+  }
+  return {
+    openapi: "3.2.1",
+    info: { title: "Tintelix Shop API", version: "1.0.0", description: "The practice shop's API: products, customers and orders, as JSON." },
+    servers: [{ url: "/sandbox/api" }],
+    paths,
+    components: { schemas: schemas(options), securitySchemes: { bearer: { type: "http", scheme: "bearer" } } },
+  };
+}
