@@ -65,6 +65,12 @@ describe("Connect calls", () => {
     expect(send("GET /tintelix.shop.v1.ProductService/GetProduct").status).toBe(405);
   });
 
+  it("gives each procedure its own route, so a call to the wrong one is named", () => {
+    expect(matchRoute("/tintelix.shop.v1.ProductService/ListProducts", R)?.template).toBe("/tintelix.shop.v1.ProductService/ListProducts");
+    expect(matchRoute("/tintelix.shop.v1.OrderService/ListOrders", R)?.template).toBe("/tintelix.shop.v1.OrderService/ListOrders");
+    expect(matchRoute("/tintelix.shop.v1.OrderService/GetOrder", R)?.template).toBe("/tintelix.shop.v1.{Service}/{Method}");
+  });
+
   it("lists and documents the procedures only in their shop", () => {
     expect(createShop({}).handle((parseRequests('POST /tintelix.shop.v1.ProductService/GetProduct\nContent-Type: application/json\n\n{"id": 3}') as { ok: true; requests: never[] }).requests[0]!).status).toBe(404);
     expect(endpoints(R).filter((e) => e.path.startsWith("/tintelix")).map((e) => e.path)).toEqual([

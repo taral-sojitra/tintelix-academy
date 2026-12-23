@@ -3,6 +3,7 @@ import { apiKeysLesson } from "./apis/api-keys/lesson";
 import { corsLesson } from "./apis/cors/lesson";
 import { endpointsLesson } from "./apis/endpoints/lesson";
 import { graphqlLesson } from "./apis/graphql/lesson";
+import { grpcLesson } from "./apis/grpc/lesson";
 import { headersLesson } from "./apis/headers/lesson";
 import { idempotencyLesson } from "./apis/idempotency/lesson";
 import { httpMethods } from "./apis/http-methods/lesson";
@@ -164,7 +165,7 @@ export function getSqlLesson(slug: string): SqlLesson | undefined {
 }
 
 /** Every written API lesson (task lessons against the mock shop). */
-export const apiLessons: ApiLesson[] = [whatIsAnApi, requestAndResponse, httpMethods, statusCodes, headersLesson, jsonLesson, restLesson, endpointsLesson, parametersLesson, paginationLesson, versioningLesson, openapiLesson, apiKeysLesson, oauthJwtLesson, corsLesson, rateLimitingLesson, idempotencyLesson, graphqlLesson];
+export const apiLessons: ApiLesson[] = [whatIsAnApi, requestAndResponse, httpMethods, statusCodes, headersLesson, jsonLesson, restLesson, endpointsLesson, parametersLesson, paginationLesson, versioningLesson, openapiLesson, apiKeysLesson, oauthJwtLesson, corsLesson, rateLimitingLesson, idempotencyLesson, graphqlLesson, grpcLesson];
 
 export function getApiLesson(slug: string): ApiLesson | undefined {
   return apiLessons.find((l) => l.slug === slug);

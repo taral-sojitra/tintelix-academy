@@ -3,7 +3,7 @@ import { customerFields, customerProblems, emailOwner, jsonBody } from "./custom
 import { header, type HttpRequest, type HttpResponse } from "./http";
 import { graphqlEndpoint } from "./graphql";
 import { keyRing, type KeyRing } from "./keys";
-import { rpcEndpoint } from "./rpc";
+import { rpcRoutes } from "./rpc";
 import { webhooks, type Webhooks } from "./webhooks";
 import { limiter } from "./limits";
 import { paymentRoutes } from "./payments";
@@ -329,7 +329,7 @@ function routes(
     ...(options.idempotency ? paymentRoutes(db, now) : []),
     ...(options.graphql ? [{ template: "/graphql", pattern: /^\/graphql$/, handlers: { POST: graphqlEndpoint(db) } }] : []),
     ...(hooks ? hooks.routes() : []),
-    ...(options.rpc ? [{ template: "/tintelix.shop.v1.{Service}/{Method}", pattern: /^\/tintelix\.shop\.v1\.(\w+\/\w+)$/, handlers: { POST: rpcEndpoint(db) } }] : []),
+    ...(options.rpc ? rpcRoutes(db) : []),
     {
       template: "/v1/products",
       pattern: /^\/v1\/products$/,

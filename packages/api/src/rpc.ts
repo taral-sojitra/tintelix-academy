@@ -2,6 +2,7 @@ import type { OrderRow, ProductRow, ShopData } from "@tintelix/sql/shop";
 import { header, type HttpRequest, type HttpResponse } from "./http";
 import { readJson } from "./json";
 import { json, reply } from "./reply";
+import type { Route } from "./shop";
 
 /**
  * The shop as a Connect RPC service: unary calls over HTTP, POST /<package>.<Service>/<Method> with a JSON body, as
@@ -137,8 +138,21 @@ function readMessage(body: string, proc: Procedure): { ok: true; input: Record<s
   return { ok: true, input };
 }
 
+/**
+ * The routes: one per procedure, so a call to the wrong one is named as such, and one for any other name under the
+ * package, which answers unimplemented.
+ */
+export function rpcRoutes(db: ShopData): Route[] {
+  const handle = rpcEndpoint(db);
+  const escape = (s: string) => s.replace(/[.]/g, "\\.");
+  return [
+    ...RPC_ENDPOINTS.map((e) => ({ template: e.path, pattern: new RegExp(`^${escape(e.path)}$`), handlers: { POST: (req: HttpRequest) => handle(req, [e.path.slice(RPC_PACKAGE.length + 2)]) } })),
+    { template: `/${RPC_PACKAGE}.{Service}/{Method}`, pattern: /^\/tintelix\.shop\.v1\.(\w+\/\w+)$/, handlers: { POST: handle } },
+  ];
+}
+
 /** POST /tintelix.shop.v1.<Service>/<Method>: one Connect unary call. */
-export function rpcEndpoint(db: ShopData): (req: HttpRequest, params: string[]) => HttpResponse {
+function rpcEndpoint(db: ShopData): (req: HttpRequest, params: string[]) => HttpResponse {
   return (req, [name]) => {
     const proc = PROCEDURES[name!];
     if (!proc) return connectError("unimplemented", `${RPC_PACKAGE}.${name} isn't a procedure on this server: check the method's name in the .proto.`);
