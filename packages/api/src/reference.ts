@@ -42,6 +42,14 @@ export function endpoints(options: ShopOptions = {}): Endpoint[] {
     { method: "GET", path: "/v1/reports/sales", does: "gets monthly sales, for staff", note: "Send Authorization: Bearer and a staff token." },
     { method: "GET", path: "/v1/orders", does: "lists the orders", note: listNote("/v1/orders") },
     { method: "GET", path: "/v1/orders/{id}", does: "gets one order and its items" },
+    ...(options.oauth
+      ? [
+          { method: "POST", path: "/oauth/token", does: "swaps a sign-in code, a refresh token or a client's secret for an access token", note: "Send a form: grant_type and its fields." },
+          { method: "GET", path: "/v1/me", does: "gets the signed-in customer", note: "Needs a token with the profile scope." },
+          { method: "PATCH", path: "/v1/me", does: "changes the signed-in customer", note: "Needs a token with profile:write." },
+          { method: "GET", path: "/v1/me/orders", does: "lists the signed-in customer's orders", note: `${listNote("/v1/me/orders")} Needs a token with orders:read.` },
+        ]
+      : []),
     ...(options.apiKeys
       ? [
           { method: "GET", path: "/v1/keys/current", does: "says which app's key this is and how much of today's quota it has used" },

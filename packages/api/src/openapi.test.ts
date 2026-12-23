@@ -17,7 +17,7 @@ describe("the OpenAPI document", () => {
     expect(doc()).toMatchObject({ openapi: "3.2.1", info: { title: "Tintelix Shop API", version: "1.0.0" }, servers: [{ url: "/sandbox/api" }] });
   });
 
-  it.each([[{}], [{ versioning: true }], [{ apiKeys: true }]])("has one operation per endpoint line and no others (%o)", (options) => {
+  it.each([[{}], [{ versioning: true }], [{ apiKeys: true }], [{ oauth: true }]])("has one operation per endpoint line and no others (%o)", (options) => {
     const lines = endpoints(options).map((e) => `${e.method} ${e.path}`);
     expect(operations(doc(options)).sort()).toEqual([...lines].sort());
     for (const e of endpoints(options)) {
@@ -34,7 +34,7 @@ describe("the OpenAPI document", () => {
 
   it("takes each list's query parameters from LIST_PARAMS", () => {
     for (const [template, params] of Object.entries(LIST_PARAMS)) {
-      const op = doc({ versioning: true }).paths[template]!.get!;
+      const op = doc({ versioning: true, oauth: true }).paths[template]!.get!;
       expect(op.parameters!.filter((p) => p.in === "query").map((p) => p.name), template).toEqual(params.map((p) => p.name));
     }
     const sort = doc().paths["/v1/products"]!.get!.parameters!.find((p) => p.name === "sort")!;

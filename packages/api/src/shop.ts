@@ -2,6 +2,7 @@ import { shopData, type ShopData } from "@tintelix/sql/shop";
 import { customerFields, customerProblems, emailOwner, jsonBody } from "./customers";
 import { header, type HttpRequest, type HttpResponse } from "./http";
 import { keyRing, type KeyRing } from "./keys";
+import { oauthServer, type OAuthServer } from "./oauth";
 import { openApiDocument } from "./openapi";
 import { LIST_PARAMS, paging, PRODUCT_SORTS, readParams, type Param, type ParamValues } from "./params";
 import { json, problem } from "./reply";
@@ -17,6 +18,8 @@ export interface ShopOptions {
   versioning?: boolean;
   /** Every request needs an app's key in X-API-Key, counted against a daily quota; adds /v1/keys. */
   apiKeys?: boolean;
+  /** A sign-in server at /oauth/token issuing signed JWTs, and /v1/me routes that check them. */
+  oauth?: boolean;
 }
 
 /** The shop's fixed today: what a new customer's signed_up says. */
@@ -210,12 +213,15 @@ const TOKENS: Record<string, { staff: boolean; name: string }> = { "staff-token"
 const signIn = (detail: string) => problem(401, detail, [["WWW-Authenticate", 'Bearer realm="shop"']]);
 
 /** GET /v1/reports/sales: staff only, by bearer token; each month's orders and revenue, cancelled orders left out. */
-function salesReport(req: HttpRequest, orders: ShopData["orders"]): HttpResponse {
+function salesReport(req: HttpRequest, orders: ShopData["orders"], oauth: OAuthServer | null): HttpResponse {
   const auth = header(req.headers, "Authorization");
   if (auth === undefined) return signIn("Sign in first: send Authorization: Bearer and your token.");
   const m = /^Bearer\s+(\S+)$/i.exec(auth.trim());
   if (!m) return signIn("Send the token as Authorization: Bearer <token>.");
-  const who = TOKENS[m[1]!];
+  // With a sign-in server, a JWT with reports:read will do too: that's how the report job gets in.
+  const signed = oauth !== null && m[1]!.includes(".") ? oauth.verify(req, "reports:read") : null;
+  if (signed && !signed.ok) return signed.res;
+  const who = signed ? { staff: true, name: "" } : TOKENS[m[1]!];
   if (!who) return signIn("That token isn't one the shop gave out.");
   if (!who.staff) return problem(403, `This report is for staff, and ${who.name} is signed in as a customer.`);
   const months = new Map<string, { month: string; orders: number; revenue: number }>();
@@ -237,7 +243,12 @@ function takesJson(req: HttpRequest): boolean {
   return accept.split(",").some((range) => ["*/*", "application/*", "application/json"].includes(range.split(";")[0]!.trim().toLowerCase()));
 }
 
-function routes(db: ShopData, options: ShopOptions = {}, ring: KeyRing | null = options.apiKeys ? keyRing(TODAY) : null): Route[] {
+function routes(
+  db: ShopData,
+  options: ShopOptions = {},
+  ring: KeyRing | null = options.apiKeys ? keyRing(TODAY) : null,
+  oauth: OAuthServer | null = options.oauth ? oauthServer() : null,
+): Route[] {
   let nextCustomer = Math.max(0, ...db.customers.map((c) => c.id)) + 1;
   const customer = (raw: string) => byId(db.customers, raw);
   const noCustomer = (raw: string) => problem(404, `No customer has id ${decodedSegment(raw)}.`);
@@ -257,8 +268,9 @@ function routes(db: ShopData, options: ShopOptions = {}, ring: KeyRing | null = 
         { template: "/v2/products/{id}", pattern: /^\/v2\/products\/([^/]+)$/, handlers: { GET: (_, [id]) => one(db.products, "product", id!, productV2) } },
       ]
     : [];
-  return [
+  const table: Route[] = [
     ...(ring?.routes ?? []),
+    ...(oauth?.routes ?? []),
     {
       template: "/v1/products",
       pattern: /^\/v1\/products$/,
@@ -336,7 +348,7 @@ function routes(db: ShopData, options: ShopOptions = {}, ring: KeyRing | null = 
         },
       },
     },
-    { template: "/v1/reports/sales", pattern: /^\/v1\/reports\/sales$/, handlers: { GET: (req) => salesReport(req, db.orders) } },
+    { template: "/v1/reports/sales", pattern: /^\/v1\/reports\/sales$/, handlers: { GET: (req) => salesReport(req, db.orders, oauth) } },
     {
       template: "/v1/orders",
       pattern: /^\/v1\/orders$/,
@@ -353,6 +365,26 @@ function routes(db: ShopData, options: ShopOptions = {}, ring: KeyRing | null = 
             items: db.orderItems.filter((i) => i.order_id === o.id).map(({ product_id, quantity, unit_price }) => ({ product_id, quantity, unit_price })),
           })),
       },
+    },
+  ];
+  if (!oauth) return table;
+  // The signed-in customer's own routes: the token's sub says who, its scope says what's allowed.
+  const customerItem = table.find((r) => r.template === "/v1/customers/{id}")!;
+  const asMe = (scope: string, then: (req: HttpRequest, sub: string) => HttpResponse) => (req: HttpRequest) => {
+    const v = oauth.verify(req, scope);
+    return v.ok ? then(req, v.sub) : v.res;
+  };
+  return [
+    ...table,
+    {
+      template: "/v1/me",
+      pattern: /^\/v1\/me$/,
+      handlers: { GET: asMe("profile", (_, sub) => one(db.customers, "customer", sub)), PATCH: asMe("profile:write", (req, sub) => customerItem.handlers.PATCH!(req, [sub])) },
+    },
+    {
+      template: "/v1/me/orders",
+      pattern: /^\/v1\/me\/orders$/,
+      handlers: { GET: asMe("orders:read", (req, sub) => listed(LIST_PARAMS["/v1/me/orders"]!, () => db.orders.filter((o) => String(o.customer_id) === sub))(req)) },
     },
   ];
 }
