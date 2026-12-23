@@ -81,6 +81,7 @@ describe("the shop API", () => {
     expect(header(r.headers, "Content-Type")).toBe("application/problem+json");
     expect(json(r)).toEqual({ type: "about:blank", title: "Not Found", status: 404, detail: "No product has id 99." });
     expect(json(ask("GET /v1/products/abc")).detail).toBe("No product has id abc.");
+    expect(json(ask("GET /v1/products/{id}")).detail).toBe("No product has id {id}.");
     expect(json(ask("GET /v1/customers/0/orders")).detail).toBe("No customer has id 0.");
   });
 

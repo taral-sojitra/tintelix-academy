@@ -5,7 +5,7 @@ export { bodyDiff, type DiffLine } from "./diff";
 import { header, type HttpRequest, type HttpResponse } from "./http";
 import { parseRequests } from "./parse";
 import { SHOP_API } from "./reference";
-import { createShop, matchRoute, type Shop } from "./shop";
+import { createShop, decodedSegment, matchRoute, type Shop } from "./shop";
 
 /** How a request reaches a shop: straight to it in tests, through the browser's fetch on the page. */
 export type Send = (shop: Shop, req: HttpRequest) => Promise<HttpResponse>;
@@ -77,6 +77,10 @@ export async function checkApiTask(task: ApiTask, input: string, send: Send = di
   const done = (feedback: ApiFeedback): ApiChecked => ({ feedback, exchanges });
   const no = (kind: Exclude<ApiFeedback, { ok: true }>["kind"], message: string, diff?: DiffLine[]) => done({ ok: false, kind, message, ...(diff ? { diff } : {}) });
 
+  // {id} copied from the endpoint list: say what it stands for before anything else.
+  const written = decodedSegment(got.request.path);
+  const placeholder = /\{[^}/]*\}/.exec(written);
+  if (placeholder) return no("path", `${placeholder[0]} in the endpoint list stands for an id: put a real one in its place, like ${written.replace(/\{[^}/]*\}/g, "3")}.`);
   const myRoute = matchRoute(got.request.path);
   const theirRoute = matchRoute(want.request.path)!;
   if (!myRoute) return no("path", `The shop answered ${got.response.status}: ${problemDetail(got.response) ?? "it has no such path."} Its endpoints are listed under Shop API.`);

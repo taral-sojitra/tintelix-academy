@@ -16,27 +16,23 @@ const FORBIDDEN = new Set(["CONNECT", "TRACE", "TRACK"]);
 type Fail = { ok: false; line: number; message: string };
 const fail = (line: number, message: string): Fail => ({ ok: false, line, message });
 
-/** The shop's own path for a request target: a full URL or the sandbox base is cut away. */
+/**
+ * The shop's own path for a request target, resolved the way the browser's URL parser resolves it (dot segments,
+ * backslashes, percent-encoding; the #fragment dropped), so the page's fetch and Node read the same path. A full URL or
+ * the sandbox base is cut away, and .. can't climb above the shop API.
+ */
 function splitTarget(raw: string): { target: string; path: string; search: string } | null {
-  let pathname: string;
-  let search: string;
-  if (/^https?:\/\//i.test(raw)) {
-    let url: URL;
-    try {
-      url = new URL(raw);
-    } catch {
-      return null;
-    }
-    pathname = url.pathname;
-    search = url.search;
-  } else if (raw.startsWith("/")) {
-    const q = raw.indexOf("?");
-    pathname = q < 0 ? raw : raw.slice(0, q);
-    search = q < 0 ? "" : raw.slice(q);
-  } else return null;
+  if (!/^https?:\/\//i.test(raw) && !raw.startsWith("/")) return null;
+  let url: URL;
+  try {
+    url = new URL(raw, "http://shop.invalid");
+  } catch {
+    return null;
+  }
+  let pathname = url.pathname;
   if (pathname === SANDBOX_BASE || pathname.startsWith(`${SANDBOX_BASE}/`)) pathname = pathname.slice(SANDBOX_BASE.length) || "/";
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") || "/" : pathname;
-  return { target: pathname + search, path, search };
+  return { target: pathname + url.search, path, search: url.search };
 }
 
 /** One request out of its lines; `first` is the 1-based number of lines[0]. */

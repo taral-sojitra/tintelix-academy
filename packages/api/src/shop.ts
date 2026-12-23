@@ -93,11 +93,20 @@ interface Route {
   handlers: Record<string, Handler>;
 }
 
+/** A path as a person wrote it: %7Bid%7D reads {id} again. */
+export const decodedSegment = (raw: string) => {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+};
+
 function routes(db: ShopData): Route[] {
   const byId = <T extends { id: number }>(rows: T[], raw: string) => (/^\d+$/.test(raw) ? rows.find((r) => r.id === Number(raw)) : undefined);
   const one = <T extends { id: number }>(rows: T[], noun: string, raw: string, show: (row: T) => unknown = (r) => r) => {
     const row = byId(rows, raw);
-    return row ? json(200, show(row)) : problem(404, `No ${noun} has id ${raw}.`);
+    return row ? json(200, show(row)) : problem(404, `No ${noun} has id ${decodedSegment(raw)}.`);
   };
   const where = <T,>(rows: T[], req: HttpRequest, field: keyof T & string) => {
     const want = new Map(req.query).get(field);
@@ -114,7 +123,7 @@ function routes(db: ShopData): Route[] {
       handlers: {
         GET: (req, [id]) => {
           const c = byId(db.customers, id!);
-          return c ? page(req, db.orders.filter((o) => o.customer_id === c.id)) : problem(404, `No customer has id ${id}.`);
+          return c ? page(req, db.orders.filter((o) => o.customer_id === c.id)) : problem(404, `No customer has id ${decodedSegment(id!)}.`);
         },
       },
     },

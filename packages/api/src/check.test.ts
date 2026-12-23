@@ -37,6 +37,20 @@ describe("checkApiTask", () => {
     });
   });
 
+  it("says to put a real id where the endpoint list shows {id}", async () => {
+    expect(await fb(task("GET /v1/products/5"), "GET /v1/products/{id}")).toEqual({
+      ok: false,
+      kind: "path",
+      message: "{id} in the endpoint list stands for an id: put a real one in its place, like /v1/products/3.",
+    });
+    expect(!(await fb(task("GET /v1/customers/2/orders"), "GET /v1/customers/{id}/orders")).ok && "path").toBe("path");
+  });
+
+  it("judges a path written with ./ or a #fragment by where it really goes", async () => {
+    expect(await fb(task("GET /v1/products/5"), "GET /v1/products/./5")).toEqual({ ok: true });
+    expect(await fb(task("GET /v1/products/5"), "GET /v1/products/5#reviews")).toEqual({ ok: true });
+  });
+
   it("names the method the task needs", async () => {
     expect(await fb(task("GET /v1/products/5"), "HEAD /v1/products/5")).toEqual({ ok: false, kind: "method", message: "This task needs a GET; your request sent HEAD." });
   });
@@ -75,6 +89,19 @@ describe("checkApiTask", () => {
 
   it("checks the shop afterwards with the task's verify request", async () => {
     expect(await fb(task("GET /v1/products/5", { verify: "GET /v1/products/5" }), "GET /v1/products/5")).toEqual({ ok: true });
+  });
+
+  it("says when the reply is right but the shop afterwards isn't", async () => {
+    // A send that leaves the learner's shop changed: the verify request, sent straight to that shop, sees the change.
+    const changing: Send = async (shop, req) => {
+      const res = shop.handle(req);
+      const before = shop.handle.bind(shop);
+      shop.handle = (r) => (r.path === "/v1/products/5" ? { ...before(r), body: JSON.stringify({ id: 5, name: "Changed" }) } : before(r));
+      return res;
+    };
+    const r = await checkApiTask(task("GET /v1/products/5", { verify: "GET /v1/products/5" }), "GET /v1/products/5", changing);
+    expect(r.feedback).toMatchObject({ ok: false, kind: "after", message: "The reply looks right, but the shop isn't the same afterwards: GET /v1/products/5 gets a different answer." });
+    expect(!r.feedback.ok && r.feedback.diff).toEqual(expect.arrayContaining([{ op: "+", text: '  "name": "Changed"' }]));
   });
 
   it("sends only the learner's requests through send", async () => {

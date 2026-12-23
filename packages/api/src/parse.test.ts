@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseRequests, type Parsed } from "./parse";
+import { parseRequests, requestFromParts, type Parsed } from "./parse";
 
 const one = (text: string) => {
   const p = parseRequests(text);
@@ -36,6 +36,26 @@ describe("parseRequests", () => {
     expect(r.path).toBe("/v1/products");
     expect(r.target).toBe("/v1/products/");
     expect(one("GET /").path).toBe("/");
+  });
+
+  it("resolves a path the way the browser's fetch does: dot segments, backslashes and a #fragment", () => {
+    expect(one("GET /v1/products/./5")).toMatchObject({ path: "/v1/products/5", target: "/v1/products/5" });
+    expect(one("GET /v1/products/5#reviews")).toMatchObject({ path: "/v1/products/5", target: "/v1/products/5" });
+    expect(one("GET /v1\\products")).toMatchObject({ path: "/v1/products", target: "/v1/products" });
+    expect(one("GET /v1/products/{id}")).toMatchObject({ path: "/v1/products/%7Bid%7D" });
+  });
+
+  it("can't climb out of the shop API with ..", () => {
+    expect(one("GET /../../sql/select")).toMatchObject({ path: "/sql/select", target: "/sql/select" });
+    expect(one("GET /sandbox/api/../x")).toMatchObject({ path: "/sandbox/x", target: "/sandbox/x" });
+  });
+
+  it("reads a target the same as the browser forwards it, so Node and the page agree", () => {
+    for (const t of ["/v1/products/./5", "/v1/products/5#x", "/v1\\products", "/v1/products/{id}", "/../v1/products", "/v1/products/?category=%42ooks&x=a+b", "//elsewhere.example/v1/products"]) {
+      const r = one(`GET ${t}`);
+      const forwarded = requestFromParts("GET", `http://localhost:3123/sandbox/api${r.target}`, [], "");
+      expect({ path: forwarded.path, target: forwarded.target, query: forwarded.query }, t).toEqual({ path: r.path, target: r.target, query: r.query });
+    }
   });
 
   it("decodes the query the way a server does", () => {
