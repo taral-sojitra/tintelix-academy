@@ -57,7 +57,7 @@ export function readJson(text: string): JsonRead {
   function number(): number {
     const m = /^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?/.exec(text.slice(i));
     const after = m ? text[i + m[0].length] : undefined;
-    if (!m || (after !== undefined && /[0-9.eE+\-]/.test(after))) stop("this isn't a JSON number");
+    if (!m || (after !== undefined && /[0-9.eE+-]/.test(after))) stop("this isn't a JSON number");
     i += m![0].length;
     return Number(m![0]);
   }
