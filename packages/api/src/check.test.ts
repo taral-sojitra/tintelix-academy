@@ -83,6 +83,12 @@ describe("checkApiTask", () => {
     expect(!f.ok && f.message).toMatch(/Your request has no X-Test header, and the task's request sends one\.$/);
   });
 
+  it("tells two bodiless 304s apart by their ETags", async () => {
+    const t = task('GET /v1/products/5\nIf-None-Match: "afc470b8"');
+    expect(await fb(t, 'GET /v1/products/3\nIf-None-Match: "b75da9e8"')).toEqual({ ok: false, kind: "reply-header", message: 'The reply\'s ETag header is "b75da9e8"; it should be "afc470b8".' });
+    expect(await fb(t, 'GET /v1/products/5\nIf-None-Match: W/"afc470b8"')).toEqual({ ok: true });
+  });
+
   it("shows how the body differs, line by line", async () => {
     const f = await fb(task("GET /v1/products/5"), "GET /v1/products/4");
     expect(f).toMatchObject({ ok: false, kind: "body", message: "The reply isn't the one the task wants: lines marked − should come back, lines marked + came back instead." });

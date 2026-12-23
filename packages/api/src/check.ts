@@ -103,7 +103,8 @@ export async function checkApiTask(task: ApiTask, input: string, send: Send = di
         (lacking ? ` Your request has no ${lacking} header, and the task's request sends one.` : ""),
     );
   }
-  const replyHeader = compareHeaders(task.headers ?? [], want.response, got.response);
+  // A 304 has no body to compare, so its ETag is what says which thing it's about.
+  const replyHeader = compareHeaders([...(task.headers ?? []), ...(want.response.status === 304 ? ["ETag"] : [])], want.response, got.response);
   if (replyHeader) return no("reply-header", replyHeader);
   if (!sameBody(want.response.body, got.response.body))
     return no("body", "The reply isn't the one the task wants: lines marked − should come back, lines marked + came back instead.", bodyDiff(want.response.body, got.response.body));
