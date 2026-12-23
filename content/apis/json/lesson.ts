@@ -77,7 +77,7 @@ export const jsonLesson: ApiLesson = {
       id: "null-removes",
       tag: "request",
       title: "null says \"no value\"",
-      body: "`null` is a value of its own: *nothing here*. In a merge patch it removes a field, so Ananya (customer 4) no longer has a city. Leaving `city` out would have kept Chennai.",
+      body: "`null` is a value of its own: *nothing here*. In a merge patch it clears a field, so Ananya's (customer 4) city becomes null. Leaving `city` out would have kept Chennai.",
       request: "PATCH /v1/customers/4\nContent-Type: application/merge-patch+json\n\n{\"city\": null}",
       hl: [4],
       expect: { status: 200, json: [{ pointer: "/city", equals: null }, { pointer: "/name", equals: "Ananya Iyer" }] },

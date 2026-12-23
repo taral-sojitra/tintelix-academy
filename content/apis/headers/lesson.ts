@@ -68,7 +68,7 @@ export const headersLesson: ApiLesson = {
       id: "etag",
       tag: "request",
       title: "ETag: a fingerprint of the reply",
-      body: 'Every reply to a GET carries an **ETag**, a fingerprint of the body: `"b75da9e8"` for product 3. `Cache-Control: no-cache` says you may keep a copy, but check it\'s still good before using it.',
+      body: 'Every successful reply to a GET carries an **ETag**, a fingerprint of the body: `"b75da9e8"` for product 3. `Cache-Control: no-cache` says you may keep a copy, but check it\'s still good before using it.',
       request: "GET /v1/products/3",
       expect: { status: 200, headers: { ETag: '"b75da9e8"', "Cache-Control": "no-cache" } },
       summary: 'GET /v1/products/3 gets 200 OK with ETag: "b75da9e8" and Cache-Control: no-cache.',
@@ -117,7 +117,7 @@ export const headersLesson: ApiLesson = {
     notes: [
       "`Accept`: what you can read. `Content-Type`: what the body is.",
       "`Authorization: Bearer <token>`: who you are.",
-      "`ETag` in a reply, `If-None-Match` in the next request: 304 if nothing changed.",
+      "`ETag` in a 200 reply, `If-None-Match` in the next request: 304 if nothing changed.",
     ],
   },
   mistake: "Sending a body without Content-Type. The shop won't guess what the bytes are, so it answers 415.",

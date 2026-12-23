@@ -16,7 +16,7 @@ export const SHOP_API: Endpoint[] = [
   { method: "GET", path: "/v1/customers", does: "lists the customers" },
   { method: "POST", path: "/v1/customers", does: "creates a customer", note: "Send JSON with name and email." },
   { method: "GET", path: "/v1/customers/{id}", does: "gets one customer" },
-  { method: "PUT", path: "/v1/customers/{id}", does: "replaces a customer", note: "Send every field: what you leave out is cleared." },
+  { method: "PUT", path: "/v1/customers/{id}", does: "replaces a customer", note: "Send every field: what you leave out goes back to its default." },
   { method: "PATCH", path: "/v1/customers/{id}", does: "changes part of a customer", note: "Send only what changes, as a merge patch." },
   { method: "DELETE", path: "/v1/customers/{id}", does: "deletes a customer", note: "Only customers with no orders." },
   { method: "GET", path: "/v1/customers/{id}/orders", does: "lists one customer's orders" },

@@ -146,7 +146,7 @@ export const httpMethods: ApiLesson = {
   ],
   cheatsheet: [
     { heading: "The methods", text: ["GET reads · POST creates · PUT replaces · PATCH changes part · DELETE removes · QUERY searches with a body."] },
-    { heading: "PUT or PATCH", text: ["PUT: send the whole thing; what's missing is cleared. PATCH (merge patch): send only what changes; null removes a field."] },
+    { heading: "PUT or PATCH", text: ["PUT: send the whole thing; what you leave out goes back to its default (here: no city, country India). PATCH (merge patch): send only what changes; null clears a field."] },
     { heading: "Safe and idempotent", text: ["Safe (change nothing): GET, HEAD, QUERY. Idempotent (twice = once): those, plus PUT and DELETE. POST is neither."] },
   ],
 };

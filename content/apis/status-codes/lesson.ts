@@ -83,7 +83,7 @@ export const statusCodes: ApiLesson = {
       id: "conflict",
       tag: "watch-out",
       title: "Don't just retry a 4xx",
-      body: "Deleting Kabir is a perfectly formed request, and the shop still says no: **409 Conflict**, because he has orders. Sending it again gets the same 409. Read the detail and change the request; only 5xx and 429 are worth retrying as they are.",
+      body: "Deleting Kabir is a perfectly formed request, and the shop still says no: **409 Conflict**, because he has orders. Sending it again gets the same 409. Read the detail and change the request. A 5xx or 429 can be worth retrying after a wait, if the request is safe to repeat.",
       request: "DELETE /v1/customers/3",
       expect: { status: 409, json: [{ pointer: "/detail", equals: "Customer 3 has 7 orders, so the shop keeps them." }] },
       summary: "DELETE /v1/customers/3 gets 409 Conflict: Customer 3 has 7 orders, so the shop keeps them.",
@@ -102,7 +102,7 @@ export const statusCodes: ApiLesson = {
       id: "server-side",
       tag: "concept",
       title: "5xx: the server's turn",
-      body: "**500** means a bug on the server. **502** and **504** mean something behind it failed or was too slow. **503** means it's overloaded or down, often with `Retry-After` saying when to come back. Your request may be fine: wait, then try again.",
+      body: "**500** means a bug on the server. **502** and **504** mean something behind it failed or was too slow. **503** means it's overloaded or down, often with `Retry-After` saying when to come back. Your request may be fine: wait, then try again if it's safe to repeat.",
       summary: "The endpoint list. A 5xx from any of them means the server failed: 500 a bug, 502 and 504 something behind it, 503 overloaded or down.",
     },
   ],
@@ -151,6 +151,6 @@ export const statusCodes: ApiLesson = {
   cheatsheet: [
     { heading: "Families", text: ["2xx worked · 3xx look elsewhere or reuse · 4xx fix the request · 5xx the server failed."] },
     { heading: "The 4xx to know", text: ["400 can't read it · 401 sign in · 403 not allowed · 404 not there · 405 wrong method · 409 clashes with the data · 415 wrong Content-Type · 422 can't accept it."] },
-    { heading: "When to retry", text: ["Retry 5xx and 429 (after a wait). Don't resend a 4xx unchanged: read the detail and fix it."] },
+    { heading: "When to retry", text: ["Retry 5xx and 429 after a wait, if the request is safe to repeat (a retried POST can create twice). Don't resend a 4xx unchanged: read the detail and fix it."] },
   ],
 };

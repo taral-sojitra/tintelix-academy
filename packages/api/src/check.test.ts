@@ -95,6 +95,34 @@ describe("checkApiTask", () => {
     expect(!f.ok && f.diff).toEqual(expect.arrayContaining([{ op: "-", text: '  "id": 5,' }, { op: "+", text: '  "id": 4,' }]));
   });
 
+  it("judges the write, not the reads a learner sends after it to check it", async () => {
+    const patch = 'PATCH /v1/customers/2\nContent-Type: application/merge-patch+json\n\n{"city": "Vadodara"}';
+    const t = task(patch, { verify: "GET /v1/customers/2" });
+    expect(await fb(t, `${patch}\n\n###\nGET /v1/customers/2`)).toEqual({ ok: true });
+    expect(await fb(t, `PUT /v1/customers/2\nContent-Type: application/json\n\n{"name": "Diya Patel", "email": "diya.patel@example.com", "city": "Vadodara"}\n\n###\nGET /v1/customers/2`)).toEqual({
+      ok: false,
+      kind: "method",
+      message: "This task needs a PATCH; your request sent PUT.",
+    });
+    expect(await fb(t, "GET /v1/customers/2")).toMatchObject({ kind: "method", message: "This task needs a PATCH; your request sent GET." });
+    const post = 'POST /v1/customers\nContent-Type: application/json\n\n{"name": "Neel Kapoor", "email": "neel.kapoor@example.com"}';
+    expect(await fb(task(post, { headers: ["Location"] }), `${post}\n\n###\nGET /v1/customers/21`)).toEqual({ ok: true });
+    // A task whose own solution ends with a read still compares the last exchange.
+    expect(await fb(task(`${post}\n\n###\nGET /v1/customers/21`), post)).toMatchObject({ ok: false, kind: "path" });
+  });
+
+  it("checks the value of an Accept or If-None-Match header a task asks for", async () => {
+    const accept = task("GET /v1/orders/2\nAccept: application/json", { sends: ["Accept"] });
+    expect(await fb(accept, "GET /v1/orders/2\nAccept: */*")).toEqual({ ok: false, kind: "header", message: "Your request's Accept header is */*, which isn't what this task asks for." });
+    expect(await fb(accept, "GET /v1/orders/2\nAccept: text/html, application/json")).toMatchObject({ ok: false, kind: "header" });
+    expect(await fb(accept, "GET /v1/orders/2\naccept: APPLICATION/JSON;q=1")).toEqual({ ok: true });
+    const inm = task('GET /v1/products/5\nIf-None-Match: "afc470b8"', { sends: ["If-None-Match"] });
+    expect(await fb(inm, "GET /v1/products/5\nIf-None-Match: *")).toMatchObject({ ok: false, kind: "header", message: "Your request's If-None-Match header is *, which isn't what this task asks for." });
+    expect(await fb(inm, 'GET /v1/products/5\nIf-None-Match: W/"afc470b8"')).toEqual({ ok: true });
+    // Other headers need only be there: a task can't know which key a learner picks.
+    expect(await fb(task("GET /v1/products/5\nIdempotency-Key: a1", { sends: ["Idempotency-Key"] }), "GET /v1/products/5\nIdempotency-Key: zz")).toEqual({ ok: true });
+  });
+
   it("compares the last of several requests", async () => {
     const r = await checkApiTask(task("GET /v1/products/5"), "GET /v1/products/1\n###\nGET /v1/products/5");
     expect(r.feedback).toEqual({ ok: true });
