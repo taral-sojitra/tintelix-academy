@@ -25,7 +25,7 @@ export const rateLimitingLesson: ApiLesson = {
       id: "why-limits",
       tag: "concept",
       title: "Every client gets a speed limit",
-      body: "One client sending requests in a tight loop can slow the API down for everyone. So APIs cap how fast each client may go. This shop allows **5 requests every 10 seconds** per API key, and the requests here carry the storefront server's key from the last lesson.",
+      body: "One client sending requests in a tight loop can slow the API down for everyone. So APIs cap how fast each client may go. This shop allows **5 requests every 10 seconds** per API key, and the requests here carry the storefront server's key from the API keys lesson.",
       summary: "The endpoint list. In this lesson every request carries the storefront's X-API-Key, and each key may make 5 requests every 10 seconds.",
     },
     {
@@ -70,7 +70,7 @@ export const rateLimitingLesson: ApiLesson = {
       id: "quota-not-limit",
       tag: "watch-out",
       title: "A quota isn't a speed limit",
-      body: "Kabir's test script key also has a daily quota of 5. Here it waits out the window, but the sixth request still gets **429**, with `Retry-After: 50390`: 14 hours, until midnight UTC. Both are 429, so read `Retry-After` before retrying: seconds mean slow down, hours mean come back tomorrow.",
+      body: "Kabir's test script key also has a daily quota of 5. Here it waits out the window, but the sixth request still gets **429**, with `Retry-After: 50390`: 14 hours, until midnight UTC. Its `RateLimit` header still says 4 left, because the speed limit isn't what stopped it. Both are 429, so read `Retry-After` before retrying: seconds mean slow down, hours mean come back tomorrow.",
       request: join(...times(5, get("/v1/products/3", TEST_KEY))) + after("10s", get("/v1/products/3", TEST_KEY)),
       expect: { status: 429, headers: { "Retry-After": "50390" }, json: [{ pointer: "/detail", equals: "This key has used all 5 of today's requests. The quota resets at midnight UTC." }] },
       app: null,
@@ -118,8 +118,9 @@ export const rateLimitingLesson: ApiLesson = {
       id: "wait-long-enough",
       prompt: "Five requests used up the window. This client waits only 5 seconds before the sixth and gets **429** again. Make it wait long enough.",
       starter: join(...times(5, get("/v1/products/7"))) + after("5s", get("/v1/products/7")),
-      hint: "Windows here last 10 seconds, counted from the first request.",
+      hint: "Each window lasts 10 seconds, and this one began with the first request.",
       solution: join(...times(5, get("/v1/products/7"))) + after("10s", get("/v1/products/7")),
+      verify: get("/v1/keys/current"),
     },
     {
       id: "other-budget",
@@ -127,6 +128,7 @@ export const rateLimitingLesson: ApiLesson = {
       starter: join(...times(6, get("/v1/products/12"))),
       hint: "Change the key on the last request only.",
       solution: join(...times(5, get("/v1/products/12")), get("/v1/products/12", TEST_KEY)),
+      verify: get("/v1/keys/current", TEST_KEY),
     },
     {
       id: "one-list",

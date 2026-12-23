@@ -14,10 +14,11 @@ describe("waits", () => {
   it("reads a wait from the separator line", () => {
     const r = parsed("GET /v1/products/3\n\n### wait 10s\nGET /v1/products/5\n\n### WAIT 2m\nGET /v1/products/6\n\n### wait 25h\nGET /v1/products/7\n\n### next one\nGET /v1/products/8");
     expect(r.map((x) => x.wait)).toEqual([undefined, 10, 120, 90000, undefined]);
+    expect(parsed("GET /v1/products/3\n\n### wait10s\nGET /v1/products/5\n\n###wait 2m\nGET /v1/products/6\n\n### waiting room\nGET /v1/products/7").map((x) => x.wait)).toEqual([undefined, 10, 120, undefined]);
   });
 
   it("says how to write a wait it can't read", () => {
-    for (const bad of ["### wait", "### wait ten", "### wait 8d", "### wait 0s", "### wait 169h"]) {
+    for (const bad of ["### wait", "### wait ten", "### wait 8d", "### wait 0s", "### wait 169h", "### wait 10 seconds", "### wait10"]) {
       const p = parseRequests(`GET /v1/products/3\n\n${bad}\nGET /v1/products/5`);
       expect(p.ok ? "parsed" : p.message, bad).toBe("Write a wait as ### wait 10s, with s, m or h, up to 7 days.");
       expect(p.ok ? 0 : p.line, bad).toBe(3);

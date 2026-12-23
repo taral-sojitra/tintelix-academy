@@ -112,8 +112,9 @@ export function parseRequests(text: string): Parsed {
     // `### wait 10s` lets the shop's clock move on before the next request; other text after ### is a name, and ignored.
     const rest = k < lines.length ? lines[k]!.replace(SEPARATOR, "").trim() : "";
     wait = undefined;
-    if (/^wait\b/i.test(rest)) {
-      const m = /^wait\s+(\d+)\s*([smh])$/i.exec(rest);
+    // "wait" followed by anything but a letter is a wait ("wait10s" too); "waiting room" stays a name.
+    if (/^wait(?![a-z])/i.test(rest)) {
+      const m = /^wait\s*(\d+)\s*([smh])$/i.exec(rest);
       const seconds = m ? Number(m[1]) * UNITS[m[2]!.toLowerCase()]! : 0;
       if (seconds < 1 || seconds > MAX_WAIT) return fail(k + 1, "Write a wait as ### wait 10s, with s, m or h, up to 7 days.");
       wait = seconds;

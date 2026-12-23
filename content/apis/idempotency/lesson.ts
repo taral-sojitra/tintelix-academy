@@ -89,8 +89,8 @@ export const idempotencyLesson: ApiLesson = {
       id: "which-methods",
       tag: "concept",
       title: "Which requests need a key",
-      body: "GET, PUT and DELETE are idempotent by HTTP's definition: sending one twice leaves the server as one would. POST and PATCH aren't, so those are what an `Idempotency-Key` is for. If a retry arrives while the first request is still being handled, the draft's answer is **409 Conflict**: try again shortly.",
-      summary: "The endpoint list. POST /v1/payments takes an Idempotency-Key; GET, PUT and DELETE are safe to repeat as they are.",
+      body: "GET, HEAD, QUERY, PUT and DELETE are idempotent by HTTP's definition: sending one twice leaves the server as one would. POST and PATCH aren't, so those are what an `Idempotency-Key` is for. If a retry arrives while the first request is still being handled, the draft's answer is **409 Conflict**: try again shortly.",
+      summary: "The endpoint list. POST /v1/payments takes an Idempotency-Key; GET, HEAD, QUERY, PUT and DELETE are idempotent as they are.",
     },
     {
       id: "one-key-per-payment",
@@ -117,6 +117,7 @@ export const idempotencyLesson: ApiLesson = {
       hint: 'Add the same header line to both requests, like Idempotency-Key: "pay-28-c41d".',
       solution: join(pay(28, 2596, '"pay-28-c41d"'), pay(28, 2596, '"pay-28-c41d"')),
       sends: ["Idempotency-Key"],
+      headers: ["Idempotent-Replayed"],
       verify: "GET /v1/orders/28/payments",
     },
     {
@@ -126,6 +127,7 @@ export const idempotencyLesson: ApiLesson = {
       hint: "A retry repeats the first attempt's key.",
       solution: join(pay(28, 2596, '"pay-28-a1"'), pay(28, 2596, '"pay-28-a1"')),
       sends: ["Idempotency-Key"],
+      headers: ["Idempotent-Replayed"],
       verify: "GET /v1/orders/28/payments",
     },
     {
