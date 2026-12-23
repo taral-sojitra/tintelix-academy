@@ -11,6 +11,8 @@ export interface HttpRequest {
   body: string;
   /** The line the request starts on, counted from 1 through the whole text. */
   line: number;
+  /** Seconds the shop's clock moves on before this request, from a `### wait 10s` line above it. */
+  wait?: number;
 }
 
 /** One HTTP reply, as the mock shop sends it. */

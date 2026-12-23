@@ -3,8 +3,10 @@ import { header, type HttpRequest, type HttpResponse } from "./http";
 import { json, problem } from "./reply";
 import type { Route } from "./shop";
 
-/** The shop's clock: 10:00 UTC on its fixed day, 2026-11-01. */
-export const NOW = 1793527200;
+import { NOW } from "./time";
+
+/** Tokens are issued and checked at the shop's fixed 10:00 UTC, whatever a run's waits do. */
+export { NOW };
 
 const ISSUER = "https://auth.tintelix.app";
 /** The API the tokens are for. The shop's sites (shop., admin.tintelix.app) are other origins, as lesson 15 says. */

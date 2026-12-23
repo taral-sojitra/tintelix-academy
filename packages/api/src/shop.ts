@@ -3,6 +3,7 @@ import { customerFields, customerProblems, emailOwner, jsonBody } from "./custom
 import { header, type HttpRequest, type HttpResponse } from "./http";
 import { keyRing, type KeyRing } from "./keys";
 import { oauthServer, type OAuthServer } from "./oauth";
+import { NOW } from "./time";
 import { openApiDocument } from "./openapi";
 import { LIST_PARAMS, paging, PRODUCT_SORTS, readParams, type Param, type ParamValues } from "./params";
 import { json, problem } from "./reply";
@@ -11,6 +12,8 @@ export { problem, STATUS_TEXT } from "./reply";
 
 export interface Shop {
   handle(req: HttpRequest): HttpResponse;
+  /** Moves the shop's clock on, for a `### wait` in a run. */
+  wait?(seconds: number): void;
 }
 
 /** What a lesson's shop has beyond the plain one. versioning: /v2/products, and deprecation headers on /v1/products. */
@@ -277,7 +280,7 @@ function takesJson(req: HttpRequest): boolean {
 function routes(
   db: ShopData,
   options: ShopOptions = {},
-  ring: KeyRing | null = options.apiKeys ? keyRing(TODAY) : null,
+  ring: KeyRing | null = options.apiKeys ? keyRing(TODAY, () => NOW) : null,
   oauth: OAuthServer | null = options.oauth ? oauthServer() : null,
 ): Route[] {
   let nextCustomer = Math.max(0, ...db.customers.map((c) => c.id)) + 1;
@@ -437,7 +440,8 @@ const EMPTY: ShopData = { customers: [], products: [], orders: [], orderItems: [
 
 /** A fresh Tintelix Shop: the SQL seed's rows, served as JSON. Every shop starts the same and changes only itself. */
 export function createShop(options?: ShopOptions): Shop {
-  const ring = options?.apiKeys ? keyRing(TODAY) : null;
+  const clock = { now: NOW };
+  const ring = options?.apiKeys ? keyRing(TODAY, () => clock.now) : null;
   const table = routes(shopData(), options, ring);
   const cors = options?.cors ?? false;
 
@@ -478,6 +482,9 @@ export function createShop(options?: ShopOptions): Shop {
   };
 
   return {
+    wait(seconds) {
+      clock.now += seconds;
+    },
     handle(req) {
       if (!cors) return answer(req);
       const route = req.method === "OPTIONS" ? table.find((r) => r.pattern.test(req.path)) : undefined;

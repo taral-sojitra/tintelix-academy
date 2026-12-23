@@ -1,6 +1,7 @@
 import { sha256, utf8 } from "./crypto";
 import { header, type HttpRequest, type HttpResponse } from "./http";
 import { json, problem } from "./reply";
+import { dayOf, isoTime, nextMidnight } from "./time";
 import type { Route } from "./shop";
 
 interface ApiKey {
@@ -19,9 +20,7 @@ const SEED: ApiKey[] = [
   { id: 3, app: "Tintelix storefront server", key: "tx_live_2b6d0e44f8", quota: 10000, created: "2025-11-12", revoked: "2026-10-28" },
 ];
 
-/** Seconds from the shop's clock (10:00 UTC) to midnight UTC, when quotas reset. */
-const UNTIL_MIDNIGHT = 50400;
-const RESETS_AT = "2026-11-02T00:00:00Z";
+
 const CHALLENGE: [string, string] = ["WWW-Authenticate", 'ApiKey realm="shop", header="X-API-Key"'];
 const refuse = (detail: string) => problem(401, detail, [CHALLENGE]);
 const shown = (k: ApiKey) => ({ id: k.id, app: k.app, ends_with: k.key.slice(-4), created: k.created, revoked: k.revoked });
@@ -34,9 +33,17 @@ export interface KeyRing {
 }
 
 /** One shop's keys and today's counts. A key in the URL, a missing or unknown key, a revoked one or a used-up quota is refused before routing. */
-export function keyRing(today: string): KeyRing {
+export function keyRing(today: string, now: () => number): KeyRing {
   const keys = SEED.map((k) => ({ ...k }));
   const used = new Map<number, number>();
+  let day = dayOf(now());
+  /** Quotas are per UTC day: a wait past midnight starts the counts again. */
+  const freshDay = () => {
+    if (dayOf(now()) !== day) {
+      day = dayOf(now());
+      used.clear();
+    }
+  };
   let caller = keys[0]!;
   let nextId = keys.length + 1;
 
@@ -47,9 +54,10 @@ export function keyRing(today: string): KeyRing {
     const key = keys.find((k) => k.key === given);
     if (!key) return refuse("That API key isn't one the shop issued. Check you copied all of it.");
     if (key.revoked) return refuse(`That API key was revoked on ${key.revoked}. Use the key that replaced it.`);
+    freshDay();
     const count = used.get(key.id) ?? 0;
     if (count >= key.quota)
-      return problem(429, `This key has used all ${key.quota} of today's requests. The quota resets at midnight UTC.`, [["Retry-After", String(UNTIL_MIDNIGHT)]]);
+      return problem(429, `This key has used all ${key.quota} of today's requests. The quota resets at midnight UTC.`, [["Retry-After", String(nextMidnight(now()) - now())]]);
     used.set(key.id, count + 1);
     caller = key;
     return null;
@@ -59,7 +67,7 @@ export function keyRing(today: string): KeyRing {
     {
       template: "/v1/keys/current",
       pattern: /^\/v1\/keys\/current$/,
-      handlers: { GET: () => json(200, { id: caller.id, app: caller.app, quota: caller.quota, used: used.get(caller.id) ?? 0, resets_at: RESETS_AT }) },
+      handlers: { GET: () => json(200, { id: caller.id, app: caller.app, quota: caller.quota, used: used.get(caller.id) ?? 0, resets_at: isoTime(nextMidnight(now())) }) },
     },
     {
       template: "/v1/keys",

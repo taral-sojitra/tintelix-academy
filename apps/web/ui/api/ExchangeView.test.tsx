@@ -13,6 +13,17 @@ const exchange = (text: string): Exchange => {
 
 const IN_PAGE = "Browsers write Origin and the Access-Control-Request headers themselves, so this request was answered inside the page, as the shop would see it from another site. It isn't in your Network tab.";
 
+describe("ExchangeList", () => {
+  it("says when a request waited", () => {
+    const p = parseRequests("GET /v1/products/3\n\n### wait 10s\nGET /v1/products/5");
+    if (!p.ok) throw new Error(p.message);
+    const shop = createShop();
+    const exchanges = p.requests.map((request) => ({ request, response: shop.handle(request) }));
+    const { container } = render(<ExchangeList exchanges={exchanges} part="request" />);
+    expect(container.textContent).toContain("Request 2: GET /v1/products/5, after a 10 s wait");
+  });
+});
+
 describe("ExchangeView", () => {
   it("says when a request only a browser could write was answered in the page", () => {
     expect(render(<ExchangeView exchange={exchange("GET /v1/products/3\nOrigin: https://quiz.example")} part="request" />).container.textContent).toContain(IN_PAGE);
