@@ -2201,11 +2201,11 @@ async def sql_cheatsheet(page):
 
 async def api_subject(page):
     await page.goto(BASE + "/apis", wait_until="load")
-    await expect(page.get_by_text("20 lessons in 5 modules · 6 open now")).to_be_visible()
+    await expect(page.get_by_text("20 lessons in 5 modules · 12 open now")).to_be_visible()
     await expect(page.get_by_role("link", name="Ask the shop, not its database").first).to_have_attribute("href", "/apis/what-is-an-api")
     await page.goto(BASE + "/", wait_until="load")
-    await expect(page.locator("article.s-apis").get_by_role("link", name="6 of 20 open")).to_be_visible()
-    return "APIs lists 20 lessons in 5 modules, 6 open; its Home card links in"
+    await expect(page.locator("article.s-apis").get_by_role("link", name="12 of 20 open")).to_be_visible()
+    return "APIs lists 20 lessons in 5 modules, 12 open; its Home card links in"
 
 
 async def api_walkthrough(page):
@@ -2302,9 +2302,50 @@ async def api_module1(page):
 
     await ready("/apis/json")
     await solve("Check the status")
+    return f"APIs lessons 2–6: QUERY and PATCH go out through the worker ({', '.join(sorted(set(methods)))}); a 304 comes back with no body; the JSON fix solves its task"
+
+
+async def api_module2(page):
+    """Designing REST APIs through the real worker: a cursor holds its place, v1's deprecation headers, a v2 task, and each lesson's own shop."""
+    async def ready(path):
+        await page.goto(BASE + path, wait_until="load")
+        await page.wait_for_function("navigator.serviceWorker.controller !== null", timeout=10000)
+        await expect(page.get_by_role("button", name="Send", exact=True)).to_be_enabled(timeout=15000)
+
+    walk = page.locator(".walk")
+    reply = walk.locator("[data-panel='response']")
+    send = page.get_by_role("button", name="Send", exact=True)
+
+    await ready("/apis/pagination?step=cursor-holds")
+    await expect(walk.locator(".walk-count")).to_have_text("Step 6 of 8")
+    await expect(walk.locator(".app-list li").first).to_contain_text("Yash Trivedi", timeout=15000)
+    await expect(reply).to_contain_text('"id": 15')
+
+    await ready("/apis/versioning")
+    await expect(reply.locator(".api-status")).to_have_text("200 OK", timeout=15000)
+    await expect(reply).to_contain_text("Wed, 30 Jun 2027 23:59:59 GMT")
+    async with page.expect_response(lambda r: r.url.endswith("/sandbox/api/v1/products/3")):
+        await send.click()
+    await expect(page.locator(".fb h3")).to_have_text("Check the path", timeout=10000)
+    await page.get_by_role("button", name="Show solution").click()
+    await page.get_by_role("button", name="Put it in the editor").click()
+    async with page.expect_response(lambda r: r.url.endswith("/sandbox/api/v2/products/3")) as v2:
+        await send.click()
+    assert (await (await v2.value).json())["price"] == {"amount": 129900, "currency": "INR"}
+    await expect(page.locator(".fb-ok")).to_contain_text("Task solved", timeout=10000)
+
+    # Lesson 12's shop has no versioning, though lesson 11's did a moment ago in this tab.
+    await ready("/apis/openapi")
+    await expect(reply).to_contain_text('"3.2.1"', timeout=15000)
+    await type_sql(page, "GET /v2/products/3")
+    async with page.expect_response(lambda r: r.url.endswith("/sandbox/api/v2/products/3")) as gone:
+        await send.click()
+    assert (await gone.value).status == 404
+    await expect(page.locator(".fb")).to_contain_text("There's no /v2/products/3 on the shop API.", timeout=10000)
+
     await page.goto(BASE + "/apis", wait_until="load")
-    await expect(page.get_by_text("6 open now")).to_be_visible()
-    return f"APIs lessons 2–6: QUERY and PATCH go out through the worker ({', '.join(sorted(set(methods)))}); a 304 comes back with no body; the JSON fix solves its task; 6 lessons open"
+    await expect(page.get_by_text("12 open now")).to_be_visible()
+    return "APIs lessons 7–12: a cursor keeps its place after a sign-up; v1 replies carry Sunset; the v2 task solves with prices in paise; lesson 12's shop answers 404 for /v2; 12 lessons open"
 
 DSA_READY = ".dsa-scene[data-ready='true']"
 
@@ -3328,7 +3369,7 @@ async def main() -> None:
     failed = 0
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
-        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow]:
+        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow]:
             ctx = await browser.new_context(viewport={"width": 1440, "height": 900})
             page = await ctx.new_page()
             errors: list[str] = []
