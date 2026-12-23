@@ -1,6 +1,7 @@
 import { shopData, type ShopData } from "@tintelix/sql/shop";
 import { customerFields, customerProblems, emailOwner, jsonBody } from "./customers";
 import { header, type HttpRequest, type HttpResponse } from "./http";
+import { openApiDocument } from "./openapi";
 import { LIST_PARAMS, paging, PRODUCT_SORTS, readParams, type Param, type ParamValues } from "./params";
 import { json, problem } from "./reply";
 
@@ -321,6 +322,7 @@ function routes(db: ShopData, options: ShopOptions = {}): Route[] {
       pattern: /^\/v1\/orders$/,
       handlers: { GET: listed(LIST_PARAMS["/v1/orders"]!, (v) => db.orders.filter((o) => (v.status === undefined || o.status === v.status) && (v.customer_id === undefined || o.customer_id === v.customer_id))) },
     },
+    { template: "/v1/openapi.json", pattern: /^\/v1\/openapi\.json$/, handlers: { GET: () => json(200, openApiDocument(options)) } },
     {
       template: "/v1/orders/{id}",
       pattern: /^\/v1\/orders\/([^/]+)$/,

@@ -42,6 +42,7 @@ export function endpoints(options: ShopOptions = {}): Endpoint[] {
     { method: "GET", path: "/v1/reports/sales", does: "gets monthly sales, for staff", note: "Send Authorization: Bearer and a staff token." },
     { method: "GET", path: "/v1/orders", does: "lists the orders", note: listNote("/v1/orders") },
     { method: "GET", path: "/v1/orders/{id}", does: "gets one order and its items" },
+    { method: "GET", path: "/v1/openapi.json", does: "gets this API's OpenAPI document", note: "Every endpoint above, its parameters and its replies, as OpenAPI 3.2." },
   ];
 }
 
