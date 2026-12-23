@@ -58,6 +58,13 @@ export function endpoints(options: ShopOptions = {}): Endpoint[] {
           { method: "DELETE", path: "/v1/keys/{id}", does: "revokes one of this app's keys" },
         ]
       : []),
+    ...(options.idempotency
+      ? [
+          { method: "POST", path: "/v1/payments", does: "pays for a placed order", note: "Send order_id and amount, with an Idempotency-Key so a retry can't pay twice. Keys are kept 24 hours." },
+          { method: "GET", path: "/v1/payments/{id}", does: "gets one payment" },
+          { method: "GET", path: "/v1/orders/{id}/payments", does: "lists one order's payments" },
+        ]
+      : []),
     { method: "GET", path: "/v1/openapi.json", does: "gets this API's OpenAPI document", note: "Every endpoint above, its parameters and its replies, as OpenAPI 3.2." },
   ];
 }

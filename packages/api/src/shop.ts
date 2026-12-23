@@ -3,6 +3,7 @@ import { customerFields, customerProblems, emailOwner, jsonBody } from "./custom
 import { header, type HttpRequest, type HttpResponse } from "./http";
 import { keyRing, type KeyRing } from "./keys";
 import { limiter } from "./limits";
+import { paymentRoutes } from "./payments";
 import { oauthServer, type OAuthServer } from "./oauth";
 import { NOW } from "./time";
 import { openApiDocument } from "./openapi";
@@ -287,6 +288,7 @@ function routes(
   options: ShopOptions = {},
   ring: KeyRing | null = options.apiKeys ? keyRing(TODAY, () => NOW) : null,
   oauth: OAuthServer | null = options.oauth ? oauthServer() : null,
+  now: () => number = () => NOW,
 ): Route[] {
   let nextCustomer = Math.max(0, ...db.customers.map((c) => c.id)) + 1;
   const customer = (raw: string) => byId(db.customers, raw);
@@ -310,6 +312,7 @@ function routes(
   const table: Route[] = [
     ...(ring?.routes ?? []),
     ...(oauth?.routes ?? []),
+    ...(options.idempotency ? paymentRoutes(db, now) : []),
     {
       template: "/v1/products",
       pattern: /^\/v1\/products$/,
@@ -456,7 +459,7 @@ export function createShop(options?: ShopOptions): Shop {
     limitHeaders = t.headers;
     return null;
   };
-  const table = routes(shopData(), options, ring);
+  const table = routes(shopData(), options, ring, undefined, () => clock.now);
   const cors = options?.cors ?? false;
 
   /** OPTIONS in a CORS shop: a preflight (which carries no key or token, so it comes before they're checked), or the methods. */
