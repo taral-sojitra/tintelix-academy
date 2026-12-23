@@ -4,6 +4,7 @@ import { header, type HttpRequest, type HttpResponse } from "./http";
 import { graphqlEndpoint } from "./graphql";
 import { keyRing, type KeyRing } from "./keys";
 import { rpcEndpoint } from "./rpc";
+import { webhooks, type Webhooks } from "./webhooks";
 import { limiter } from "./limits";
 import { paymentRoutes } from "./payments";
 import { oauthServer, type OAuthServer } from "./oauth";
@@ -37,6 +38,8 @@ export interface ShopOptions {
   graphql?: boolean;
   /** The shop as a Connect RPC service: POST /tintelix.shop.v1.<Service>/<Method>. */
   rpc?: boolean;
+  /** /v1/webhooks: signed event deliveries to practice receivers, retried on the shop's clock. */
+  webhooks?: boolean;
 }
 
 /** The sites whose pages may read the shop's replies. */
@@ -299,6 +302,7 @@ function routes(
   ring: KeyRing | null = options.apiKeys ? keyRing(TODAY, () => NOW) : null,
   oauth: OAuthServer | null = options.oauth ? oauthServer() : null,
   now: () => number = () => NOW,
+  hooks: Webhooks | null = options.webhooks ? webhooks(now) : null,
 ): Route[] {
   let nextCustomer = Math.max(0, ...db.customers.map((c) => c.id)) + 1;
   const customer = (raw: string) => byId(db.customers, raw);
@@ -324,6 +328,7 @@ function routes(
     ...(oauth?.routes ?? []),
     ...(options.idempotency ? paymentRoutes(db, now) : []),
     ...(options.graphql ? [{ template: "/graphql", pattern: /^\/graphql$/, handlers: { POST: graphqlEndpoint(db) } }] : []),
+    ...(hooks ? hooks.routes() : []),
     ...(options.rpc ? [{ template: "/tintelix.shop.v1.{Service}/{Method}", pattern: /^\/tintelix\.shop\.v1\.(\w+\/\w+)$/, handlers: { POST: rpcEndpoint(db) } }] : []),
     {
       template: "/v1/products",
@@ -471,7 +476,8 @@ export function createShop(options?: ShopOptions): Shop {
     limitHeaders = t.headers;
     return null;
   };
-  const table = routes(shopData(), options, ring, undefined, () => clock.now);
+  const hooks = options?.webhooks ? webhooks(() => clock.now) : null;
+  const table = routes(shopData(), options, ring, undefined, () => clock.now, hooks);
   const cors = options?.cors ?? false;
 
   /** OPTIONS in a CORS shop: a preflight (which carries no key or token, so it comes before they're checked), or the methods. */
@@ -483,6 +489,11 @@ export function createShop(options?: ShopOptions): Shop {
   const answer = (req: HttpRequest): HttpResponse => {
     limitHeaders = [];
     const res = answerRequest(req);
+    // A new customer or payment is an event; a replayed payment is the same one again, so it isn't.
+    if (hooks && req.method === "POST" && res.status === 201 && header(res.headers, "Idempotent-Replayed") === undefined) {
+      const event = ({ "/v1/customers": "customer.created", "/v1/payments": "payment.captured" } as const)[req.path as "/v1/customers"];
+      if (event) hooks.emit(event, JSON.parse(res.body));
+    }
     return limitHeaders.length ? { ...res, headers: [...res.headers, ...limitHeaders] } : res;
   };
 

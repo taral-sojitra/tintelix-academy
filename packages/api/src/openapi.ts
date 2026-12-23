@@ -2,6 +2,7 @@ import { LIST_PARAMS, paging, PRODUCT_SORTS, type Param } from "./params";
 import { RPC_PACKAGE } from "./rpc";
 import { endpoints, type Endpoint } from "./reference";
 import type { ShopOptions } from "./shop";
+import { WEBHOOK_EVENTS } from "./webhooks";
 
 type Schema = Record<string, unknown>;
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
@@ -121,6 +122,44 @@ function schemas(options: ShopOptions): Record<string, Schema> {
           },
           NewPayment: { type: "object", required: ["order_id", "amount"], properties: { order_id: { type: "integer" }, amount: { type: "number" } } },
           PaymentList: listOf("Payment"),
+        }
+      : {}),
+    ...(options.webhooks
+      ? {
+          WebhookRequest: {
+            type: "object",
+            required: ["url", "events"],
+            properties: { url: { type: "string", format: "uri" }, events: { type: "array", minItems: 1, items: { type: "string", enum: [...WEBHOOK_EVENTS] } } },
+          },
+          Webhook: {
+            type: "object",
+            properties: { id: { type: "integer" }, url: { type: "string" }, events: { type: "array", items: { type: "string" } }, secret: { type: "string", description: "whsec_ and base64: the key deliveries are signed with." }, created: { type: "string", format: "date-time" } },
+          },
+          DeliveryList: {
+            type: "object",
+            properties: {
+              data: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    id: { type: "string", description: "The message id, sent as webhook-id; the same on every try." },
+                    event: { type: "string" },
+                    delivered: { type: "boolean" },
+                    attempts: { type: "array", items: { type: "object", properties: { at: { type: "string", format: "date-time" }, status: { type: ["integer", "null"] }, ms: { type: "integer" }, error: { type: "string" } } } },
+                    next_attempt: { type: ["string", "null"], format: "date-time" },
+                    request: { type: "object", properties: { headers: { type: "object" }, body: { type: "string" } } },
+                  },
+                },
+              },
+              next: { type: ["string", "null"] },
+            },
+          },
+          WebhookEvent: {
+            type: "object",
+            required: ["type", "timestamp", "data"],
+            properties: { type: { type: "string", enum: [...WEBHOOK_EVENTS] }, timestamp: { type: "string", format: "date-time" }, data: { type: "object" } },
+          },
         }
       : {}),
     ...(options.rpc
@@ -253,12 +292,36 @@ function shape(e: Endpoint): { body?: Record<string, unknown>; status: string; r
       const replyName = method === "GetProduct" ? "RpcProduct" : `${method}Response`;
       return { body: content("application/json", `${method}Request`), status: "200", reply: replyName, errors: CONNECT_ERROR };
     }
+    case "POST /v1/webhooks":
+      return { body: content("application/json", "WebhookRequest"), status: "201", reply: "Webhook", created: "Created: the endpoint, with the secret its deliveries are signed with." };
+    case "GET /v1/webhooks/{id}/deliveries":
+      return { status: "200", reply: "DeliveryList" };
     case "DELETE /v1/keys/{id}":
       return { status: "204", gone: "No Content: the key is revoked." };
   }
   const one: Record<string, string> = { "/v1/products/{id}": "Product", "/v2/products/{id}": "ProductV2", "/v1/customers/{id}": "Customer", "/v1/orders/{id}": "OrderWithItems" };
   return { status: "200", reply: one[e.path]! };
 }
+
+/** OpenAPI's top-level webhooks: the requests the shop sends, which a receiver implements. */
+const webhookOperations = () =>
+  Object.fromEntries(
+    WEBHOOK_EVENTS.map((event) => [
+      event,
+      {
+        post: {
+          summary: `The shop sends ${event}`,
+          parameters: [
+            { name: "webhook-id", in: "header", required: true, schema: { type: "string" }, description: "The message id: the same on every try, so a receiver can skip repeats." },
+            { name: "webhook-timestamp", in: "header", required: true, schema: { type: "integer" }, description: "When this try was sent, in Unix seconds." },
+            { name: "webhook-signature", in: "header", required: true, schema: { type: "string" }, description: "v1, then base64 HMAC-SHA256 of id.timestamp.body, keyed by the endpoint's secret." },
+          ],
+          requestBody: { required: true, content: content("application/json", "WebhookEvent") },
+          responses: { "200": { description: "Any 2xx means it arrived. Anything else, or no reply within 15 seconds, and the shop tries again later." } },
+        },
+      },
+    ]),
+  );
 
 const REPLY: Record<string, string> = { "200": "OK", "201": "Created: the new customer, with its address in Location.", "204": "No Content: it's gone." };
 
@@ -288,6 +351,7 @@ export function openApiDocument(options: ShopOptions = {}): object {
     info: { title: "Tintelix Shop API", version: "1.0.0", description: "The practice shop's API: products, customers and orders, as JSON." },
     servers: [{ url: "/sandbox/api" }],
     paths,
+    ...(options.webhooks ? { webhooks: webhookOperations() } : {}),
     ...(options.apiKeys ? { security: [{ apiKey: [] }] } : {}),
     components: {
       schemas: schemas(options),

@@ -66,6 +66,17 @@ export function endpoints(options: ShopOptions = {}): Endpoint[] {
           { method: "GET", path: "/v1/orders/{id}/payments", does: "lists one order's payments" },
         ]
       : []),
+    ...(options.webhooks
+      ? [
+          {
+            method: "POST",
+            path: "/v1/webhooks",
+            does: "registers a webhook endpoint",
+            note: 'Send JSON: {"url": "https://hooks.example/shipping", "events": ["payment.captured"]}. The practice receivers: /shipping answers 200, /down 503, /slow takes 20 seconds, /flaky fails twice and then works.',
+          },
+          { method: "GET", path: "/v1/webhooks/{id}/deliveries", does: "lists what the shop sent an endpoint, and how each try went", note: "Each delivery's tries, when the next one is due, and the request the shop sent." },
+        ]
+      : []),
     ...(options.rpc ? RPC_ENDPOINTS.map((e) => ({ method: "POST", ...e })) : []),
     ...(options.graphql ? [{ method: "POST", path: "/graphql", does: "answers a GraphQL query", note: 'Send JSON: {"query": "{ product(id: 3) { name } }"}. Only the fields you ask for come back.' }] : []),
     { method: "GET", path: "/v1/openapi.json", does: "gets this API's OpenAPI document", note: "Every endpoint above, its parameters and its replies, as OpenAPI 3.2." },
