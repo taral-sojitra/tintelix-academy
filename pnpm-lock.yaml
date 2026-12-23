@@ -68,6 +68,9 @@ importers:
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
+      '@tintelix/api':
+        specifier: workspace:*
+        version: link:../../packages/api
       '@tintelix/content':
         specifier: workspace:*
         version: link:../../content
@@ -120,6 +123,9 @@ importers:
 
   content:
     dependencies:
+      '@tintelix/api':
+        specifier: workspace:*
+        version: link:../packages/api
       '@tintelix/dsa':
         specifier: workspace:*
         version: link:../packages/dsa
@@ -129,6 +135,15 @@ importers:
       '@tintelix/sql':
         specifier: workspace:*
         version: link:../packages/sql
+
+  packages/api:
+    dependencies:
+      '@tintelix/schema':
+        specifier: workspace:*
+        version: link:../schema
+      '@tintelix/sql':
+        specifier: workspace:*
+        version: link:../sql
 
   packages/dsa:
     dependencies:

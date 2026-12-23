@@ -1,0 +1,95 @@
+import { SANDBOX_BASE, type HttpRequest } from "./http";
+
+export type Parsed = { ok: true; requests: HttpRequest[] } | { ok: false; line: number; message: string };
+
+/** The most requests one run may send. */
+export const MAX_REQUESTS = 20;
+
+const TOKEN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
+const HEADER = /^([!#$%&'*+.^_`|~0-9A-Za-z-]+):[ \t]*(.*?)[ \t]*$/;
+const SEPARATOR = /^###/;
+const COMMENT = /^\s*(#|\/\/)/;
+const BLANK = /^\s*$/;
+/** Methods the Fetch standard forbids: a browser throws rather than send them. */
+const FORBIDDEN = new Set(["CONNECT", "TRACE", "TRACK"]);
+
+type Fail = { ok: false; line: number; message: string };
+const fail = (line: number, message: string): Fail => ({ ok: false, line, message });
+
+/** The shop's own path for a request target: a full URL or the sandbox base is cut away. */
+function splitTarget(raw: string): { target: string; path: string; search: string } | null {
+  let pathname: string;
+  let search: string;
+  if (/^https?:\/\//i.test(raw)) {
+    let url: URL;
+    try {
+      url = new URL(raw);
+    } catch {
+      return null;
+    }
+    pathname = url.pathname;
+    search = url.search;
+  } else if (raw.startsWith("/")) {
+    const q = raw.indexOf("?");
+    pathname = q < 0 ? raw : raw.slice(0, q);
+    search = q < 0 ? "" : raw.slice(q);
+  } else return null;
+  if (pathname === SANDBOX_BASE || pathname.startsWith(`${SANDBOX_BASE}/`)) pathname = pathname.slice(SANDBOX_BASE.length) || "/";
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") || "/" : pathname;
+  return { target: pathname + search, path, search };
+}
+
+/** One request out of its lines; `first` is the 1-based number of lines[0]. */
+function parseOne(lines: string[], first: number): HttpRequest | Fail | null {
+  let i = 0;
+  while (i < lines.length && (BLANK.test(lines[i]!) || COMMENT.test(lines[i]!))) i++;
+  if (i === lines.length) return null;
+  const line = first + i;
+  const words = lines[i]!.trim().split(/\s+/);
+  const shape = "The first line is a method, a space and a path, like GET /v1/products.";
+  if (words.length < 2 || words.length > 3 || (words.length === 3 && !/^HTTP\/(1\.1|2|3)$/.test(words[2]!))) return fail(line, shape);
+  const [method, rawTarget] = words as [string, string];
+  if (/^[A-Za-z]+$/.test(method) && method !== method.toUpperCase()) return fail(line, `Methods are written in capitals: ${method.toUpperCase()}, not ${method}.`);
+  if (!TOKEN.test(method)) return fail(line, `${method} isn't a method. Start with one, like GET or POST.`);
+  if (FORBIDDEN.has(method)) return fail(line, `Browsers won't send ${method}, so this sandbox can't either.`);
+  const target = splitTarget(rawTarget);
+  if (!target) return fail(line, "The path starts with /, like /v1/products.");
+
+  const headers: [string, string][] = [];
+  i++;
+  for (; i < lines.length; i++) {
+    const text = lines[i]!;
+    if (BLANK.test(text)) break;
+    if (COMMENT.test(text)) continue;
+    const m = HEADER.exec(text);
+    if (!m) return fail(first + i, "This line isn't a header: a header is a name, a colon and a value, like Content-Type: application/json. Leave a blank line before the body.");
+    const value = m[2]!;
+    const odd = /[^\t\x20-\x7e]/.exec(value);
+    if (odd) return fail(first + i, `Header values here are plain ASCII: browsers won't send ${odd[0]} in a header.`);
+    headers.push([m[1]!, value]);
+  }
+  const rest = lines.slice(i + 1);
+  const start = rest.findIndex((l) => !BLANK.test(l));
+  const body = start < 0 ? "" : rest.slice(start).join("\n").replace(/\s+$/, "");
+  if (body && (method === "GET" || method === "HEAD"))
+    return fail(first + i + 1 + start, `A ${method} request can't carry a body here: browsers won't send one. Put the values in the query string, or use QUERY.`);
+  return { method, target: target.target, path: target.path, query: [...new URLSearchParams(target.search)], headers, body, line };
+}
+
+/** Requests written as plain HTTP, `.http` file style: a request line, headers, a blank line, a body; `###` starts the next. */
+export function parseRequests(text: string): Parsed {
+  const lines = text.split(/\r?\n/);
+  const requests: HttpRequest[] = [];
+  let from = 0;
+  for (let k = 0; k <= lines.length; k++) {
+    if (k < lines.length && !SEPARATOR.test(lines[k]!)) continue;
+    const got = parseOne(lines.slice(from, k), from + 1);
+    from = k + 1;
+    if (!got) continue;
+    if ("ok" in got) return got;
+    if (requests.length === MAX_REQUESTS) return fail(got.line, `Send at most ${MAX_REQUESTS} requests at a time.`);
+    requests.push(got);
+  }
+  if (!requests.length) return fail(1, "Write a request: a method and a path, like GET /v1/products.");
+  return { ok: true, requests };
+}
