@@ -5,3 +5,4 @@ export { createShop, matchRoute, problem, STATUS_TEXT, type Shop } from "./shop"
 export { bodyDiff, sameBody, sameJson, type DiffLine } from "./diff";
 export { checkApiTask, compareHeaders, direct, problemDetail, sendAll, type ApiChecked, type ApiFeedback, type Exchange, type Send } from "./check";
 export { appRows, formatRequest, itemCount, jsonAt, runApiStep, type ApiStepRun } from "./walk";
+export { readJson, type JsonRead } from "./json";
