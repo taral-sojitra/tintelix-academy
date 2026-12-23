@@ -51,6 +51,7 @@ describe("ApiLesson", () => {
 
   it("takes the shop a lesson needs", () => {
     expect(ApiLesson.parse(lesson({ shop: { versioning: true } })).shop).toEqual({ versioning: true });
+    expect(ApiLesson.parse(lesson({ shop: { apiKeys: true, oauth: true, cors: true } })).shop).toEqual({ apiKeys: true, oauth: true, cors: true });
     expect(ApiLesson.parse(lesson()).shop).toBeUndefined();
     expect(problems(lesson({ shop: { versioning: "yes" } })).length).toBeGreaterThan(0);
   });

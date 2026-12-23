@@ -109,8 +109,8 @@ export const ApiLesson = z
     walk: z.array(ApiStep),
     /** The App panel's default view for the walk's steps. */
     app: AppView.optional(),
-    /** The shop this lesson's requests go to, when it isn't the plain one: versioning adds /v2/products. */
-    shop: z.object({ versioning: z.boolean().optional() }).optional(),
+    /** The shop this lesson's requests go to, when it isn't the plain one (see ShopOptions): /v2, API keys, OAuth, CORS. */
+    shop: z.object({ versioning: z.boolean().optional(), apiKeys: z.boolean().optional(), oauth: z.boolean().optional(), cors: z.boolean().optional() }).optional(),
   })
   .superRefine((l, ctx) => {
     for (const message of walkProblems(l.walk)) ctx.addIssue({ code: "custom", message, path: ["walk"] });
