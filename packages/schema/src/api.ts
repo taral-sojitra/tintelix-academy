@@ -40,6 +40,8 @@ export const ApiStep = z.object({
   body: z.string().min(1),
   /** The request or requests the step sends, as plain HTTP; ### separates several. */
   request: z.string().min(1).optional(),
+  /** An exchange shown from a recording instead of sent: one the sandbox can't run, like a sign-in server's redirect. */
+  recorded: z.object({ request: z.string().min(1), response: z.string().min(1) }).optional(),
   /** Lines of request to highlight, counted from 1. */
   hl: z.array(z.number().int().positive()).optional(),
   /** What the body claims about the last reply, checked against the real run; error is the parse error a broken request gets. */
@@ -77,7 +79,9 @@ function walkProblems(walk: ApiStep[]): string[] {
     if (seen.has(s.id)) out.push(`step id ${s.id} is used twice`);
     seen.add(s.id);
     if (s.tag === "concept" && s.request) say("a concept step has no request");
-    if (s.tag !== "concept" && !s.request) say(`a ${s.tag} step needs request`);
+    if (s.recorded && (s.request || s.expect || s.predict)) say("a recorded step has no request, expect or predict");
+    if (s.tag === "concept" && s.recorded) say("a concept step has no recorded exchange");
+    if (s.tag !== "concept" && !s.request && !s.recorded) say(`a ${s.tag} step needs request`);
     if (s.request && s.expect?.status === undefined && s.expect?.error === undefined) say("a step with a request needs expect.status or expect.error");
     if (s.tag === "predict" && !s.predict) say("a predict step needs predict");
     if (s.predict && s.predict.answer >= s.predict.options.length) say("the answer must be one of the options");
@@ -105,8 +109,8 @@ export const ApiLesson = z
     walk: z.array(ApiStep),
     /** The App panel's default view for the walk's steps. */
     app: AppView.optional(),
-    /** The shop this lesson's requests go to, when it isn't the plain one: versioning adds /v2/products. */
-    shop: z.object({ versioning: z.boolean().optional() }).optional(),
+    /** The shop this lesson's requests go to, when it isn't the plain one (see ShopOptions): /v2, API keys, OAuth, CORS. */
+    shop: z.object({ versioning: z.boolean().optional(), apiKeys: z.boolean().optional(), oauth: z.boolean().optional(), cors: z.boolean().optional() }).optional(),
   })
   .superRefine((l, ctx) => {
     for (const message of walkProblems(l.walk)) ctx.addIssue({ code: "custom", message, path: ["walk"] });

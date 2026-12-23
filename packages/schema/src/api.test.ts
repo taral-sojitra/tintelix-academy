@@ -40,8 +40,18 @@ describe("ApiLesson", () => {
     expect(problems(lesson())).toEqual([]);
   });
 
+  it("takes a recorded exchange in place of a request", () => {
+    const recorded = { recorded: { request: "GET https://auth.tintelix.app/authorize", response: "HTTP/1.1 302 Found\nLocation: https://shop.tintelix.app/callback" } };
+    const withStep = (step: Record<string, unknown>) => lesson({ walk: [{ id: "rec", tag: "request", title: "Recorded", body: "b", summary: "s", ...step }, ...lesson().walk.slice(1)] });
+    expect(problems(withStep(recorded))).toEqual([]);
+    expect(problems(withStep({ ...recorded, request: "GET /v1/products" })).join()).toContain("a recorded step has no request, expect or predict");
+    expect(problems(withStep({ ...recorded, expect: { status: 302 } })).join()).toContain("a recorded step has no request, expect or predict");
+    expect(problems(withStep({})).join()).toContain("a request step needs request");
+  });
+
   it("takes the shop a lesson needs", () => {
     expect(ApiLesson.parse(lesson({ shop: { versioning: true } })).shop).toEqual({ versioning: true });
+    expect(ApiLesson.parse(lesson({ shop: { apiKeys: true, oauth: true, cors: true } })).shop).toEqual({ apiKeys: true, oauth: true, cors: true });
     expect(ApiLesson.parse(lesson()).shop).toBeUndefined();
     expect(problems(lesson({ shop: { versioning: "yes" } })).length).toBeGreaterThan(0);
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseRequests, requestFromParts, type Parsed } from "./parse";
+import { builtByBrowser, parseRequests, requestFromParts, type Parsed } from "./parse";
 
 const one = (text: string) => {
   const p = parseRequests(text);
@@ -137,8 +137,24 @@ describe("parseRequests", () => {
 
   it("refuses headers browsers set themselves", () => {
     expect(fails("GET /v1/products\nHost: shop.example")).toEqual({ ok: false, line: 2, message: "Browsers set Host themselves, so they won't send yours: leave it out." });
-    for (const h of ["Content-Length", "cookie", "ORIGIN", "Connection", "Sec-Fetch-Mode", "Proxy-Authorization"])
+    for (const h of ["Content-Length", "cookie", "Connection", "Sec-Fetch-Mode", "Proxy-Authorization"])
       expect(fails(`GET /v1/products\n${h}: x`).message, h).toBe(`Browsers set ${h} themselves, so they won't send yours: leave it out.`);
+  });
+
+  it("takes the headers a browser writes for CORS, so a lesson can show them", () => {
+    const p = parseRequests("OPTIONS /v1/customers/3\nOrigin: https://admin.tintelix.app\nAccess-Control-Request-Method: PATCH\nAccess-Control-Request-Headers: content-type");
+    expect(p.ok && p.requests[0]!.headers).toEqual([
+      ["Origin", "https://admin.tintelix.app"],
+      ["Access-Control-Request-Method", "PATCH"],
+      ["Access-Control-Request-Headers", "content-type"],
+    ]);
+    const built = (text: string) => {
+      const q = parseRequests(text);
+      return q.ok && builtByBrowser(q.requests[0]!);
+    };
+    expect(built("GET /v1/products\norigin: https://quiz.example")).toBe(true);
+    expect(built("OPTIONS /v1/products\nAccess-Control-Request-Method: GET")).toBe(true);
+    expect(built("GET /v1/products\nAccept: application/json")).toBe(false);
   });
 
   it("names the versions it takes", () => {

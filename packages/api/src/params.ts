@@ -56,6 +56,7 @@ export const LIST_PARAMS: Record<string, Param[]> = {
     ...paging(ORDER_SORTS),
   ],
   "/v1/customers/{id}/orders": paging(ORDER_SORTS),
+  "/v1/me/orders": paging(ORDER_SORTS),
 };
 // /v2/products takes v1's parameters, with its price filters in paise like its prices.
 LIST_PARAMS["/v2/products"] = LIST_PARAMS["/v1/products"]!.map((p) =>

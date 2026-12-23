@@ -1,6 +1,8 @@
 import { shopData, type ShopData } from "@tintelix/sql/shop";
 import { customerFields, customerProblems, emailOwner, jsonBody } from "./customers";
 import { header, type HttpRequest, type HttpResponse } from "./http";
+import { keyRing, type KeyRing } from "./keys";
+import { oauthServer, type OAuthServer } from "./oauth";
 import { openApiDocument } from "./openapi";
 import { LIST_PARAMS, paging, PRODUCT_SORTS, readParams, type Param, type ParamValues } from "./params";
 import { json, problem } from "./reply";
@@ -14,6 +16,41 @@ export interface Shop {
 /** What a lesson's shop has beyond the plain one. versioning: /v2/products, and deprecation headers on /v1/products. */
 export interface ShopOptions {
   versioning?: boolean;
+  /** Every request needs an app's key in X-API-Key, counted against a daily quota; adds /v1/keys. */
+  apiKeys?: boolean;
+  /** A sign-in server at /oauth/token issuing signed JWTs, and /v1/me routes that check them. */
+  oauth?: boolean;
+  /** Answers preflights, and lets the shop's own sites read replies with Access-Control-Allow-Origin. */
+  cors?: boolean;
+}
+
+/** The sites whose pages may read the shop's replies. */
+const ALLOWED_ORIGINS = ["https://shop.tintelix.app", "https://admin.tintelix.app"];
+/** Request headers a cross-origin page may send beyond the CORS-safelisted ones. */
+const ALLOWED_HEADERS = new Set(["content-type", "authorization", "if-none-match", "idempotency-key", "x-api-key"]);
+const PREFLIGHT_VARY: [string, string] = ["Vary", "Origin, Access-Control-Request-Method, Access-Control-Request-Headers"];
+
+/** The answer to an OPTIONS preflight: permission for an allowed origin and method, otherwise nothing a browser would accept. */
+function preflight(req: HttpRequest, methods: string[]): HttpResponse {
+  const origin = header(req.headers, "Origin")!;
+  const method = header(req.headers, "Access-Control-Request-Method")!;
+  const headers: [string, string][] = [];
+  if (ALLOWED_ORIGINS.includes(origin) && methods.includes(method)) {
+    const asked = (header(req.headers, "Access-Control-Request-Headers") ?? "").split(",").map((h) => h.trim().toLowerCase());
+    const allowed = asked.filter((h) => ALLOWED_HEADERS.has(h));
+    headers.push(["Access-Control-Allow-Origin", origin], ["Access-Control-Allow-Methods", methods.join(", ")]);
+    if (allowed.length) headers.push(["Access-Control-Allow-Headers", allowed.join(", ")]);
+    headers.push(["Access-Control-Max-Age", "600"]);
+  }
+  return { status: 204, statusText: "No Content", headers: [...headers, PREFLIGHT_VARY], body: "" };
+}
+
+/** A reply to a request that came with an Origin: Vary always, and the headers that let an allowed origin's page read it. */
+function withCors(req: HttpRequest, res: HttpResponse): HttpResponse {
+  const origin = header(req.headers, "Origin");
+  if (origin === undefined) return res;
+  const allow: [string, string][] = ALLOWED_ORIGINS.includes(origin) ? [["Access-Control-Allow-Origin", origin], ["Access-Control-Expose-Headers", "ETag, Location"]] : [];
+  return { ...res, headers: [...res.headers, ...allow, ["Vary", "Origin"]] };
 }
 
 /** The shop's fixed today: what a new customer's signed_up says. */
@@ -135,8 +172,8 @@ const deprecated =
     return { ...res, headers: [...res.headers, ["Deprecation", DEPRECATION], ["Sunset", SUNSET], ["Link", `<${successor}>; rel="successor-version"`]] };
   };
 
-type Handler = (req: HttpRequest, params: string[]) => HttpResponse;
-interface Route {
+export type Handler = (req: HttpRequest, params: string[]) => HttpResponse;
+export interface Route {
   template: string;
   pattern: RegExp;
   handlers: Record<string, Handler>;
@@ -207,12 +244,15 @@ const TOKENS: Record<string, { staff: boolean; name: string }> = { "staff-token"
 const signIn = (detail: string) => problem(401, detail, [["WWW-Authenticate", 'Bearer realm="shop"']]);
 
 /** GET /v1/reports/sales: staff only, by bearer token; each month's orders and revenue, cancelled orders left out. */
-function salesReport(req: HttpRequest, orders: ShopData["orders"]): HttpResponse {
+function salesReport(req: HttpRequest, orders: ShopData["orders"], oauth: OAuthServer | null): HttpResponse {
   const auth = header(req.headers, "Authorization");
   if (auth === undefined) return signIn("Sign in first: send Authorization: Bearer and your token.");
   const m = /^Bearer\s+(\S+)$/i.exec(auth.trim());
   if (!m) return signIn("Send the token as Authorization: Bearer <token>.");
-  const who = TOKENS[m[1]!];
+  // With a sign-in server, a JWT with reports:read will do too: that's how the report job gets in.
+  const signed = oauth !== null && m[1]!.includes(".") ? oauth.verify(req, "reports:read") : null;
+  if (signed && !signed.ok) return signed.res;
+  const who = signed ? { staff: true, name: "" } : TOKENS[m[1]!];
   if (!who) return signIn("That token isn't one the shop gave out.");
   if (!who.staff) return problem(403, `This report is for staff, and ${who.name} is signed in as a customer.`);
   const months = new Map<string, { month: string; orders: number; revenue: number }>();
@@ -234,7 +274,12 @@ function takesJson(req: HttpRequest): boolean {
   return accept.split(",").some((range) => ["*/*", "application/*", "application/json"].includes(range.split(";")[0]!.trim().toLowerCase()));
 }
 
-function routes(db: ShopData, options: ShopOptions = {}): Route[] {
+function routes(
+  db: ShopData,
+  options: ShopOptions = {},
+  ring: KeyRing | null = options.apiKeys ? keyRing(TODAY) : null,
+  oauth: OAuthServer | null = options.oauth ? oauthServer() : null,
+): Route[] {
   let nextCustomer = Math.max(0, ...db.customers.map((c) => c.id)) + 1;
   const customer = (raw: string) => byId(db.customers, raw);
   const noCustomer = (raw: string) => problem(404, `No customer has id ${decodedSegment(raw)}.`);
@@ -254,7 +299,9 @@ function routes(db: ShopData, options: ShopOptions = {}): Route[] {
         { template: "/v2/products/{id}", pattern: /^\/v2\/products\/([^/]+)$/, handlers: { GET: (_, [id]) => one(db.products, "product", id!, productV2) } },
       ]
     : [];
-  return [
+  const table: Route[] = [
+    ...(ring?.routes ?? []),
+    ...(oauth?.routes ?? []),
     {
       template: "/v1/products",
       pattern: /^\/v1\/products$/,
@@ -332,7 +379,7 @@ function routes(db: ShopData, options: ShopOptions = {}): Route[] {
         },
       },
     },
-    { template: "/v1/reports/sales", pattern: /^\/v1\/reports\/sales$/, handlers: { GET: (req) => salesReport(req, db.orders) } },
+    { template: "/v1/reports/sales", pattern: /^\/v1\/reports\/sales$/, handlers: { GET: (req) => salesReport(req, db.orders, oauth) } },
     {
       template: "/v1/orders",
       pattern: /^\/v1\/orders$/,
@@ -351,12 +398,32 @@ function routes(db: ShopData, options: ShopOptions = {}): Route[] {
       },
     },
   ];
+  if (!oauth) return table;
+  // The signed-in customer's own routes: the token's sub says who, its scope says what's allowed.
+  const customerItem = table.find((r) => r.template === "/v1/customers/{id}")!;
+  const asMe = (scope: string, then: (req: HttpRequest, sub: string) => HttpResponse) => (req: HttpRequest) => {
+    const v = oauth.verify(req, scope);
+    return v.ok ? then(req, v.sub) : v.res;
+  };
+  return [
+    ...table,
+    {
+      template: "/v1/me",
+      pattern: /^\/v1\/me$/,
+      handlers: { GET: asMe("profile", (_, sub) => one(db.customers, "customer", sub)), PATCH: asMe("profile:write", (req, sub) => customerItem.handlers.PATCH!(req, [sub])) },
+    },
+    {
+      template: "/v1/me/orders",
+      pattern: /^\/v1\/me\/orders$/,
+      handlers: { GET: asMe("orders:read", (req, sub) => listed(LIST_PARAMS["/v1/me/orders"]!, () => db.orders.filter((o) => String(o.customer_id) === sub))(req)) },
+    },
+  ];
 }
 
 /** The methods a route answers: its own, with HEAD beside every GET. */
-const methodsOf = (r: Route) => {
+const methodsOf = (r: Route, cors = false) => {
   const own = Object.keys(r.handlers);
-  return own.includes("GET") ? ["GET", "HEAD", ...own.filter((m) => m !== "GET")] : own;
+  return [...(own.includes("GET") ? ["GET", "HEAD", ...own.filter((m) => m !== "GET")] : own), ...(cors ? ["OPTIONS"] : [])];
 };
 
 const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
@@ -364,40 +431,57 @@ const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1)
 /** The route a path belongs to, by template, whatever the method. */
 export function matchRoute(path: string, options?: ShopOptions): { template: string; methods: string[] } | null {
   const r = routes(EMPTY, options).find((x) => x.pattern.test(path));
-  return r ? { template: r.template, methods: methodsOf(r) } : null;
+  return r ? { template: r.template, methods: methodsOf(r, options?.cors) } : null;
 }
 const EMPTY: ShopData = { customers: [], products: [], orders: [], orderItems: [], staff: [] };
 
 /** A fresh Tintelix Shop: the SQL seed's rows, served as JSON. Every shop starts the same and changes only itself. */
 export function createShop(options?: ShopOptions): Shop {
-  const table = routes(shopData(), options);
+  const ring = options?.apiKeys ? keyRing(TODAY) : null;
+  const table = routes(shopData(), options, ring);
+  const cors = options?.cors ?? false;
+
+  /** OPTIONS in a CORS shop: a preflight (which carries no key or token, so it comes before they're checked), or the methods. */
+  const answerOptions = (req: HttpRequest, route: Route): HttpResponse =>
+    header(req.headers, "Origin") !== undefined && header(req.headers, "Access-Control-Request-Method") !== undefined
+      ? preflight(req, methodsOf(route))
+      : withCors(req, { status: 204, statusText: "No Content", headers: [["Allow", methodsOf(route, true).join(", ")]], body: "" });
+
+  const answer = (req: HttpRequest): HttpResponse => {
+    const route = table.find((r) => r.pattern.test(req.path));
+    const refused = ring?.check(req);
+    if (refused) return refused;
+    if (!route)
+      return problem(
+        404,
+        /^\/v\d+(\/|$)/.test(req.path)
+          ? `There's no ${req.path} on the shop API.`
+          : `There's no ${req.path} on the shop API. Every path starts with a version, like /v1/products.`,
+      );
+    const params = route.pattern.exec(req.path)!.slice(1);
+    const head = req.method === "HEAD" && route.handlers.GET;
+    const handler = head ? route.handlers.GET : route.handlers[req.method];
+    if (!handler) {
+      const allowed = methodsOf(route, cors);
+      return problem(405, `${req.path} can't take a ${req.method}. It allows ${list(allowed)}.`, [["Allow", allowed.join(", ")]]);
+    }
+    if (!takesJson(req)) return problem(406, "The shop answers in JSON only. Send Accept: application/json, or leave Accept off.");
+    let res = handler(req, params);
+    if ((req.method === "GET" || head) && res.status === 200) {
+      const etag = etagOf(res.body);
+      const cache: [string, string][] = [["ETag", etag], ["Cache-Control", "no-cache"]];
+      const inm = header(req.headers, "If-None-Match");
+      if (inm !== undefined && matches(inm, etag)) return { status: 304, statusText: "Not Modified", headers: cache, body: "" };
+      res = { ...res, headers: [...res.headers, ...cache] };
+    }
+    return head ? { ...res, body: "" } : res;
+  };
+
   return {
     handle(req) {
-      const route = table.find((r) => r.pattern.test(req.path));
-      if (!route)
-        return problem(
-          404,
-          /^\/v\d+(\/|$)/.test(req.path)
-            ? `There's no ${req.path} on the shop API.`
-            : `There's no ${req.path} on the shop API. Every path starts with a version, like /v1/products.`,
-        );
-      const params = route.pattern.exec(req.path)!.slice(1);
-      const head = req.method === "HEAD" && route.handlers.GET;
-      const handler = head ? route.handlers.GET : route.handlers[req.method];
-      if (!handler) {
-        const allowed = methodsOf(route);
-        return problem(405, `${req.path} can't take a ${req.method}. It allows ${list(allowed)}.`, [["Allow", allowed.join(", ")]]);
-      }
-      if (!takesJson(req)) return problem(406, "The shop answers in JSON only. Send Accept: application/json, or leave Accept off.");
-      let res = handler(req, params);
-      if ((req.method === "GET" || head) && res.status === 200) {
-        const etag = etagOf(res.body);
-        const cache: [string, string][] = [["ETag", etag], ["Cache-Control", "no-cache"]];
-        const inm = header(req.headers, "If-None-Match");
-        if (inm !== undefined && matches(inm, etag)) return { status: 304, statusText: "Not Modified", headers: cache, body: "" };
-        res = { ...res, headers: [...res.headers, ...cache] };
-      }
-      return head ? { ...res, body: "" } : res;
+      if (!cors) return answer(req);
+      const route = req.method === "OPTIONS" ? table.find((r) => r.pattern.test(req.path)) : undefined;
+      return route ? answerOptions(req, route) : withCors(req, answer(req));
     },
   };
 }

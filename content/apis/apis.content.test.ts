@@ -81,6 +81,11 @@ describe.each(apiLessons.map((l) => [l.slug, l] as const))("API lesson %s", (_, 
     const step = lesson.walk[i]!;
     const { value: run, ms } = await cpuTime(() => runApiStep(step, undefined, lesson.shop));
     expect(ms, "runs within 500 ms of work").toBeLessThan(500);
+    if (step.recorded) {
+      expect(run.kind === "parse" ? run.message : run.kind, "the recorded reply reads as HTTP").toBe("recorded");
+      expect(step.recorded.request, "the recorded request starts METHOD URL").toMatch(/^[A-Z]+ \S+( HTTP\/\S+)?(\n|$)/);
+      return;
+    }
     if (!step.request) return expect(run.kind).toBe("none");
     if (step.expect?.error !== undefined) {
       expect(run.kind, "fails to parse on purpose").toBe("parse");

@@ -67,6 +67,50 @@ function schemas(options: ShopOptions): Record<string, Schema> {
       properties: { product_id: { type: "integer" }, quantity: { type: "integer", minimum: 1 }, unit_price: { type: "number", description: "In rupees." } },
     },
     OrderWithItems: { allOf: [ref("Order"), { type: "object", required: ["items"], properties: { items: { type: "array", items: ref("OrderItem") } } }] },
+    ...(options.apiKeys
+      ? {
+          ApiKey: {
+            type: "object",
+            required: ["id", "app", "ends_with", "created", "revoked"],
+            properties: { id: { type: "integer" }, app: { type: "string" }, ends_with: { type: "string" }, created: { type: "string", format: "date" }, revoked: { type: ["string", "null"], format: "date" } },
+          },
+          ApiKeyList: listOf("ApiKey"),
+          NewApiKey: { allOf: [ref("ApiKey"), { type: "object", required: ["key"], properties: { key: { type: "string", description: "The whole key. Store it now: it isn't shown again." } } }] },
+          KeyUsage: {
+            type: "object",
+            required: ["id", "app", "quota", "used", "resets_at"],
+            properties: { id: { type: "integer" }, app: { type: "string" }, quota: { type: "integer" }, used: { type: "integer" }, resets_at: { type: "string", format: "date-time" } },
+          },
+        }
+      : {}),
+    ...(options.oauth
+      ? {
+          TokenRequest: {
+            type: "object",
+            required: ["grant_type"],
+            properties: {
+              grant_type: { type: "string", enum: ["authorization_code", "refresh_token", "client_credentials"] },
+              code: { type: "string" },
+              redirect_uri: { type: "string" },
+              code_verifier: { type: "string", description: "PKCE (RFC 7636): the secret whose S256 hash went to /authorize." },
+              refresh_token: { type: "string" },
+              client_id: { type: "string" },
+              client_secret: { type: "string" },
+              scope: { type: "string" },
+            },
+          },
+          TokenResponse: {
+            type: "object",
+            required: ["access_token", "token_type", "expires_in", "scope"],
+            properties: { access_token: { type: "string" }, token_type: { type: "string", enum: ["Bearer"] }, expires_in: { type: "integer" }, refresh_token: { type: "string" }, scope: { type: "string" } },
+          },
+          OAuthError: {
+            type: "object",
+            required: ["error"],
+            properties: { error: { type: "string", enum: ["invalid_request", "invalid_client", "invalid_grant", "unsupported_grant_type", "invalid_scope"] }, error_description: { type: "string" } },
+          },
+        }
+      : {}),
     SalesMonth: {
       type: "object",
       required: ["month", "orders", "revenue"],
@@ -92,12 +136,12 @@ const ID = { name: "id", in: "path", required: true, schema: { type: "integer", 
 const PROBLEM = { description: "A problem, as RFC 9457 problem details.", content: content("application/problem+json", "Problem") };
 
 /** What an operation takes and sends, beyond its line. */
-function shape(e: Endpoint): { body?: Record<string, unknown>; status: string; reply?: string; query?: Param[] } {
+function shape(e: Endpoint): { body?: Record<string, unknown>; status: string; reply?: string; query?: Param[]; created?: string; gone?: string; security?: object[]; errors?: object } {
   const key = `${e.method} ${e.path}`;
   const list = LIST_PARAMS[e.path];
   if (e.method === "GET" && list) {
     const item = { "/v1/products": "Product", "/v2/products": "ProductV2", "/v1/customers": "Customer" }[e.path] ?? "Order";
-    return { status: "200", reply: `${item}List`, query: list };
+    return { status: "200", reply: `${item}List`, query: list, ...(e.path === "/v1/me/orders" ? { security: [{ oauth2: ["orders:read"] }] } : {}) };
   }
   switch (key) {
     case "QUERY /v1/products":
@@ -113,6 +157,25 @@ function shape(e: Endpoint): { body?: Record<string, unknown>; status: string; r
       return { status: "200", reply: "SalesReport" };
     case "GET /v1/openapi.json":
       return { status: "200" };
+    case "GET /v1/keys/current":
+      return { status: "200", reply: "KeyUsage" };
+    case "GET /v1/keys":
+      return { status: "200", reply: "ApiKeyList" };
+    case "POST /v1/keys":
+      return { status: "201", reply: "NewApiKey", created: "Created: the new key, shown whole only here, with its address in Location." };
+    case "POST /oauth/token":
+      return {
+        body: content("application/x-www-form-urlencoded", "TokenRequest"),
+        status: "200",
+        reply: "TokenResponse",
+        errors: { description: "An OAuth error (RFC 6749 §5.2).", content: content("application/json", "OAuthError") },
+      };
+    case "GET /v1/me":
+      return { status: "200", reply: "Customer", security: [{ oauth2: ["profile"] }] };
+    case "PATCH /v1/me":
+      return { body: content("application/merge-patch+json", "CustomerPatch"), status: "200", reply: "Customer", security: [{ oauth2: ["profile:write"] }] };
+    case "DELETE /v1/keys/{id}":
+      return { status: "204", gone: "No Content: the key is revoked." };
   }
   const one: Record<string, string> = { "/v1/products/{id}": "Product", "/v2/products/{id}": "ProductV2", "/v1/customers/{id}": "Customer", "/v1/orders/{id}": "OrderWithItems" };
   return { status: "200", reply: one[e.path]! };
@@ -136,8 +199,9 @@ export function openApiDocument(options: ShopOptions = {}): object {
       ...(options.versioning && e.method === "GET" && /^\/v1\/products(\/\{id\})?$/.test(e.path) ? { deprecated: true } : {}),
       ...(parameters.length ? { parameters } : {}),
       ...(s.body ? { requestBody: { required: true, content: s.body } } : {}),
-      ...(e.path === "/v1/reports/sales" ? { security: [{ bearer: [] }] } : {}),
-      responses: { [s.status]: { description: REPLY[s.status], ...reply }, default: PROBLEM },
+      ...(e.path === "/v1/reports/sales" ? { security: [options.apiKeys ? { apiKey: [], bearer: [] } : { bearer: [] }, ...(options.oauth ? [{ oauth2: ["reports:read"] }] : [])] } : {}),
+      ...(s.security ? { security: s.security } : {}),
+      responses: { [s.status]: { description: s.created ?? s.gone ?? REPLY[s.status], ...reply }, default: s.errors ?? PROBLEM },
     };
   }
   return {
@@ -145,6 +209,29 @@ export function openApiDocument(options: ShopOptions = {}): object {
     info: { title: "Tintelix Shop API", version: "1.0.0", description: "The practice shop's API: products, customers and orders, as JSON." },
     servers: [{ url: "/sandbox/api" }],
     paths,
-    components: { schemas: schemas(options), securitySchemes: { bearer: { type: "http", scheme: "bearer" } } },
+    ...(options.apiKeys ? { security: [{ apiKey: [] }] } : {}),
+    components: {
+      schemas: schemas(options),
+      securitySchemes: {
+        bearer: { type: "http", scheme: "bearer" },
+        ...(options.apiKeys ? { apiKey: { type: "apiKey", in: "header", name: "X-API-Key" } } : {}),
+        ...(options.oauth
+          ? {
+              oauth2: {
+                type: "oauth2",
+                flows: {
+                  authorizationCode: {
+                    authorizationUrl: "https://auth.tintelix.app/authorize",
+                    tokenUrl: "/oauth/token",
+                    refreshUrl: "/oauth/token",
+                    scopes: { "orders:read": "Read your orders", profile: "Read your profile", "profile:write": "Change your profile" },
+                  },
+                  clientCredentials: { tokenUrl: "/oauth/token", scopes: { "reports:read": "Read the monthly sales report" } },
+                },
+              },
+            }
+          : {}),
+      },
+    },
   };
 }

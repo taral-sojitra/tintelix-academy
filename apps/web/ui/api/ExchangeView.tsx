@@ -1,4 +1,4 @@
-import { formatRequest, type Exchange, type HttpResponse } from "@tintelix/api";
+import { builtByBrowser, formatRequest, type Exchange, type HttpResponse } from "@tintelix/api";
 
 /** A body as it reads best: JSON pretty-printed with two spaces, anything else as sent. */
 export function prettyBody(body: string): string {
@@ -12,7 +12,7 @@ export function prettyBody(body: string): string {
 /** The status family, for colour: 2 went well, 3 look elsewhere, 4 the request was wrong, 5 the server failed. */
 export const family = (status: number) => Math.min(5, Math.max(1, Math.floor(status / 100)));
 
-function Reply({ response }: { response: HttpResponse }) {
+export function Reply({ response }: { response: HttpResponse }) {
   return (
     <div className="api-reply">
       <p className={`api-status st-${family(response.status)}`}>
@@ -45,6 +45,12 @@ export function ExchangeView({ exchange, part, host }: { exchange: Exchange; par
       <pre className="api-msg">
         <code>{formatRequest(exchange.request, host || undefined)}</code>
       </pre>
+      {builtByBrowser(exchange.request) && (
+        <p className="api-note">
+          Browsers write Origin and the Access-Control-Request headers themselves, so this request was answered inside the page, as the shop would see it from another site. It isn&apos;t in your
+          Network tab.
+        </p>
+      )}
     </div>
   );
 }

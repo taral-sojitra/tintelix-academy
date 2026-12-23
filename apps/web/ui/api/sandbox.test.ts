@@ -110,4 +110,33 @@ describe("openSandbox", () => {
     const [a, b] = await Promise.all([s.send(named("A"), req("GET /v1/products")), s.send(named("B"), req("GET /v1/products"))]);
     expect([a.body, b.body]).toEqual(["A", "B"]);
   });
+
+  it("answers requests only a browser writes in the page, in their turn", async () => {
+    const c = fakeContainer(true);
+    const fetched: string[] = [];
+    const via = fetchVia(c, 10);
+    const s = await openSandbox({
+      container: c as unknown as ServiceWorkerContainer,
+      fetchFn: (url, init) => {
+        fetched.push(String(url));
+        return via(url, init);
+      },
+      timeoutMs: 1000,
+    });
+    const order: string[] = [];
+    const named = (name: string): Shop => ({
+      handle: () => {
+        order.push(name);
+        return { status: 200, statusText: "OK", headers: [["Content-Type", "text/plain"]], body: name };
+      },
+    });
+    const replies = await Promise.all([
+      s.send(named("A"), req("GET /v1/products/1")),
+      s.send(named("B"), req("GET /v1/products/2\nOrigin: https://quiz.example")),
+      s.send(named("C"), req("GET /v1/products/3")),
+    ]);
+    expect(replies.map((r) => r.body)).toEqual(["A", "B", "C"]);
+    expect(order).toEqual(["A", "B", "C"]);
+    expect(fetched.map((u) => u.replace(/^.*\/sandbox\/api/, ""))).toEqual(["/v1/products/1", "/v1/products/3"]);
+  });
 });

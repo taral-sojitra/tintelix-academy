@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { appRows, runApiStep, type ApiStepRun, type Send } from "@tintelix/api";
+import { appRows, builtByBrowser, runApiStep, type ApiStepRun, type Send } from "@tintelix/api";
 import type { ApiLesson, ApiStep, AppView } from "@tintelix/schema";
 import { Icon } from "../Icon";
 import { AppScreen } from "../sql/AppScreen";
 import { Md } from "../sql/Md";
 import { StepPredict } from "../sql/StepPredict";
 import { ApiReference } from "./ApiReference";
-import { ExchangeList } from "./ExchangeView";
+import { ExchangeList, Reply } from "./ExchangeView";
 
 const TAGS: Record<ApiStep["tag"], string> = { concept: "Concept", request: "Request", predict: "Predict", "watch-out": "Watch out", pattern: "Pattern" };
 
@@ -18,9 +18,10 @@ const NAMES: Record<ApiPanel, string> = { api: "Shop API", request: "Request", r
 type Fetched = ApiStepRun | { kind: "error"; message: string };
 
 /** The panels a step has: the endpoint list for a concept, else Request and Response, and App when it has a view. */
-export const apiPanelsFor = (step: ApiStep, view: AppView | null): ApiPanel[] => (!step.request ? ["api"] : view ? ["request", "response", "app"] : ["request", "response"]);
+export const apiPanelsFor = (step: ApiStep, view: AppView | null): ApiPanel[] =>
+  step.recorded ? ["request", "response"] : !step.request ? ["api"] : view ? ["request", "response", "app"] : ["request", "response"];
 /** The tab a phone opens a step on: the reply, for a step that sends one. */
-export const firstApiTab = (step: ApiStep): ApiPanel => (step.request ? "response" : "api");
+export const firstApiTab = (step: ApiStep): ApiPanel => (step.request || step.recorded ? "response" : "api");
 
 function linkedStep(walk: ApiStep[]): number | null {
   const id = new URLSearchParams(window.location.search).get("step");
@@ -95,7 +96,8 @@ export function ApiWalkthrough({ lesson, send }: { lesson: ApiLesson; send: Send
   const run = runs[at];
   const view = step.app === null ? null : (step.app ?? lesson.app ?? null);
   const covered = !!step.predict && answers[step.id] === undefined;
-  const lines = step.request?.split("\n") ?? [];
+  const shown = step.request ?? step.recorded?.request;
+  const lines = shown?.split("\n") ?? [];
   const last = walk.length - 1;
   const panels = apiPanelsFor(step, view);
   const wanted = tabs[at] ?? firstApiTab(step);
@@ -108,7 +110,14 @@ export function ApiWalkthrough({ lesson, send }: { lesson: ApiLesson; send: Send
   const body: Record<ApiPanel, React.ReactNode> = {
     api: <ApiReference options={lesson.shop} />,
     request:
-      run?.kind === "parse" ? (
+      run?.kind === "recorded" ? (
+        <>
+          <pre className="api-msg">
+            <code>{run.request}</code>
+          </pre>
+          <p className="api-note">Recorded: this part happens between the browser and the sign-in server, outside the sandbox.</p>
+        </>
+      ) : run?.kind === "parse" ? (
         <>
           <pre className="api-msg">
             <code>{step.request}</code>
@@ -118,12 +127,12 @@ export function ApiWalkthrough({ lesson, send }: { lesson: ApiLesson; send: Send
       ) : exchanges ? (
         <>
           <ExchangeList exchanges={exchanges} part="request" host={host} />
-          <p className="api-note">What your browser sent. Open your browser&apos;s Network tab to see it there too.</p>
+          {!exchanges.some((x) => builtByBrowser(x.request)) && <p className="api-note">What your browser sent. Open your browser&apos;s Network tab to see it there too.</p>}
         </>
       ) : (
         waiting
       ),
-    response: covered ? cover : run?.kind === "parse" ? <p className="walk-fail">{`Line ${run.line}: ${run.message}`}</p> : exchanges ? <ExchangeList exchanges={exchanges} part="response" /> : waiting,
+    response: covered ? cover : run?.kind === "recorded" ? <Reply response={run.response} /> : run?.kind === "parse" ? <p className="walk-fail">{`Line ${run.line}: ${run.message}`}</p> : exchanges ? <ExchangeList exchanges={exchanges} part="response" /> : waiting,
     app: covered ? (
       cover
     ) : reply && view && reply.status < 300 && appRows(reply.body) ? (
@@ -169,7 +178,7 @@ export function ApiWalkthrough({ lesson, send }: { lesson: ApiLesson; send: Send
         <p className="walk-body">
           <Md text={step.body} />
         </p>
-        {step.request && (
+        {shown && (
           <pre className="walk-sql walk-req" aria-label="The step's request">
             <code>
               {lines.map((l, i) => (

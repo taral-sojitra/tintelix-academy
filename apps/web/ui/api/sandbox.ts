@@ -1,4 +1,4 @@
-import { problem, requestFromParts, SANDBOX_BASE, type HttpRequest, type HttpResponse, type Send, type Shop } from "@tintelix/api";
+import { builtByBrowser, problem, requestFromParts, SANDBOX_BASE, type HttpRequest, type HttpResponse, type Send, type Shop } from "@tintelix/api";
 
 /** What the worker posts to the page for each sandbox request, with a port for the reply. */
 export interface SandboxMessage {
@@ -85,6 +85,8 @@ export async function openSandbox({
   let queue: Promise<unknown> = Promise.resolve();
   const send: Send = (shop, req) => {
     const run = queue.then(async (): Promise<HttpResponse> => {
+      // fetch can't send Origin or the Access-Control-Request headers, so the shop answers those here, in turn.
+      if (builtByBrowser(req)) return shop.handle(req);
       target = shop;
       last = null;
       try {
