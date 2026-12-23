@@ -1,12 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { SqlStep } from "@tintelix/schema";
 import { Icon } from "../Icon";
 import { Md } from "./Md";
 
-/** A walkthrough step's question. Result and App stay covered until a pick; then the right answer and why. */
-export function StepPredict({ predict, chosen, onPick }: { predict: NonNullable<SqlStep["predict"]>; chosen: number | undefined; onPick: (i: number) => void }) {
+/** The parts of a step's question this card shows; SQL and API steps both have them. */
+export interface Prediction {
+  ask: string;
+  options: string[];
+  answer: number;
+  why: string;
+}
+
+/** A walkthrough step's question. The panels with the answer stay covered until a pick; then the right answer and why. */
+export function StepPredict({ predict, chosen, onPick }: { predict: Prediction; chosen: number | undefined; onPick: (i: number) => void }) {
   const verdict = useRef<HTMLParagraphElement>(null);
   /** Set by a pick here, so returning to an answered step leaves focus alone. */
   const [picked, setPicked] = useState(false);

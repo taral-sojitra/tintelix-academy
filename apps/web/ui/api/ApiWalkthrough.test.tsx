@@ -1,0 +1,70 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { direct } from "@tintelix/api";
+import { getApiLesson } from "@tintelix/content";
+import { ApiWalkthrough } from "./ApiWalkthrough";
+
+const lesson = getApiLesson("what-is-an-api")!;
+const title = () => screen.getByRole("heading", { level: 3 }).textContent;
+const panel = (c: HTMLElement, name: string) => c.querySelector<HTMLElement>(`[data-panel='${name}']`)!;
+
+afterEach(() => {
+  window.history.replaceState(null, "", "/");
+});
+
+describe("ApiWalkthrough", () => {
+  it("opens on the endpoint list for a concept step", () => {
+    const { container } = render(<ApiWalkthrough lesson={lesson} send={direct} />);
+    expect(screen.getByText("Step 1 of 8")).toBeTruthy();
+    expect(container.querySelector(".walk-tag")!.textContent).toBe("Concept");
+    expect(panel(container, "api").textContent).toContain("/v1/customers/{id}/orders");
+    expect(container.querySelector("[data-panel='response']")).toBeNull();
+  });
+
+  it("sends a step's request and shows the reply and the page it becomes", async () => {
+    const { container } = render(<ApiWalkthrough lesson={lesson} send={direct} />);
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(title()).toBe("Ask for the products");
+    expect(container.querySelector(".walk-tag")!.textContent).toBe("Request");
+    expect(container.querySelector(".walk-req")!.textContent).toBe("GET /v1/products");
+    await waitFor(() => expect(panel(container, "response").querySelector(".api-status")!.textContent).toBe("200 OK"));
+    expect(panel(container, "request").textContent).toContain("GET /sandbox/api/v1/products HTTP/1.1");
+    expect(panel(container, "request").textContent).toContain("Network tab");
+    expect(container.querySelectorAll(".app-card")).toHaveLength(12);
+    expect(container.querySelector(".app-more")!.textContent).toBe("and 3 more");
+  });
+
+  it("covers the reply until the prediction is answered", async () => {
+    const { container } = render(<ApiWalkthrough lesson={lesson} send={direct} />);
+    fireEvent.click(screen.getByRole("button", { name: "Step 4: Kabir's orders" }));
+    expect(panel(container, "response").querySelector(".walk-cover")).toBeTruthy();
+    expect(panel(container, "app").querySelector(".walk-cover")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "7" }));
+    expect(container.querySelector(".walk-verdict")!.textContent).toContain("Right.");
+    await waitFor(() => expect(panel(container, "response").textContent).toContain('"customer_id": 3'));
+    expect(container.querySelectorAll(".app-list li")).toHaveLength(7);
+  });
+
+  it("shows a 404's reason and keeps the page empty", async () => {
+    const { container } = render(<ApiWalkthrough lesson={lesson} send={direct} />);
+    fireEvent.click(screen.getByRole("button", { name: "Step 5: Ask for what isn't there" }));
+    await waitFor(() => expect(panel(container, "response").textContent).toContain("No product has id 99."));
+    expect(panel(container, "response").querySelector(".api-status")!.className).toContain("st-4");
+    expect(panel(container, "app").textContent).toContain("The request failed, so the page has nothing to show.");
+  });
+
+  it("moves with the arrow keys, and opens the step a ?step= link names", () => {
+    window.history.replaceState(null, "", "/apis/what-is-an-api?step=books");
+    render(<ApiWalkthrough lesson={lesson} send={direct} />);
+    expect(title()).toBe("Ask for what the page shows");
+    expect(window.location.search).toBe("");
+    fireEvent.keyDown(document.body, { key: "ArrowRight" });
+    expect(title()).toBe("The list is a promise");
+  });
+
+  it("waits for the practice API before sending", () => {
+    const { container } = render(<ApiWalkthrough lesson={lesson} send={null} />);
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(panel(container, "response").textContent).toContain("Starting the practice API");
+  });
+});
