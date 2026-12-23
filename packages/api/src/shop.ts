@@ -95,6 +95,45 @@ function search(req: HttpRequest, products: ShopData["products"]): HttpResponse 
   return page(req, hits);
 }
 
+/** A reply's ETag: FNV-1a (32 bits) of the body's UTF-8 bytes, in quotes. Same body, same tag, in every shop. */
+function etagOf(body: string): string {
+  let h = 0x811c9dc5;
+  for (const b of new TextEncoder().encode(body)) h = Math.imul(h ^ b, 0x01000193) >>> 0;
+  return `"${h.toString(16).padStart(8, "0")}"`;
+}
+
+/** Whether If-None-Match names this tag: exactly, as W/"…", in a comma list, or *. */
+function matches(ifNoneMatch: string, etag: string): boolean {
+  return ifNoneMatch.split(",").some((t) => {
+    const v = t.trim();
+    return v === "*" || v.replace(/^W\//, "") === etag;
+  });
+}
+
+const TOKENS: Record<string, { staff: boolean; name: string }> = { "staff-token": { staff: true, name: "Neha Kapoor" }, "kabir-token": { staff: false, name: "Kabir Mehta" } };
+const signIn = (detail: string) => problem(401, detail, [["WWW-Authenticate", 'Bearer realm="shop"']]);
+
+/** GET /v1/reports/sales: staff only, by bearer token; each month's orders and revenue, cancelled orders left out. */
+function salesReport(req: HttpRequest, orders: ShopData["orders"]): HttpResponse {
+  const auth = header(req.headers, "Authorization");
+  if (auth === undefined) return signIn("Sign in first: send Authorization: Bearer and your token.");
+  const m = /^Bearer\s+(\S+)$/i.exec(auth.trim());
+  if (!m) return signIn("Send the token as Authorization: Bearer <token>.");
+  const who = TOKENS[m[1]!];
+  if (!who) return signIn("That token isn't one the shop gave out.");
+  if (!who.staff) return problem(403, `This report is for staff, and ${who.name} is signed in as a customer.`);
+  const months = new Map<string, { month: string; orders: number; revenue: number }>();
+  for (const o of orders) {
+    if (o.status === "cancelled") continue;
+    const month = o.ordered_at.slice(0, 7);
+    const row = months.get(month) ?? { month, orders: 0, revenue: 0 };
+    row.orders++;
+    row.revenue += o.total;
+    months.set(month, row);
+  }
+  return json(200, { data: [...months.values()].sort((a, b) => a.month.localeCompare(b.month)), next: null });
+}
+
 /** Whether the request's Accept header (if any) takes JSON. */
 function takesJson(req: HttpRequest): boolean {
   const accept = header(req.headers, "Accept");
@@ -196,6 +235,7 @@ function routes(db: ShopData): Route[] {
         },
       },
     },
+    { template: "/v1/reports/sales", pattern: /^\/v1\/reports\/sales$/, handlers: { GET: (req) => salesReport(req, db.orders) } },
     { template: "/v1/orders", pattern: /^\/v1\/orders$/, handlers: { GET: (req) => page(req, where(db.orders, req, "status")) } },
     {
       template: "/v1/orders/{id}",
@@ -247,7 +287,14 @@ export function createShop(): Shop {
         return problem(405, `${req.path} can't take a ${req.method}. It allows ${list(allowed)}.`, [["Allow", allowed.join(", ")]]);
       }
       if (!takesJson(req)) return problem(406, "The shop answers in JSON only. Send Accept: application/json, or leave Accept off.");
-      const res = handler(req, params);
+      let res = handler(req, params);
+      if ((req.method === "GET" || head) && res.status === 200) {
+        const etag = etagOf(res.body);
+        const cache: [string, string][] = [["ETag", etag], ["Cache-Control", "no-cache"]];
+        const inm = header(req.headers, "If-None-Match");
+        if (inm !== undefined && matches(inm, etag)) return { status: 304, statusText: "Not Modified", headers: cache, body: "" };
+        res = { ...res, headers: [...res.headers, ...cache] };
+      }
       return head ? { ...res, body: "" } : res;
     },
   };

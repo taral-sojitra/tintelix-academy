@@ -20,6 +20,7 @@ export const SHOP_API: Endpoint[] = [
   { method: "PATCH", path: "/v1/customers/{id}", does: "changes part of a customer", note: "Send only what changes, as a merge patch." },
   { method: "DELETE", path: "/v1/customers/{id}", does: "deletes a customer", note: "Only customers with no orders." },
   { method: "GET", path: "/v1/customers/{id}/orders", does: "lists one customer's orders" },
+  { method: "GET", path: "/v1/reports/sales", does: "gets monthly sales, for staff", note: "Send Authorization: Bearer and a staff token." },
   { method: "GET", path: "/v1/orders", does: "lists the orders", note: "?status= keeps one status." },
   { method: "GET", path: "/v1/orders/{id}", does: "gets one order and its items" },
 ];
