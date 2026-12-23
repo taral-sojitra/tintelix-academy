@@ -1,7 +1,7 @@
 import type { ApiStep } from "@tintelix/schema";
 import { describe, expect, it } from "vitest";
 import { parseRequests } from "./parse";
-import { appRows, formatRequest, itemCount, jsonAt, runApiStep } from "./walk";
+import { appRows, formatRequest, headerClaims, itemCount, jsonAt, runApiStep } from "./walk";
 
 const step = (request?: string): ApiStep => ({ id: "s", tag: request ? "request" : "concept", title: "T", body: "B", summary: "S", ...(request ? { request, expect: { status: 200 } } : {}) });
 
@@ -77,5 +77,13 @@ describe("formatRequest", () => {
   it("writes the request as the browser sends it", () => {
     expect(formatRequest(req("GET /v1/products?category=Books"), "localhost:3000")).toBe("GET /sandbox/api/v1/products?category=Books HTTP/1.1\nHost: localhost:3000");
     expect(formatRequest(req('POST /v1/customers\nContent-Type: application/json\n\n{"a":1}'))).toBe('POST /sandbox/api/v1/customers HTTP/1.1\nContent-Type: application/json\n\n{"a":1}');
+  });
+});
+
+describe("headerClaims", () => {
+  const reply = { status: 201, statusText: "Created", headers: [["Location", "/v1/customers/21"], ["Content-Type", "application/json"]] as [string, string][], body: "" };
+  it("lists each claim the reply's headers don't bear out, names in any case", () => {
+    expect(headerClaims(reply, { location: "/v1/customers/21", "Content-Type": "application/json" })).toEqual([]);
+    expect(headerClaims(reply, { Location: "/v1/customers/22", ETag: '"x"' })).toEqual(['the reply\'s Location is /v1/customers/21, not /v1/customers/22', 'the reply has no ETag header (it should be "x")']);
   });
 });

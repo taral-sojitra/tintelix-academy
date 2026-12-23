@@ -1,6 +1,6 @@
 import type { ApiStep } from "@tintelix/schema";
 import { direct, sendAll, type Exchange, type Send } from "./check";
-import { SANDBOX_BASE, type HttpRequest } from "./http";
+import { header, SANDBOX_BASE, type HttpRequest, type HttpResponse } from "./http";
 import { parseRequests } from "./parse";
 import { createShop } from "./shop";
 
@@ -61,4 +61,13 @@ export function appRows(body: string): { columns: string[]; rows: unknown[][] } 
 export function formatRequest(req: HttpRequest, host?: string): string {
   const head = [`${req.method} ${SANDBOX_BASE}${req.target} HTTP/1.1`, ...(host ? [`Host: ${host}`] : []), ...req.headers.map(([k, v]) => `${k}: ${v}`)];
   return req.body ? `${head.join("\n")}\n\n${req.body}` : head.join("\n");
+}
+
+/** Each claim about a reply's headers that the reply doesn't bear out, in words; names match in any case. */
+export function headerClaims(reply: HttpResponse, claims: Record<string, string>): string[] {
+  return Object.entries(claims).flatMap(([name, want]) => {
+    const got = header(reply.headers, name);
+    if (got === undefined) return [`the reply has no ${name} header (it should be ${want})`];
+    return got === want ? [] : [`the reply's ${name} is ${got}, not ${want}`];
+  });
 }

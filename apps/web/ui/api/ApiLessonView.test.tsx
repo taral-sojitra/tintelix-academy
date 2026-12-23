@@ -48,6 +48,15 @@ describe("ApiLessonView", () => {
     expect(feedback().textContent).toContain("Line 1: Methods are written in capitals");
   });
 
+  it("re-enables Send and says so when a check throws", async () => {
+    const broken = async (): Promise<Sandbox> => ({ send: async () => Promise.reject(new Error("boom")), live: true, dispose: vi.fn() });
+    render(<ApiLessonView slug="what-is-an-api" open={broken} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send" }).hasAttribute("disabled")).toBe(false));
+    send();
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Something went wrong checking that request. Try again."));
+    expect(screen.getByRole("button", { name: "Send" }).hasAttribute("disabled")).toBe(false);
+  });
+
   it("says when requests are answered inside the page", async () => {
     render(<ApiLessonView slug="what-is-an-api" open={sandbox(false)} />);
     await waitFor(() => expect(screen.getByText(/won't show in the Network tab/)).toBeTruthy());

@@ -29,6 +29,14 @@ describe("checkApiTask", () => {
     });
   });
 
+  it("says which methods a path takes when the request used another", async () => {
+    expect(await fb(task("GET /v1/products/5"), "POST /v1/customers/2/orders")).toEqual({
+      ok: false,
+      kind: "path",
+      message: "Your request went to POST /v1/customers/{id}/orders, which only takes GET and HEAD. This task needs the endpoint that gets one product.",
+    });
+  });
+
   it("quotes the shop's 404 for a path it doesn't have", async () => {
     expect(await fb(task("GET /v1/products/5"), "GET /v1/staff")).toEqual({
       ok: false,

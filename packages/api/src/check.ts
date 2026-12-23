@@ -54,8 +54,9 @@ export function compareHeaders(names: string[], want: HttpResponse, got: HttpRes
   return null;
 }
 
+const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 const article = (word: string) => (/^[AEIOU]/i.test(word) ? `an ${word}` : `a ${word}`);
-const does = (method: string, template: string) => (SHOP_API.find((e) => e.path === template && e.method === method) ?? SHOP_API.find((e) => e.path === template))?.does;
+const does = (method: string, template: string) => SHOP_API.find((e) => e.path === template && e.method === (method === "HEAD" ? "GET" : method))?.does;
 const parsed = (text: string, what: string) => {
   const p = parseRequests(text);
   if (!p.ok) throw new Error(`${what} doesn't parse: line ${p.line}: ${p.message}`);
@@ -85,11 +86,9 @@ export async function checkApiTask(task: ApiTask, input: string, send: Send = di
   const theirRoute = matchRoute(want.request.path)!;
   if (!myRoute) return no("path", `The shop answered ${got.response.status}: ${problemDetail(got.response) ?? "it has no such path."} Its endpoints are listed under Shop API.`);
   if (myRoute.template !== theirRoute.template) {
-    const mineDoes = does(got.request.method, myRoute.template);
-    return no(
-      "path",
-      `Your request went to ${got.request.method} ${myRoute.template}${mineDoes ? `, which ${mineDoes}` : ""}. This task needs the endpoint that ${does(want.request.method, theirRoute.template) ?? "the task describes"}.`,
-    );
+    const mine = myRoute.methods.includes(got.request.method) ? does(got.request.method, myRoute.template) : undefined;
+    const went = mine ? `, which ${mine}` : myRoute.methods.includes(got.request.method) ? "" : `, which only takes ${list(myRoute.methods)}`;
+    return no("path", `Your request went to ${got.request.method} ${myRoute.template}${went}. This task needs the endpoint that ${does(want.request.method, theirRoute.template) ?? "the task describes"}.`);
   }
   if (got.request.method !== want.request.method) return no("method", `This task needs ${article(want.request.method)}; your request sent ${got.request.method}.`);
   for (const name of task.sends ?? []) if (header(got.request.headers, name) === undefined) return no("header", `Your request has no ${name} header.`);

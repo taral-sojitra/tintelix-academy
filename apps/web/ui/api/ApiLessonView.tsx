@@ -14,9 +14,10 @@ import { ApiWalkthrough } from "./ApiWalkthrough";
 import { ExchangeList } from "./ExchangeView";
 import { openSandbox, type Sandbox } from "./sandbox";
 
-function status(box: Sandbox | null, busy: boolean, checked: ApiChecked | null): string {
+function status(box: Sandbox | null, busy: boolean, checked: ApiChecked | null, failed: boolean): string {
   if (!box) return "Starting the practice API…";
   if (busy) return "Sending…";
+  if (failed) return "Something went wrong checking that request. Try again.";
   if (!checked) return "Ready to send.";
   return checked.feedback.ok ? "The reply matches: task solved." : checked.exchanges.length ? "Sent. The reply isn't the one the task wants yet." : "Nothing was sent.";
 }
@@ -35,6 +36,7 @@ export function ApiLessonView({ slug, open = openSandbox }: { slug: string; open
   const [ran, setRan] = useState<string[]>([]);
   const [checked, setChecked] = useState<ApiChecked | null>(null);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [help, setHelp] = useState<{ hint: boolean; solution: boolean }>({ hint: false, solution: false });
 
   const task = lesson.tasks[current]!;
@@ -69,18 +71,24 @@ export function ApiLessonView({ slug, open = openSandbox }: { slug: string; open
     if (!box || busy) return;
     const id = task.id;
     setBusy(true);
-    const result = await checkApiTask(task, draft, box.send);
-    setRan((r) => (r.includes(id) ? r : [...r, id]));
-    if (result.feedback.ok && !solved.includes(id)) {
-      const next = [...solved, id];
-      setSolved(next);
-      const store = getStore();
-      void store.setPref(prefKey, next);
-      void store.saveStep(lesson.id, next.length - 1, lesson.tasks.length);
+    setFailed(false);
+    try {
+      const result = await checkApiTask(task, draft, box.send);
+      setRan((r) => (r.includes(id) ? r : [...r, id]));
+      if (result.feedback.ok && !solved.includes(id)) {
+        const next = [...solved, id];
+        setSolved(next);
+        const store = getStore();
+        void store.setPref(prefKey, next);
+        void store.saveStep(lesson.id, next.length - 1, lesson.tasks.length);
+      }
+      // Switched away while it ran: keep the progress, but don't show this task's result on another task.
+      if (showing.current === id) setChecked(result);
+    } catch {
+      if (showing.current === id) setFailed(true);
+    } finally {
+      setBusy(false);
     }
-    // Switched away while it ran: keep the progress, but don't show this task's result on another task.
-    if (showing.current === id) setChecked(result);
-    setBusy(false);
   }, [box, busy, draft, lesson, prefKey, solved, task]);
 
   const pick = useCallback(
@@ -88,6 +96,7 @@ export function ApiLessonView({ slug, open = openSandbox }: { slug: string; open
       if (i === current) return;
       setCurrent(i);
       setChecked(null);
+      setFailed(false);
       setHelp({ hint: false, solution: false });
     },
     [current],
@@ -200,7 +209,7 @@ export function ApiLessonView({ slug, open = openSandbox }: { slug: string; open
           </div>
           {box && !box.live && <p className="api-live">Requests are answered inside this page, so they won&apos;t show in the Network tab. Reload the page to fix that.</p>}
           <p className="sql-status" role="status">
-            {status(box, busy, checked)}
+            {status(box, busy, checked, failed)}
           </p>
           <QueryEditor lang="http" value={draft} onChange={setDraft} onRun={() => void run()} />
           <div className="sql-runbar">
