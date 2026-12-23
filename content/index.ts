@@ -1,4 +1,5 @@
-import type { DsaLesson, Lesson, SqlLesson, Subject } from "@tintelix/schema";
+import type { ApiLesson, DsaLesson, Lesson, SqlLesson, Subject } from "@tintelix/schema";
+import { whatIsAnApi } from "./apis/what-is-an-api/lesson";
 import { components } from "./components";
 import { osiLesson } from "./networks/osi-model/lesson";
 import { tcpIpLesson } from "./networks/tcp-ip-model/lesson";
@@ -145,6 +146,13 @@ export function getSqlLesson(slug: string): SqlLesson | undefined {
   return sqlLessons.find((l) => l.slug === slug);
 }
 
+/** Every written API lesson (task lessons against the mock shop). */
+export const apiLessons: ApiLesson[] = [whatIsAnApi];
+
+export function getApiLesson(slug: string): ApiLesson | undefined {
+  return apiLessons.find((l) => l.slug === slug);
+}
+
 /** A written DSA lesson by slug. */
 export function getDsaLesson(slug: string): DsaLesson | undefined {
   return allDsaLessons.find((l) => l.slug === slug);
@@ -164,7 +172,7 @@ export interface LessonFacts {
   topic: string;
   promise: string;
   minutes: number;
-  /** Steps of a diagram lesson, or tasks of a SQL lesson. */
+  /** Steps of a diagram lesson, or tasks of a SQL or API lesson. */
   steps: number;
   unit: "step" | "task";
 }
@@ -174,6 +182,8 @@ export function lessonFacts(subject: string, slug: string): LessonFacts | undefi
   if (d) return { title: d.title, topic: d.topic, promise: d.promise, minutes: d.minutes, steps: d.steps.length, unit: "step" };
   const s = subject === "sql" ? getSqlLesson(slug) : undefined;
   if (s) return { title: s.title, topic: s.topic, promise: s.promise, minutes: s.minutes, steps: s.tasks.length, unit: "task" };
+  const p = subject === "apis" ? getApiLesson(slug) : undefined;
+  if (p) return { title: p.title, topic: p.topic, promise: p.promise, minutes: p.minutes, steps: p.tasks.length, unit: "task" };
   const a = subject === "dsa" ? getDsaLesson(slug) : undefined;
   if (a) return { title: a.title, topic: a.topic, promise: a.promise, minutes: a.minutes, steps: a.steps.length, unit: "step" };
   return undefined;
@@ -208,7 +218,7 @@ export function lessonSummaries(subjectId: string): LessonSummary[] {
       summary: stub.summary,
       module: m.title,
       order: ++order,
-      available: lessons.some((l) => l.id === stub.id) || sqlLessons.some((l) => l.id === stub.id) || allDsaLessons.some((l) => l.id === stub.id),
+      available: [lessons, sqlLessons, apiLessons, allDsaLessons].some((written) => written.some((l) => l.id === stub.id)),
       home: stub.home ?? subjectId,
       href: `/${stub.home ?? subjectId}/${stub.slug}`,
     })),
