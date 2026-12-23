@@ -42,6 +42,14 @@ export function endpoints(options: ShopOptions = {}): Endpoint[] {
     { method: "GET", path: "/v1/reports/sales", does: "gets monthly sales, for staff", note: "Send Authorization: Bearer and a staff token." },
     { method: "GET", path: "/v1/orders", does: "lists the orders", note: listNote("/v1/orders") },
     { method: "GET", path: "/v1/orders/{id}", does: "gets one order and its items" },
+    ...(options.apiKeys
+      ? [
+          { method: "GET", path: "/v1/keys/current", does: "says which app's key this is and how much of today's quota it has used" },
+          { method: "GET", path: "/v1/keys", does: "lists this app's keys", note: "Only their last four characters." },
+          { method: "POST", path: "/v1/keys", does: "makes a new key for this app", note: "The whole key is in this reply only." },
+          { method: "DELETE", path: "/v1/keys/{id}", does: "revokes one of this app's keys" },
+        ]
+      : []),
     { method: "GET", path: "/v1/openapi.json", does: "gets this API's OpenAPI document", note: "Every endpoint above, its parameters and its replies, as OpenAPI 3.2." },
   ];
 }

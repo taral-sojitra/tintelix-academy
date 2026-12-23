@@ -67,6 +67,22 @@ function schemas(options: ShopOptions): Record<string, Schema> {
       properties: { product_id: { type: "integer" }, quantity: { type: "integer", minimum: 1 }, unit_price: { type: "number", description: "In rupees." } },
     },
     OrderWithItems: { allOf: [ref("Order"), { type: "object", required: ["items"], properties: { items: { type: "array", items: ref("OrderItem") } } }] },
+    ...(options.apiKeys
+      ? {
+          ApiKey: {
+            type: "object",
+            required: ["id", "app", "ends_with", "created", "revoked"],
+            properties: { id: { type: "integer" }, app: { type: "string" }, ends_with: { type: "string" }, created: { type: "string", format: "date" }, revoked: { type: ["string", "null"], format: "date" } },
+          },
+          ApiKeyList: listOf("ApiKey"),
+          NewApiKey: { allOf: [ref("ApiKey"), { type: "object", required: ["key"], properties: { key: { type: "string", description: "The whole key. Store it now: it isn't shown again." } } }] },
+          KeyUsage: {
+            type: "object",
+            required: ["id", "app", "quota", "used", "resets_at"],
+            properties: { id: { type: "integer" }, app: { type: "string" }, quota: { type: "integer" }, used: { type: "integer" }, resets_at: { type: "string", format: "date-time" } },
+          },
+        }
+      : {}),
     SalesMonth: {
       type: "object",
       required: ["month", "orders", "revenue"],
@@ -92,7 +108,7 @@ const ID = { name: "id", in: "path", required: true, schema: { type: "integer", 
 const PROBLEM = { description: "A problem, as RFC 9457 problem details.", content: content("application/problem+json", "Problem") };
 
 /** What an operation takes and sends, beyond its line. */
-function shape(e: Endpoint): { body?: Record<string, unknown>; status: string; reply?: string; query?: Param[] } {
+function shape(e: Endpoint): { body?: Record<string, unknown>; status: string; reply?: string; query?: Param[]; created?: string; gone?: string } {
   const key = `${e.method} ${e.path}`;
   const list = LIST_PARAMS[e.path];
   if (e.method === "GET" && list) {
@@ -113,6 +129,14 @@ function shape(e: Endpoint): { body?: Record<string, unknown>; status: string; r
       return { status: "200", reply: "SalesReport" };
     case "GET /v1/openapi.json":
       return { status: "200" };
+    case "GET /v1/keys/current":
+      return { status: "200", reply: "KeyUsage" };
+    case "GET /v1/keys":
+      return { status: "200", reply: "ApiKeyList" };
+    case "POST /v1/keys":
+      return { status: "201", reply: "NewApiKey", created: "Created: the new key, shown whole only here, with its address in Location." };
+    case "DELETE /v1/keys/{id}":
+      return { status: "204", gone: "No Content: the key is revoked." };
   }
   const one: Record<string, string> = { "/v1/products/{id}": "Product", "/v2/products/{id}": "ProductV2", "/v1/customers/{id}": "Customer", "/v1/orders/{id}": "OrderWithItems" };
   return { status: "200", reply: one[e.path]! };
@@ -136,8 +160,8 @@ export function openApiDocument(options: ShopOptions = {}): object {
       ...(options.versioning && e.method === "GET" && /^\/v1\/products(\/\{id\})?$/.test(e.path) ? { deprecated: true } : {}),
       ...(parameters.length ? { parameters } : {}),
       ...(s.body ? { requestBody: { required: true, content: s.body } } : {}),
-      ...(e.path === "/v1/reports/sales" ? { security: [{ bearer: [] }] } : {}),
-      responses: { [s.status]: { description: REPLY[s.status], ...reply }, default: PROBLEM },
+      ...(e.path === "/v1/reports/sales" ? { security: [options.apiKeys ? { apiKey: [], bearer: [] } : { bearer: [] }] } : {}),
+      responses: { [s.status]: { description: s.created ?? s.gone ?? REPLY[s.status], ...reply }, default: PROBLEM },
     };
   }
   return {
@@ -145,6 +169,10 @@ export function openApiDocument(options: ShopOptions = {}): object {
     info: { title: "Tintelix Shop API", version: "1.0.0", description: "The practice shop's API: products, customers and orders, as JSON." },
     servers: [{ url: "/sandbox/api" }],
     paths,
-    components: { schemas: schemas(options), securitySchemes: { bearer: { type: "http", scheme: "bearer" } } },
+    ...(options.apiKeys ? { security: [{ apiKey: [] }] } : {}),
+    components: {
+      schemas: schemas(options),
+      securitySchemes: { bearer: { type: "http", scheme: "bearer" }, ...(options.apiKeys ? { apiKey: { type: "apiKey", in: "header", name: "X-API-Key" } } : {}) },
+    },
   };
 }

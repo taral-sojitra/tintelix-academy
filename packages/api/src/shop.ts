@@ -1,6 +1,7 @@
 import { shopData, type ShopData } from "@tintelix/sql/shop";
 import { customerFields, customerProblems, emailOwner, jsonBody } from "./customers";
 import { header, type HttpRequest, type HttpResponse } from "./http";
+import { keyRing, type KeyRing } from "./keys";
 import { openApiDocument } from "./openapi";
 import { LIST_PARAMS, paging, PRODUCT_SORTS, readParams, type Param, type ParamValues } from "./params";
 import { json, problem } from "./reply";
@@ -14,6 +15,8 @@ export interface Shop {
 /** What a lesson's shop has beyond the plain one. versioning: /v2/products, and deprecation headers on /v1/products. */
 export interface ShopOptions {
   versioning?: boolean;
+  /** Every request needs an app's key in X-API-Key, counted against a daily quota; adds /v1/keys. */
+  apiKeys?: boolean;
 }
 
 /** The shop's fixed today: what a new customer's signed_up says. */
@@ -135,8 +138,8 @@ const deprecated =
     return { ...res, headers: [...res.headers, ["Deprecation", DEPRECATION], ["Sunset", SUNSET], ["Link", `<${successor}>; rel="successor-version"`]] };
   };
 
-type Handler = (req: HttpRequest, params: string[]) => HttpResponse;
-interface Route {
+export type Handler = (req: HttpRequest, params: string[]) => HttpResponse;
+export interface Route {
   template: string;
   pattern: RegExp;
   handlers: Record<string, Handler>;
@@ -234,7 +237,7 @@ function takesJson(req: HttpRequest): boolean {
   return accept.split(",").some((range) => ["*/*", "application/*", "application/json"].includes(range.split(";")[0]!.trim().toLowerCase()));
 }
 
-function routes(db: ShopData, options: ShopOptions = {}): Route[] {
+function routes(db: ShopData, options: ShopOptions = {}, ring: KeyRing | null = options.apiKeys ? keyRing(TODAY) : null): Route[] {
   let nextCustomer = Math.max(0, ...db.customers.map((c) => c.id)) + 1;
   const customer = (raw: string) => byId(db.customers, raw);
   const noCustomer = (raw: string) => problem(404, `No customer has id ${decodedSegment(raw)}.`);
@@ -255,6 +258,7 @@ function routes(db: ShopData, options: ShopOptions = {}): Route[] {
       ]
     : [];
   return [
+    ...(ring?.routes ?? []),
     {
       template: "/v1/products",
       pattern: /^\/v1\/products$/,
@@ -370,9 +374,12 @@ const EMPTY: ShopData = { customers: [], products: [], orders: [], orderItems: [
 
 /** A fresh Tintelix Shop: the SQL seed's rows, served as JSON. Every shop starts the same and changes only itself. */
 export function createShop(options?: ShopOptions): Shop {
-  const table = routes(shopData(), options);
+  const ring = options?.apiKeys ? keyRing(TODAY) : null;
+  const table = routes(shopData(), options, ring);
   return {
     handle(req) {
+      const refused = ring?.check(req);
+      if (refused) return refused;
       const route = table.find((r) => r.pattern.test(req.path));
       if (!route)
         return problem(
