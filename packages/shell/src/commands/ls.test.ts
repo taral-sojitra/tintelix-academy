@@ -29,7 +29,7 @@ describe("ls", () => {
     expect(out[3]).toBe(`-rw-r--r-- 1 dev dev ${String(sh.fs.size(env)).padStart(4)} Oct 28 14:05 .env`);
     expect(out.at(-2)).toMatch(/^drwxr-xr-x 2 dev dev 4096 Oct 28 14:12 scripts$/);
     expect(createShell().run("ls -lah ~/shop").stdout.split("\n")[0]).toBe("total 24K");
-    expect(createShell().run("ls -lh /usr/bin").stdout).toMatch(/ 135K Apr  8  2024 ls\n/);
+    expect(createShell().run("ls -lh /usr/bin").stdout).toContain(" 135K Apr  8  2024 ls\n");
   });
 
   it("shows links as links in the long format, and the sticky /tmp", () => {
