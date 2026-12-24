@@ -51,7 +51,7 @@ function killer(builtin: boolean): Command {
     spec: { raw: true, labels: killLabels },
     run(ctx, _flags, words) {
       const sh = ctx.shell;
-      const bad = (what: string, why: string) => ctx.err(builtin ? `bash: kill: ${what}: ${why}\n` : `kill: ${why === "invalid signal specification" ? `unknown signal name ${what}` : `${what}: ${why}`}\n`);
+      const bad = (what: string, why: string) => ctx.err(builtin ? `${ctx.shell.errName()}: kill: ${what}: ${why}\n` : `kill: ${why === "invalid signal specification" ? `unknown signal name ${what}` : `${what}: ${why}`}\n`);
       const usage = () => {
         if (builtin) ctx.err(USAGE);
         else ctx.out(PROCPS_USAGE);
@@ -120,7 +120,7 @@ function killer(builtin: boolean): Command {
         if (result === "ok") continue;
         status = 1;
         const why = result === "ESRCH" ? "No such process" : "Operation not permitted";
-        ctx.err(builtin ? `bash: kill: (${pid}) - ${why}\n` : `kill: (${pid}): ${why}\n`);
+        ctx.err(builtin ? `${ctx.shell.errName()}: kill: (${pid}) - ${why}\n` : `kill: (${pid}): ${why}\n`);
         if (result === "EPERM") refused(ctx, pid);
       }
       if (sh.lastNote) {

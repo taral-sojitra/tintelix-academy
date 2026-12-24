@@ -80,12 +80,14 @@ describe("commands", () => {
     expect([w.stdout, w.exit]).toEqual(["/usr/bin/ls\n", 1]);
     const v = run("vim notes.txt");
     expect([v.stderr, v.exit]).toEqual(["bash: vim: command not found\n", 127]);
-    expect(notes(v)).toMatch(/^This practice shell has: cat cd .* ls .*whoami\n$/);
+    expect(notes(v)).toMatch(/^This practice shell has: bash cat cd .* ls .*whoami\n$/);
     expect(run("whoami").stdout).toBe("dev\n");
     expect(run("hostname").stdout).toBe("shop-server\n");
-    expect(run("help").stdout).toMatch(/^This practice shell has these commands:\ncat {7}prints files, one after another\n/);
+    expect(run("help").stdout).toMatch(/^This practice shell has these commands:\nbash {6}runs a bash script, or a line with -c\ncat {7}prints files, one after another\n/);
     expect(run("clear").clear).toBe(true);
-    expect(run("/usr/bin/bash").stderr).toBe("bash: /usr/bin/bash: cannot execute: this practice shell can't run it\n");
+    const nested = run("/usr/bin/bash");
+    expect([nested.stderr, nested.exit]).toEqual(["", 0]);
+    expect(notes(nested)).toMatch(/would start another shell/);
   });
 
   it("reports a broken line as bash does, and runs nothing", () => {
@@ -171,12 +173,12 @@ describe("running a file without execute permission (final review)", () => {
   });
 });
 
-  it("says when a script has its x bit but this shell can't run scripts yet", () => {
+  it("runs a script once it has its x bit, line by line (PR 5: scripts)", () => {
     const sh = createShell();
     sh.run("chmod u+x shop/scripts/backup.sh");
     const r = sh.run("shop/scripts/backup.sh");
-    expect([r.stderr, r.exit]).toEqual(["bash: shop/scripts/backup.sh: cannot execute: this practice shell can't run it\n", 126]);
-    expect(notes(r)).toBe("This practice shell runs scripts from the Bash scripting lesson on. What made this one runnable is its x bit, which ls -l shows.\n");
+    expect(r.stderr).toContain("shop/scripts/backup.sh: line 4: /var/backups/shop-2026-11-01.sql.gz: Permission denied\n");
+    expect(r.exit).toBe(1);
   });
 
   it("has /dev/null, which swallows what's written and reads empty (Review Focus 4)", () => {
