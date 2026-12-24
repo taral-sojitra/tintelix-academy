@@ -4,7 +4,8 @@ import { ERROR_TEXT } from "./commands/basic";
 import { byName, FileSystem, type Denial, type Who } from "./fs";
 import { escapeGlob, fnmatch, hasGlob, unescape } from "./glob";
 import { seedMachine } from "./machine";
-import { FIRST_PID, seedProcs, type Proc } from "./procs";
+import { cpuTime, FIRST_PID, seedProcs, type Proc } from "./procs";
+import { defaultAction, signalName } from "./signals";
 import { parseLine, type Redirect, type Simple, type Word } from "./parse";
 import { accounts, explainDenial } from "./users";
 
@@ -179,7 +180,8 @@ export class Shell {
         return 1;
       }
       // echo and pwd are bash builtins and programs in /usr/bin too: sudo finds and runs the programs.
-      const cmd = COMMANDS.get(basename(path));
+      const found = COMMANDS.get(basename(path));
+      const cmd = found?.program ?? found;
       if (!cmd) {
         ctx.err(`sudo: ${name}: this practice shell can't run it\n`);
         return 1;
@@ -201,7 +203,8 @@ export class Shell {
       const found = this.fs.lookup(this.resolve(name), who);
       if (found.ok && found.node.kind === "file" && this.fs.can(found.node, who, "exec")) path = found.real;
     } else path = this.findPrograms(name)[0];
-    const cmd = path ? COMMANDS.get(basename(path)) : undefined;
+    const found = path ? COMMANDS.get(basename(path)) : undefined;
+    const cmd = found?.program ?? found;
     return cmd ? this.invoke(cmd, argv.slice(1), ctx) : null;
   }
 
@@ -230,6 +233,99 @@ export class Shell {
     else this.env.set(k, v);
     return { login: s.login };
   }
+
+  /** Called when a process ends, with the signal that ended it (0 for a clean exit): systemd. */
+  private exitHooks: ((p: Proc, sig: number) => void)[] = [];
+
+  onExit(hook: (p: Proc, sig: number) => void): void {
+    this.exitHooks.push(hook);
+  }
+
+  /** Takes a PID for a new process. */
+  newPid(): number {
+    return this.nextPid++;
+  }
+
+  /** Ends a process: it leaves the table, its children go to PID 1, and systemd hears of it. */
+  endProcess(p: Proc, sig: number): void {
+    if (!this.procs.delete(p.pid)) return;
+    for (const child of this.procs.values()) if (child.ppid === p.pid) child.ppid = 1;
+    for (const hook of this.exitHooks) hook(p, sig);
+  }
+
+  /** Starts a process like `like` (a copy with a new PID, starting now, with no CPU time yet). */
+  spawn(like: Omit<Proc, "pid" | "start" | "cpu" | "at">): Proc {
+    const p: Proc = { ...like, pid: this.newPid(), start: this.now, cpu: 0, at: this.now };
+    this.procs.set(p.pid, p);
+    return p;
+  }
+
+  /**
+   * Sends a signal as the kernel would: the sender must own the process or be root (uid 0); signal 0 only checks.
+   * The process then reacts by its kind: see procs.ts and the plan's Global Constraints.
+   */
+  signal(pid: number, sig: number, uid: number): "ok" | "ESRCH" | "EPERM" {
+    const p = this.procs.get(pid);
+    if (!p) return "ESRCH";
+    if (uid !== 0 && accounts(this.fs).uid(p.user) !== uid) return "EPERM";
+    if (sig === 0 || p.reaction === "kernel" || p.reaction === "init") return "ok";
+    const name = signalName(sig);
+    const action = defaultAction(sig);
+    const freeze = () => {
+      p.cpu = cpuTime(p, this.now);
+      p.at = this.now;
+    };
+    if (action === "stop" && p.reaction !== "shell") {
+      freeze();
+      p.state = "T";
+      return "ok";
+    }
+    if (action === "cont") {
+      if (p.state === "T") {
+        p.at = this.now;
+        p.state = p.share > 0.5 ? "R" : "S";
+      }
+      return "ok";
+    }
+    if (action === "ignore") return "ok";
+    switch (p.reaction) {
+      case "shell":
+        // An interactive bash ignores TERM and INT; anything stronger would close the learner's own session.
+        if (name !== "TERM" && name !== "INT" && name !== "QUIT") this.lastNote = "That's the shell you're typing in: on a real server your connection would close here, and the practice shell keeps it open.";
+        return "ok";
+      case "export":
+        if (name === "TERM" || name === "INT" || name === "HUP") {
+          const who = accounts(this.fs).who(p.user);
+          if (who) this.fs.remove("/tmp/export.lock", who, this.now, { dir: false });
+        }
+        this.endProcess(p, sig);
+        return "ok";
+      case "nginx-master":
+        if (name === "HUP") {
+          for (const w of [...this.procs.values()].filter((x) => x.ppid === p.pid)) {
+            this.procs.delete(w.pid);
+            this.spawn(w);
+          }
+          return "ok";
+        }
+        if (name === "USR1" || name === "USR2" || name === "WINCH") return "ok";
+        for (const w of [...this.procs.values()].filter((x) => x.ppid === p.pid)) this.endProcess(w, sig);
+        this.endProcess(p, sig);
+        return "ok";
+      case "nginx-worker": {
+        this.endProcess(p, sig);
+        // The master starts a new worker in place of one that died.
+        if (this.procs.has(p.ppid)) this.spawn(p);
+        return "ok";
+      }
+      default:
+        this.endProcess(p, sig);
+        return "ok";
+    }
+  }
+
+  /** A note a signal left for the command that sent it (the learner's own shell). */
+  lastNote: string | null = null;
 
   /** Arranges for something to happen when the clock reaches `at`. */
   schedule(at: number, fire: () => void): void {
@@ -458,6 +554,7 @@ export class Shell {
         return 127;
       }
       cmd = COMMANDS.get(basename(path));
+      if (cmd?.program) cmd = cmd.program;
       if (!cmd || cmd.builtin) {
         ctx.err(`bash: ${name}: cannot execute: this practice shell can't run it\n`);
         if (this.fs.lookup(path, who).ok && (this.fs.lstat(path)?.content ?? "").startsWith("#!")) ctx.note("This practice shell runs scripts from the Bash scripting lesson on. What made this one runnable is its x bit, which ls -l shows.");
