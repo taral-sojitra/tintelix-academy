@@ -161,4 +161,12 @@ describe("running a file without execute permission (final review)", () => {
     }
   });
 });
+
+  it("says when a script has its x bit but this shell can't run scripts yet", () => {
+    const sh = createShell();
+    sh.run("chmod u+x shop/scripts/backup.sh");
+    const r = sh.run("shop/scripts/backup.sh");
+    expect([r.stderr, r.exit]).toEqual(["bash: shop/scripts/backup.sh: cannot execute: this practice shell can't run it\n", 126]);
+    expect(notes(r)).toBe("This practice shell runs scripts from the Bash scripting lesson on. What made this one runnable is its x bit, which ls -l shows.\n");
+  });
 });

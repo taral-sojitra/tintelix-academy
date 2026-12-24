@@ -352,6 +352,7 @@ export class Shell {
       cmd = COMMANDS.get(basename(path));
       if (!cmd || cmd.builtin) {
         ctx.err(`bash: ${name}: cannot execute: this practice shell can't run it\n`);
+        if (this.fs.lookup(path, who).ok && (this.fs.lstat(path)?.content ?? "").startsWith("#!")) ctx.note("This practice shell runs scripts from the Bash scripting lesson on. What made this one runnable is its x bit, which ls -l shows.");
         return 126;
       }
     }
