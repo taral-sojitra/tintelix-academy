@@ -6,6 +6,7 @@ import { escapeGlob, fnmatch, hasGlob, unescape } from "./glob";
 import { seedMachine } from "./machine";
 import { cpuTime, FIRST_PID, seedProcs, type Proc } from "./procs";
 import { defaultAction, signalName } from "./signals";
+import { Systemd } from "./systemd";
 import { parseLine, type Redirect, type Simple, type Word } from "./parse";
 import { accounts, explainDenial } from "./users";
 
@@ -64,6 +65,8 @@ export class Shell {
   procs: Map<number, Proc> = seedProcs(NOW);
   /** The PID the next process gets. */
   nextPid = FIRST_PID;
+  /** systemd: the units, their states and the journal. */
+  systemd!: Systemd;
   /** Things that happen at a time: a service restarting after RestartSec, a job finishing. */
   private events: { at: number; fire: () => void }[] = [];
   /** Called for each whole minute the clock passes: cron. */
@@ -588,6 +591,7 @@ export function createShell(options: { user?: string; cwd?: string } = {}): Shel
   seedMachine(fs);
   const user = options.user ?? "dev";
   const shell = new Shell(fs, user, options.cwd ?? "/");
+  shell.systemd = new Systemd(shell);
   shell.cwd = options.cwd ?? shell.home();
   shell.env.set("PWD", shell.cwd);
   return shell;

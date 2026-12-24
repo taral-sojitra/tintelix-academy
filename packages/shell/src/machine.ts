@@ -19,7 +19,7 @@ const file = (content: string, mode = 0o644, mtime = INSTALLED, who = ROOT): Nod
 const link = (target: string): Node => ({ kind: "link", mode: 0o777, ...ROOT, mtime: INSTALLED, target });
 
 /** The programs in /usr/bin, with the sizes Ubuntu 24.04's files have. Builtins (cd, echo's twin, help) live in bash. */
-export const PROGRAMS: Record<string, number> = { bash: 1446024, cat: 39368, chgrp: 59912, chmod: 55816, chown: 59912, clear: 14568, cp: 141848, cut: 39432, date: 109064, echo: 35208, find: 204264, getent: 39648, grep: 186824, groups: 35336, head: 43528, hostname: 22760, id: 39432, kill: 22912, less: 194952, ls: 138208, mkdir: 76296, mv: 137752, pgrep: 35296, ps: 146424, pwd: 35208, rm: 59912, rmdir: 47528, sleep: 35336, sort: 105272, su: 55680, sudo: 282032, tail: 64032, tee: 39432, top: 134864, touch: 96776, tr: 47624, uniq: 39432, wc: 55824, which: 1073, whoami: 35208 };
+export const PROGRAMS: Record<string, number> = { bash: 1446024, cat: 39368, chgrp: 59912, chmod: 55816, chown: 59912, clear: 14568, cp: 141848, cut: 39432, date: 109064, echo: 35208, find: 204264, getent: 39648, grep: 186824, groups: 35336, head: 43528, hostname: 22760, id: 39432, journalctl: 80800, kill: 22912, less: 194952, ls: 138208, mkdir: 76296, mv: 137752, pgrep: 35296, ps: 146424, pwd: 35208, rm: 59912, rmdir: 47528, sleep: 35336, sort: 105272, su: 55680, sudo: 282032, systemctl: 1501304, tail: 64032, tee: 39432, top: 134864, touch: 96776, tr: 47624, uniq: 39432, wc: 55824, which: 1073, whoami: 35208 };
 
 const SETUID = new Set(["su", "sudo"]);
 const EXPORT_PY = `#!/usr/bin/env python3
@@ -49,6 +49,82 @@ const app = require("./app");
 
 http.createServer(app).listen(3000, "127.0.0.1", () => console.log("shop-api listening on 127.0.0.1:3000"));
 `;
+
+const SHOP_API_UNIT = `[Unit]
+Description=Tintelix shop API
+After=network.target postgresql.service
+
+[Service]
+User=www-data
+WorkingDirectory=/srv/shop-api
+ExecStart=/usr/bin/node /srv/shop-api/server.js
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
+`;
+/** Ubuntu 24.04's unit files for the services systemctl cat can show. */
+const UNIT_FILES: Record<string, string> = {
+  "cron.service": `[Unit]
+Description=Regular background program processing daemon
+Documentation=man:cron(8)
+After=remote-fs.target nss-user-lookup.target
+
+[Service]
+EnvironmentFile=-/etc/default/cron
+ExecStart=/usr/sbin/cron -f -P $EXTRA_OPTS
+IgnoreSIGPIPE=false
+KillMode=process
+Restart=on-failure
+SyslogFacility=cron
+
+[Install]
+WantedBy=multi-user.target
+`,
+  "nginx.service": `[Unit]
+Description=A high performance web server and a reverse proxy server
+Documentation=man:nginx(8)
+After=network-online.target remote-fs.target nss-lookup.target
+Wants=network-online.target
+
+[Service]
+Type=forking
+PIDFile=/run/nginx.pid
+ExecStartPre=/usr/sbin/nginx -t -q -g 'daemon on; master_process on;'
+ExecStart=/usr/sbin/nginx -g 'daemon on; master_process on;'
+ExecReload=/usr/sbin/nginx -g 'daemon on; master_process on;' -s reload
+ExecStop=-/sbin/start-stop-daemon --quiet --stop --retry QUIT/5 --pidfile /run/nginx.pid
+TimeoutStopSec=5
+KillMode=mixed
+
+[Install]
+WantedBy=multi-user.target
+`,
+  "ssh.service": `[Unit]
+Description=OpenBSD Secure Shell server
+Documentation=man:sshd(8) man:sshd_config(5)
+After=network.target nss-user-lookup.target auditd.service
+ConditionPathExists=!/etc/ssh/sshd_not_to_be_run
+
+[Service]
+EnvironmentFile=-/etc/default/ssh
+ExecStartPre=/usr/sbin/sshd -t
+ExecStart=/usr/sbin/sshd -D $SSHD_OPTS
+ExecReload=/usr/sbin/sshd -t
+ExecReload=/bin/kill -HUP $MAINPID
+KillMode=process
+Restart=on-failure
+RestartPreventExitStatus=255
+Type=notify
+RuntimeDirectory=sshd
+RuntimeDirectoryMode=0755
+
+[Install]
+WantedBy=multi-user.target
+Alias=sshd.service
+`,
+};
 
 const SUDOERS = `#
 # This file MUST be edited with the 'visudo' command as root.
@@ -195,11 +271,24 @@ export function seedMachine(fs: FileSystem): void {
   put("/etc/sudoers.d", dir(0o750, at(2026, 9, 15, 8, 0)));
   put("/etc/sudoers.d/90-cloud-init-users", file("# Created by cloud-init v. 24.1.3 on Tue, 15 Sep 2026 08:00:00 +0000\n\n# User rules for dev\ndev ALL=(ALL) NOPASSWD:ALL\n", 0o440, at(2026, 9, 15, 8, 0)));
   put("/etc/systemd", dir(0o755));
+  put("/etc/systemd/system", dir(0o755, at(2026, 10, 2, 11, 20)));
+  put("/etc/systemd/system/shop-api.service", file(SHOP_API_UNIT, 0o644, at(2026, 10, 2, 11, 20)));
+  put("/etc/systemd/system/multi-user.target.wants", dir(0o755, at(2026, 10, 2, 11, 20)));
+  for (const [unit, target] of [
+    ["cron.service", "/usr/lib/systemd/system/cron.service"],
+    ["nginx.service", "/usr/lib/systemd/system/nginx.service"],
+    ["shop-api.service", "/etc/systemd/system/shop-api.service"],
+    ["ssh.service", "/usr/lib/systemd/system/ssh.service"],
+  ] as const)
+    put(`/etc/systemd/system/multi-user.target.wants/${unit}`, { ...link(target), mtime: at(2026, 10, 2, 11, 20) });
   put("/etc/timezone", file("Etc/UTC\n"));
 
   put("/usr", dir(0o755));
   for (const d of ["bin", "lib", "local", "sbin", "share"]) put(`/usr/${d}`, dir(0o755));
   put("/usr/local/bin", dir(0o755));
+  put("/usr/lib/systemd", dir(0o755));
+  put("/usr/lib/systemd/system", dir(0o755));
+  for (const [name, text] of Object.entries(UNIT_FILES)) put(`/usr/lib/systemd/system/${name}`, file(text, 0o644, at(2024, 4, 8, 15, 4)));
   // sudo and su run as root whoever starts them: the setuid bit.
   for (const [name, size] of Object.entries(PROGRAMS)) put(`/usr/bin/${name}`, { ...file(`\u007fELF ${name}`, SETUID.has(name) ? 0o4755 : 0o755, at(2024, 4, 8, 15, 4)), size });
   put("/usr/bin/pkill", { ...link("pgrep"), mtime: at(2024, 4, 8, 15, 4) });

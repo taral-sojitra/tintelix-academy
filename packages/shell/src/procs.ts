@@ -86,7 +86,7 @@ export function seedProcs(now: number): Map<number, Proc> {
     p(701, 1, "root", "nginx: master process /usr/sbin/nginx -g daemon on; master_process on;", "nginx", { flags: "s", start: boot + 3, cpu: 0.0, vsz: 55196, rss: 1720, shr: 1536, reaction: "nginx-master", unit: "nginx.service" }),
     p(702, 701, "www-data", "nginx: worker process", "nginx", { start: boot + 3, cpu: 0.04, vsz: 55860, rss: 5512, shr: 3840, reaction: "nginx-worker", unit: "nginx.service" }),
     p(703, 701, "www-data", "nginx: worker process", "nginx", { start: boot + 3, cpu: 0.03, vsz: 55860, rss: 5384, shr: 3712, reaction: "nginx-worker", unit: "nginx.service" }),
-    p(812, 1, "www-data", "/usr/bin/node /srv/shop-api/server.js", "node", { flags: "sl", start: boot + 4, cpu: 133.55, share: 0.003, vsz: 998432, rss: 61440, shr: 41984, unit: "shop-api.service" }),
+    p(812, 1, "www-data", "/usr/bin/node /srv/shop-api/server.js", "node", { flags: "sl", start: boot + 4, cpu: 133.551, share: 0.003, vsz: 998432, rss: 61440, shr: 41984, unit: "shop-api.service" }),
     p(1402, 601, "root", "sshd: dev [priv]", "sshd", { flags: "s", start: at(9, 55, 12), cpu: 0.02, vsz: 14464, rss: 9088, shr: 7808, unit: "ssh.service" }),
     p(1466, 1402, "dev", "sshd: dev@pts/0", "sshd", { start: at(9, 55, 13), cpu: 0.01, vsz: 14724, rss: 6656, shr: 4864 }),
     p(1467, 1466, "dev", "-bash", "bash", { tty: "pts/0", flags: "s", start: at(9, 55, 13), cpu: 0.03, vsz: 8800, rss: 5504, shr: 3712, reaction: "shell" }),
