@@ -1,7 +1,7 @@
 import type { ShellFeedback } from "@tintelix/shell";
 import { Icon } from "../Icon";
 
-const TITLE = { error: "That command failed", output: "Check the output", files: "Check the files", folder: "Check where you are" } as const;
+const TITLE = { error: "That command failed", output: "Check the output", files: "Check the files", folder: "Check where you are", processes: "Check the processes" } as const;
 
 /** What the last command got right or wrong, in plain words, with what should print beside what printed. */
 export function ShellFeedbackCard({ feedback, onNext }: { feedback: ShellFeedback | null; onNext?: () => void }) {

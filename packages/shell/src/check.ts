@@ -4,7 +4,7 @@ import type { Node } from "./fs";
 import { createShell, type RunResult, type Shell } from "./shell";
 import { accounts } from "./users";
 
-export type ShellFeedback = { ok: true } | { ok: false; kind: "error" | "output" | "files" | "folder"; message: string; want?: string; got?: string };
+export type ShellFeedback = { ok: true } | { ok: false; kind: "error" | "output" | "files" | "folder" | "processes"; message: string; want?: string; got?: string };
 
 const KIND = { file: "file", dir: "folder", link: "link" } as const;
 const CLASSES = [
@@ -53,7 +53,10 @@ function compare(mine: Shell, theirs: Shell, abs: string, shown: string, fresh: 
   if (got.uid !== want.uid) return fail(`${shown} belongs to ${ga.name(got.uid)}; it should belong to ${wa.name(want.uid)}.`);
   if (got.gid !== want.gid) return fail(`${shown} is in group ${ga.group(got.gid)}; it should be in group ${wa.group(want.gid)}.`);
   if (got.kind === "link" && got.target !== want.target) return fail(`${shown} points to ${got.target}; it should point to ${want.target}.`);
-  if (got.kind === "file" && (got.content ?? "") !== (want.content ?? "")) return fail(`${shown} has different contents.`, { want: want.content ?? "", got: got.content ?? "" });
+  // A crontab counts by its lines: spacing and comments don't change what cron runs.
+  const crontab = (n: Node) => (n.content ?? "").split("\n").map((l) => l.trim().replace(/\s+/g, " ")).filter((l) => l && !l.startsWith("#")).join("\n");
+  const same = abs.startsWith("/var/spool/cron/crontabs/") ? crontab(got) === crontab(want) : (got.content ?? "") === (want.content ?? "");
+  if (got.kind === "file" && !same) return fail(`${shown} has different contents.`, { want: want.content ?? "", got: got.content ?? "" });
   // A file's time counts only as touched or not: both machines' clocks may have moved on by different amounts.
   if (got.kind === "file" && got.mtime !== want.mtime) {
     const before = fresh().fs.lstat(abs);
@@ -64,6 +67,47 @@ function compare(mine: Shell, theirs: Shell, abs: string, shown: string, fresh: 
     }
   }
   return null;
+}
+
+type Seen = { user: string; args: string; pid: number; stopped: boolean; original: boolean };
+const seen = (sh: Shell, base: Shell): Seen[] =>
+  [...sh.procs.values()].map((p) => ({ user: p.user, args: p.args, pid: p.pid, stopped: p.state === "T", original: base.procs.get(p.pid)?.args === p.args }));
+const key = (s: Seen) => `${s.user}|${s.args}|${s.original ? s.pid : "new"}|${s.stopped}`;
+
+/** The first way the running processes or the services differ, by command and state rather than PID. */
+function compareProcesses(mine: Shell, theirs: Shell, base: Shell): ShellFeedback {
+  mine.settle();
+  theirs.settle();
+  const fail = (message: string): ShellFeedback => ({ ok: false, kind: "processes", message });
+  const [a, b] = [seen(mine, base), seen(theirs, base)];
+  const left = new Map<string, number>();
+  for (const s of b) left.set(key(s), (left.get(key(s)) ?? 0) + 1);
+  const extra: Seen[] = [];
+  for (const s of a) {
+    const n = left.get(key(s)) ?? 0;
+    if (n) left.set(key(s), n - 1);
+    else extra.push(s);
+  }
+  const missing = b.filter((s) => {
+    const n = left.get(key(s)) ?? 0;
+    if (n) left.set(key(s), n - 1);
+    return n > 0;
+  });
+  for (const s of extra) {
+    if (!s.original) return fail(`${s.args} was started again; it shouldn't have been.`);
+    const twin = b.find((x) => x.original && x.pid === s.pid);
+    if (twin) return fail(`${s.args} (PID ${s.pid}) is ${s.stopped ? "stopped; it should be running" : "still running; it should be stopped"}.`);
+    if (b.some((x) => !x.original && x.args === s.args)) return fail(`${s.args} (PID ${s.pid}) hasn't been restarted.`);
+    return fail(`${s.args} (PID ${s.pid}) is still running.`);
+  }
+  for (const s of missing) return fail(s.original ? `${s.args} (PID ${s.pid}) isn't running; it should be.` : `${s.args} isn't running yet.`);
+  for (const [name, u] of theirs.systemd.units) {
+    const m = mine.systemd.units.get(name)!;
+    if (m.active !== u.active) return fail(`${name} is ${m.active}; it should be ${u.active}.`);
+    const [me, it] = [mine.systemd.enabled(m), theirs.systemd.enabled(u)];
+    if (me !== it) return fail(`${name} is ${me}; it should be ${it}.`);
+  }
+  return { ok: true };
 }
 
 /**
@@ -104,6 +148,7 @@ export function checkShellTask(task: ShellTask, shell: Shell, last: RunResult | 
     if (last.exit !== 0 && !last.stdout) return { ok: false, kind: "error", message: `It printed: ${last.stderr.split("\n")[0] || "nothing"}` };
     return { ok: false, kind: "output", message: "The output isn't the one the task wants.", want: theirs.stdout, got: last.stdout };
   }
+  if (task.check === "processes") return compareProcesses(shell, solved, fresh());
   if (task.check === "folder") {
     const real = (sh: Shell) => {
       const f = sh.fs.lookup(sh.cwd, sh.who());

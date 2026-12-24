@@ -34,6 +34,29 @@ describe("checkShellTask", () => {
     expect(after(task({ solution: "ls ~/shop/data" }), "cd ~/shop/data && ls")).toEqual({ ok: true });
   });
 
+  it("compares which processes run and how services stand, not their PIDs (Review Focus 5)", () => {
+    const stop = task({ check: "processes", solution: "kill -STOP 1488" });
+    expect(after(stop, "kill -STOP 1488")).toEqual({ ok: true });
+    expect(after(stop, "pgrep -a python3")).toEqual({ ok: false, kind: "processes", message: "python3 /opt/reports/export.py (PID 1488) is still running; it should be stopped." });
+    const gone = task({ check: "processes", solution: "kill -9 1488" });
+    expect(after(gone, "pkill -f export.py")).toEqual({ ok: true });
+    expect(after(gone, "ps")).toEqual({ ok: false, kind: "processes", message: "python3 /opt/reports/export.py (PID 1488) is still running." });
+    const restart = task({ check: "processes", solution: "sudo systemctl restart nginx" });
+    expect(after(restart, "sleep 5", "sudo systemctl restart nginx")).toEqual({ ok: true });
+    expect(after(restart, "systemctl status nginx")).toEqual({ ok: false, kind: "processes", message: "nginx: master process /usr/sbin/nginx -g daemon on; master_process on; (PID 701) hasn't been restarted." });
+    const stopApi = task({ check: "processes", solution: "sudo systemctl stop shop-api" });
+    expect(after(stopApi, "sudo kill 812")).toEqual({ ok: true });
+    expect(after(task({ check: "processes", solution: "sudo kill -9 812" }), "sudo kill 812")).toEqual({ ok: false, kind: "processes", message: "/usr/bin/node /srv/shop-api/server.js isn't running yet." });
+    expect(after(task({ check: "processes", solution: "sudo systemctl disable shop-api" }), "ls")).toEqual({ ok: false, kind: "processes", message: "shop-api.service is enabled; it should be disabled." });
+    expect(after(task({ check: "processes", solution: "sudo kill -9 701" }), "sudo systemctl stop nginx")).toEqual({ ok: false, kind: "processes", message: "nginx.service is inactive; it should be failed." });
+  });
+
+  it("compares a crontab by its lines, not its spacing", () => {
+    const t = task({ check: "files", paths: ["/var/spool/cron/crontabs/dev"], solution: "echo '30 2 * * * /home/dev/shop/scripts/backup.sh' | crontab -" });
+    expect(after(t, "echo '30  2 * * *   /home/dev/shop/scripts/backup.sh' | crontab -")).toEqual({ ok: true });
+    expect(after(t, "echo '30 3 * * * /home/dev/shop/scripts/backup.sh' | crontab -").ok).toBe(false);
+  });
+
   it("quotes the error when the command failed and printed nothing", () => {
     expect(after(task({}), "ls /log")).toEqual({ ok: false, kind: "error", message: "It printed: ls: cannot access '/log': No such file or directory" });
   });

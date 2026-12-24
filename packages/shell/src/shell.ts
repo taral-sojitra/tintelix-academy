@@ -373,13 +373,16 @@ export class Shell {
     return text.split("\n").map((l) => this.run(l));
   }
 
-  run(raw: string): RunResult {
-    // What falls due within a few seconds happens while the learner types: the line then starts a second later.
+  /** What falls due within a few seconds happens while the learner types: the clock then stands a second later. */
+  settle(): void {
     const soon = this.events.filter((e) => e.at <= this.now + 5);
-    if (soon.length) {
-      this.advance(Math.max(0, Math.max(...soon.map((e) => e.at)) - this.now));
-      this.advance(1);
-    }
+    if (!soon.length) return;
+    this.advance(Math.max(0, Math.max(...soon.map((e) => e.at)) - this.now));
+    this.advance(1);
+  }
+
+  run(raw: string): RunResult {
+    this.settle();
     const line = raw.replace(/\r/g, "");
     const prompt = this.prompt();
     const chunks: Chunk[] = [];

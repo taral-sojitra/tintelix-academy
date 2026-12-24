@@ -14,8 +14,11 @@ export const ShellTask = z
     starter: oneLine,
     hint: z.string().min(1),
     solution: oneLine,
-    /** output: the last command prints what the solution prints; files: the paths end the same; folder: the same working folder. */
-    check: z.enum(["output", "files", "folder"]),
+    /**
+     * output: the last command prints what the solution prints; files: the paths end the same; folder: the same working
+     * folder; processes: the same processes run (by command, not PID) and the services stand the same.
+     */
+    check: z.enum(["output", "files", "folder", "processes"]),
     /** The paths a files task compares, ~ allowed. */
     paths: z.array(z.string().min(1)).min(1).optional(),
   })
