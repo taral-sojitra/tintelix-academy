@@ -79,6 +79,32 @@ describe("checkShellTask", () => {
     expect(killed.ok ? "" : killed.message).toBe("nginx: worker process (PID 703) was killed outright, with SIGKILL; it should be asked to stop, so it can tidy up first.");
   });
 
+  it("compares variables by value and by whether they're exported (PR 6)", () => {
+    const t = task({ check: "environment", variables: ["SHOP_ENV"], solution: "export SHOP_ENV=staging" });
+    expect(after(t, "export SHOP_ENV=staging")).toEqual({ ok: true });
+    expect(after(t, "SHOP_ENV=staging; export SHOP_ENV")).toEqual({ ok: true });
+    expect(after(t, "ls")).toEqual({ ok: false, kind: "environment", message: "SHOP_ENV isn't set." });
+    expect(after(t, "SHOP_ENV=staging")).toEqual({ ok: false, kind: "environment", message: "SHOP_ENV is set but not exported, so programs you start won't see it." });
+    expect(after(t, "export SHOP_ENV=dev")).toEqual({ ok: false, kind: "environment", message: "SHOP_ENV is dev; it should be staging." });
+    const local = task({ check: "environment", variables: ["X"], solution: "X=1" });
+    expect(after(local, "export X=1")).toEqual({ ok: false, kind: "environment", message: "X is exported; it should stay in this shell." });
+    const gone = task({ check: "environment", variables: ["LANG"], solution: "unset LANG" });
+    expect(after(gone, "ls")).toEqual({ ok: false, kind: "environment", message: "LANG is still set; it should be unset." });
+    const path = task({ check: "environment", variables: ["PATH"], solution: 'export PATH="$PATH:/opt/reports"' });
+    expect(after(path, "PATH=$PATH:/opt/reports")).toEqual({ ok: true });
+  });
+
+  it("checks a script by running it, whatever it's written like (PR 6)", () => {
+    const t = task({ check: "script", paths: ["~/greet.sh"], probes: ["~/greet.sh Ada", "~/greet.sh"], solution: `printf '#!/bin/bash\\necho "Hello, \${1:-world}"\\n' > ~/greet.sh && chmod +x ~/greet.sh` });
+    expect(after(t, `printf '#!/bin/bash\\necho "Hello, \${1:-world}"\\n' > ~/greet.sh && chmod +x ~/greet.sh`)).toEqual({ ok: true });
+    expect(after(t, "cat > ~/greet.sh <<'EOF'", 'name=${1:-world}', 'echo "Hello, $name"', "EOF", "chmod 755 ~/greet.sh")).toEqual({ ok: true });
+    expect(after(t, "ls")).toEqual({ ok: false, kind: "script", message: "~/greet.sh doesn't exist yet." });
+    const noexec = after(t, `echo 'echo "Hello, \${1:-world}"' > ~/greet.sh`);
+    expect(noexec).toMatchObject({ ok: false, kind: "script", message: "`~/greet.sh Ada` exits with 126; it should exit with 0." });
+    const wrong = after(t, `echo 'echo "Hi, $1"' > ~/greet.sh && chmod +x ~/greet.sh`);
+    expect(wrong).toEqual({ ok: false, kind: "script", message: "`~/greet.sh Ada` prints something else.", want: "Hello, Ada\n", got: "Hi, Ada\n" });
+  });
+
   it("quotes the error when the command failed and printed nothing", () => {
     expect(after(task({}), "ls /log")).toEqual({ ok: false, kind: "error", message: "It printed: ls: cannot access '/log': No such file or directory" });
   });

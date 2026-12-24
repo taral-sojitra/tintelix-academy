@@ -16,13 +16,20 @@ export const ShellTask = z
     solution: oneLine,
     /**
      * output: the last command prints what the solution prints; files: the paths end the same; folder: the same working
-     * folder; processes: the same processes run (by command, not PID) and the services stand the same.
+     * folder; processes: the same processes run (by command, not PID) and the services stand the same; environment:
+     * the named variables match; script: the files, run by each probe in a fresh machine, behave as the solution's.
      */
-    check: z.enum(["output", "files", "folder", "processes"]),
-    /** The paths a files task compares, ~ allowed. */
+    check: z.enum(["output", "files", "folder", "processes", "environment", "script"]),
+    /** The paths a files task compares, or the files a script task copies into a fresh machine to run, ~ allowed. */
     paths: z.array(z.string().min(1)).min(1).optional(),
+    /** An environment task's variables: set or not, their values, and whether they're exported. */
+    variables: z.array(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/)).min(1).optional(),
+    /** A script task's command lines, run against the learner's script and the solution's: output and status compared. */
+    probes: z.array(oneLine).min(1).optional(),
   })
-  .refine((t) => (t.check === "files") === !!t.paths, { message: "a files task names its paths, and only a files task does" });
+  .refine((t) => (t.check === "files" || t.check === "script") === !!t.paths, { message: "files and script tasks name their paths, and only they do" })
+  .refine((t) => (t.check === "script") === !!t.probes, { message: "a script task names its probes, and only a script task does" })
+  .refine((t) => (t.check === "environment") === !!t.variables, { message: "an environment task names its variables, and only an environment task does" });
 export type ShellTask = z.infer<typeof ShellTask>;
 
 export const ShellStepTag = z.enum(["concept", "command", "predict", "watch-out", "pattern"]);

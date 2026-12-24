@@ -6,7 +6,7 @@ import type { Node } from "./fs";
 import { createShell, type RunResult, type Shell } from "./shell";
 import { accounts } from "./users";
 
-export type ShellFeedback = { ok: true } | { ok: false; kind: "error" | "output" | "files" | "folder" | "processes"; message: string; want?: string; got?: string };
+export type ShellFeedback = { ok: true } | { ok: false; kind: "error" | "output" | "files" | "folder" | "processes" | "environment" | "script"; message: string; want?: string; got?: string };
 
 const KIND = { file: "file", dir: "folder", link: "link" } as const;
 const CRONTABS = "/var/spool/cron/crontabs/";
@@ -143,6 +143,50 @@ function compareProcesses(mine: Shell, theirs: Shell, base: Shell): ShellFeedbac
   return { ok: true };
 }
 
+/** An environment task: each variable set or not, its value, and whether programs started from the shell see it. */
+function compareVariables(mine: Shell, theirs: Shell, names: string[]): ShellFeedback {
+  const fail = (message: string): ShellFeedback => ({ ok: false, kind: "environment", message });
+  for (const n of names) {
+    const [got, want] = [mine.env.get(n), theirs.env.get(n)];
+    if (want === undefined) {
+      if (got !== undefined) return fail(`${n} is still set; it should be unset.`);
+      continue;
+    }
+    if (got === undefined) return fail(`${n} isn't set.`);
+    if (got !== want) return fail(`${n} is ${got || "empty"}; it should be ${want || "empty"}.`);
+    const [gx, wx] = [mine.exported.has(n), theirs.exported.has(n)];
+    if (wx && !gx) return fail(`${n} is set but not exported, so programs you start won't see it.`);
+    if (gx && !wx) return fail(`${n} is exported; it should stay in this shell.`);
+  }
+  return { ok: true };
+}
+
+/**
+ * A script task: the learner's files (content, mode, owner) copied into a fresh machine, then each probe run there
+ * and in the solution's machine; what it prints and its status must match, however the script is written.
+ */
+function compareScripts(mine: Shell, theirs: Shell, task: ShellTask, start: ShellLesson["start"] | undefined, home: string): ShellFeedback {
+  const fail = (message: string, extra: { want?: string; got?: string } = {}): ShellFeedback => ({ ok: false, kind: "script", message, ...extra });
+  const probe = createShell(start ?? {});
+  for (const p of task.paths ?? []) {
+    const abs = probe.fs.normalize(probe.cwd, p === "~" ? home : p.startsWith("~/") ? `${home}${p.slice(1)}` : p);
+    const node = mine.fs.lstat(abs);
+    if (!node || node.kind !== "file") return fail(`${p} doesn't exist yet.`);
+    probe.fs.write(abs, node.content ?? "", { uid: 0, gids: [0] }, probe.now, { umask: 0 });
+    const copy = probe.fs.lstat(abs)!;
+    Object.assign(copy, { mode: node.mode, uid: node.uid, gid: node.gid });
+  }
+  for (const line of task.probes ?? []) {
+    const [got, want] = [probe.run(line), theirs.run(line)];
+    // A script that couldn't start (not executable, not found) says so before anything about its output.
+    if ((got.exit === 126 || got.exit === 127) && got.exit !== want.exit) return fail(`\`${line}\` exits with ${got.exit}; it should exit with ${want.exit}.`, { got: got.stderr });
+    if (got.stdout !== want.stdout) return fail(`\`${line}\` prints something else.`, { want: want.stdout, got: got.stdout });
+    if (got.exit !== want.exit) return fail(`\`${line}\` exits with ${got.exit}; it should exit with ${want.exit}.`, got.stderr ? { got: got.stderr } : {});
+    if (got.stderr !== want.stderr) return fail(`\`${line}\` prints other errors.`, { want: want.stderr, got: got.stderr });
+  }
+  return { ok: true };
+}
+
 /**
  * An output with each path it names written out in full from the folder it ran in, so `find .` from ~ and `find ~`
  * print the same thing: a word (or the part of one before a colon, as grep -r prints) that names an existing file.
@@ -182,6 +226,8 @@ export function checkShellTask(task: ShellTask, shell: Shell, last: RunResult | 
     return { ok: false, kind: "output", message: "The output isn't the one the task wants.", want: theirs.stdout, got: last.stdout };
   }
   if (task.check === "processes") return compareProcesses(shell, solved, fresh());
+  if (task.check === "environment") return compareVariables(shell, solved, task.variables ?? []);
+  if (task.check === "script") return compareScripts(shell, solved, task, start, home);
   if (task.check === "folder") {
     const real = (sh: Shell) => {
       const f = sh.fs.lookup(sh.cwd, sh.who());

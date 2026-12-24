@@ -78,6 +78,16 @@ describe("ShellTask", () => {
     expect(ShellTask.safeParse({ ...task, check: "processes", paths: ["~/a"] }).success).toBe(false);
   });
 
+  it("requires variables for environment tasks and paths plus probes for script tasks (PR 6)", () => {
+    expect(ShellTask.safeParse({ ...task, check: "environment", variables: ["SHOP_ENV"] }).success).toBe(true);
+    expect(ShellTask.safeParse({ ...task, check: "environment" }).success).toBe(false);
+    expect(ShellTask.safeParse({ ...task, variables: ["SHOP_ENV"] }).success).toBe(false);
+    expect(ShellTask.safeParse({ ...task, check: "script", paths: ["~/greet.sh"], probes: ["~/greet.sh Ada"] }).success).toBe(true);
+    expect(ShellTask.safeParse({ ...task, check: "script", paths: ["~/greet.sh"] }).success).toBe(false);
+    expect(ShellTask.safeParse({ ...task, check: "script", probes: ["~/greet.sh"] }).success).toBe(false);
+    expect(ShellTask.safeParse({ ...task, check: "files", paths: ["~/a"], probes: ["x"] }).success).toBe(false);
+  });
+
   it("takes paths exactly when it checks files", () => {
     expect(ShellTask.safeParse(task).success).toBe(true);
     expect(ShellTask.safeParse({ ...task, check: "files" }).success).toBe(false);
