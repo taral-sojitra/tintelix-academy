@@ -24,7 +24,7 @@ describe("checkShellTask", () => {
   });
 
   it("quotes the error when the command failed and printed nothing", () => {
-    expect(after(task({}), "ls /log")).toEqual({ ok: false, kind: "error", message: "That command failed. It printed: ls: cannot access '/log': No such file or directory" });
+    expect(after(task({}), "ls /log")).toEqual({ ok: false, kind: "error", message: "It printed: ls: cannot access '/log': No such file or directory" });
   });
 
   it("checks the folder without naming it", () => {

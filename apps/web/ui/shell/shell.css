@@ -69,3 +69,14 @@
 .bd-part.r-option { border-color: var(--amber-ink); }
 .bd-part.r-operator, .bd-part.r-redirect { border-style: dashed; }
 .bd-part.r-unknown { border-color: var(--red-ink); }
+
+/* Walkthrough panels: the terminal across the top, at its full 80 columns; the files and the breakdown below it. */
+@media (min-width: 900px) {
+  .shell-walk .walk-panels[data-count="3"] { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); grid-template-areas: "term term" "files bd"; }
+  .shell-walk .walk-panels[data-count="3"] [data-panel="terminal"] { grid-area: term; }
+  .shell-walk .walk-panels[data-count="3"] [data-panel="files"] { grid-area: files; }
+  .shell-walk .walk-panels[data-count="3"] [data-panel="breakdown"] { grid-area: bd; }
+}
+.shell-walk .walk-panel { min-width: 0; overflow-x: auto; }
+.shell-walk .bd { flex-direction: column; }
+.shell-walk .bd-part { max-width: none; }

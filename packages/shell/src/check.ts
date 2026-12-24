@@ -63,7 +63,7 @@ export function checkShellTask(task: ShellTask, shell: Shell, last: RunResult | 
   if (task.check === "output") {
     theirs ??= createShell(start ?? {}).run(task.solution);
     if (last.stdout === theirs.stdout) return { ok: true };
-    if (last.exit !== 0 && !last.stdout) return { ok: false, kind: "error", message: `That command failed. It printed: ${last.stderr.split("\n")[0] || "nothing"}` };
+    if (last.exit !== 0 && !last.stdout) return { ok: false, kind: "error", message: `It printed: ${last.stderr.split("\n")[0] || "nothing"}` };
     return { ok: false, kind: "output", message: "The output isn't the one the task wants.", want: theirs.stdout, got: last.stdout };
   }
   if (task.check === "folder") {
