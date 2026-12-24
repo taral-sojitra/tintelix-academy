@@ -73,6 +73,11 @@ describe("ShellLesson", () => {
 
 describe("ShellTask", () => {
   const task = { id: "t", prompt: "p", starter: "ls", hint: "h", solution: "ls /", check: "output" };
+  it("checks processes and services without paths", () => {
+    expect(ShellTask.safeParse({ ...task, check: "processes" }).success).toBe(true);
+    expect(ShellTask.safeParse({ ...task, check: "processes", paths: ["~/a"] }).success).toBe(false);
+  });
+
   it("takes paths exactly when it checks files", () => {
     expect(ShellTask.safeParse(task).success).toBe(true);
     expect(ShellTask.safeParse({ ...task, check: "files" }).success).toBe(false);

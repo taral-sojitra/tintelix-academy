@@ -26,6 +26,12 @@ export function sayError(ctx: CommandContext, start: string, error: FsError): vo
   if (error.denial) ctx.note(ctx.shell.explain(error.denial));
 }
 
+/** cd's refusal: bash's `cd: X: why` with the note, or dash's `cd: can't cd to X`. */
+function cdReport(ctx: CommandContext, arg: string, error: FsError): void {
+  if (ctx.shell.dash()) ctx.err(`${ctx.shell.errName()}: cd: can't cd to ${arg}\n`);
+  else report(ctx, `${ctx.shell.errName()}: cd`, arg, error);
+}
+
 /** GNU's message when a command is given nothing to work on: exit 1. */
 export function missing(ctx: CommandContext, name: string, what = "missing operand"): number {
   ctx.err(`${name}: ${what}\nTry '${name} --help' for more information.\n`);
@@ -76,7 +82,7 @@ const cd: Command = {
   run(ctx, flags, operands) {
     const sh = ctx.shell;
     if (operands.length > 1) {
-      ctx.err("bash: cd: too many arguments\n");
+      ctx.err(`${ctx.shell.errName()}: cd: too many arguments\n`);
       return 1;
     }
     let arg = operands[0] ?? sh.env.get("HOME") ?? sh.home();
@@ -84,7 +90,7 @@ const cd: Command = {
     if (back) {
       const old = sh.env.get("OLDPWD");
       if (!old) {
-        ctx.err("bash: cd: OLDPWD not set\n");
+        ctx.err(`${ctx.shell.errName()}: cd: OLDPWD not set\n`);
         return 1;
       }
       arg = old;
@@ -100,7 +106,7 @@ const cd: Command = {
       }
       const before = sh.fs.lookup(`/${logical.join("/")}`, who);
       if (!before.ok || before.node.kind !== "dir") {
-        report(ctx, "bash: cd", arg, before.ok ? { code: "ENOTDIR", path: arg } : before.error);
+        cdReport(ctx, arg, before.ok ? { code: "ENOTDIR", path: arg } : before.error);
         return 1;
       }
       logical.pop();
@@ -108,15 +114,16 @@ const cd: Command = {
     const target = `/${logical.join("/")}`;
     const found = sh.fs.lookup(flags.has("P") ? sh.resolve(arg) : target, who);
     if (!found.ok) {
-      report(ctx, "bash: cd", arg, found.error);
+      cdReport(ctx, arg, found.error);
       return 1;
     }
     if (found.node.kind !== "dir") {
-      ctx.err(`bash: cd: ${arg}: Not a directory\n`);
+      if (ctx.shell.dash()) ctx.err(`${ctx.shell.errName()}: cd: can't cd to ${arg}\n`);
+      else ctx.err(`${ctx.shell.errName()}: cd: ${arg}: Not a directory\n`);
       return 1;
     }
     if (!sh.fs.can(found.node, who, "exec")) {
-      report(ctx, "bash: cd", arg, { code: "EACCES", path: target, denial: { path: found.real, need: "search", node: found.node } });
+      cdReport(ctx, arg, { code: "EACCES", path: target, denial: { path: found.real, need: "search", node: found.node } });
       return 1;
     }
     sh.env.set("OLDPWD", sh.cwd);

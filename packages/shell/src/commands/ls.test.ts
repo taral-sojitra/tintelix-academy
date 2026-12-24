@@ -58,7 +58,7 @@ describe("ls", () => {
 
   it("quotes awkward names in a terminal only, as GNU does (Review Focus 3)", () => {
     const sh = createShell();
-    sh.run("cd /tmp && echo hi > 'my file' && echo hi > notes.txt");
+    sh.run("mkdir /tmp/q && cd /tmp/q && echo hi > 'my file' && echo hi > notes.txt");
     expect(sh.run("ls").stdout).toBe("'my file'   notes.txt\n");
     expect(sh.run("ls | cat").stdout).toBe("my file\nnotes.txt\n");
     expect(sh.run("ls -1").stdout).toBe("'my file'\nnotes.txt\n");
@@ -96,6 +96,6 @@ describe("ls", () => {
 
   it("is listed among the commands", () => {
     const r = createShell().run("vim");
-    expect(notes(r)).toMatch(/^This practice shell has: cat cd .* ls .*whoami\n$/);
+    expect(notes(r)).toMatch(/^This practice shell has: bash cat cd .* ls .*whoami\n$/);
   });
 });

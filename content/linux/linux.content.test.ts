@@ -34,8 +34,8 @@ describe("the Linux subject", () => {
     expect(all.filter((l) => l.available).map((l) => l.id)).toEqual(linuxLessons.map((l) => l.id));
   });
 
-  it("has written the lessons up to Finding and combining so far", () => {
-    expect(linuxLessons.map((l) => l.slug)).toEqual(["file-system", "ls-cd-pwd", "mkdir-touch", "cp-mv-rm", "reading-files", "users-groups", "chmod", "chown", "grep", "find", "pipes"]);
+  it("has written the lessons up to Processes so far", () => {
+    expect(linuxLessons.map((l) => l.slug)).toEqual(["file-system", "ls-cd-pwd", "mkdir-touch", "cp-mv-rm", "reading-files", "users-groups", "chmod", "chown", "grep", "find", "pipes", "processes", "signals", "systemd", "cron"]);
   });
 
   it("doesn't claim other users can read ~/shop/.env, which /home/dev keeps them out of", () => {
@@ -78,6 +78,26 @@ describe("the Linux subject", () => {
     expect(getLinuxLesson("file-system")?.id).toBe("linux-file-system");
     expect(getLinuxLesson("nope")).toBeUndefined();
     expect(lessonFacts("linux", "file-system")).toMatchObject({ title: "One tree, starting at /", unit: "task", steps: 4 });
+  });
+});
+
+describe("tasks that hold the lesson's point", () => {
+  const solve = (slug: string, id: string, line: string) => {
+    const lesson = getLinuxLesson(slug)!;
+    const task = lesson.tasks.find((t) => t.id === id)!;
+    const sh = createShell(lesson.start ?? {});
+    return checkShellTask(task, sh, sh.run(line), lesson.start).ok;
+  };
+
+  it("no-boot rejects stopping the API, which the prompt says not to do (final review)", () => {
+    expect(solve("systemd", "no-boot", "sudo systemctl disable shop-api")).toBe(true);
+    expect(solve("systemd", "no-boot", "sudo systemctl disable --now shop-api")).toBe(false);
+  });
+
+  it("stop-worker wants KILL and quit-nginx accepts nginx's graceful QUIT (final review)", () => {
+    expect(solve("signals", "stop-worker", "sudo kill 703")).toBe(false);
+    expect(solve("signals", "stop-worker", "sudo kill -KILL 703")).toBe(true);
+    expect(solve("signals", "quit-nginx", "sudo kill -QUIT 701")).toBe(true);
   });
 });
 

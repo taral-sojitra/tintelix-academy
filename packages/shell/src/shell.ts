@@ -4,6 +4,11 @@ import { ERROR_TEXT } from "./commands/basic";
 import { byName, FileSystem, type Denial, type Who } from "./fs";
 import { escapeGlob, fnmatch, hasGlob, unescape } from "./glob";
 import { seedMachine } from "./machine";
+import { cpuTime, FIRST_PID, seedProcs, type Proc } from "./procs";
+import { defaultAction, signalName } from "./signals";
+import { Systemd } from "./systemd";
+import { runScript } from "./script";
+import { startCron } from "./cron";
 import { parseLine, type Redirect, type Simple, type Word } from "./parse";
 import { accounts, explainDenial } from "./users";
 
@@ -58,6 +63,18 @@ export class Shell {
   /** $?: the last command's exit status. */
   status = 0;
   now = NOW;
+  /** The processes running, by PID. */
+  procs: Map<number, Proc> = seedProcs(NOW);
+  /** The PID the next process gets. */
+  nextPid = FIRST_PID;
+  /** systemd: the units, their states and the journal. */
+  systemd!: Systemd;
+  /** Things that happen at a time: a service restarting after RestartSec, a job finishing. */
+  private events: { at: number; fire: () => void }[] = [];
+  /** Called for each whole minute the clock passes: cron. */
+  private minuteHooks: ((minute: number) => void)[] = [];
+  /** The last whole minute the hooks have seen. */
+  private minuteDone = Math.floor(NOW / 60) * 60;
   /** Set by clear; read once by the line that ran it. */
   clearRequested = false;
   /** Set by less in a terminal; read once by the line that ran it. */
@@ -98,8 +115,11 @@ export class Shell {
 
   /** New files get 0o664 for users, 0o644 for root, as Ubuntu's login.defs sets the umask. */
   umask(): number {
-    return this.who().uid === 0 ? 0o022 : 0o002;
+    return this.forcedUmask ?? (this.who().uid === 0 ? 0o022 : 0o002);
   }
+
+  /** A umask a daemon gives its children whoever they run as: cron's is 022. */
+  forcedUmask: number | null = null;
 
   /** The working folder with every link followed: where the kernel starts a relative path. */
   physicalCwd(): string {
@@ -168,7 +188,8 @@ export class Shell {
         return 1;
       }
       // echo and pwd are bash builtins and programs in /usr/bin too: sudo finds and runs the programs.
-      const cmd = COMMANDS.get(basename(path));
+      const found = COMMANDS.get(basename(path));
+      const cmd = found?.program ?? found;
       if (!cmd) {
         ctx.err(`sudo: ${name}: this practice shell can't run it\n`);
         return 1;
@@ -190,8 +211,11 @@ export class Shell {
       const found = this.fs.lookup(this.resolve(name), who);
       if (found.ok && found.node.kind === "file" && this.fs.can(found.node, who, "exec")) path = found.real;
     } else path = this.findPrograms(name)[0];
-    const cmd = path ? COMMANDS.get(basename(path)) : undefined;
-    return cmd ? this.invoke(cmd, argv.slice(1), ctx) : null;
+    const found = path ? COMMANDS.get(basename(path)) : undefined;
+    const cmd = found?.program ?? found;
+    if (cmd) return this.invoke(cmd, argv.slice(1), ctx);
+    const script = path ? this.scriptShell(path) : null;
+    return script ? runScript(this, name, path!, argv.slice(1), ctx, script === "sh") : null;
   }
 
   /** Opens a shell as another user (sudo -i, sudo -s, su); a login shell starts in their home. */
@@ -220,12 +244,179 @@ export class Shell {
     return { login: s.login };
   }
 
+  /** Called when a process ends, with the signal that ended it (0 for a clean exit): systemd. */
+  private exitHooks: ((p: Proc, sig: number) => void)[] = [];
+  /** The signal each ended process went with (0 for a normal exit), by PID. */
+  readonly endedBy = new Map<number, number>();
+
+  onExit(hook: (p: Proc, sig: number) => void): void {
+    this.exitHooks.push(hook);
+  }
+
+  /** Takes a PID for a new process. */
+  newPid(): number {
+    return this.nextPid++;
+  }
+
+  /** Ends a process: it leaves the table, its children go to PID 1, and systemd hears of it. */
+  endProcess(p: Proc, sig: number): void {
+    if (!this.procs.delete(p.pid)) return;
+    this.endedBy.set(p.pid, sig);
+    for (const child of this.procs.values()) if (child.ppid === p.pid) child.ppid = 1;
+    for (const hook of this.exitHooks) hook(p, sig);
+  }
+
+  /** Starts a process like `like` (a copy with a new PID, starting now, with no CPU time yet). */
+  spawn(like: Omit<Proc, "pid" | "start" | "cpu" | "at">): Proc {
+    const p: Proc = { ...like, pid: this.newPid(), start: this.now, cpu: 0, at: this.now };
+    this.procs.set(p.pid, p);
+    return p;
+  }
+
+  /**
+   * Sends a signal as the kernel would: the sender must own the process or be root (uid 0); signal 0 only checks.
+   * The process then reacts by its kind: see procs.ts and the plan's Global Constraints.
+   */
+  signal(pid: number, sig: number, uid: number): "ok" | "ESRCH" | "EPERM" {
+    const p = this.procs.get(pid);
+    if (!p) return "ESRCH";
+    if (uid !== 0 && accounts(this.fs).uid(p.user) !== uid) return "EPERM";
+    if (sig === 0 || p.reaction === "kernel" || p.reaction === "init") return "ok";
+    const name = signalName(sig);
+    const action = defaultAction(sig);
+    const freeze = () => {
+      p.cpu = cpuTime(p, this.now);
+      p.at = this.now;
+    };
+    if (p.reaction === "session" && action !== "ignore" && action !== "cont") {
+      this.lastNote =
+        action === "stop"
+          ? "That's your own SSH session (sshd: dev@pts/0): on a real server your terminal would freeze until it got CONT, and the practice shell keeps it running."
+          : "That's your own SSH session (sshd: dev@pts/0): on a real server your connection would close here, and the practice shell keeps it open.";
+      return "ok";
+    }
+    if (action === "stop" && p.reaction !== "shell") {
+      freeze();
+      p.state = "T";
+      return "ok";
+    }
+    if (action === "cont") {
+      if (p.state === "T") {
+        p.at = this.now;
+        p.state = p.share > 0.5 ? "R" : "S";
+      }
+      return "ok";
+    }
+    if (action === "ignore") return "ok";
+    switch (p.reaction) {
+      case "shell":
+        // An interactive bash ignores TERM and INT; anything stronger would close the learner's own session.
+        if (name !== "TERM" && name !== "INT" && name !== "QUIT") this.lastNote = "That's the shell you're typing in: on a real server your connection would close here, and the practice shell keeps it open.";
+        return "ok";
+      case "daemon":
+        // sshd, PostgreSQL and cron reread their settings on HUP and carry on.
+        if (name === "HUP") return "ok";
+        this.endProcess(p, sig);
+        return "ok";
+      case "export":
+        if (name === "TERM" || name === "INT" || name === "HUP") {
+          const who = accounts(this.fs).who(p.user);
+          if (who) this.fs.remove("/tmp/export.lock", who, this.now, { dir: false });
+        }
+        this.endProcess(p, sig);
+        return "ok";
+      case "nginx-master":
+        if (name === "HUP") {
+          for (const w of [...this.procs.values()].filter((x) => x.ppid === p.pid)) {
+            this.procs.delete(w.pid);
+            this.spawn(w);
+          }
+          return "ok";
+        }
+        if (name === "USR1" || name === "USR2" || name === "WINCH") return "ok";
+        for (const w of [...this.procs.values()].filter((x) => x.ppid === p.pid)) this.endProcess(w, sig);
+        // QUIT is nginx's graceful shutdown: the workers finish, and the master exits with status 0.
+        this.endProcess(p, name === "QUIT" ? 0 : sig);
+        return "ok";
+      case "nginx-worker": {
+        // A worker ignores HUP and USR2 (the master acts on those) and reopens its logs on USR1.
+        if (name === "HUP" || name === "USR2" || name === "USR1") return "ok";
+        this.endProcess(p, sig);
+        // The master starts a new worker in place of one that died.
+        if (this.procs.has(p.ppid)) this.spawn(p);
+        return "ok";
+      }
+      default:
+        this.endProcess(p, sig);
+        return "ok";
+    }
+  }
+
+  /** A note a signal left for the command that sent it (the learner's own shell). */
+  lastNote: string | null = null;
+
+  /** Arranges for something to happen when the clock reaches `at`. */
+  schedule(at: number, fire: () => void): void {
+    this.events.push({ at, fire });
+  }
+
+  /** Calls `hook` with each whole minute (epoch seconds) the clock moves past. */
+  onMinute(hook: (minute: number) => void): void {
+    this.minuteHooks.push(hook);
+  }
+
+  private advancing = false;
+
+  /**
+   * Moves the clock forward, firing events and minute hooks in time order as it passes them. A sleep inside
+   * something the clock fired (a cron job's `sleep 120`) runs in the background on a real machine, so it leaves
+   * the clock alone here: moving it from inside the loop would start the loop again from within itself.
+   */
+  advance(seconds: number): void {
+    if (this.advancing) return;
+    this.advancing = true;
+    try {
+      this.advanceFrom(seconds);
+    } finally {
+      this.advancing = false;
+    }
+  }
+
+  private advanceFrom(seconds: number): void {
+    const end = this.now + seconds;
+    for (;;) {
+      const event = this.events.reduce<{ at: number; fire: () => void } | null>((a, e) => (!a || e.at < a.at ? e : a), null);
+      const minute = this.minuteHooks.length ? this.minuteDone + 60 : Infinity;
+      const next = Math.min(event?.at ?? Infinity, minute);
+      if (next > end) break;
+      this.now = Math.max(this.now, next);
+      if (event && event.at === next) {
+        this.events.splice(this.events.indexOf(event), 1);
+        event.fire();
+      } else {
+        this.minuteDone = next;
+        for (const hook of this.minuteHooks) hook(next);
+      }
+    }
+    this.now = end;
+    if (!this.minuteHooks.length) this.minuteDone = Math.floor(end / 60) * 60;
+  }
+
   /** Runs a pasted block line by line, dropping Windows' \r. */
   runAll(text: string): RunResult[] {
     return text.split("\n").map((l) => this.run(l));
   }
 
+  /** What falls due within a few seconds happens while the learner types: the clock then stands a second later. */
+  settle(): void {
+    const soon = this.events.filter((e) => e.at <= this.now + 5);
+    if (!soon.length) return;
+    this.advance(Math.max(0, Math.max(...soon.map((e) => e.at)) - this.now));
+    this.advance(1);
+  }
+
   run(raw: string): RunResult {
+    this.settle();
     const line = raw.replace(/\r/g, "");
     const prompt = this.prompt();
     const chunks: Chunk[] = [];
@@ -235,30 +426,91 @@ export class Shell {
       if (last?.stream === stream && stream !== "note") last.text += text;
       else chunks.push({ stream, text });
     };
-    const parsed = parseLine(line);
-    if (!parsed.ok) {
-      say("err", `${parsed.message}\n`);
-      this.status = 2;
-    } else {
-      parsed.items.forEach((item, i) => {
-        const before = parsed.items[i - 1]?.then;
-        if (before === "&&" && this.status !== 0) return;
-        if (before === "||" && this.status === 0) return;
-        let input: string | null = null;
-        item.pipeline.forEach((simple, k) => {
-          const last = k === item.pipeline.length - 1;
-          const r = this.runSimple(simple, input, last, say);
-          input = r.piped;
-          this.status = r.status;
-        });
-      });
-    }
+    this.runLine(line, say);
     const clear = this.clearRequested;
     const pager = this.pagerRequested;
     this.clearRequested = false;
     this.pagerRequested = null;
     const text = (...s: Chunk["stream"][]) => chunks.filter((c) => s.includes(c.stream)).map((c) => c.text).join("");
     return { line, prompt, chunks, stdout: text("out", "match"), stderr: text("err"), exit: this.status, cwd: this.cwd, clear, ...(pager ? { pager } : {}) };
+  }
+
+  /** Where errors come from: bash at the prompt, a script and its line, or sh (dash) as cron runs jobs. */
+  private modes: { kind: "bash" | "script" | "dash"; name: string; line: number }[] = [{ kind: "bash", name: "bash", line: 0 }];
+  /** Whether a command's output reaches a terminal when it isn't piped (false inside $(…) or a piped script). */
+  private ttyOut = true;
+  /** Errors from $(…) expansions, shown before the command that used them. */
+  private pendingErr: { stream: Chunk["stream"]; text: string }[] = [];
+
+  /** The name before an error message: `bash`, `./s.sh: line 4`, `bash: line 1` (bash -c) or `/bin/sh: 1` (dash). */
+  errName(): string {
+    const m = this.modes.at(-1)!;
+    if (m.kind === "bash") return "bash";
+    return m.kind === "dash" ? `${m.name}: ${m.line}` : `${m.name}: line ${m.line}`;
+  }
+
+  /** dash (sh) words some errors differently from bash: "not found", "cannot create". */
+  dash(): boolean {
+    return this.modes.at(-1)!.kind === "dash";
+  }
+
+  /** Runs `body` as a script or sh would: its own error names, its own folder and variables afterwards undone. */
+  inChild<T>(mode: { kind: "script" | "dash"; name: string; line: number }, tty: boolean, body: (setLine: (n: number) => void) => T): T {
+    const saved = { cwd: this.cwd, env: new Map(this.env), tty: this.ttyOut };
+    this.modes.push(mode);
+    this.ttyOut = tty;
+    try {
+      return body((n) => (mode.line = n));
+    } finally {
+      this.modes.pop();
+      this.cwd = saved.cwd;
+      this.env = saved.env;
+      this.ttyOut = saved.tty;
+    }
+  }
+
+  /** Runs one command line, its output and errors through `say`; returns its exit status. */
+  runLine(line: string, say: (stream: Chunk["stream"], text: string) => void): number {
+    const parsed = parseLine(line);
+    if (!parsed.ok) {
+      say("err", `${parsed.message.replace(/^bash: /, `${this.errName()}: `)}\n`);
+      this.status = 2;
+      return 2;
+    }
+    parsed.items.forEach((item, i) => {
+      const before = parsed.items[i - 1]?.then;
+      if (before === "&&" && this.status !== 0) return;
+      if (before === "||" && this.status === 0) return;
+      let input: string | null = null;
+      // Bash starts a pipeline's commands together: each gets the next PID, and ps sees the others.
+      const members = item.pipeline.map((simple, k) => ({ pid: this.nextPid + k, argv: simple.words.flatMap((w) => this.expand(w)) }));
+      for (const e of this.pendingErr.splice(0)) say(e.stream, e.text);
+      item.pipeline.forEach((simple, k) => {
+        const last = k === item.pipeline.length - 1;
+        const r = this.runSimple(simple, members[k]!.argv, { pid: members[k]!.pid, pipeline: members }, input, last, say);
+        input = r.piped;
+        this.status = r.status;
+      });
+    });
+    return this.status;
+  }
+
+  /** $(…): runs the line in a subshell and returns what it printed, trailing newlines dropped. */
+  private capture(line: string): string {
+    const saved = { cwd: this.cwd, env: new Map(this.env), tty: this.ttyOut };
+    let out = "";
+    this.ttyOut = false;
+    try {
+      this.runLine(line, (stream, text) => {
+        if (stream === "out" || stream === "match") out += text;
+        else this.pendingErr.push({ stream, text });
+      });
+    } finally {
+      this.cwd = saved.cwd;
+      this.env = saved.env;
+      this.ttyOut = saved.tty;
+    }
+    return out.replace(/\n+$/, "");
   }
 
   /**
@@ -270,13 +522,13 @@ export class Shell {
     let pattern = "";
     let split = false;
     for (const p of word.parts) {
-      const text = p.kind === "tilde" ? this.home() : p.kind === "text" ? p.text : p.name === "?" ? String(this.status) : (this.env.get(p.name) ?? "");
+      const text = p.kind === "tilde" ? this.home() : p.kind === "text" ? p.text : p.kind === "sub" ? this.capture(p.line) : p.name === "?" ? String(this.status) : p.name === "$" ? "1467" : (this.env.get(p.name) ?? "");
       s += text;
       pattern += p.kind !== "tilde" && !p.quoted ? text : escapeGlob(text);
-      if (p.kind === "var" && !p.quoted) split = true;
+      if ((p.kind === "var" || p.kind === "sub") && !p.quoted) split = true;
     }
     if (!split) return hasGlob(pattern) ? this.glob(pattern) : [s];
-    if (word.parts.every((p) => p.kind === "var" && !p.quoted)) return s.split(/[ \t\n]+/).filter(Boolean);
+    if (word.parts.every((p) => (p.kind === "var" || p.kind === "sub") && !p.quoted)) return s.split(/[ \t\n]+/).filter(Boolean);
     return [s];
   }
 
@@ -305,8 +557,14 @@ export class Shell {
     return found.length ? found.sort(byName) : [unescape(pattern)];
   }
 
-  private runSimple(simple: Simple, stdin: string | null, last: boolean, say: (s: Chunk["stream"], t: string) => void): { status: number; piped: string | null } {
-    const argv = simple.words.flatMap((w) => this.expand(w));
+  private runSimple(
+    simple: Simple,
+    argv: string[],
+    place: { pid: number; pipeline: { pid: number; argv: string[] }[] },
+    stdin: string | null,
+    last: boolean,
+    say: (s: Chunk["stream"], t: string) => void,
+  ): { status: number; piped: string | null } {
     const who = this.who();
     let input = stdin;
     let fromFile = false;
@@ -348,12 +606,14 @@ export class Shell {
       shell: this,
       stdin: input,
       stdinFile: fromFile,
+      pid: place.pid,
+      pipeline: place.pipeline,
       out: (t) => emit(out, "out", t),
       mark: (t) => (out.kind === "term" ? say("match", t) : emit(out, "out", t)),
       err: (t) => emit(err, "err", t),
       // A note explains an error, so it shows only where the errors do.
       note: (t) => err.kind === "term" && say("note", t.endsWith("\n") ? t : `${t}\n`),
-      tty: out.kind === "term",
+      tty: out.kind === "term" && this.ttyOut,
       page: (name, text) => {
         this.pagerRequested = { name, text };
       },
@@ -364,9 +624,17 @@ export class Shell {
   }
 
   private redirectFailed(shown: string, error: { code: keyof typeof ERROR_TEXT; denial?: Denial }, say: (s: Chunk["stream"], t: string) => void, fail: (s: number) => { status: number; piped: string | null }) {
-    say("err", `bash: ${shown}: ${ERROR_TEXT[error.code]}\n`);
+    say("err", this.dash() ? `${this.errName()}: cannot create ${shown}: ${error.code === "ENOENT" ? "Directory nonexistent" : ERROR_TEXT[error.code]}\n` : `${this.errName()}: ${shown}: ${ERROR_TEXT[error.code]}\n`);
     if (error.denial) say("note", `${this.explain(error.denial)}\n`);
-    return fail(1);
+    return fail(this.dash() ? 2 : 1);
+  }
+
+  /** Which shell a script's #! line asks for: bash, sh, or null for another language or no #! line. */
+  private scriptShell(path: string): "bash" | "sh" | null {
+    const found = this.fs.lookup(path, this.who());
+    const first = found.ok && found.node.kind === "file" && found.node.content?.startsWith("#!") ? found.node.content.split("\n")[0]!.trim() : null;
+    if (!first || !/^#!\s*(\/usr)?\/bin\/(env\s+)?(bash|sh|dash)\b/.test(first)) return null;
+    return /(^|\/|\s)(sh|dash)$/.test(first) ? "sh" : "bash";
   }
 
   /** Finds the command (a builtin, a path, or a program in PATH), parses its options and runs it. */
@@ -379,30 +647,36 @@ export class Shell {
       if (name.includes("/")) {
         const found = this.fs.lookup(this.resolve(name), who);
         if (!found.ok) {
-          ctx.err(`bash: ${name}: ${ERROR_TEXT[found.error.code]}\n`);
+          ctx.err(`${this.errName()}: ${name}: ${this.dash() && found.error.code === "ENOENT" ? "not found" : ERROR_TEXT[found.error.code]}\n`);
           if (found.error.denial) ctx.note(this.explain(found.error.denial));
           return found.error.code === "EACCES" ? 126 : 127;
         }
         if (found.node.kind === "dir") {
-          ctx.err(`bash: ${name}: Is a directory\n`);
+          ctx.err(`${this.errName()}: ${name}: ${this.dash() ? "Permission denied" : "Is a directory"}\n`);
           return 126;
         }
         if (!this.fs.can(found.node, who, "exec")) {
-          ctx.err(`bash: ${name}: Permission denied\n`);
+          ctx.err(`${this.errName()}: ${name}: Permission denied\n`);
           ctx.note(this.explain({ path: found.real, need: "run", node: found.node }));
           return 126;
         }
         path = found.real;
       } else path = this.findPrograms(name)[0];
       if (!path) {
-        ctx.err(`bash: ${name}: command not found\n`);
+        ctx.err(`${this.errName()}: ${name}: ${this.dash() ? "not found" : "command not found"}\n`);
         ctx.note(`This practice shell has: ${this.commandNames().join(" ")}`);
         return 127;
       }
       cmd = COMMANDS.get(basename(path));
+      if (cmd?.program) cmd = cmd.program;
       if (!cmd || cmd.builtin) {
-        ctx.err(`bash: ${name}: cannot execute: this practice shell can't run it\n`);
-        if (this.fs.lookup(path, who).ok && (this.fs.lstat(path)?.content ?? "").startsWith("#!")) ctx.note("This practice shell runs scripts from the Bash scripting lesson on. What made this one runnable is its x bit, which ls -l shows.");
+        // A script's #! line names its interpreter: bash and sh scripts run here, line by line.
+        const script = this.scriptShell(path);
+        if (script) return runScript(this, name, path, argv.slice(1), ctx, script === "sh");
+        ctx.err(`${this.errName()}: ${name}: cannot execute: this practice shell can't run it\n`);
+        const found = this.fs.lookup(path, who);
+        const first = found.ok && found.node.content?.startsWith("#!") ? found.node.content.split("\n")[0] : null;
+        if (first) ctx.note(`This practice shell runs bash and sh scripts; this one's first line, ${first}, asks for another language.`);
         return 126;
       }
     }
@@ -419,7 +693,7 @@ export class Shell {
         const known = cmd.spec.flags ?? {};
         const word = words.find((w) => w.startsWith("-") && w !== "-" && w !== "--" && (w.startsWith("--") || [...w.slice(1)].some((c) => !known[c]))) ?? "";
         const bad = word.startsWith("--") ? word : `-${[...word.slice(1)].find((c) => !known[c]) ?? ""}`;
-        ctx.err(`bash: ${cmd.name}: ${bad}: invalid option\n${cmd.name}: usage: ${cmd.usage ?? cmd.name}\n`);
+        ctx.err(`${this.errName()}: ${cmd.name}: ${bad}: invalid option\n${cmd.name}: usage: ${cmd.usage ?? cmd.name}\n`);
       } else ctx.err(`${parsed.message}\nTry '${cmd.name} --help' for more information.\n`);
       return 2;
     }
@@ -433,6 +707,8 @@ export function createShell(options: { user?: string; cwd?: string } = {}): Shel
   seedMachine(fs);
   const user = options.user ?? "dev";
   const shell = new Shell(fs, user, options.cwd ?? "/");
+  shell.systemd = new Systemd(shell);
+  startCron(shell);
   shell.cwd = options.cwd ?? shell.home();
   shell.env.set("PWD", shell.cwd);
   return shell;

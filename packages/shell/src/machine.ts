@@ -19,9 +19,113 @@ const file = (content: string, mode = 0o644, mtime = INSTALLED, who = ROOT): Nod
 const link = (target: string): Node => ({ kind: "link", mode: 0o777, ...ROOT, mtime: INSTALLED, target });
 
 /** The programs in /usr/bin, with the sizes Ubuntu 24.04's files have. Builtins (cd, echo's twin, help) live in bash. */
-export const PROGRAMS: Record<string, number> = { bash: 1446024, cat: 39368, chgrp: 59912, chmod: 55816, chown: 59912, clear: 14568, cp: 141848, cut: 39432, echo: 35208, find: 204264, getent: 39648, grep: 186824, groups: 35336, head: 43528, hostname: 22760, id: 39432, less: 194952, ls: 138208, mkdir: 76296, mv: 137752, pwd: 35208, rm: 59912, rmdir: 47528, sort: 105272, su: 55680, sudo: 282032, tail: 64032, tee: 39432, touch: 96776, tr: 47624, uniq: 39432, wc: 55824, which: 1073, whoami: 35208 };
+export const PROGRAMS: Record<string, number> = { bash: 1446024, cat: 39368, chgrp: 59912, chmod: 55816, chown: 59912, clear: 14568, cp: 141848, cut: 39432, dash: 129784, date: 109064, echo: 35208, find: 204264, getent: 39648, grep: 186824, groups: 35336, gzip: 93424, head: 43528, hostname: 22760, id: 39432, journalctl: 80800, kill: 22912, less: 194952, ls: 138208, mkdir: 76296, mv: 137752, pgrep: 35296, ps: 146424, pwd: 35208, rm: 59912, rmdir: 47528, "run-parts": 27464, sleep: 35336, sort: 105272, su: 55680, sudo: 282032, systemctl: 1501304, tail: 64032, tee: 39432, top: 134864, touch: 96776, tr: 47624, uniq: 39432, wc: 55824, which: 1073, whoami: 35208 };
 
 const SETUID = new Set(["su", "sudo"]);
+const EXPORT_PY = `#!/usr/bin/env python3
+"""Export every order to /tmp/orders-export.csv, a batch at a time."""
+import os, signal, sys
+
+LOCK = "/tmp/export.lock"
+
+def stop(signum, frame):
+    # SIGTERM, SIGINT and SIGHUP land here: tidy up, then leave.
+    os.remove(LOCK)
+    sys.exit(0)
+
+for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+    signal.signal(sig, stop)
+
+with open(LOCK, "w") as f:
+    f.write(f"{os.getpid()}\\n")
+
+batch = 0
+while True:  # bug: it never checks for the last batch
+    batch += 1
+`;
+const SERVER_JS = `// The Tintelix shop API: answers on 127.0.0.1:3000, behind nginx.
+const http = require("node:http");
+const app = require("./app");
+
+http.createServer(app).listen(3000, "127.0.0.1", () => console.log("shop-api listening on 127.0.0.1:3000"));
+`;
+
+const SHOP_API_UNIT = `[Unit]
+Description=Tintelix shop API
+After=network.target postgresql.service
+
+[Service]
+User=www-data
+WorkingDirectory=/srv/shop-api
+ExecStart=/usr/bin/node /srv/shop-api/server.js
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
+`;
+/** Ubuntu 24.04's unit files for the services systemctl cat can show. */
+const UNIT_FILES: Record<string, string> = {
+  "cron.service": `[Unit]
+Description=Regular background program processing daemon
+Documentation=man:cron(8)
+After=remote-fs.target nss-user-lookup.target
+
+[Service]
+EnvironmentFile=-/etc/default/cron
+ExecStart=/usr/sbin/cron -f -P $EXTRA_OPTS
+IgnoreSIGPIPE=false
+KillMode=process
+Restart=on-failure
+SyslogFacility=cron
+
+[Install]
+WantedBy=multi-user.target
+`,
+  "nginx.service": `[Unit]
+Description=A high performance web server and a reverse proxy server
+Documentation=man:nginx(8)
+After=network-online.target remote-fs.target nss-lookup.target
+Wants=network-online.target
+
+[Service]
+Type=forking
+PIDFile=/run/nginx.pid
+ExecStartPre=/usr/sbin/nginx -t -q -g 'daemon on; master_process on;'
+ExecStart=/usr/sbin/nginx -g 'daemon on; master_process on;'
+ExecReload=/usr/sbin/nginx -g 'daemon on; master_process on;' -s reload
+ExecStop=-/sbin/start-stop-daemon --quiet --stop --retry QUIT/5 --pidfile /run/nginx.pid
+TimeoutStopSec=5
+KillMode=mixed
+
+[Install]
+WantedBy=multi-user.target
+`,
+  "ssh.service": `[Unit]
+Description=OpenBSD Secure Shell server
+Documentation=man:sshd(8) man:sshd_config(5)
+After=network.target nss-user-lookup.target auditd.service
+ConditionPathExists=!/etc/ssh/sshd_not_to_be_run
+
+[Service]
+EnvironmentFile=-/etc/default/ssh
+ExecStartPre=/usr/sbin/sshd -t
+ExecStart=/usr/sbin/sshd -D $SSHD_OPTS
+ExecReload=/usr/sbin/sshd -t
+ExecReload=/bin/kill -HUP $MAINPID
+KillMode=process
+Restart=on-failure
+RestartPreventExitStatus=255
+Type=notify
+RuntimeDirectory=sshd
+RuntimeDirectoryMode=0755
+
+[Install]
+WantedBy=multi-user.target
+Alias=sshd.service
+`,
+};
+
 const SUDOERS = `#
 # This file MUST be edited with the 'visudo' command as root.
 #
@@ -46,7 +150,7 @@ const PASSWD = [
   "dev:x:1000:1000:Dev:/home/dev:/bin/bash",
   "nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin",
 ];
-const GROUP = ["root:x:0:", "adm:x:4:dev", "sudo:x:27:dev", "www-data:x:33:", "shadow:x:42:", "postgres:x:116:", "dev:x:1000:", "nogroup:x:65534:"];
+const GROUP = ["root:x:0:", "adm:x:4:dev", "sudo:x:27:dev", "www-data:x:33:", "shadow:x:42:", "postgres:x:116:", "crontab:x:109:", "dev:x:1000:", "nogroup:x:65534:"];
 const SHADOW = ["root:*:20346:0:99999:7:::", "www-data:*:20346:0:99999:7:::", "postgres:*:20346:0:99999:7:::", "dev:$y$j9T$5hK2pQ8rVwX1zA4c$Lm3nB7vT9yR2qW5eF8gH1jK4lP6oI0uZ:20346:0:99999:7:::", "nobody:*:20346:0:99999:7:::"];
 
 const OS_RELEASE = `PRETTY_NAME="Ubuntu 24.04.1 LTS"
@@ -140,13 +244,22 @@ export function seedMachine(fs: FileSystem): void {
   for (const d of ["boot", "dev", "media", "mnt", "opt", "proc", "run", "srv", "sys"]) put(`/${d}`, dir(0o755));
   put("/dev/null", { kind: "file", mode: 0o666, ...ROOT, mtime: at(2026, 11, 1, 9, 0), device: "null" });
   put("/tmp", dir(0o1777, at(2026, 11, 1, 9, 55)));
+  // export.py (PID 1488) has held this lock since 09:40; it removes it when asked to stop with SIGTERM.
+  put("/tmp/export.lock", file("1488\n", 0o664, at(2026, 11, 1, 9, 40), DEV));
+  put("/opt/reports", dir(0o755, at(2026, 10, 31, 16, 20), DEV));
+  put("/opt/reports/export.py", file(EXPORT_PY, 0o644, at(2026, 10, 31, 16, 20), DEV));
+  put("/srv/shop-api", dir(0o755, at(2026, 10, 2, 11, 20)));
+  put("/srv/shop-api/server.js", file(SERVER_JS, 0o644, at(2026, 10, 2, 11, 20)));
   put("/root", dir(0o700));
   put("/root/.bashrc", file("# ~/.bashrc: run by bash for root's terminals\nexport PATH=\"/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin\"\n", 0o644));
 
   put("/etc", dir(0o755, at(2026, 10, 20, 9, 30)));
   put("/etc/bash.bashrc", file("# System-wide .bashrc file for interactive bash shells.\nPS1='\\u@\\h:\\w\\$ '\n"));
   put("/etc/crontab", file("# /etc/crontab: system-wide crontab\nSHELL=/bin/sh\n17 *  * * *  root  cd / && run-parts --report /etc/cron.hourly\n"));
-  put("/etc/cron.d", dir(0o755));
+  put("/etc/cron.d", dir(0o755, at(2026, 10, 28, 14, 20)));
+  put("/etc/cron.d/shop-backup", file("# The shop's nightly database backup\n0 2 * * * root /home/dev/shop/scripts/backup.sh\n", 0o644, at(2026, 10, 28, 14, 20)));
+  put("/etc/cron.hourly", dir(0o755));
+  put("/etc/cron.hourly/.placeholder", file("# DO NOT EDIT OR REMOVE\n# This file is a simple placeholder to keep dpkg from removing this directory\n"));
   put("/etc/environment", file('PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"\n'));
   put("/etc/fstab", file("# <file system> <mount point> <type> <options> <dump> <pass>\nLABEL=cloudimg-rootfs  /  ext4  discard,errors=remount-ro  0 1\n"));
   put("/etc/group", file(lines(GROUP), 0o644, at(2026, 10, 2, 11, 20)));
@@ -161,16 +274,39 @@ export function seedMachine(fs: FileSystem): void {
   put("/etc/sudoers.d", dir(0o750, at(2026, 9, 15, 8, 0)));
   put("/etc/sudoers.d/90-cloud-init-users", file("# Created by cloud-init v. 24.1.3 on Tue, 15 Sep 2026 08:00:00 +0000\n\n# User rules for dev\ndev ALL=(ALL) NOPASSWD:ALL\n", 0o440, at(2026, 9, 15, 8, 0)));
   put("/etc/systemd", dir(0o755));
+  put("/etc/systemd/system", dir(0o755, at(2026, 10, 2, 11, 20)));
+  put("/etc/systemd/system/shop-api.service", file(SHOP_API_UNIT, 0o644, at(2026, 10, 2, 11, 20)));
+  put("/etc/systemd/system/multi-user.target.wants", dir(0o755, at(2026, 10, 2, 11, 20)));
+  for (const [unit, target] of [
+    ["cron.service", "/usr/lib/systemd/system/cron.service"],
+    ["nginx.service", "/usr/lib/systemd/system/nginx.service"],
+    ["shop-api.service", "/etc/systemd/system/shop-api.service"],
+    ["ssh.service", "/usr/lib/systemd/system/ssh.service"],
+  ] as const)
+    put(`/etc/systemd/system/multi-user.target.wants/${unit}`, { ...link(target), mtime: at(2026, 10, 2, 11, 20) });
   put("/etc/timezone", file("Etc/UTC\n"));
 
   put("/usr", dir(0o755));
   for (const d of ["bin", "lib", "local", "sbin", "share"]) put(`/usr/${d}`, dir(0o755));
   put("/usr/local/bin", dir(0o755));
+  put("/usr/lib/systemd", dir(0o755));
+  put("/usr/lib/systemd/system", dir(0o755));
+  for (const [name, text] of Object.entries(UNIT_FILES)) put(`/usr/lib/systemd/system/${name}`, file(text, 0o644, at(2024, 4, 8, 15, 4)));
   // sudo and su run as root whoever starts them: the setuid bit.
   for (const [name, size] of Object.entries(PROGRAMS)) put(`/usr/bin/${name}`, { ...file(`\u007fELF ${name}`, SETUID.has(name) ? 0o4755 : 0o755, at(2024, 4, 8, 15, 4)), size });
+  put("/usr/bin/pkill", { ...link("pgrep"), mtime: at(2024, 4, 8, 15, 4) });
+  put("/usr/bin/sh", { ...link("dash"), mtime: at(2024, 4, 8, 15, 4) });
+  // crontab is setgid crontab: it writes into the spool folder users can't list.
+  put("/usr/bin/crontab", { ...file("\u007fELF crontab", 0o2755, at(2024, 3, 31, 12, 0), { uid: 0, gid: 109 }), size: 39664 });
+  put("/usr/share/postgresql-common", dir(0o755, at(2026, 9, 15, 8, 0)));
+  put("/usr/share/postgresql-common/pg_wrapper", { ...file("#!/usr/bin/perl\n# pg_wrapper: run the PostgreSQL client tools for the right cluster\n", 0o755, at(2024, 3, 11, 9, 0)), size: 14596 });
+  put("/usr/bin/pg_dump", { ...link("../share/postgresql-common/pg_wrapper"), mtime: at(2026, 9, 15, 8, 0) });
 
   put("/var", dir(0o755));
   put("/var/backups", dir(0o755, at(2026, 11, 1, 2, 0)));
+  put("/var/spool", dir(0o755));
+  put("/var/spool/cron", dir(0o755));
+  put("/var/spool/cron/crontabs", dir(0o1730, INSTALLED, { uid: 0, gid: 109 }));
   put("/var/lib", dir(0o755));
   put("/var/log", dir(0o775, at(2026, 11, 1, 0, 0), { uid: 0, gid: 4 }));
   put("/var/log/shop", dir(0o750, at(2026, 10, 2, 11, 20), WWW));

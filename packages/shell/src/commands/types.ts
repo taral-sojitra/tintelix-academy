@@ -8,6 +8,9 @@ export interface CommandContext {
   stdin: string | null;
   /** The input was redirected from a file with <, not piped: wc sizes its columns from the file then. */
   stdinFile?: boolean;
+  /** This command's PID, and the commands of its pipeline with theirs (ps lists them). */
+  pid?: number;
+  pipeline?: { pid: number; argv: string[] }[];
   out(text: string): void;
   err(text: string): void;
   /** An explanation for the learner: shown muted in the terminal, never piped, redirected or checked. */
@@ -29,6 +32,8 @@ export interface Command {
   builtin?: boolean;
   /** The rest of the line after its options is another command (sudo): the breakdown labels that one with its own spec. */
   wraps?: true;
+  /** For a builtin that is also a program in /usr/bin (kill): the program, which sudo and paths run. */
+  program?: Command;
   /** A builtin's usage line, which bash prints after an invalid option. */
   usage?: string;
   /**

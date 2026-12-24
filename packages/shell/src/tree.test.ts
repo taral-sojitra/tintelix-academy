@@ -39,11 +39,11 @@ describe("treeView", () => {
 
   it("stops a long folder at 30 rows and counts the rest", () => {
     const sh = createShell();
-    sh.run("cd /tmp");
+    sh.run("mkdir /tmp/many && cd /tmp/many");
     for (let i = 0; i < 35; i++) sh.run(`echo ${i} > f${String(i).padStart(2, "0")}`);
     const rows = treeView(sh);
-    const inTmp = rows.filter((r) => r.path.startsWith("/tmp/"));
-    expect(inTmp).toHaveLength(30);
-    expect(rows.find((r) => r.path === "/tmp")!.more).toBe(5);
+    const inMany = rows.filter((r) => r.path.startsWith("/tmp/many/"));
+    expect(inMany).toHaveLength(30);
+    expect(rows.find((r) => r.path === "/tmp/many")!.more).toBe(5);
   });
 });

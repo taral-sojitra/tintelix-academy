@@ -212,6 +212,18 @@ export class FileSystem {
     return null;
   }
 
+  /** Makes a symbolic link (ln -s): mode 0o777, the maker's uid and primary group, pointing at `target` as written. */
+  symlink(abs: string, target: string, who: Who, now: number): Done {
+    const s = this.slot(abs, who);
+    if (!s.ok) return s;
+    if (s.node) return fail("EEXIST", abs);
+    if (!this.canAdd(s.parent, who)) return fail("EACCES", abs, { path: s.dir, need: "create", node: s.parent });
+    s.parent.children!.set(s.name, { kind: "link", mode: 0o777, uid: who.uid, gid: who.gids[0] ?? who.uid, mtime: now, target });
+    s.parent.mtime = now;
+    this.changes.push({ path: s.path, what: "created" });
+    return { ok: true };
+  }
+
   /** Makes a folder: mode 0o777 without the umask's bits, the maker's uid and primary group. */
   mkdir(abs: string, who: Who, now: number, umask: number): Done {
     const s = this.slot(abs, who);

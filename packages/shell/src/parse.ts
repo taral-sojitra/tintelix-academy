@@ -3,7 +3,7 @@
  * `&&`, `||` and `;` between commands (the Linux design, "Command lines"). Expansion happens later, when a line runs.
  */
 
-export type WordPart = { kind: "text"; text: string; quoted: boolean } | { kind: "var"; name: string; quoted: boolean } | { kind: "tilde" };
+export type WordPart = { kind: "text"; text: string; quoted: boolean } | { kind: "var"; name: string; quoted: boolean } | { kind: "tilde" } | { kind: "sub"; line: string; quoted: boolean };
 
 export interface Word {
   raw: string;
@@ -50,7 +50,7 @@ function push(parts: WordPart[], text: string, quoted: boolean) {
 /** Reads `$NAME`, `${NAME}` or `$?` at `i` (the `$`); returns the part and where it ends, or null for a plain `$`. */
 function variable(line: string, i: number, quoted: boolean): [WordPart, number] | null {
   const next = line[i + 1];
-  if (next === "?") return [{ kind: "var", name: "?", quoted }, i + 2];
+  if (next === "?" || next === "$") return [{ kind: "var", name: next, quoted }, i + 2];
   if (next === "{") {
     const close = line.indexOf("}", i + 2);
     const name = close < 0 ? "" : line.slice(i + 2, close);
@@ -59,6 +59,31 @@ function variable(line: string, i: number, quoted: boolean): [WordPart, number] 
   NAME.lastIndex = i + 1;
   const m = NAME.exec(line);
   return m ? [{ kind: "var", name: m[0], quoted }, i + 1 + m[0].length] : null;
+}
+
+/** Reads `$(…)` at `i` (the `$`), quotes and nested parentheses inside it; returns the inner line and where it ends. */
+function substitution(line: string, i: number, quoted: boolean): [WordPart, number] {
+  let depth = 1;
+  let j = i + 2;
+  while (j < line.length) {
+    const c = line[j]!;
+    if (c === "\\") j += 2;
+    else if (c === "'") {
+      const close = line.indexOf("'", j + 1);
+      if (close < 0) throw new Unterminated("'");
+      j = close + 1;
+    } else if (c === '"') {
+      j++;
+      while (j < line.length && line[j] !== '"') j += line[j] === "\\" ? 2 : 1;
+      if (j >= line.length) throw new Unterminated('"');
+      j++;
+    } else {
+      if (c === "(") depth++;
+      if (c === ")" && --depth === 0) return [{ kind: "sub", line: line.slice(i + 2, j), quoted }, j + 1];
+      j++;
+    }
+  }
+  throw new Unterminated(")");
 }
 
 function tokenize(line: string): Token[] {
@@ -100,6 +125,10 @@ function tokenize(line: string): Token[] {
           if (e === "\\" && /["\\$`]/.test(line[i + 1] ?? "")) {
             push(parts, line[i + 1]!, true);
             i += 2;
+          } else if (e === "$" && line[i + 1] === "(" && line[i + 2] !== "(") {
+            const [part, end] = substitution(line, i, true);
+            parts.push(part);
+            i = end;
           } else if (e === "$" && variable(line, i, true)) {
             const [part, end] = variable(line, i, true)!;
             parts.push(part);
@@ -114,6 +143,10 @@ function tokenize(line: string): Token[] {
       } else if (d === "\\") {
         push(parts, line[i + 1] ?? "", true);
         i += 2;
+      } else if (d === "$" && line[i + 1] === "(" && line[i + 2] !== "(") {
+        const [part, end] = substitution(line, i, false);
+        parts.push(part);
+        i = end;
       } else if (d === "$" && variable(line, i, false)) {
         const [part, end] = variable(line, i, false)!;
         parts.push(part);
