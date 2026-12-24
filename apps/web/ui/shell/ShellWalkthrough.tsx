@@ -80,7 +80,7 @@ export function ShellWalkthrough({ lesson }: { lesson: ShellLesson }) {
   const cover = <p className="walk-cover">Answer the question above to see what happens.</p>;
 
   const body: Record<ShellPanel, React.ReactNode> = {
-    terminal: covered ? cover : run.kind === "ran" ? <div className="term term-ro"><Transcript entries={run.results} /></div> : null,
+    terminal: covered ? cover : run.kind === "ran" ? <div className="term term-ro"><Transcript entries={run.results} snapshots /></div> : null,
     files: covered ? cover : <FileView rows={rows} />,
     breakdown: run.kind === "ran" ? <Breakdown parts={run.parts} /> : null,
   };

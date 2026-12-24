@@ -64,8 +64,27 @@ describe("ls", () => {
     expect(sh.run("ls -l").stdout.split("\n").slice(1, 3).map((l) => l.slice(l.lastIndexOf(":") + 4))).toEqual(["'my file'", " notes.txt"]);
   });
 
+  it("sorts newest first with -t, largest first with -S, and reverses with -r", () => {
+    const sh = createShell();
+    expect(sh.run("ls -t ~/shop").stdout).toBe("data  scripts  README.md\n");
+    expect(sh.run("ls -lt ~/shop").stdout.split("\n").slice(1, 4).map((l) => l.split(" ").at(-1))).toEqual(["data", "scripts", "README.md"]);
+    expect(sh.run("ls -S ~/shop/data").stdout).toBe("orders.csv  customers.csv  products.csv\n");
+    expect(sh.run("ls -lS ~/shop").stdout.split("\n").slice(1, 4).map((l) => l.split(" ").at(-1))).toEqual(["data", "scripts", "README.md"]);
+    expect(sh.run("ls -r ~/shop").stdout).toBe("scripts  data  README.md\n");
+    expect(sh.run("ls -tr ~/shop").stdout).toBe("README.md  scripts  data\n");
+    expect(sh.run("ls -aS ~/shop").stdout).toBe(".  ..  data  scripts  README.md  .env\n");
+  });
+
+  it("lists every folder below with -R, each under its own header", () => {
+    expect(createShell().run("ls -R ~/shop").stdout).toBe("/home/dev/shop:\nREADME.md  data  scripts\n\n/home/dev/shop/data:\ncustomers.csv  orders.csv  products.csv\n\n/home/dev/shop/scripts:\nbackup.sh\n");
+    expect(createShell().run("cd ~/shop/scripts && ls -R").stdout).toBe(".:\nbackup.sh\n");
+    const sh = createShell();
+    sh.run("mkdir -p ~/shop/data/2026/q4");
+    expect(sh.run("ls -R shop/data").stdout).toBe("shop/data:\n2026  customers.csv  orders.csv  products.csv\n\nshop/data/2026:\nq4\n\nshop/data/2026/q4:\n");
+  });
+
   it("is listed among the commands", () => {
     const r = createShell().run("vim");
-    expect(notes(r)).toBe("This practice shell has: cat cd clear echo help hostname ls pwd which whoami\n");
+    expect(notes(r)).toMatch(/^This practice shell has: cat cd .* ls .*whoami\n$/);
   });
 });

@@ -39,6 +39,16 @@
   padding: 0;
 }
 .term:focus-within { box-shadow: 0 0 0 2px var(--primary); }
+.term:has(.term-pager) { max-height: none; }
+.term .term-pager pre { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; white-space: pre; min-width: 80ch; overflow: visible; }
+.term-pager .t-status-line { display: flex; gap: 16px; align-items: baseline; }
+.term-pager .t-status { background: var(--term-ink); color: var(--term-bg); padding: 0 2px; }
+.term-pager .t-hint { color: var(--term-muted); font-style: italic; }
+.term-pager .t-btns { display: inline-flex; gap: 6px; }
+.term-pager .t-btn { background: transparent; color: var(--term-ink); border: 1px solid var(--term-muted); border-radius: 6px; font: inherit; padding: 0 8px; cursor: pointer; }
+.term-pager .t-btn:hover, .term-pager .t-btn:focus-visible { border-color: var(--term-prompt); color: var(--term-prompt); }
+.term-log .term-pager { margin: 2px 0 4px; }
+.term-input-paging { height: 0; overflow: hidden; opacity: 0; }
 .walk-cmd code span { white-space: pre; }
 
 .fv { width: 100%; border-collapse: collapse; font: 400 12px/1.6 var(--mono); }
@@ -57,6 +67,9 @@
 .fv-tag.t-here { background: var(--primary); color: #fff; border-color: transparent; }
 .fv-tag.t-new { background: var(--green-ink); color: #fff; border-color: transparent; }
 .fv-tag.t-changed { background: var(--amber-ink); color: #fff; border-color: transparent; }
+.fv-gone { background: var(--red-soft); }
+.fv-gone .fv-name, .fv-gone td { text-decoration: line-through; color: var(--muted); }
+.fv-tag.t-gone { background: var(--red-ink); color: #fff; border-color: transparent; }
 .fv-more td { color: var(--muted); font-style: italic; }
 .shell-files { overflow-x: auto; }
 

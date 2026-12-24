@@ -47,6 +47,9 @@ export function quoteName(name: string): string {
   return `'${name.replace(/'/g, "'\\''")}'`;
 }
 
+/** A name as GNU tools quote it in their messages: always quoted, '…' unless the name needs another style. */
+export const quoteArg = (name: string) => (needsQuote(name) ? quoteName(name) : `'${name}'`);
+
 /**
  * Names in columns, as GNU ls lays them out for a terminal: filled top to bottom, two spaces between columns, and the
  * most columns whose lines stay shorter than the width (GNU's calculate_columns).

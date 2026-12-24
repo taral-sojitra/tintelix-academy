@@ -34,6 +34,10 @@ describe("the Linux subject", () => {
     expect(all.filter((l) => l.available).map((l) => l.id)).toEqual(linuxLessons.map((l) => l.id));
   });
 
+  it("has written the Getting around module so far", () => {
+    expect(linuxLessons.map((l) => l.slug)).toEqual(["file-system", "ls-cd-pwd", "mkdir-touch", "cp-mv-rm", "reading-files"]);
+  });
+
   it("builds on earlier Linux lessons, or on lessons that exist in other subjects", () => {
     const order = lessonSummaries("linux").map((l) => l.id);
     const elsewhere = new Set([...lessonSummaries("networks"), ...lessonSummaries("apis")].map((l) => l.id));
@@ -77,6 +81,21 @@ describe.each(linuxLessons.map((l) => [l.slug, l] as const))("lesson %s", (_slug
 
   it("never shows a prediction's answer in the step's own commands", () => {
     for (const s of lesson.walk.filter((x) => x.predict)) expect(s.commands ?? "", s.id).not.toContain(s.predict!.options[s.predict!.answer]!);
+  });
+
+  it.each(lesson.tasks.map((t) => [t.id, t] as const))("task %s: the solution still works after the starter, as Put it in the terminal runs it", (_id, task) => {
+    const sh = createShell(lesson.start ?? {});
+    sh.run(task.starter);
+    expect(checkShellTask(task, sh, sh.run(task.solution), lesson.start)).toEqual({ ok: true });
+  });
+
+  it("accepts an output task's answer written with a relative path from the folder it reads", () => {
+    for (const task of lesson.tasks.filter((t) => t.check === "output" && t.solution.includes("~/shop/data"))) {
+      const sh = createShell(lesson.start ?? {});
+      sh.run("cd ~/shop/data");
+      const relative = task.solution.replace(/~\/shop\/data\/?/g, "").trimEnd();
+      expect(checkShellTask(task, sh, sh.run(relative), lesson.start), `${task.id}: ${relative}`).toEqual({ ok: true });
+    }
   });
 
   it.each(lesson.tasks.map((t) => [t.id, t] as const))("task %s: the starter runs and fails, the solution passes, no walk step passes", (_id, task) => {
