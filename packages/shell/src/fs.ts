@@ -248,6 +248,7 @@ export class FileSystem {
     const b = this.slot(to, who);
     if (!b.ok) return b;
     if (b.dot) return fail("EINVAL", to);
+    if (b.slash && n.kind !== "dir") return fail("ENOTDIR", to);
     if (b.node === n) return { ok: true };
     if (n.kind === "dir" && (b.dir === a.path || b.dir.startsWith(`${a.path}/`))) return fail("EINVAL", to);
     const refused = this.mayRemove(a, n, who, from) ?? (b.node ? this.mayRemove(b, b.node, who, to) : null);

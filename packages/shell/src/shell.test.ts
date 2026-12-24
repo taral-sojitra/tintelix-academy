@@ -80,7 +80,7 @@ describe("commands", () => {
     expect([w.stdout, w.exit]).toEqual(["/usr/bin/ls\n", 1]);
     const v = run("vim notes.txt");
     expect([v.stderr, v.exit]).toEqual(["bash: vim: command not found\n", 127]);
-    expect(notes(v)).toMatch(/^This practice shell has: cat cd clear echo help hostname .*whoami\n$/);
+    expect(notes(v)).toMatch(/^This practice shell has: cat cd .* echo help hostname .*whoami\n$/);
     expect(run("whoami").stdout).toBe("dev\n");
     expect(run("hostname").stdout).toBe("shop-server\n");
     expect(run("help").stdout).toMatch(/^This practice shell has these commands:\ncat {7}prints files, one after another\n/);

@@ -19,7 +19,7 @@ const file = (content: string, mode = 0o644, mtime = INSTALLED, who = ROOT): Nod
 const link = (target: string): Node => ({ kind: "link", mode: 0o777, ...ROOT, mtime: INSTALLED, target });
 
 /** The programs in /usr/bin, with the sizes Ubuntu 24.04's files have. Builtins (cd, echo's twin, help) live in bash. */
-export const PROGRAMS: Record<string, number> = { bash: 1446024, cat: 39368, clear: 14568, echo: 35208, hostname: 22760, ls: 138208, mkdir: 76296, pwd: 35208, rmdir: 47528, touch: 96776, which: 1073, whoami: 35208 };
+export const PROGRAMS: Record<string, number> = { bash: 1446024, cat: 39368, clear: 14568, cp: 141848, echo: 35208, hostname: 22760, ls: 138208, mkdir: 76296, mv: 137752, pwd: 35208, rm: 59912, rmdir: 47528, touch: 96776, which: 1073, whoami: 35208 };
 
 const PASSWD = [
   "root:x:0:0:root:/root:/bin/bash",

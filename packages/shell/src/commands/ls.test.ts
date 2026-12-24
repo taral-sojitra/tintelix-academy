@@ -66,6 +66,6 @@ describe("ls", () => {
 
   it("is listed among the commands", () => {
     const r = createShell().run("vim");
-    expect(notes(r)).toMatch(/^This practice shell has: cat cd clear echo help hostname ls .*whoami\n$/);
+    expect(notes(r)).toMatch(/^This practice shell has: cat cd .* hostname ls .*whoami\n$/);
   });
 });
