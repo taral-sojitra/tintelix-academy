@@ -181,6 +181,19 @@ export class Shell {
     }
   }
 
+  /** Runs a program found in PATH, as find -exec does: no builtins. Null when there's no such program. */
+  runProgram(argv: string[], ctx: CommandContext): number | null {
+    const name = argv[0]!;
+    const who = this.who();
+    let path: string | undefined;
+    if (name.includes("/")) {
+      const found = this.fs.lookup(this.resolve(name), who);
+      if (found.ok && found.node.kind === "file" && this.fs.can(found.node, who, "exec")) path = found.real;
+    } else path = this.findPrograms(name)[0];
+    const cmd = path ? COMMANDS.get(basename(path)) : undefined;
+    return cmd ? this.invoke(cmd, argv.slice(1), ctx) : null;
+  }
+
   /** Opens a shell as another user (sudo -i, sudo -s, su); a login shell starts in their home. */
   enterShell(user: string, login: boolean): void {
     const saved = ["HOME", "USER", "LOGNAME"].map((k) => [k, this.env.get(k)] as [string, string | undefined]);

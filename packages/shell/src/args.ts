@@ -22,6 +22,10 @@ export interface OptionSpec {
   long?: Record<string, string>;
   /** split: an operand shown as several labelled parts (chmod's mode as who, operation, permissions); index counts operands from 0. */
   operand?: { label: string; note?: (word: string, ctx: NoteContext) => string; split?: (word: string, index: number) => Part[] | null };
+  /** Every word is an operand, read by the command itself (find's expression). */
+  raw?: boolean;
+  /** Labels for every word, when the command reads them itself (find). */
+  labels?: (words: string[], ctx: NoteContext) => Part[];
   /** Words that start with a dash but are operands: chmod -w file. */
   dashOperand?: RegExp;
   /** GNU tools take options after operands too; bash builtins stop at the first operand. Default true. */
@@ -72,6 +76,7 @@ export type Parsed = { ok: true; flags: Set<string>; operands: string[]; values:
 
 /** The flags, values and operands a command runs with, or GNU's message for an option it doesn't have. */
 export function parseArgs(name: string, spec: OptionSpec, words: string[]): Parsed {
+  if (spec.raw) return { ok: true, flags: new Set(), operands: words, values: new Map() };
   const flags = new Set<string>();
   const values = new Map<string, string>();
   const set = (letter: string, value: string) => values.set(letter, spec.repeat?.includes(letter) && values.has(letter) ? `${values.get(letter)}\n${value}` : value);
@@ -120,6 +125,7 @@ export function parseArgs(name: string, spec: OptionSpec, words: string[]): Pars
 /** The command and each of its words, labelled with what they do here. */
 export function labelArgs(name: string, summary: string, spec: OptionSpec, words: string[], ctx: NoteContext): Part[] {
   const parts: Part[] = [{ text: name, role: "command", label: "command", note: summary }];
+  if (spec.labels) return [...parts, ...spec.labels(words, ctx)];
   let ended = false;
   let operandIndex = 0;
   // The next word is an option's value: label it as one.
