@@ -11,14 +11,32 @@ const pageLines = (text: string) => {
   return lines;
 };
 
-/** One screen of less: the lines from `top`, and its status line (the file's name, ":" or "(END)"). */
-function PagerScreen({ name, lines, top }: { name: string; lines: string[]; top: number }) {
+type PagerMove = "next" | "back" | "quit";
+
+/**
+ * One screen of less: the lines from `top`, and its status line (the file's name, ":" or "(END)"). A live pager also
+ * has buttons, since a phone has no Space or q to press.
+ */
+function PagerScreen({ name, lines, top, onMove }: { name: string; lines: string[]; top: number; onMove?: (m: PagerMove) => void }) {
   const status = top + PAGE >= lines.length ? "(END)" : top === 0 ? name : ":";
+  // A button press mustn't take the cursor from the terminal's input, which the keys go to.
+  const button = (m: PagerMove, label: string) => (
+    <button type="button" className="t-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => onMove!(m)}>
+      {label}
+    </button>
+  );
   return (
     <div className="term-pager" role="region" aria-label={`less: ${name}, lines ${top + 1} to ${Math.min(lines.length, top + PAGE)} of ${lines.length}`}>
       <pre>{lines.slice(top, top + PAGE).join("\n")}</pre>
       <div className="t-status-line">
         <span className="t-status">{status}</span>
+        {onMove && (
+          <span className="t-btns">
+            {button("back", "Back")}
+            {button("next", "Next page")}
+            {button("quit", "Quit")}
+          </span>
+        )}
         <span className="t-hint">Space: next page · b: back · q: quit</span>
       </div>
     </div>
@@ -100,10 +118,14 @@ export function Terminal({
     onChange("");
   };
 
+  const to = (t: number) => setPaging((p) => p && { ...p, top: Math.max(0, Math.min(Math.max(0, lines.length - PAGE), t)) });
+  const move = (m: PagerMove) => (m === "quit" ? setPaging(null) : to((paging?.top ?? 0) + (m === "next" ? PAGE : -PAGE)));
+
   const onPagerKey = (e: React.KeyboardEvent<HTMLInputElement>, top: number) => {
+    // Tab still moves on, to the pager's buttons and out of the terminal.
+    if (e.key === "Tab") return;
     e.preventDefault();
     const max = Math.max(0, lines.length - PAGE);
-    const to = (t: number) => setPaging((p) => p && { ...p, top: Math.max(0, Math.min(max, t)) });
     const k = e.key;
     if (k === " " || k === "f" || k === "PageDown") to(top + PAGE);
     else if (k === "b" || k === "PageUp") to(top - PAGE);
@@ -147,7 +169,7 @@ export function Terminal({
   return (
     // Clicking anywhere in the terminal puts the cursor at the prompt, as a real one does.
     <div className="term" ref={box} onClick={() => (window.getSelection?.()?.toString() ? undefined : input.current?.focus())}>
-      {pager && paging ? <PagerScreen name={pager.name} lines={lines} top={paging.top} /> : <Transcript entries={entries} />}
+      {pager && paging ? <PagerScreen name={pager.name} lines={lines} top={paging.top} onMove={move} /> : <Transcript entries={entries} />}
       <label className={`term-input${pager ? " term-input-paging" : ""}`}>
         <span className="t-prompt" aria-hidden="true">
           {prompt}

@@ -25,6 +25,11 @@ export interface Command {
   builtin?: boolean;
   /** A builtin's usage line, which bash prints after an invalid option. */
   usage?: string;
+  /**
+   * GNU's older ways to write options that its getopt can't read (tail +2 file): the words rewritten into the modern
+   * form before parsing, and what the old word means for the breakdown card. Null when the words aren't in that form.
+   */
+  obsolete?(words: string[]): { words: string[]; note: string } | null;
   /** `values` holds the options that take a value, by letter: head -n 5 gives n → "5". */
   run(ctx: CommandContext, flags: Set<string>, operands: string[], values: Map<string, string>): number;
 }

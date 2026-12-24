@@ -73,6 +73,17 @@ const tail: Command = {
     long: { lines: "n", follow: "f" },
     operand: { label: "file", note: pathNote },
   },
+  // GNU's parse_obsolete_option: a first word +N or -N (with an optional f), then at most one file.
+  obsolete(words) {
+    const [first, second] = words;
+    const fits = words.length === 1 || (words.length === 2 && !(second!.startsWith("-") && second!.length > 1)) || (words.length <= 3 && second === "--");
+    const m = first !== undefined && fits ? /^([+-])(\d+)(f?)$/.exec(first) : null;
+    if (!m) return null;
+    const [, sign, digits, follow] = m;
+    const n = sign === "+" ? `+${digits}` : digits!;
+    const what = sign === "+" ? `from line ${digits} to the end` : `the last ${digits} lines`;
+    return { words: ["-n", n, ...(follow ? ["-f"] : []), ...words.slice(1)], note: `${first}: the old way to write -n ${n}${follow ? " -f" : ""}, ${what}${follow ? ", then keep following" : ""}` };
+  },
   run(ctx, flags, operands, values) {
     const count = lineCount(ctx, "tail", values);
     if (!count) return 1;

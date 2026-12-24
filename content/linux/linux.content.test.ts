@@ -83,6 +83,21 @@ describe.each(linuxLessons.map((l) => [l.slug, l] as const))("lesson %s", (_slug
     for (const s of lesson.walk.filter((x) => x.predict)) expect(s.commands ?? "", s.id).not.toContain(s.predict!.options[s.predict!.answer]!);
   });
 
+  it.each(lesson.tasks.map((t) => [t.id, t] as const))("task %s: the solution still works after the starter, as Put it in the terminal runs it", (_id, task) => {
+    const sh = createShell(lesson.start ?? {});
+    sh.run(task.starter);
+    expect(checkShellTask(task, sh, sh.run(task.solution), lesson.start)).toEqual({ ok: true });
+  });
+
+  it("accepts an output task's answer written with a relative path from the folder it reads", () => {
+    for (const task of lesson.tasks.filter((t) => t.check === "output" && t.solution.includes("~/shop/data"))) {
+      const sh = createShell(lesson.start ?? {});
+      sh.run("cd ~/shop/data");
+      const relative = task.solution.replace(/~\/shop\/data\/?/g, "").trimEnd();
+      expect(checkShellTask(task, sh, sh.run(relative), lesson.start), `${task.id}: ${relative}`).toEqual({ ok: true });
+    }
+  });
+
   it.each(lesson.tasks.map((t) => [t.id, t] as const))("task %s: the starter runs and fails, the solution passes, no walk step passes", (_id, task) => {
     expect(parseLine(task.starter).ok).toBe(true);
     const fresh = () => createShell(lesson.start ?? {});

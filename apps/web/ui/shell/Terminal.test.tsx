@@ -107,6 +107,19 @@ describe("Terminal", () => {
       expect(container.querySelector(".term-input")).not.toBeNull();
     });
 
+    it("can be paged and closed by tapping, for phones, and lets Tab leave (final review)", () => {
+      const { logLines, less } = setup();
+      const { container, rerender } = render(<Harness entries={[]} onSubmit={() => {}} />);
+      rerender(<Harness entries={[less]} onSubmit={() => {}} />);
+      fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+      expect(screenText(container).split("\n")[0]).toBe(logLines[22]);
+      fireEvent.click(screen.getByRole("button", { name: "Back" }));
+      expect(screenText(container).split("\n")[0]).toBe(logLines[0]);
+      expect(fireEvent.keyDown(input(), { key: "Tab" })).toBe(true);
+      fireEvent.click(screen.getByRole("button", { name: "Quit" }));
+      expect(container.querySelector(".term-pager")).toBeNull();
+    });
+
     it("keeps typed keys out of the prompt while it's open", () => {
       const { less } = setup();
       const onSubmit = vi.fn();

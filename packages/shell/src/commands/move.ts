@@ -109,7 +109,8 @@ const cp: Command = {
         continue;
       }
       const real = realPath(ctx, dst);
-      if (s.node.kind === "dir" && (real === s.real || real.startsWith(`${s.real}/`))) {
+      // Everything is inside /, so a copy of / can go nowhere.
+      if (s.node.kind === "dir" && (s.real === "/" || real === s.real || real.startsWith(`${s.real}/`))) {
         ctx.err(`cp: cannot copy a directory, ${q(src)}, into itself, ${q(dst)}\n`);
         status = 1;
         continue;
@@ -163,10 +164,21 @@ const rm: Command = {
     const sh = ctx.shell;
     const who = sh.who();
     const recursive = flags.has("r") || flags.has("R");
-    let asked = false;
+    const asks = !force && ctx.stdin === null && who.uid !== 0;
+    const said = new Set<string>();
+    const noteOnce = (text: string) => {
+      if (!said.has(text)) ctx.note(text);
+      said.add(text);
+    };
 
     /** Removes one entry (and with -r what's in it): "kept" when rm would have asked, "failed" after an error. */
     const remove = (shown: string, node: Node): "ok" | "kept" | "failed" => {
+      // On a terminal, GNU asks before going into, or removing, a folder you can't write to: one question, not one per file.
+      if (node.kind === "dir" && asks && !sh.fs.can(node, who, "write")) {
+        ctx.err(`rm: ${recursive && node.children!.size ? "descend into" : "remove"} write-protected directory ${q(shown)}? \n`);
+        noteOnce("rm asks before going into a folder you can't write to. This practice shell can't answer it, so the folder stays; rm -rf goes in without asking.");
+        return "kept";
+      }
       if (node.kind === "dir" && recursive) {
         const listed = sh.fs.list(sh.resolve(shown), who);
         if (!listed.ok) {
@@ -177,10 +189,9 @@ const rm: Command = {
         // After an error inside, GNU leaves the folders above it without a word; after a kept file, it tries them.
         if (results.includes("failed")) return "failed";
       }
-      if (node.kind === "file" && !force && ctx.stdin === null && who.uid !== 0 && !sh.fs.can(node, who, "write")) {
+      if (node.kind === "file" && asks && !sh.fs.can(node, who, "write")) {
         ctx.err(`rm: remove write-protected regular ${sh.fs.size(node) ? "" : "empty "}file ${q(shown)}? \n`);
-        if (!asked) ctx.note("rm asks before removing a file you can't write to. This practice shell can't answer it, so the file stays; rm -f removes it without asking.");
-        asked = true;
+        noteOnce("rm asks before removing a file you can't write to. This practice shell can't answer it, so the file stays; rm -f removes it without asking.");
         return "kept";
       }
       const r = sh.fs.remove(sh.resolve(shown), who, sh.now, { dir: node.kind === "dir" });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createShell, NOW } from "../shell";
+import { createShell, explainLine, NOW } from "../shell";
 
 const notes = (r: { chunks: { stream: string; text: string }[] }) => r.chunks.filter((c) => c.stream === "note").map((c) => c.text).join("");
 const outcome = (r: { stdout: string; stderr: string; exit: number }) => [r.stdout, r.stderr, r.exit];
@@ -44,6 +44,19 @@ describe("tail", () => {
     expect(sh.run(`tail --lines=+14 ${ORDERS}`).stdout).toBe(orders.slice(13).join(""));
     expect(sh.run(`tail -n 0 ${ORDERS}`).stdout).toBe("");
     expect(sh.run("tail -n x f").stderr).toBe("tail: invalid number of lines: ‘x’\n");
+  });
+
+  it("takes GNU's old forms, tail +N and tail -Nf, with one file (final review)", () => {
+    const sh = createShell();
+    const orders = linesOf(ORDERS);
+    expect(outcome(sh.run(`tail +2 ${ORDERS}`))).toEqual([orders.slice(1).join(""), "", 0]);
+    expect(sh.run("tail +15 ~/shop/data/products.csv").stdout).toBe(linesOf("~/shop/data/products.csv").slice(14).join(""));
+    const follow = sh.run("tail -3f /var/log/shop/access.log");
+    expect(follow.stdout.split("\n").slice(0, -1)).toHaveLength(6);
+    expect(notes(follow)).toContain("tail -f keeps showing new lines");
+    expect(sh.run(`tail +2 ${ORDERS} shop/README.md`).stderr).toBe("tail: cannot open '+2' for reading: No such file or directory\n");
+    const parts = explainLine(sh, `tail +2 ${ORDERS}`);
+    expect(parts[1]).toMatchObject({ text: "+2", role: "option", note: "+2: the old way to write -n +2, from line 2 to the end" });
   });
 
   it("follows the access log with -f: new requests arrive while the clock moves on a minute", () => {

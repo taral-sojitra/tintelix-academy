@@ -290,7 +290,8 @@ export class Shell {
         return 126;
       }
     }
-    const words = argv.slice(1);
+    const old = cmd.obsolete?.(argv.slice(1));
+    const words = old ? old.words : argv.slice(1);
     const parsed = parseArgs(cmd.name, cmd.spec, words);
     if (!parsed.ok) {
       if (cmd.builtin) {
@@ -328,7 +329,11 @@ export function explainLine(shell: Shell, line: string): Part[] {
       const [first, ...rest] = simple.words.map((w) => w.raw);
       if (first !== undefined) {
         const cmd = COMMANDS.get(basename(first));
-        parts.push(...(cmd ? labelArgs(first, cmd.summary, cmd.spec, rest, ctx) : [{ text: first, role: "unknown" as const, label: "command", note: "not a command in this practice shell" }, ...rest.map((w) => ({ text: w, role: "operand" as const, label: "argument", note: "" }))]));
+        const old = cmd?.obsolete?.(rest);
+        if (cmd && old) {
+          const [head, ...after] = labelArgs(first, cmd.summary, cmd.spec, rest.slice(1), ctx);
+          parts.push(head!, { text: rest[0]!, role: "option", label: "option", note: old.note }, ...after);
+        } else parts.push(...(cmd ? labelArgs(first, cmd.summary, cmd.spec, rest, ctx) : [{ text: first, role: "unknown" as const, label: "command", note: "not a command in this practice shell" }, ...rest.map((w) => ({ text: w, role: "operand" as const, label: "argument", note: "" }))]));
       }
       for (const r of simple.redirects) {
         parts.push({ text: r.op, role: "redirect", label: "redirect", note: REDIRECT[r.op][0] });

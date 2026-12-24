@@ -44,6 +44,9 @@
 .term-pager .t-status-line { display: flex; gap: 16px; align-items: baseline; }
 .term-pager .t-status { background: var(--term-ink); color: var(--term-bg); padding: 0 2px; }
 .term-pager .t-hint { color: var(--term-muted); font-style: italic; }
+.term-pager .t-btns { display: inline-flex; gap: 6px; }
+.term-pager .t-btn { background: transparent; color: var(--term-ink); border: 1px solid var(--term-muted); border-radius: 6px; font: inherit; padding: 0 8px; cursor: pointer; }
+.term-pager .t-btn:hover, .term-pager .t-btn:focus-visible { border-color: var(--term-prompt); color: var(--term-prompt); }
 .term-log .term-pager { margin: 2px 0 4px; }
 .term-input-paging { height: 0; overflow: hidden; opacity: 0; }
 .walk-cmd code span { white-space: pre; }

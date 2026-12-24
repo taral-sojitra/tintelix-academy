@@ -2487,6 +2487,8 @@ async def linux_module1(page):
     assert await work.locator(".term").evaluate(fits), "the task terminal's less screen scrolls inside its box"
     await box.press(" ")
     await expect(work.locator(".term-pager .t-status")).to_have_text(":")
+    await work.get_by_role("button", name="Back").click()
+    await expect(work.locator(".term-pager .t-status")).to_have_text("/var/log/shop/access.log")
     await box.press("q")
     await expect(work.locator(".term-pager")).to_have_count(0)
     await box.fill("head -n 5 ~/shop/data/customers.csv")

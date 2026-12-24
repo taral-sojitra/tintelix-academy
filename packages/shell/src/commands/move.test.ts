@@ -34,6 +34,14 @@ describe("cp", () => {
     expect(sh.run("ls shop").stdout).toBe("README.md  data  scripts\n");
   });
 
+  it("refuses to copy / anywhere, since everything is inside it (final review)", () => {
+    const sh = createShell();
+    expect(outcome(sh.run("cp -r / /tmp/r"))).toEqual(["", "cp: cannot copy a directory, '/', into itself, '/tmp/r'\n", 1]);
+    expect(sh.fs.lstat("/tmp/r")).toBeUndefined();
+    expect(sh.run("cd / && cp -r . ~/x").stderr).toBe("cp: cannot copy a directory, '.', into itself, '/home/dev/x'\n");
+    expect(sh.fs.lstat("/home/dev/x")).toBeUndefined();
+  });
+
   it("names each failure as GNU does", () => {
     const sh = createShell();
     expect(outcome(sh.run("cp"))).toEqual(["", "cp: missing file operand\nTry 'cp --help' for more information.\n", 1]);
@@ -144,6 +152,20 @@ describe("rm", () => {
     sh.run("mkdir box && mv locked.txt box");
     expect(sh.run("rm -r box").stderr).toBe("rm: remove write-protected regular empty file 'box/locked.txt'? \nrm: cannot remove 'box': Directory not empty\n");
     expect(outcome(sh.run("rm -rf box"))).toEqual(["", "", 0]);
+  });
+
+  it("asks once before going into a folder dev can't write to, and keeps it (final review)", () => {
+    const sh = createShell();
+    const r = sh.run("rm -r /etc");
+    expect(outcome(r)).toEqual(["", "rm: descend into write-protected directory '/etc'? \n", 0]);
+    expect(notes(r)).toBe("rm asks before going into a folder you can't write to. This practice shell can't answer it, so the folder stays; rm -rf goes in without asking.\n");
+    expect(sh.fs.lstat("/etc/hostname")).toBeDefined();
+    sh.run("mkdir box");
+    sh.fs.lstat("/home/dev/box")!.mode = 0o555;
+    expect(outcome(sh.run("rm -r box"))).toEqual(["", "rm: remove write-protected directory 'box'? \n", 0]);
+    expect(sh.fs.lstat("/home/dev/box")).toBeDefined();
+    expect(outcome(sh.run("rm -rf box"))).toEqual(["", "", 0]);
+    expect(sh.run("rm -rf /etc").stderr).toContain("rm: cannot remove '/etc/hostname': Permission denied\n");
   });
 
   it("are programs in /usr/bin", () => {
