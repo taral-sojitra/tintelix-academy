@@ -6,3 +6,6 @@ export { labelArgs, parseArgs, pathNote, type NoteContext, type OptionSpec, type
 export { COMMANDS, type Command, type CommandContext } from "./commands";
 export { accessLog, PROGRAMS, seedMachine } from "./machine";
 export { createShell, explainLine, NOW, Shell, type Chunk, type RunResult } from "./shell";
+export { checkShellTask, type ShellFeedback } from "./check";
+export { treeView, type TreeRow } from "./tree";
+export { runShellStep, type ShellStepRun } from "./walk";

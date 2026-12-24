@@ -1,0 +1,57 @@
+import type { ShellTask } from "@tintelix/schema";
+import { describe, expect, it } from "vitest";
+import { checkShellTask } from "./check";
+import { createShell } from "./shell";
+
+const task = (over: Partial<ShellTask>): ShellTask => ({ id: "t", prompt: "p", starter: "ls", hint: "h", solution: "cd / && ls", check: "output", ...over }) as ShellTask;
+const after = (t: ShellTask, ...lines: string[]) => {
+  const sh = createShell();
+  const results = lines.map((l) => sh.run(l));
+  return checkShellTask(t, sh, results.at(-1) ?? null);
+};
+
+describe("checkShellTask", () => {
+  it("asks for a command before checking", () => {
+    expect(after(task({}))).toEqual({ ok: false, kind: "output", message: "Run a command to check it." });
+  });
+
+  it("passes the same output however it was reached, and shows both when it differs", () => {
+    expect(after(task({}), "ls /")).toEqual({ ok: true });
+    expect(after(task({}), "cd /", "ls")).toEqual({ ok: true });
+    const wrong = after(task({}), "ls");
+    expect(wrong).toMatchObject({ ok: false, kind: "output", message: "The output isn't the one the task wants.", got: "shop\n" });
+    expect(wrong.ok ? "" : wrong.want).toContain("bin   dev  home");
+  });
+
+  it("quotes the error when the command failed and printed nothing", () => {
+    expect(after(task({}), "ls /log")).toEqual({ ok: false, kind: "error", message: "That command failed. It printed: ls: cannot access '/log': No such file or directory" });
+  });
+
+  it("checks the folder without naming it", () => {
+    const t = task({ check: "folder", solution: "cd /var/log/shop" });
+    expect(after(t, "cd /var/log/shop")).toEqual({ ok: true });
+    expect(after(t, "cd /var", "cd log/shop")).toEqual({ ok: true });
+    expect(after(t, "cd ~/shop")).toEqual({ ok: false, kind: "folder", message: "You're in ~/shop. This task ends in another folder." });
+  });
+
+  it("compares files: existence, mode, owner and contents, first difference first", () => {
+    const t = task({ check: "files", paths: ["~/note.txt"], solution: "echo hello > ~/note.txt" });
+    expect(after(t, "pwd")).toEqual({ ok: false, kind: "files", message: "~/note.txt doesn't exist yet." });
+    expect(after(t, "echo hello > ~/note.txt")).toEqual({ ok: true });
+    expect(after(t, "echo bye > ~/note.txt")).toEqual({ ok: false, kind: "files", message: "~/note.txt has different contents.", want: "hello\n", got: "bye\n" });
+    const gone = task({ check: "files", paths: ["~/shop/README.md"], solution: "pwd" });
+    expect(after(gone, "echo x > ~/shop/README.md")).toMatchObject({ ok: false, message: "~/shop/README.md has different contents." });
+  });
+
+  it("says which permission bits differ, in words", () => {
+    const sh = createShell();
+    const ref = createShell();
+    sh.fs.lstat("/home/dev/shop/.env")!.mode = 0o640;
+    ref.fs.lstat("/home/dev/shop/.env")!.mode = 0o600;
+    const t = task({ check: "files", paths: ["~/shop/.env"], solution: "pwd" });
+    const fb = checkShellTask(t, sh, sh.run("pwd"), undefined, ref);
+    expect(fb).toEqual({ ok: false, kind: "files", message: "Group can still read ~/shop/.env." });
+    ref.fs.lstat("/home/dev/shop/.env")!.mode = 0o755;
+    expect(checkShellTask(t, sh, sh.run("pwd"), undefined, ref)).toEqual({ ok: false, kind: "files", message: "Owner can't run ~/shop/.env yet; group can't run ~/shop/.env yet; others can't read ~/shop/.env yet; others can't run ~/shop/.env yet." });
+  });
+});
