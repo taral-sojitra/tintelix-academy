@@ -101,6 +101,9 @@ function inWords(seconds: number): string {
   return parts.join(" ") || "under a second";
 }
 
+/** The clock steps a minute at a time for cron, so one sleep moves it at most 31 days (about half a second's work). */
+const MAX_SLEEP = 31 * 86400;
+
 const sleep: Command = {
   name: "sleep",
   summary: "waits: 30 seconds, 5m, 2h or 1d",
@@ -113,7 +116,10 @@ const sleep: Command = {
       if (!m) return missing(ctx, "sleep", `invalid time interval ‘${w}’`);
       total += Number(m[1]) * UNIT[m[2]!]!;
     }
-    if (total >= 60) ctx.note(`The practice clock jumped ${inWords(total)} at once; a real terminal would wait that long before the next prompt (Ctrl+C stops it).`);
+    if (total > MAX_SLEEP) {
+      ctx.note(`The practice clock moves at most 31 days for one sleep, so it jumped 31 days; a real terminal would wait ${inWords(total)} (Ctrl+C stops it).`);
+      total = MAX_SLEEP;
+    } else if (total >= 60) ctx.note(`The practice clock jumped ${inWords(total)} at once; a real terminal would wait that long before the next prompt (Ctrl+C stops it).`);
     ctx.shell.advance(total);
     return 0;
   },

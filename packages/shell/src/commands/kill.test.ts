@@ -104,4 +104,36 @@ describe("pkill", () => {
   it("is a program, with kill, in /usr/bin", () => {
     expect(createShell().run("which kill pkill").stdout).toBe("/usr/bin/kill\n/usr/bin/pkill\n");
   });
+
+  it("lets an nginx worker ignore HUP, as nginx's workers do (final review)", () => {
+    const sh = createShell();
+    sh.run("sudo kill -HUP 703");
+    expect(sh.run("pgrep -a nginx").stdout).toBe(lines("701 nginx: master process /usr/sbin/nginx -g daemon on; master_process on;", "702 nginx: worker process", "703 nginx: worker process"));
+  });
+
+  it("lets nginx quit gracefully on QUIT, leaving its unit inactive, not failed (final review)", () => {
+    const sh = createShell();
+    sh.run("sudo kill -QUIT 701");
+    expect(sh.run("pgrep nginx").exit).toBe(1);
+    expect(outcome(sh.run("systemctl is-active nginx"))).toEqual(["inactive\n", "", 3]);
+  });
+
+  it("makes sshd, PostgreSQL and cron reload on HUP, not exit (final review)", () => {
+    const sh = createShell();
+    const before = sh.run("ps -e -o pid=").stdout;
+    sh.run("sudo kill -HUP 601 640 653 548");
+    expect(sh.run("ps -e -o pid=").stdout).toBe(before);
+    expect(sh.run("systemctl is-active ssh postgresql@16-main cron").stdout).toBe("active\nactive\nactive\n");
+    sh.run("sudo systemctl reload ssh");
+    expect(sh.run("ps -e -o pid=").stdout).toBe(before);
+  });
+
+  it("keeps your own SSH session open when you signal it, with a note (final review)", () => {
+    const sh = createShell();
+    const r = sh.run("kill 1466");
+    expect(outcome(r)).toEqual(["", "", 0]);
+    expect(notes(r)).toContain("your connection would close");
+    expect(sh.run("ps -o pid,ppid,cmd -p 1466,1467").stdout).toBe(lines("    PID    PPID CMD", "   1466    1402 sshd: dev@pts/0", "   1467    1466 -bash"));
+  });
+
 });

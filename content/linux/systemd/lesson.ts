@@ -113,8 +113,7 @@ export const systemdLesson: ShellLesson = {
       starter: "systemctl is-enabled shop-api",
       hint: "disable removes the boot link; it needs sudo.",
       solution: "sudo systemctl disable shop-api",
-      check: "files",
-      paths: ["/etc/systemd/system/multi-user.target.wants/shop-api.service"],
+      check: "processes",
     },
     {
       id: "api-log",

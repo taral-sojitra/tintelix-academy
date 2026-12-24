@@ -246,6 +246,8 @@ export class Shell {
 
   /** Called when a process ends, with the signal that ended it (0 for a clean exit): systemd. */
   private exitHooks: ((p: Proc, sig: number) => void)[] = [];
+  /** The signal each ended process went with (0 for a normal exit), by PID. */
+  readonly endedBy = new Map<number, number>();
 
   onExit(hook: (p: Proc, sig: number) => void): void {
     this.exitHooks.push(hook);
@@ -259,6 +261,7 @@ export class Shell {
   /** Ends a process: it leaves the table, its children go to PID 1, and systemd hears of it. */
   endProcess(p: Proc, sig: number): void {
     if (!this.procs.delete(p.pid)) return;
+    this.endedBy.set(p.pid, sig);
     for (const child of this.procs.values()) if (child.ppid === p.pid) child.ppid = 1;
     for (const hook of this.exitHooks) hook(p, sig);
   }
@@ -285,6 +288,13 @@ export class Shell {
       p.cpu = cpuTime(p, this.now);
       p.at = this.now;
     };
+    if (p.reaction === "session" && action !== "ignore" && action !== "cont") {
+      this.lastNote =
+        action === "stop"
+          ? "That's your own SSH session (sshd: dev@pts/0): on a real server your terminal would freeze until it got CONT, and the practice shell keeps it running."
+          : "That's your own SSH session (sshd: dev@pts/0): on a real server your connection would close here, and the practice shell keeps it open.";
+      return "ok";
+    }
     if (action === "stop" && p.reaction !== "shell") {
       freeze();
       p.state = "T";
@@ -303,6 +313,11 @@ export class Shell {
         // An interactive bash ignores TERM and INT; anything stronger would close the learner's own session.
         if (name !== "TERM" && name !== "INT" && name !== "QUIT") this.lastNote = "That's the shell you're typing in: on a real server your connection would close here, and the practice shell keeps it open.";
         return "ok";
+      case "daemon":
+        // sshd, PostgreSQL and cron reread their settings on HUP and carry on.
+        if (name === "HUP") return "ok";
+        this.endProcess(p, sig);
+        return "ok";
       case "export":
         if (name === "TERM" || name === "INT" || name === "HUP") {
           const who = accounts(this.fs).who(p.user);
@@ -320,9 +335,12 @@ export class Shell {
         }
         if (name === "USR1" || name === "USR2" || name === "WINCH") return "ok";
         for (const w of [...this.procs.values()].filter((x) => x.ppid === p.pid)) this.endProcess(w, sig);
-        this.endProcess(p, sig);
+        // QUIT is nginx's graceful shutdown: the workers finish, and the master exits with status 0.
+        this.endProcess(p, name === "QUIT" ? 0 : sig);
         return "ok";
       case "nginx-worker": {
+        // A worker ignores HUP and USR2 (the master acts on those) and reopens its logs on USR1.
+        if (name === "HUP" || name === "USR2" || name === "USR1") return "ok";
         this.endProcess(p, sig);
         // The master starts a new worker in place of one that died.
         if (this.procs.has(p.ppid)) this.spawn(p);
@@ -347,8 +365,24 @@ export class Shell {
     this.minuteHooks.push(hook);
   }
 
-  /** Moves the clock forward, firing events and minute hooks in time order as it passes them. */
+  private advancing = false;
+
+  /**
+   * Moves the clock forward, firing events and minute hooks in time order as it passes them. A sleep inside
+   * something the clock fired (a cron job's `sleep 120`) runs in the background on a real machine, so it leaves
+   * the clock alone here: moving it from inside the loop would start the loop again from within itself.
+   */
   advance(seconds: number): void {
+    if (this.advancing) return;
+    this.advancing = true;
+    try {
+      this.advanceFrom(seconds);
+    } finally {
+      this.advancing = false;
+    }
+  }
+
+  private advanceFrom(seconds: number): void {
     const end = this.now + seconds;
     for (;;) {
       const event = this.events.reduce<{ at: number; fire: () => void } | null>((a, e) => (!a || e.at < a.at ? e : a), null);

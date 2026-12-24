@@ -103,4 +103,14 @@ describe("top", () => {
   it("are programs in /usr/bin", () => {
     expect(createShell().run("which ps top pgrep pkill").stdout).toBe(lines("/usr/bin/ps", "/usr/bin/top", "/usr/bin/pgrep", "/usr/bin/pkill"));
   });
+
+  it("widens its lines with w (132 columns) and ww (whole lines), BSD or -w (final review)", () => {
+    const sh = createShell();
+    const nginx = (cmd: string) => sh.run(cmd).stdout.split("\n").find((l) => l.includes("nginx: master")) ?? "";
+    expect(nginx("ps aux").length).toBe(80);
+    expect(nginx("ps auxww")).toMatch(/nginx: master process \/usr\/sbin\/nginx -g daemon on; master_process on;$/);
+    expect(nginx("ps -efww")).toMatch(/master_process on;$/);
+    expect(nginx("ps -ef -w").length).toBe(Math.min(132, nginx("ps -efww").length));
+  });
+
 });

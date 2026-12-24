@@ -38,7 +38,7 @@ describe("checkShellTask", () => {
     const stop = task({ check: "processes", solution: "kill -STOP 1488" });
     expect(after(stop, "kill -STOP 1488")).toEqual({ ok: true });
     expect(after(stop, "pgrep -a python3")).toEqual({ ok: false, kind: "processes", message: "python3 /opt/reports/export.py (PID 1488) is still running; it should be stopped." });
-    const gone = task({ check: "processes", solution: "kill -9 1488" });
+    const gone = task({ check: "processes", solution: "kill 1488" });
     expect(after(gone, "pkill -f export.py")).toEqual({ ok: true });
     expect(after(gone, "ps")).toEqual({ ok: false, kind: "processes", message: "python3 /opt/reports/export.py (PID 1488) is still running." });
     const restart = task({ check: "processes", solution: "sudo systemctl restart nginx" });
@@ -48,7 +48,7 @@ describe("checkShellTask", () => {
     expect(after(stopApi, "sudo kill 812")).toEqual({ ok: true });
     expect(after(task({ check: "processes", solution: "sudo kill -9 812" }), "sudo kill 812")).toEqual({ ok: false, kind: "processes", message: "/usr/bin/node /srv/shop-api/server.js isn't running yet." });
     expect(after(task({ check: "processes", solution: "sudo systemctl disable shop-api" }), "ls")).toEqual({ ok: false, kind: "processes", message: "shop-api.service is enabled; it should be disabled." });
-    expect(after(task({ check: "processes", solution: "sudo kill -9 701" }), "sudo systemctl stop nginx")).toEqual({ ok: false, kind: "processes", message: "nginx.service is inactive; it should be failed." });
+    expect(after(task({ check: "processes", solution: "sudo kill -9 701" }), "sudo systemctl stop nginx")).toEqual({ ok: false, kind: "processes", message: "nginx: master process /usr/sbin/nginx -g daemon on; master_process on; (PID 701) ended on SIGTERM, which lets it tidy up first; it should be killed outright, with SIGKILL." });
   });
 
   it("compares a crontab by its lines, not its spacing", () => {
@@ -65,6 +65,18 @@ describe("checkShellTask", () => {
     expect(after(weekdays, "echo '0 9 * * 1-5 /home/dev/shop/scripts/other.sh' | crontab -").ok).toBe(false);
     const sunday = task({ check: "files", paths: ["/var/spool/cron/crontabs/dev"], solution: "echo '0 3 * * 0 date' | crontab -" });
     expect(after(sunday, "echo '0 3 * * 7 date' | crontab -")).toEqual({ ok: true });
+  });
+
+  it("tells a process killed outright from one asked to stop, in a processes task (final review)", () => {
+    const t = task({ check: "processes", solution: "sudo kill -9 703" });
+    expect(after(t, "sudo kill -9 703")).toEqual({ ok: true });
+    const term = after(t, "sudo kill 703");
+    expect(term.ok).toBe(false);
+    expect(term.ok ? "" : term.message).toBe("nginx: worker process (PID 703) ended on SIGTERM, which lets it tidy up first; it should be killed outright, with SIGKILL.");
+    const asked = task({ check: "processes", solution: "sudo kill 703" });
+    expect(after(asked, "sudo kill -QUIT 703")).toEqual({ ok: true });
+    const killed = after(asked, "sudo kill -9 703");
+    expect(killed.ok ? "" : killed.message).toBe("nginx: worker process (PID 703) was killed outright, with SIGKILL; it should be asked to stop, so it can tidy up first.");
   });
 
   it("quotes the error when the command failed and printed nothing", () => {

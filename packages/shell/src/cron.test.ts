@@ -97,6 +97,15 @@ describe("cron", () => {
     expect(loud.run("journalctl -u cron -n 3").stdout).toMatch(/\(dev\) CMD \(echo hi; pwd\)\n.*No MTA installed/);
   });
 
+  it("runs a job that sleeps in the background, without crashing or holding up the clock (final review)", () => {
+    const sh = createShell();
+    sh.run("echo '* * * * * sleep 120; date >> ~/woke.log' | crontab -");
+    const r = sh.run("sleep 5m");
+    expect(r.exit).toBe(0);
+    expect(sh.run("date").stdout).toBe("Sun Nov  1 10:05:00 UTC 2026\n");
+    expect(sh.run("wc -l < ~/woke.log").stdout).toBe("5\n");
+  });
+
   it("stops firing when the cron service is stopped", () => {
     const sh = createShell();
     sh.run("sudo systemctl stop cron && sleep 1h");

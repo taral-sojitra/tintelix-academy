@@ -193,6 +193,8 @@ const ps: Command = {
     const names: string[] = [];
     let format: string[] | null = null;
     let sort: string[] = [];
+    // w widens a terminal's lines to 132 columns, ww (or w twice anywhere) to whole lines.
+    let wide = 0;
     const bad = (msg: string) => {
       ctx.err(`error: ${msg}\n\nUsage:\n ps [options]\n\n Try 'ps --help <simple|list|output|threads|misc|all>'\n  or 'ps --help <s|l|o|t|m|a>'\n for additional help text.\n\nFor more details see ps(1).\n`);
       return 1;
@@ -200,7 +202,10 @@ const ps: Command = {
     for (let i = 0; i < words.length; i++) {
       const w = words[i]!;
       const value = () => words[++i];
-      if (/^[auxfwh]+$/.test(w)) bsd += w;
+      if (/^[auxfwh]+$/.test(w)) {
+        bsd += w;
+        wide += w.split("w").length - 1;
+      }
       else if (w.startsWith("--sort")) sort = (w.includes("=") ? w.slice(7) : (value() ?? "")).split(",");
       else if (w === "--no-headers" || w === "--no-heading") header = false;
       else if (/^-[A-Za-z]+$/.test(w)) {
@@ -208,7 +213,8 @@ const ps: Command = {
           const c = w[k]!;
           const rest = w.slice(k + 1);
           const take = () => (rest ? ((k = w.length), rest) : value());
-          if (c === "e" || c === "A") all = true;
+          if (c === "w") wide++;
+          else if (c === "e" || c === "A") all = true;
           else if (c === "f") full = true;
           else if (c === "u" || c === "U") users.push(...(take() ?? "").split(","));
           else if (c === "p") pids.push(...(take() ?? "").split(",").map(Number));
@@ -242,7 +248,8 @@ const ps: Command = {
     if (typeof cols === "string") return bad(`unknown user-defined format specifier "${cols}"`);
     // A format given with -o has no header when every column's header is empty.
     const show = header && (format === null || cols.some((c) => c.head !== ""));
-    const out = table(rows, cols, now, show).map((l) => (ctx.tty ? l.slice(0, WIDTH) : l));
+    const width = !ctx.tty || wide >= 2 ? Infinity : wide ? 132 : WIDTH;
+    const out = table(rows, cols, now, show).map((l) => l.slice(0, width));
     ctx.out(out.map((l) => `${l}\n`).join(""));
     return rows.length ? 0 : 1;
   },

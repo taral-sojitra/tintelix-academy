@@ -152,4 +152,12 @@ describe("journalctl", () => {
   it("are programs in /usr/bin", () => {
     expect(createShell().run("which systemctl journalctl").stdout).toBe("/usr/bin/systemctl\n/usr/bin/journalctl\n");
   });
+
+  it("restarts ssh without ending your login session, which lives outside the unit and passes to PID 1 (final review)", () => {
+    const sh = createShell();
+    expect(sh.run("systemctl status ssh").stdout).not.toContain("sshd: dev");
+    sh.run("sudo systemctl restart ssh");
+    expect(sh.run("ps -o pid,ppid,cmd -p 1402,1466").stdout).toBe(lines("    PID    PPID CMD", "   1402       1 sshd: dev [priv]", "   1466    1402 sshd: dev@pts/0"));
+  });
+
 });

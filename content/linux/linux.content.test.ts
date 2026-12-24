@@ -81,6 +81,26 @@ describe("the Linux subject", () => {
   });
 });
 
+describe("tasks that hold the lesson's point", () => {
+  const solve = (slug: string, id: string, line: string) => {
+    const lesson = getLinuxLesson(slug)!;
+    const task = lesson.tasks.find((t) => t.id === id)!;
+    const sh = createShell(lesson.start ?? {});
+    return checkShellTask(task, sh, sh.run(line), lesson.start).ok;
+  };
+
+  it("no-boot rejects stopping the API, which the prompt says not to do (final review)", () => {
+    expect(solve("systemd", "no-boot", "sudo systemctl disable shop-api")).toBe(true);
+    expect(solve("systemd", "no-boot", "sudo systemctl disable --now shop-api")).toBe(false);
+  });
+
+  it("stop-worker wants KILL and quit-nginx accepts nginx's graceful QUIT (final review)", () => {
+    expect(solve("signals", "stop-worker", "sudo kill 703")).toBe(false);
+    expect(solve("signals", "stop-worker", "sudo kill -KILL 703")).toBe(true);
+    expect(solve("signals", "quit-nginx", "sudo kill -QUIT 701")).toBe(true);
+  });
+});
+
 describe.each(linuxLessons.map((l) => [l.slug, l] as const))("lesson %s", (_slug, lesson) => {
   const stub = getSubject("linux")!.modules.flatMap((m) => m.lessons).find((s) => s.id === lesson.id)!;
 

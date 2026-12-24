@@ -1,6 +1,7 @@
 import type { ShellLesson, ShellTask } from "@tintelix/schema";
 import { parseCronLine } from "./cron";
 import { lsDate } from "./format";
+import { signalName } from "./signals";
 import type { Node } from "./fs";
 import { createShell, type RunResult, type Shell } from "./shell";
 import { accounts } from "./users";
@@ -123,6 +124,16 @@ function compareProcesses(mine: Shell, theirs: Shell, base: Shell): ShellFeedbac
     return fail(`${s.args} (PID ${s.pid}) is still running.`);
   }
   for (const s of missing) return fail(s.original ? `${s.args} (PID ${s.pid}) isn't running; it should be.` : `${s.args} isn't running yet.`);
+  // A process both machines ended: KILL gives it no chance to tidy up, which is the difference TERM and KILL teach.
+  for (const p of base.procs.values()) {
+    const [mine9, theirs9] = [mine.endedBy.get(p.pid), theirs.endedBy.get(p.pid)];
+    if (mine9 === undefined || theirs9 === undefined || (mine9 === 9) === (theirs9 === 9)) continue;
+    return fail(
+      theirs9 === 9
+        ? `${p.args} (PID ${p.pid}) ${mine9 ? `ended on SIG${signalName(mine9) ?? mine9}` : "exited by itself"}, which lets it tidy up first; it should be killed outright, with SIGKILL.`
+        : `${p.args} (PID ${p.pid}) was killed outright, with SIGKILL; it should be asked to stop, so it can tidy up first.`,
+    );
+  }
   for (const [name, u] of theirs.systemd.units) {
     const m = mine.systemd.units.get(name)!;
     if (m.active !== u.active) return fail(`${name} is ${m.active}; it should be ${u.active}.`);

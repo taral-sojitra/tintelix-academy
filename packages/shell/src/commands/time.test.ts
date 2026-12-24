@@ -64,6 +64,16 @@ describe("the clock's events", () => {
     expect(createShell().run("date +%T").stdout).toBe("10:00:00\n");
   });
 
+  it("moves the clock at most 31 days for one sleep, so a huge one can't freeze the page (final review)", () => {
+    const sh = createShell();
+    const started = Date.now();
+    const r = sh.run("sleep 40d");
+    expect(Date.now() - started).toBeLessThan(3000);
+    expect(r.exit).toBe(0);
+    expect(r.chunks.filter((c) => c.stream === "note").map((c) => c.text).join("")).toContain("31 days");
+    expect(sh.run("date").stdout).toBe("Wed Dec  2 10:00:00 UTC 2026\n");
+  });
+
   it("calls the minute hook for every minute the clock passes", () => {
     const sh = createShell();
     const minutes: number[] = [];
