@@ -20,6 +20,8 @@ export interface OptionSpec {
   number?: string;
   /** Long option names and the letter each stands for. */
   long?: Record<string, string>;
+  /** Letters that stand only for a long option (curl's --json): the breakdown names the long form alone. */
+  longOnly?: string[];
   /** split: an operand shown as several labelled parts (chmod's mode as who, operation, permissions); index counts operands from 0. */
   operand?: { label: string; note?: (word: string, ctx: NoteContext, index: number) => string; split?: (word: string, index: number) => Part[] | null };
   /** Every word is an operand, read by the command itself (find's expression). */
@@ -148,7 +150,8 @@ export function labelArgs(name: string, summary: string, spec: OptionSpec, words
       parts.push({ text: word, role: "option", label: "option", note: `${word}: the same as -${spec.number} ${r.text}, ${spec.values![spec.number!]}` });
     } else if (r.kind === "long" && r.letter && spec.values?.[r.letter]) {
       const valued = r.value !== undefined;
-      parts.push({ text: word, role: "option", label: "option", note: valued ? `${word}: the same as -${r.letter} ${r.value}, ${spec.values[r.letter]}` : `--${r.name}: the same as -${r.letter}, ${spec.values[r.letter]}` });
+      const only = spec.longOnly?.includes(r.letter);
+      parts.push({ text: word, role: "option", label: "option", note: only ? `${spec.values[r.letter]}${valued ? `: ${r.value}` : ""}` : valued ? `${word}: the same as -${r.letter} ${r.value}, ${spec.values[r.letter]}` : `--${r.name}: the same as -${r.letter}, ${spec.values[r.letter]}` });
       if (!valued) i = valueNext(i, r.letter, `--${r.name}`);
     } else if (r.kind === "long" && (r.letter || !spec.literalUnknown)) {
       parts.push({ text: word, role: "option", label: "option", note: r.letter ? `--${r.name}: the same as -${r.letter}, ${spec.flags?.[r.letter]}` : `--${r.name} isn't an option of ${name}` });

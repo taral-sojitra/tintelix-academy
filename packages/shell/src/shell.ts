@@ -1138,6 +1138,10 @@ export class Shell {
         const word = words.find((w) => w.startsWith("-") && w !== "-" && w !== "--" && (w.startsWith("--") || [...w.slice(1)].some((c) => !known[c]))) ?? "";
         const bad = word.startsWith("--") ? word : `-${[...word.slice(1)].find((c) => !known[c]) ?? ""}`;
         ctx.err(`${this.errName()}: ${cmd.name}: ${bad}: invalid option\n${cmd.name}: usage: ${cmd.usage ?? cmd.name}\n`);
+      } else if (cmd.optionError) {
+        const custom = cmd.optionError(parsed.message);
+        ctx.err(custom.text);
+        return custom.status;
       } else ctx.err(`${parsed.message}\nTry '${cmd.name} --help' for more information.\n`);
       return 2;
     }
