@@ -4,6 +4,7 @@ import { ERROR_TEXT } from "./commands/basic";
 import { byName, FileSystem, type Denial, type Who } from "./fs";
 import { escapeGlob, fnmatch, hasGlob, unescape } from "./glob";
 import { seedMachine } from "./machine";
+import { FIRST_PID, seedProcs, type Proc } from "./procs";
 import { parseLine, type Redirect, type Simple, type Word } from "./parse";
 import { accounts, explainDenial } from "./users";
 
@@ -58,6 +59,10 @@ export class Shell {
   /** $?: the last command's exit status. */
   status = 0;
   now = NOW;
+  /** The processes running, by PID. */
+  procs: Map<number, Proc> = seedProcs(NOW);
+  /** The PID the next process gets. */
+  nextPid = FIRST_PID;
   /** Things that happen at a time: a service restarting after RestartSec, a job finishing. */
   private events: { at: number; fire: () => void }[] = [];
   /** Called for each whole minute the clock passes: cron. */
@@ -288,9 +293,11 @@ export class Shell {
         if (before === "&&" && this.status !== 0) return;
         if (before === "||" && this.status === 0) return;
         let input: string | null = null;
+        // Bash starts a pipeline's commands together: each gets the next PID, and ps sees the others.
+        const members = item.pipeline.map((simple, k) => ({ pid: this.nextPid + k, argv: simple.words.flatMap((w) => this.expand(w)) }));
         item.pipeline.forEach((simple, k) => {
           const last = k === item.pipeline.length - 1;
-          const r = this.runSimple(simple, input, last, say);
+          const r = this.runSimple(simple, members[k]!.argv, { pid: members[k]!.pid, pipeline: members }, input, last, say);
           input = r.piped;
           this.status = r.status;
         });
@@ -348,8 +355,14 @@ export class Shell {
     return found.length ? found.sort(byName) : [unescape(pattern)];
   }
 
-  private runSimple(simple: Simple, stdin: string | null, last: boolean, say: (s: Chunk["stream"], t: string) => void): { status: number; piped: string | null } {
-    const argv = simple.words.flatMap((w) => this.expand(w));
+  private runSimple(
+    simple: Simple,
+    argv: string[],
+    place: { pid: number; pipeline: { pid: number; argv: string[] }[] },
+    stdin: string | null,
+    last: boolean,
+    say: (s: Chunk["stream"], t: string) => void,
+  ): { status: number; piped: string | null } {
     const who = this.who();
     let input = stdin;
     let fromFile = false;
@@ -391,6 +404,8 @@ export class Shell {
       shell: this,
       stdin: input,
       stdinFile: fromFile,
+      pid: place.pid,
+      pipeline: place.pipeline,
       out: (t) => emit(out, "out", t),
       mark: (t) => (out.kind === "term" ? say("match", t) : emit(out, "out", t)),
       err: (t) => emit(err, "err", t),

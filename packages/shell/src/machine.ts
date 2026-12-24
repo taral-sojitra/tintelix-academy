@@ -19,9 +19,37 @@ const file = (content: string, mode = 0o644, mtime = INSTALLED, who = ROOT): Nod
 const link = (target: string): Node => ({ kind: "link", mode: 0o777, ...ROOT, mtime: INSTALLED, target });
 
 /** The programs in /usr/bin, with the sizes Ubuntu 24.04's files have. Builtins (cd, echo's twin, help) live in bash. */
-export const PROGRAMS: Record<string, number> = { bash: 1446024, cat: 39368, chgrp: 59912, chmod: 55816, chown: 59912, clear: 14568, cp: 141848, cut: 39432, date: 109064, echo: 35208, find: 204264, getent: 39648, grep: 186824, groups: 35336, head: 43528, hostname: 22760, id: 39432, less: 194952, ls: 138208, mkdir: 76296, mv: 137752, pwd: 35208, rm: 59912, rmdir: 47528, sleep: 35336, sort: 105272, su: 55680, sudo: 282032, tail: 64032, tee: 39432, touch: 96776, tr: 47624, uniq: 39432, wc: 55824, which: 1073, whoami: 35208 };
+export const PROGRAMS: Record<string, number> = { bash: 1446024, cat: 39368, chgrp: 59912, chmod: 55816, chown: 59912, clear: 14568, cp: 141848, cut: 39432, date: 109064, echo: 35208, find: 204264, getent: 39648, grep: 186824, groups: 35336, head: 43528, hostname: 22760, id: 39432, less: 194952, ls: 138208, mkdir: 76296, mv: 137752, pgrep: 35296, ps: 146424, pwd: 35208, rm: 59912, rmdir: 47528, sleep: 35336, sort: 105272, su: 55680, sudo: 282032, tail: 64032, tee: 39432, top: 134864, touch: 96776, tr: 47624, uniq: 39432, wc: 55824, which: 1073, whoami: 35208 };
 
 const SETUID = new Set(["su", "sudo"]);
+const EXPORT_PY = `#!/usr/bin/env python3
+"""Export every order to /tmp/orders-export.csv, a batch at a time."""
+import os, signal, sys
+
+LOCK = "/tmp/export.lock"
+
+def stop(signum, frame):
+    # SIGTERM, SIGINT and SIGHUP land here: tidy up, then leave.
+    os.remove(LOCK)
+    sys.exit(0)
+
+for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+    signal.signal(sig, stop)
+
+with open(LOCK, "w") as f:
+    f.write(f"{os.getpid()}\\n")
+
+batch = 0
+while True:  # bug: it never checks for the last batch
+    batch += 1
+`;
+const SERVER_JS = `// The Tintelix shop API: answers on 127.0.0.1:3000, behind nginx.
+const http = require("node:http");
+const app = require("./app");
+
+http.createServer(app).listen(3000, "127.0.0.1", () => console.log("shop-api listening on 127.0.0.1:3000"));
+`;
+
 const SUDOERS = `#
 # This file MUST be edited with the 'visudo' command as root.
 #
@@ -140,6 +168,12 @@ export function seedMachine(fs: FileSystem): void {
   for (const d of ["boot", "dev", "media", "mnt", "opt", "proc", "run", "srv", "sys"]) put(`/${d}`, dir(0o755));
   put("/dev/null", { kind: "file", mode: 0o666, ...ROOT, mtime: at(2026, 11, 1, 9, 0), device: "null" });
   put("/tmp", dir(0o1777, at(2026, 11, 1, 9, 55)));
+  // export.py (PID 1488) has held this lock since 09:40; it removes it when asked to stop with SIGTERM.
+  put("/tmp/export.lock", file("1488\n", 0o664, at(2026, 11, 1, 9, 40), DEV));
+  put("/opt/reports", dir(0o755, at(2026, 10, 31, 16, 20), DEV));
+  put("/opt/reports/export.py", file(EXPORT_PY, 0o644, at(2026, 10, 31, 16, 20), DEV));
+  put("/srv/shop-api", dir(0o755, at(2026, 10, 2, 11, 20)));
+  put("/srv/shop-api/server.js", file(SERVER_JS, 0o644, at(2026, 10, 2, 11, 20)));
   put("/root", dir(0o700));
   put("/root/.bashrc", file("# ~/.bashrc: run by bash for root's terminals\nexport PATH=\"/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin\"\n", 0o644));
 
@@ -168,6 +202,7 @@ export function seedMachine(fs: FileSystem): void {
   put("/usr/local/bin", dir(0o755));
   // sudo and su run as root whoever starts them: the setuid bit.
   for (const [name, size] of Object.entries(PROGRAMS)) put(`/usr/bin/${name}`, { ...file(`\u007fELF ${name}`, SETUID.has(name) ? 0o4755 : 0o755, at(2024, 4, 8, 15, 4)), size });
+  put("/usr/bin/pkill", { ...link("pgrep"), mtime: at(2024, 4, 8, 15, 4) });
 
   put("/var", dir(0o755));
   put("/var/backups", dir(0o755, at(2026, 11, 1, 2, 0)));
