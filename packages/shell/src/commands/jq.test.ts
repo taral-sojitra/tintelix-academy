@@ -12,9 +12,9 @@ const withJq = () => {
 };
 
 describe("jq", () => {
-  it("isn't there until it's installed", () => {
+  it("isn't there until it's installed, and the note says which package has it", () => {
     const r = createShell().run("jq --version");
-    expect([r.stderr, r.exit]).toEqual(["bash: jq: command not found\n", 127]);
+    expect([r.stderr, r.exit, notes(r)]).toEqual(["bash: jq: command not found\n", 127, "jq isn't installed on this server; the jq package has it: sudo apt install jq\n"]);
   });
 
   it("formats JSON and picks fields as jq 1.7.1 does", () => {

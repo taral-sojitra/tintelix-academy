@@ -9,6 +9,7 @@ import { defaultAction, signalName } from "./signals";
 import { Systemd } from "./systemd";
 import { runScript } from "./script";
 import { startCron } from "./cron";
+import { REPO } from "./apt";
 import { AbortLine, ExitSignal, Interp, LoopSignal, ReturnSignal, TERM_IO, type IO } from "./interp";
 import { parseLine, parseScript, simples, type Command as AstCommand, type Item, type Redirect, type Simple, type Word } from "./parse";
 import { accounts, explainDenial } from "./users";
@@ -894,8 +895,11 @@ export class Shell {
       if (!path) {
         ctx.err(`${this.errName()}: ${name}: ${this.dash() ? "not found" : "command not found"}\n`);
         const assign = argv[1]?.startsWith("=") && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name);
+        const pkg = REPO.find((p) => p.files.some((f) => f.path === `/usr/bin/${name}`));
         ctx.note(
-          assign
+          pkg
+            ? `${name} isn't installed on this server; the ${pkg.name} package has it: sudo apt install ${pkg.name}`
+            : assign
             ? `To set a variable, leave out the spaces: ${name}=${argv[1]!.slice(1) || argv[2] || "value"}. With spaces, bash runs ${name} as a command, with ${argv.slice(1).join(" and ")} as its arguments.`
             : EDITORS.has(name)
               ? `${name} is a text editor, and this practice shell has none. Write a file with cat > notes.txt <<'EOF' (then the lines, then EOF), or add a line with echo 'text' >> notes.txt.`
