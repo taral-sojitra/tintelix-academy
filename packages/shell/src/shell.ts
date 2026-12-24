@@ -3,7 +3,7 @@ import { COMMANDS, type Command, type CommandContext } from "./commands";
 import { ERROR_TEXT } from "./commands/basic";
 import { byName, FileSystem, type Denial, type Who } from "./fs";
 import { fnmatch, hasGlob, unescape } from "./glob";
-import { seedMachine } from "./machine";
+import { SERVER_PUBLIC, seedMachine, type Machine } from "./machine";
 import { cpuTime, FIRST_PID, seedProcs, type Proc } from "./procs";
 import { defaultAction, signalName } from "./signals";
 import { Systemd } from "./systemd";
@@ -90,12 +90,12 @@ const SECURE_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bi
 
 export class Shell {
   host: string;
-  env: Map<string, string>;
+  env!: Map<string, string>;
   /** $?: the last command's exit status. */
   status = 0;
   now = NOW;
   /** The processes running, by PID. */
-  procs: Map<number, Proc> = seedProcs(NOW);
+  procs!: Map<number, Proc>;
   /** The PID the next process gets. */
   nextPid = FIRST_PID;
   /** systemd: the units, their states and the journal. */
@@ -121,33 +121,53 @@ export class Shell {
     readonly fs: FileSystem,
     public user: string,
     public cwd: string,
+    readonly machine: Machine = "server",
   ) {
     this.host = (fs.lstat("/etc/hostname")?.content ?? "localhost").trim();
+    this.procs = seedProcs(NOW, machine);
+    this.loginUser = user;
+    this.seedLogin();
+  }
+
+  /** The user a login on this machine starts as. */
+  private readonly loginUser: string;
+  /** The PID of the learner's own bash ($$), and of the process that started it ($PPID). */
+  get shellPid(): number {
+    return this.machine === "laptop" ? 2214 : 1467;
+  }
+
+  /**
+   * The variables a fresh login starts with, before ~/.profile runs. On the server, what sshd and PAM give a login on a
+   * 24.04 cloud server; on the laptop, what a desktop terminal gives.
+   */
+  private seedLogin(): void {
+    const user = this.user;
     const uid = this.who().uid;
-    // What sshd and PAM give a login on a 24.04 cloud server, before ~/.profile runs (createShell sources it).
-    this.env = new Map([
+    const ssh = this.machine === "server";
+    const vars: [string, string][] = [
       ["SHELL", "/bin/bash"],
-      ["PWD", cwd],
+      ["PWD", this.cwd],
       ["LOGNAME", user],
-      ["XDG_SESSION_TYPE", "tty"],
-      ["MOTD_SHOWN", "pam"],
+      ["XDG_SESSION_TYPE", ssh ? "tty" : "wayland"],
+      ...(ssh ? ([["MOTD_SHOWN", "pam"]] as [string, string][]) : []),
       ["HOME", this.home()],
       ["LANG", "C.UTF-8"],
-      ["SSH_CONNECTION", "203.0.113.50 51822 10.0.1.25 22"],
+      ...(ssh ? ([["SSH_CONNECTION", "203.0.113.50 51822 10.0.1.25 22"]] as [string, string][]) : []),
       ["LESSCLOSE", "/usr/bin/lesspipe %s %s"],
       ["XDG_SESSION_CLASS", "user"],
       ["TERM", "xterm-256color"],
       ["LESSOPEN", "| /usr/bin/lesspipe %s"],
       ["USER", user],
       ["SHLVL", "1"],
-      ["XDG_SESSION_ID", "3"],
+      ["XDG_SESSION_ID", ssh ? "3" : "2"],
       ["XDG_RUNTIME_DIR", `/run/user/${uid}`],
-      ["SSH_CLIENT", "203.0.113.50 51822 22"],
+      ...(ssh ? ([["SSH_CLIENT", "203.0.113.50 51822 22"]] as [string, string][]) : []),
       ["XDG_DATA_DIRS", "/usr/local/share:/usr/share:/var/lib/snapd/desktop"],
       ["PATH", LOGIN_PATH],
       ["DBUS_SESSION_BUS_ADDRESS", `unix:path=/run/user/${uid}/bus`],
-      ["SSH_TTY", "/dev/pts/0"],
-    ]);
+      ...(ssh ? ([["SSH_TTY", "/dev/pts/0"]] as [string, string][]) : []),
+    ];
+    this.env = new Map(vars);
     this.exported = new Set([...this.env.keys(), "OLDPWD"]);
     // Variables bash sets for itself, which programs don't see unless exported.
     for (const [k, v] of [
@@ -161,9 +181,109 @@ export class Shell {
       ["PS1", "\\u@\\h:\\w\\$ "],
       ["PS2", "> "],
       ["PS4", "+ "],
-      ["PPID", "1466"],
+      ["PPID", ssh ? "1466" : "1980"],
     ] as const)
       this.env.set(k, v);
+  }
+
+  /** Runs ~/.profile as a login does, quietly: PATH gains ~/bin and ~/.bashrc's aliases are set. */
+  sourceProfile(): void {
+    const profile = `${this.home()}/.profile`;
+    const read = this.fs.read(profile, this.who());
+    if (!read.ok) return;
+    const quiet: CommandContext = { shell: this, stdin: null, out: () => {}, err: () => {}, note: () => {}, tty: false, mark: () => {}, page: () => {} };
+    this.sourceText(read.content, profile, [], quiet);
+    this.status = 0;
+  }
+
+  /** A fresh login on this machine as `user` (dev unless said), as ssh gives: new variables, home folder and options; the files stay as they are. */
+  login(user: string = this.loginUser): void {
+    this.sessions = [];
+    this.callers = [];
+    // A connection is a new line of work: its commands get the whole 10,000-command budget again.
+    this.interp.steps = 0;
+    this.user = user;
+    this.cwd = this.home();
+    this.seedLogin();
+    this.env.set("PWD", this.cwd);
+    this.readonly = new Set();
+    this.positional = [];
+    this.functions = new Map();
+    this.aliases = new Map();
+    this.hash = new Map();
+    this.options = { errexit: false, xtrace: false, nounset: false, pipefail: false };
+    this.locals = [];
+    this.pending = null;
+    this.awaiting = null;
+    this.status = 0;
+    this.sourceProfile();
+  }
+
+  /** Moves this machine's clock up to another's, so two machines agree on the time (their events run as it passes). */
+  syncClock(other: Shell): void {
+    if (other.now > this.now) this.advance(other.now - this.now);
+  }
+
+  /** The machines this one has reached, kept so their files stay between connections. */
+  private network: { server?: Shell } = {};
+  /** The ssh session this terminal has open on another machine; lines typed go there until it closes. */
+  remote: { shell: Shell; host: string } | null = null;
+  /** Set on a machine while another one's ssh session is logged in to it: exit at its prompt closes the session. */
+  sshSession = false;
+
+  /** Set when exit or logout ends the ssh session this machine is serving: the status the session ends with. */
+  closed: number | null = null;
+
+  /** A line typed while an ssh session is open: the server runs it; when it logs out, the session closes here. */
+  private runRemote(raw: string): RunResult {
+    const remote = this.remote!;
+    remote.shell.syncClock(this);
+    const r = remote.shell.run(raw);
+    this.syncClock(remote.shell);
+    if (remote.shell.closed === null) return r;
+    const status = remote.shell.closed;
+    remote.shell.closed = null;
+    remote.shell.sshSession = false;
+    this.remote = null;
+    this.status = status;
+    const closing = `Connection to ${remote.host} closed.\n`;
+    const chunks = [...r.chunks];
+    const last = chunks.at(-1);
+    if (last?.stream === "err") chunks[chunks.length - 1] = { ...last, text: last.text + closing };
+    else chunks.push({ stream: "err", text: closing });
+    return { ...r, chunks, stderr: r.stderr + closing, exit: status, cwd: this.cwd };
+  }
+
+  /** The machine the learner is typing into: this one, or the one an ssh session is open on. */
+  active(): Shell {
+    return this.remote ? this.remote.shell.active() : this;
+  }
+
+  /** The address a name has here: /etc/hosts first, then the names the internet's DNS knows, or a dotted quad. */
+  resolveHost(name: string): string | null {
+    const n = name.toLowerCase().replace(/^\[|\]$/g, "");
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(n)) return n;
+    const hosts = this.fs.lstat("/etc/hosts")?.content ?? "";
+    for (const line of hosts.split("\n")) {
+      const [addr, ...names] = line.replace(/#.*/, "").trim().split(/\s+/);
+      if (addr && names.some((h) => h.toLowerCase() === n)) return addr;
+    }
+    const dns: Record<string, string> = { "api.tintelix.app": SERVER_PUBLIC, "tintelix.app": SERVER_PUBLIC, "one.one.one.one": "1.1.1.1" };
+    return dns[n] ?? null;
+  }
+
+  /** The addresses this machine answers on. */
+  ownAddresses(): string[] {
+    return this.machine === "server" ? ["127.0.0.1", "127.0.1.1", "10.0.1.25", SERVER_PUBLIC] : ["127.0.0.1", "127.0.1.1", "192.168.1.23"];
+  }
+
+  /** The machine a name reaches from here and the address it resolved to; null for a name or address nothing answers on. */
+  reach(name: string): { shell: Shell; address: string } | null {
+    const address = this.resolveHost(name);
+    if (!address) return null;
+    if (this.ownAddresses().includes(address) || address.startsWith("127.")) return { shell: this, address };
+    if (address === SERVER_PUBLIC) return { shell: (this.network.server ??= createShell()), address };
+    return null;
   }
 
   who(): Who {
@@ -201,6 +321,7 @@ export class Shell {
 
   /** bash's prompt, \u@\h:\w\$ : the working folder with ~ for home, and # for root. */
   prompt(): string {
+    if (this.remote) return this.remote.shell.prompt();
     if (this.awaiting) return this.awaiting.prompt;
     if (this.pending !== null) return this.env.get("PS2") ?? "> ";
     const home = this.home();
@@ -544,8 +665,10 @@ export class Shell {
   }
 
   run(raw: string): RunResult {
+    if (this.remote) return this.runRemote(raw);
     this.settle();
     const line = raw.replace(/\r/g, "");
+    let shown = line;
     const prompt = this.prompt();
     const chunks: Chunk[] = [];
     const say = this.say;
@@ -558,9 +681,12 @@ export class Shell {
     this.interp.steps = 0;
     try {
       if (this.awaiting) {
-        // The line answers the program that asked (apt's [Y/n]), not the shell.
+        // The line answers the program that asked (apt's [Y/n]), not the shell. It may ask again (ssh-keygen's
+        // passphrase twice), so the answer counts as a whole line; a secret answer isn't shown in the transcript.
         const asked = this.awaiting;
         this.awaiting = null;
+        if (asked.secret) shown = "";
+        this.wholeLine = true;
         this.status = asked.answer(line);
       } else {
         const text = this.pending === null ? line : `${this.pending}\n${line}`;
@@ -598,29 +724,37 @@ export class Shell {
     this.pagerRequested = null;
     const waiting = this.waiting();
     const text = (...s: Chunk["stream"][]) => chunks.filter((c) => s.includes(c.stream)).map((c) => c.text).join("");
-    return { line, prompt, chunks, stdout: text("out", "match"), stderr: text("err"), exit: this.status, cwd: this.cwd, clear, ...(pager ? { pager } : {}), ...(waiting ? { waiting } : {}) };
+    return { line: shown, prompt, chunks, stdout: text("out", "match"), stderr: text("err"), exit: this.status, cwd: this.cwd, clear, ...(pager ? { pager } : {}), ...(waiting ? { waiting } : {}) };
   }
 
   /** What was typed so far of a command that needs more lines (an open quote, an if without fi, a heredoc). */
   private pending: string | null = null;
   /** A program waiting for the next line typed as its answer (apt's Do you want to continue? [Y/n]). */
-  private awaiting: { prompt: string; answer: (line: string) => number } | null = null;
+  private awaiting: { prompt: string; answer: (line: string) => number; secret?: boolean } | null = null;
 
   /** Whether the line being run is one simple command: only then can a program wait for an answer to its question. */
   wholeLine = false;
 
   /** What the next line typed goes to: a program's question ("answer"), the rest of a command ("more"), or the shell. */
   waiting(): "answer" | "more" | undefined {
+    if (this.remote) return this.remote.shell.waiting();
     return this.awaiting ? "answer" : this.pending !== null ? "more" : undefined;
   }
 
   /** Has the next line answer a program instead of going to the shell; the program prints its own question. */
-  ask(prompt: string, answer: (line: string) => number): void {
-    this.awaiting = { prompt, answer };
+  ask(prompt: string, answer: (line: string) => number, opts: { secret?: boolean } = {}): void {
+    this.awaiting = { prompt, answer, ...(opts.secret ? { secret: true } : {}) };
+  }
+
+  /** Ctrl+D at an empty prompt: bash logs out, as exit does; an ssh session closes, and the laptop's terminal stays. */
+  eof(): RunResult {
+    if (this.waiting()) return this.cancelInput();
+    return { ...this.run("exit"), line: "" };
   }
 
   /** Ctrl+C at the prompt: drops what was typed of an unfinished command, or stops the program that asked. */
   cancelInput(): RunResult {
+    if (this.remote) return this.remote.shell.cancelInput();
     const prompt = this.prompt();
     const had = this.pending !== null || this.awaiting !== null;
     this.pending = null;
@@ -970,6 +1104,8 @@ export class Shell {
             ? `${name} isn't installed on this server; the ${pkg.name} package has it: sudo apt install ${pkg.name}`
             : assign
             ? `To set a variable, leave out the spaces: ${name}=${argv[1]!.slice(1) || argv[2] || "value"}. With spaces, bash runs ${name} as a command, with ${argv.slice(1).join(" and ")} as its arguments.`
+            : name === "netstat"
+            ? "netstat comes from net-tools, which Ubuntu no longer installs; ss shows the same: ss -tlnp is the old netstat -tlnp."
             : EDITORS.has(name)
               ? `${name} is a text editor, and this practice shell has none. Write a file with cat > notes.txt <<'EOF' (then the lines, then EOF), or add a line with echo 'text' >> notes.txt.`
               : `This practice shell has: ${this.commandNames().join(" ")}`,
@@ -1004,6 +1140,10 @@ export class Shell {
         const word = words.find((w) => w.startsWith("-") && w !== "-" && w !== "--" && (w.startsWith("--") || [...w.slice(1)].some((c) => !known[c]))) ?? "";
         const bad = word.startsWith("--") ? word : `-${[...word.slice(1)].find((c) => !known[c]) ?? ""}`;
         ctx.err(`${this.errName()}: ${cmd.name}: ${bad}: invalid option\n${cmd.name}: usage: ${cmd.usage ?? cmd.name}\n`);
+      } else if (cmd.optionError) {
+        const custom = cmd.optionError(parsed.message);
+        ctx.err(custom.text);
+        return custom.status;
       } else ctx.err(`${parsed.message}\nTry '${cmd.name} --help' for more information.\n`);
       return 2;
     }
@@ -1012,23 +1152,18 @@ export class Shell {
 }
 
 /** A fresh shop server, logged in as dev in /home/dev unless told otherwise. */
-export function createShell(options: { user?: string; cwd?: string } = {}): Shell {
+export function createShell(options: { user?: string; cwd?: string; machine?: Machine } = {}): Shell {
   const fs = FileSystem.empty(Date.UTC(2026, 8, 15, 8) / 1000);
-  seedMachine(fs);
+  const machine = options.machine ?? "server";
+  seedMachine(fs, machine);
   const user = options.user ?? "dev";
-  const shell = new Shell(fs, user, options.cwd ?? "/");
+  const shell = new Shell(fs, user, options.cwd ?? "/", machine);
   shell.systemd = new Systemd(shell);
   startCron(shell);
   shell.cwd = options.cwd ?? shell.home();
   shell.env.set("PWD", shell.cwd);
   // A login runs ~/.profile, which runs ~/.bashrc: PATH gains ~/bin, and the aliases are set.
-  const profile = `${shell.home()}/.profile`;
-  const read = fs.read(profile, shell.who());
-  if (read.ok) {
-    const quiet: CommandContext = { shell, stdin: null, out: () => {}, err: () => {}, note: () => {}, tty: false, mark: () => {}, page: () => {} };
-    shell.sourceText(read.content, profile, [], quiet);
-    shell.status = 0;
-  }
+  shell.sourceProfile();
   return shell;
 }
 
@@ -1037,7 +1172,9 @@ const GLOB_NOTE = "the shell replaces this with the names that match before the 
 /** Whether bash would expand the word as a pattern: a *, ? or [ outside quotes and backslashes. */
 const isGlob = (w: Word) => hasGlob(w.parts.map((p) => (p.kind === "text" && !p.quoted ? p.text : "")).join(""));
 
-export function explainLine(shell: Shell, line: string): Part[] {
+export function explainLine(terminal: Shell, line: string): Part[] {
+  // Inside an ssh session the line runs on the server: explain it there.
+  const shell = terminal.active();
   const parsed = parseLine(line.replace(/\r/g, ""));
   if (!parsed.ok && parsed.incomplete) return [{ text: line, role: "unknown", label: "unfinished", note: "bash shows > because this command goes on below; the breakdown covers all of it once it's finished" }];
   if (!parsed.ok) return [{ text: line, role: "unknown", label: "error", note: parsed.message }];

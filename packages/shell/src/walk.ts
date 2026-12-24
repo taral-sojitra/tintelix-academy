@@ -16,5 +16,7 @@ export function runShellStep(step: ShellStep, start?: ShellLesson["start"]): She
     if (i === lines.length - 1) parts = explainLine(shell, line);
     results.push(shell.run(line));
   });
-  return { kind: "ran", results, shell, changes: [...shell.fs.changes], parts };
+  // The panels show the machine the step ends on: the server, when a step ends inside an ssh session.
+  const on = shell.active();
+  return { kind: "ran", results, shell: on, changes: [...on.fs.changes], parts };
 }

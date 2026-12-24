@@ -43,6 +43,8 @@ export interface Command {
   raw?: true;
   /** A builtin's usage line, which bash prints after an invalid option. */
   usage?: string;
+  /** How the program words a bad option, when it isn't GNU's "invalid option" with "Try --help" (curl's, ssh's). */
+  optionError?(message: string): { text: string; status: number };
   /**
    * GNU's older ways to write options that its getopt can't read (tail +2 file): the words rewritten into the modern
    * form before parsing, and what the old word means for the breakdown card. Null when the words aren't in that form.

@@ -11,3 +11,4 @@ export { accessToken, NOW, OAUTH } from "./oauth";
 export { encodeMessage, grpcFrame, hex, type ProtoField } from "./protobuf";
 export { SHOP_PROTO } from "./rpc";
 export { RETRY_DELAYS, signWebhook, WEBHOOK_EVENTS } from "./webhooks";
+export { b64, fromB64, sha256, utf8 } from "./crypto";

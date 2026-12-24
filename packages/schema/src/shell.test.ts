@@ -36,6 +36,8 @@ describe("ShellLesson", () => {
   it("accepts a well-formed lesson, with an optional start", () => {
     expect(ShellLesson.safeParse(lesson()).success).toBe(true);
     expect(ShellLesson.safeParse(lesson({ start: { cwd: "/tmp", user: "root" } })).success).toBe(true);
+    expect(ShellLesson.safeParse(lesson({ start: { machine: "laptop" } })).success).toBe(true);
+    expect(ShellLesson.safeParse(lesson({ start: { machine: "mars" } })).success).toBe(false);
   });
 
   it("needs a predict and a watch-out step, and 6 to 12 steps", () => {
