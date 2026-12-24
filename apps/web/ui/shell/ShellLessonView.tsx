@@ -107,6 +107,14 @@ export function ShellLessonView({ slug }: { slug: string }) {
     redraw();
   };
 
+  const eof = () => {
+    const s = sessions.current.get(task.id)!;
+    s.typed = "";
+    const result = s.shell.eof();
+    s.entries = [...s.entries, result];
+    redraw();
+  };
+
   const reset = () => {
     sessions.current.set(task.id, fresh());
     setDraft(task.starter);
@@ -229,7 +237,7 @@ export function ShellLessonView({ slug }: { slug: string }) {
           <p className="sql-status" role="status">
             {status}
           </p>
-          <Terminal key={task.id} entries={session.entries} prompt={session.shell.prompt()} value={draft} onChange={setDraft} onSubmit={submit} onClear={() => ((session.entries = []), redraw())} onInterrupt={interrupt} label="Command" />
+          <Terminal key={task.id} entries={session.entries} prompt={session.shell.prompt()} value={draft} onChange={setDraft} onSubmit={submit} onClear={() => ((session.entries = []), redraw())} onInterrupt={interrupt} onEof={eof} label="Command" />
           <div className="sql-runbar">
             <button type="button" className="btn ghost sm" onClick={reset}>
               <Icon name="replay" />
@@ -245,7 +253,7 @@ export function ShellLessonView({ slug }: { slug: string }) {
           <ShellFeedbackCard feedback={session.feedback} onNext={nextIndex >= 0 ? () => pick(nextIndex) : undefined} />
           <section className="sql-result shell-files" aria-labelledby="files-title">
             <h3 id="files-title">Files</h3>
-            <FileView rows={treeView(session.shell, session.shell.fs.changes)} />
+            <FileView rows={treeView(session.shell.active(), session.shell.active().fs.changes)} />
           </section>
           <section className="sql-dataset" aria-labelledby="bd-title">
             <h3 id="bd-title">Breakdown</h3>

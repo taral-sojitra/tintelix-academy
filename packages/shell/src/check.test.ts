@@ -168,3 +168,16 @@ describe("checkShellTask", () => {
     expect(checkShellTask(t, sh, sh.run("chown www-data:www-data /home/dev/shop/README.md"))).toEqual({ ok: true });
   });
 });
+
+describe("checkShellTask across machines", () => {
+  it("compares a file on the server a laptop task names as host:path (Review Focus 4)", () => {
+    const t = task({ check: "files", paths: ["shop-server:~/.ssh/authorized_keys"], solution: "ssh-keygen -q -t ed25519 -f ~/.ssh/ci -N '' && ssh-copy-id -i ~/.ssh/ci.pub shop-server" });
+    const start = { machine: "laptop" as const };
+    const sh = createShell(start);
+    const before = checkShellTask(t, sh, sh.run("ls"), start);
+    expect(before).toMatchObject({ ok: false, kind: "files", message: "shop-server:~/.ssh/authorized_keys has different contents." });
+    sh.run("ssh-keygen -q -t ed25519 -f ~/.ssh/other -N ''");
+    sh.run("ssh-keygen -q -t ed25519 -f ~/.ssh/ci -N ''");
+    expect(checkShellTask(t, sh, sh.run("ssh-copy-id -i ~/.ssh/ci.pub shop-server"), start)).toEqual({ ok: true });
+  });
+});

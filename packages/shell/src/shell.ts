@@ -744,6 +744,12 @@ export class Shell {
     this.awaiting = { prompt, answer, ...(opts.secret ? { secret: true } : {}) };
   }
 
+  /** Ctrl+D at an empty prompt: bash logs out, as exit does; an ssh session closes, and the laptop's terminal stays. */
+  eof(): RunResult {
+    if (this.waiting()) return this.cancelInput();
+    return { ...this.run("exit"), line: "" };
+  }
+
   /** Ctrl+C at the prompt: drops what was typed of an unfinished command, or stops the program that asked. */
   cancelInput(): RunResult {
     if (this.remote) return this.remote.shell.cancelInput();
@@ -1158,7 +1164,9 @@ const GLOB_NOTE = "the shell replaces this with the names that match before the 
 /** Whether bash would expand the word as a pattern: a *, ? or [ outside quotes and backslashes. */
 const isGlob = (w: Word) => hasGlob(w.parts.map((p) => (p.kind === "text" && !p.quoted ? p.text : "")).join(""));
 
-export function explainLine(shell: Shell, line: string): Part[] {
+export function explainLine(terminal: Shell, line: string): Part[] {
+  // Inside an ssh session the line runs on the server: explain it there.
+  const shell = terminal.active();
   const parsed = parseLine(line.replace(/\r/g, ""));
   if (!parsed.ok && parsed.incomplete) return [{ text: line, role: "unknown", label: "unfinished", note: "bash shows > because this command goes on below; the breakdown covers all of it once it's finished" }];
   if (!parsed.ok) return [{ text: line, role: "unknown", label: "error", note: parsed.message }];

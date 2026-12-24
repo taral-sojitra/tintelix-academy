@@ -236,6 +236,18 @@ export function checkShellTask(task: ShellTask, shell: Shell, last: RunResult | 
     return real(shell) === real(solved) ? { ok: true } : { ok: false, kind: "folder", message: `You're in ${tilde(shell.cwd, home)}. This task ends in another folder.` };
   }
   for (const p of task.paths ?? []) {
+    // host:path is a file on another machine the lesson's machine reaches (the server, from the laptop).
+    const remote = p.match(/^([a-z0-9.-]+):(.*)$/);
+    if (remote) {
+      const [mine, theirs, base] = [shell, solved, fresh()].map((sh) => sh.reach(remote[1]!)?.shell);
+      if (!mine || !theirs || !base) continue;
+      const there = base.home();
+      const path = remote[2]!;
+      const abs = base.fs.normalize(there, path === "~" ? there : path.startsWith("~/") ? `${there}${path.slice(1)}` : path);
+      const diff = compare(mine, theirs, abs, p, () => base);
+      if (diff) return diff;
+      continue;
+    }
     const abs = shell.fs.normalize(fresh().cwd, p === "~" ? home : p.startsWith("~/") ? `${home}${p.slice(1)}` : p);
     const diff = compare(shell, solved, abs, p, fresh);
     if (diff) return diff;

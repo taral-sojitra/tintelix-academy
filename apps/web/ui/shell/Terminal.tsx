@@ -88,6 +88,7 @@ export function Terminal({
   onSubmit,
   onClear,
   onInterrupt,
+  onEof,
   disabled,
   label,
 }: {
@@ -99,6 +100,8 @@ export function Terminal({
   onClear: () => void;
   /** Ctrl+C: stop an unfinished command (the > prompt) or a program's question. */
   onInterrupt?: () => void;
+  /** Ctrl+D at an empty prompt: log out of the shell (an ssh session closes). */
+  onEof?: () => void;
   disabled?: boolean;
   label: string;
 }) {
@@ -161,6 +164,9 @@ export function Terminal({
     } else if (e.ctrlKey && e.key.toLowerCase() === "l") {
       e.preventDefault();
       onClear();
+    } else if (e.ctrlKey && e.key.toLowerCase() === "d" && !value && onEof) {
+      e.preventDefault();
+      onEof();
     } else if (e.ctrlKey && e.key.toLowerCase() === "c" && !window.getSelection?.()?.toString()) {
       e.preventDefault();
       setBack(-1);

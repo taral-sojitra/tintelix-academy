@@ -21,3 +21,16 @@ describe("runShellStep", () => {
     expect(run.kind === "ran" && run.results[0]!.stdout).toBe("/tmp\n");
   });
 });
+
+describe("runShellStep on the laptop", () => {
+  it("returns the machine the step ends on, and explains a line on the machine it runs on", () => {
+    const run = runShellStep({ id: "s", tag: "command", title: "t", body: "b", commands: "ssh shop-server\nls shop", summary: "s" }, { machine: "laptop" });
+    if (run.kind !== "ran") throw new Error("ran");
+    expect(run.shell.machine).toBe("server");
+    expect(run.results.at(-1)!.stdout).toBe("README.md  data  scripts\n");
+    expect(run.parts[1]!.note).toBe("a relative path: it starts in /home/dev");
+    const back = runShellStep({ id: "s", tag: "command", title: "t", body: "b", commands: "ssh shop-server\nexit\nls", summary: "s" }, { machine: "laptop" });
+    if (back.kind !== "ran") throw new Error("ran");
+    expect(back.shell.machine).toBe("laptop");
+  });
+});
