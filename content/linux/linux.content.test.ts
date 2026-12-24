@@ -35,7 +35,7 @@ describe("the Linux subject", () => {
   });
 
   it("has written the lessons up to Permissions and users so far", () => {
-    expect(linuxLessons.map((l) => l.slug)).toEqual(["file-system", "ls-cd-pwd", "mkdir-touch", "cp-mv-rm", "reading-files", "users-groups"]);
+    expect(linuxLessons.map((l) => l.slug)).toEqual(["file-system", "ls-cd-pwd", "mkdir-touch", "cp-mv-rm", "reading-files", "users-groups", "chmod"]);
   });
 
   it("builds on earlier Linux lessons, or on lessons that exist in other subjects", () => {
