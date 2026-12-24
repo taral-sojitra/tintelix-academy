@@ -128,10 +128,19 @@ export const graphqlLesson: ApiLesson = {
     },
     {
       id: "what-it-costs",
-      tag: "concept",
+      tag: "watch-out",
       title: "What one endpoint gives up",
-      body: "Every request is a POST to the same URL, so HTTP caches, logs and per-endpoint limits can't see what was asked. And a client can ask for a lot in one query, so servers limit how deep or costly a query may be. GraphQL suits screens that need data from many places; plain REST is simpler for the rest.",
-      summary: "The endpoint list again. GraphQL trades HTTP caching and per-URL limits for one flexible endpoint.",
+      body: "Most GraphQL requests are a POST to one URL, so HTTP caches, logs and per-endpoint limits can't see what was asked. And one query can ask for a great deal: customers, their orders, each order's customer, their orders again. So servers cap how deep or costly a query may be; this one is six levels deep, and this server allows five.",
+      request: gql("{ customers { orders { customer { orders { customer { orders { id } } } } } } }"),
+      expect: {
+        status: 400,
+        json: [
+          { pointer: "/errors/0/message", equals: "Query is too deep: 6 levels of nested fields, and this server allows 5." },
+          { pointer: "/data", exists: false },
+        ],
+      },
+      app: null,
+      summary: "A query six levels deep, customers to orders to customer and back three times, gets 400: Query is too deep: 6 levels of nested fields, and this server allows 5. No data.",
     },
   ],
   syntax: {
@@ -170,5 +179,6 @@ export const graphqlLesson: ApiLesson = {
     { heading: "The request", text: ['`POST /graphql` with JSON: `{"query": "…", "variables": {…}, "operationName": "…"}`.'] },
     { heading: "The reply", text: ["`data` shaped like the query. A query the schema rejects: 400 with `errors` and no `data`."] },
     { heading: "N+1", text: ["One query for a list, plus one per item: batch the lookups (DataLoader) to make it two."] },
+    { heading: "Limits", text: ["Servers cap a query's depth or cost; this sandbox allows 5 levels below the top and 1000 database queries."] },
   ],
 };

@@ -1,7 +1,9 @@
 import type { ApiLesson } from "@tintelix/schema";
 
-/** A Connect unary call: POST to the procedure's path with the request message as JSON. */
+/** A Connect unary call: POST to the procedure's path with the request message as JSON, and the protocol version clients should send. */
 const call = (method: string, body: string) => `POST /tintelix.shop.v1.${method}\nContent-Type: application/json\nConnect-Protocol-Version: 1\n\n${body}`;
+/** The same call without the optional header, for task solutions, so the checker never blames its absence. */
+const bare = (method: string, body: string) => `POST /tintelix.shop.v1.${method}\nContent-Type: application/json\n\n${body}`;
 
 /** GetProduct for product 3 over gRPC, as recorded: protobuf bytes in gRPC's frames (checked against protobuf.ts in the lesson's test). */
 export const GRPC_REQUEST = "POST /tintelix.shop.v1.ProductService/GetProduct HTTP/2\ncontent-type: application/grpc\nte: trailers\n\n00 00 00 00 02 08 03";
@@ -28,8 +30,9 @@ export const grpcLesson: ApiLesson = {
       id: "contract",
       tag: "concept",
       title: "Start from the contract",
-      body: "A gRPC API starts from a `.proto` file: each service, its methods, like `rpc GetProduct(GetProductRequest) returns (Product);`, and each message's fields, each with a number: `int32 price = 4;`. Tools generate the client and the server code from it, in Go, Java, TypeScript and more, so both sides agree by construction.",
-      summary: "The endpoint list: three procedures under tintelix.shop.v1, ProductService/GetProduct, ProductService/ListProducts and OrderService/ListOrders, from the shop's .proto.",
+      body: "A gRPC API starts from a `.proto` file: each service, its methods, like `rpc GetProduct(GetProductRequest) returns (Product);`, and each message's fields, each with a number: `int32 price = 4;`. Tools generate the client and the server code from it, in Go, Java, TypeScript and more. Open **The shop's .proto** under the endpoint list to read this shop's.",
+      summary:
+        "The endpoint list: three procedures under tintelix.shop.v1, ProductService/GetProduct, ProductService/ListProducts and OrderService/ListOrders, with the shop's .proto below it: two services and the messages Product, GetProductRequest, ListProductsRequest, ListProductsResponse, Order, ListOrdersRequest and ListOrdersResponse.",
     },
     {
       id: "grpc-on-the-wire",
@@ -82,18 +85,18 @@ export const grpcLesson: ApiLesson = {
     {
       id: "wrong-field",
       tag: "watch-out",
-      title: "Names come from the contract",
-      body: "The request message has the fields its `.proto` declares: `customer_id`, which JSON may also write `customerId`. Any other name is refused with the code `invalid_argument`, which Connect sends as **400**. Errors are a code and a message.",
+      title: "A misspelt field is ignored",
+      body: "The request message has the fields its `.proto` declares: `customer_id`, which JSON may also write `customerId`. Connect servers ignore any other name, so `customer` never arrives and `customer_id` reads as unset. This server refuses that with the code `invalid_argument`, sent as **400**; a server that doesn't check would quietly use 0.",
       request: call("OrderService/ListOrders", '{"customer": 3}'),
       expect: {
         status: 400,
         json: [
           { pointer: "/code", equals: "invalid_argument" },
-          { pointer: "/message", equals: 'unknown field "customer" in tintelix.shop.v1.ListOrdersRequest' },
+          { pointer: "/message", equals: "customer_id must be set." },
         ],
       },
       app: null,
-      summary: 'ListOrders with {"customer": 3} gets 400: code invalid_argument, message unknown field "customer" in tintelix.shop.v1.ListOrdersRequest.',
+      summary: 'ListOrders with {"customer": 3} gets 400: code invalid_argument, message customer_id must be set.',
     },
     {
       id: "stream",
@@ -126,21 +129,21 @@ export const grpcLesson: ApiLesson = {
       prompt: "The app reads product **12** from the REST API. Get it from the shop's Connect service instead, with **GetProduct**.",
       starter: "GET /v1/products/12",
       hint: 'POST to /tintelix.shop.v1.ProductService/GetProduct with Content-Type: application/json and the body {"id": 12}.',
-      solution: call("ProductService/GetProduct", '{"id": 12}'),
+      solution: bare("ProductService/GetProduct", '{"id": 12}'),
     },
     {
       id: "list-orders",
-      prompt: "This **ListOrders** call is refused with invalid_argument. Fix it so it lists customer **4**'s orders.",
+      prompt: "This **ListOrders** call is refused with invalid_argument: the server never saw a customer. Fix it so it lists customer **4**'s orders.",
       starter: call("OrderService/ListOrders", '{"customer": 4}'),
       hint: "The .proto calls the field customer_id; in JSON you can also write customerId.",
-      solution: call("OrderService/ListOrders", '{"customerId": 4}'),
+      solution: bare("OrderService/ListOrders", '{"customerId": 4}'),
     },
     {
       id: "list-books",
       prompt: "The Books shelf shows two products at a time. Ask **ListProducts** for just the first **2** in **Books**.",
       starter: call("ProductService/ListProducts", '{"category": "Books"}'),
       hint: "ListProductsRequest has a second field, page_size, written pageSize in JSON.",
-      solution: call("ProductService/ListProducts", '{"category": "Books", "pageSize": 2}'),
+      solution: bare("ProductService/ListProducts", '{"category": "Books", "pageSize": 2}'),
     },
   ],
   cheatsheet: [

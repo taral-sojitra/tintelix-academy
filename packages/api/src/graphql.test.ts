@@ -91,4 +91,44 @@ describe("GraphQL", () => {
     const doc = openApiDocument(G) as { paths: Record<string, Record<string, unknown>> };
     expect(Object.keys(doc.paths["/graphql"]!)).toEqual(["post"]);
   });
+
+describe("review fixes", () => {
+  const G2 = { graphql: true };
+  const run = (query: string) => {
+    const p = parseRequests(`POST /graphql\nContent-Type: application/json\n\n${JSON.stringify({ query })}`);
+    if (!p.ok) throw new Error(p.message);
+    return createShop(G2).handle(p.requests[0]!);
+  };
+  const first = (query: string) => {
+    const r = run(query);
+    return [r.status, JSON.parse(r.body).errors?.[0]?.message];
+  };
+
+  it("treats names every JS object has as the unknown fields they are", () => {
+    expect(first("{ constructor }")).toEqual([400, 'Cannot query field "constructor" on type "Query".']);
+    expect(first("{ __proto__ }")[0]).toBe(400);
+    expect(first("{ product(id: 3) { toString } }")).toEqual([400, 'Cannot query field "toString" on type "Product".']);
+    expect(first("{ product(id: 3) { hasOwnProperty { x } } }")[0]).toBe(400);
+    expect(first("{ product(id: 3, constructor: 1) { name } }")).toEqual([400, 'Unknown argument "constructor" on field "Query.product".']);
+  });
+
+  it("answers a query nested too deeply to read with 400, not a crash", () => {
+    expect(first(`{ product(id: ${"[".repeat(20000)}) { name } }`)).toEqual([400, "The query is nested too deeply to read."]);
+  });
+
+  it("refuses a query more than 5 levels deep before running it", () => {
+    const deep = "{ customers { orders { customer { orders { customer { orders { id } } } } } } }";
+    expect(first(deep)).toEqual([400, "Query is too deep: 6 levels of nested fields, and this server allows 5."]);
+    expect(JSON.parse(run(deep).body).errors[0].locations).toEqual([{ line: 1, column: 64 }]);
+    expect(run("{ customer(id: 3) { name orders(first: 1) { id total items { quantity product { name } } } } }").status).toBe(200);
+  });
+
+  it("stops a query that needs more than 1000 database queries", () => {
+    const five = "customers { orders { customer { orders { customer { name } } } } }";
+    expect(run(`{ ${five} }`).status).toBe(200);
+    // One copy makes 399 queries, so three make 1197.
+    expect(run(`{ a: ${five} b: ${five} }`).status).toBe(200);
+    expect(first(`{ a: ${five} b: ${five} c: ${five} }`)).toEqual([400, "Query is too costly: it needs more than 1000 database queries, and this server stops there."]);
+  });
+});
 });

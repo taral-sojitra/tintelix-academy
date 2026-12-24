@@ -22,6 +22,11 @@ describe("lesson 18's tasks", () => {
     expect(f.ok ? "" : f.message).toContain("answers a GraphQL query");
   });
 
+  it("quote the GraphQL error when a request is refused", async () => {
+    const f = await check("use-a-variable", graphqlLesson.tasks.find((t) => t.id === "use-a-variable")!.starter);
+    expect(f.ok ? "" : f.message).toContain('It said: Variable "$id" of required type "Int!" was not provided.');
+  });
+
   it("pass a variable given as a number, not as text", async () => {
     const q = "query Product($id: Int!) { product(id: $id) { name price } }";
     expect(await check("use-a-variable", gql(JSON.stringify({ query: q, variables: { id: 7 } })))).toEqual({ ok: true });

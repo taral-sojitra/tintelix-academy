@@ -81,7 +81,7 @@ export const webhooksLesson: ApiLesson = {
       id: "verify",
       tag: "concept",
       title: "Check it came from the shop",
-      body: "Anyone can POST to your URL, so check the signature: HMAC-SHA256 of `webhook-id.webhook-timestamp.body` with the secret, in base64, must equal the value after `v1,`. Refuse a timestamp more than a few minutes old, so an old request can't be replayed, and remember the `webhook-id`s you've handled, because a retry sends the same one.",
+      body: "Anyone can POST to your URL, so check the signature: HMAC-SHA256 of `webhook-id.webhook-timestamp.body`, keyed by the secret (the base64 after `whsec_`, decoded), then base64, must equal the value after `v1,`. Refuse a timestamp more than a few minutes old, so an old request can't be replayed, and remember the `webhook-id`s you've handled, because a retry sends the same one.",
       summary: "The endpoint list. A receiver checks webhook-signature against its own HMAC, checks webhook-timestamp is recent, and skips webhook-ids it has seen.",
     },
     {
@@ -169,6 +169,6 @@ export const webhooksLesson: ApiLesson = {
   cheatsheet: [
     { heading: "Register", text: ['`POST /v1/webhooks` with `{"url": "https://…", "events": ["payment.captured"]}`; keep the `whsec_` secret.'] },
     { heading: "Each delivery", text: ["A POST with `{type, timestamp, data}` and `webhook-id`, `webhook-timestamp`, `webhook-signature: v1,<base64 HMAC>`."] },
-    { heading: "Receiving", text: ["Verify, check the timestamp, skip seen webhook-ids, answer 2xx within the timeout, work later. Failures are retried for about a day."] },
+    { heading: "Receiving", text: ["Verify, check the timestamp, skip seen webhook-ids, answer 2xx within the timeout, work later. Failures are retried, ten tries in all, for about three days."] },
   ],
 };

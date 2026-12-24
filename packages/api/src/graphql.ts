@@ -314,10 +314,15 @@ interface FieldDef {
   /** The row's column, when it isn't the field's name. */
   from?: string;
 }
+/** Most nested fields a query may have below the top level, and most database calls it may make: real servers cap both. */
+const MAX_DEPTH = 5;
+const MAX_QUERIES = 1000;
 const query = <T>(ctx: Ctx, run: () => T) => {
-  ctx.queries++;
+  if (++ctx.queries > MAX_QUERIES) throw new GraphQLError(`Query is too costly: it needs more than ${MAX_QUERIES} database queries, and this server stops there.`);
   return run();
 };
+/** A schema entry by name, never one of the properties every JS object has, like constructor. */
+const own = <T>(table: Record<string, T>, name: string): T | undefined => (Object.hasOwn(table, name) ? table[name] : undefined);
 const firstN = <T>(rows: T[], n: unknown) => (typeof n === "number" ? rows.slice(0, Math.max(0, n)) : rows);
 
 const SCHEMA: Record<string, Record<string, FieldDef>> = {
@@ -400,22 +405,28 @@ function validate(op: Operation, defs: Definition[]): GraphQLError[] {
   if (op.type !== "query") errors.push(new GraphQLError(`This sandbox's GraphQL schema has queries only: no ${op.type} type.`, op.loc));
   for (const d of defs) if (d.kind === "fragment") errors.push(new GraphQLError("This sandbox's GraphQL server doesn't support fragments: list the fields instead.", d.loc));
   const declared = new Map(op.variables.map((v) => [v.name, v]));
-  const walk = (selections: Selection[], typeName: string) => {
+  let tooDeep = false;
+  const walk = (selections: Selection[], typeName: string, depth = 0) => {
     const fields = SCHEMA[typeName]!;
     for (const s of selections) {
       if (s.kind === "fragment") {
         errors.push(new GraphQLError("This sandbox's GraphQL server doesn't support fragments: list the fields instead.", s.loc));
         continue;
       }
+      if (depth > MAX_DEPTH) {
+        if (!tooDeep) errors.push(new GraphQLError(`Query is too deep: ${depth} levels of nested fields, and this server allows ${MAX_DEPTH}.`, s.loc));
+        tooDeep = true;
+        return;
+      }
       if (s.name === "__typename") continue;
-      const def = fields[s.name];
+      const def = own(fields, s.name);
       if (!def) {
         errors.push(new GraphQLError(`Cannot query field "${s.name}" on type "${typeName}".${didYouMean(s.name, Object.keys(fields))}`, s.loc));
         continue;
       }
       const argDefs = def.args ?? {};
       for (const a of s.args) {
-        const ad = argDefs[a.name];
+        const ad = own(argDefs, a.name);
         if (!ad) {
           errors.push(new GraphQLError(`Unknown argument "${a.name}" on field "${typeName}.${s.name}".${didYouMean(a.name, Object.keys(argDefs))}`, a.loc));
           continue;
@@ -437,7 +448,7 @@ function validate(op: Operation, defs: Definition[]): GraphQLError[] {
       if (SCALARS.has(base) && s.selections) errors.push(new GraphQLError(`Field "${s.name}" must not have a selection since type "${show(def.type)}" has no subfields.`, s.loc));
       else if (!SCALARS.has(base) && !s.selections)
         errors.push(new GraphQLError(`Field "${s.name}" of type "${show(def.type)}" must have a selection of subfields. Did you mean "${s.name} { ... }"?`, s.loc));
-      else if (s.selections) walk(s.selections, base);
+      else if (s.selections) walk(s.selections, base, depth + 1);
     }
   };
   if (op.type === "query") walk(op.selections, "Query");
@@ -493,7 +504,7 @@ function execute(selections: Selection[], typeName: string, parent: Row, vars: R
       out[key] = typeName;
       continue;
     }
-    const def = SCHEMA[typeName]![s.name]!;
+    const def = own(SCHEMA[typeName]!, s.name)!;
     const args: Record<string, unknown> = {};
     for (const [name, ad] of Object.entries(def.args ?? {})) if (ad.default !== undefined) args[name] = ad.default;
     for (const a of s.args) args[a.name] = literal(a.value, vars);
@@ -518,6 +529,20 @@ const requestError = (status: number, errors: GraphQLError[]) => send(status, { 
 
 /** POST /graphql, as the GraphQL over HTTP spec describes it: JSON in, a GraphQL response out; 400 when the request can't run. */
 export function graphqlEndpoint(db: ShopData): (req: HttpRequest) => HttpResponse {
+  const answer = answerer(db);
+  return (req) => {
+    try {
+      return answer(req);
+    } catch (e) {
+      // Any reply beats none: a thrown error would leave the page's request hanging.
+      if (e instanceof GraphQLError) return requestError(400, [e]);
+      if (e instanceof RangeError) return requestError(400, [new GraphQLError("The query is nested too deeply to read.")]);
+      return requestError(500, [new GraphQLError("The GraphQL server failed on this query.")]);
+    }
+  };
+}
+
+function answerer(db: ShopData): (req: HttpRequest) => HttpResponse {
   return (req) => {
     const type = (header(req.headers, "Content-Type") ?? "").split(";")[0]!.trim().toLowerCase();
     if (type !== "application/json") return requestError(415, [new GraphQLError("Send the request as Content-Type: application/json, with the document in query.")]);
@@ -528,13 +553,7 @@ export function graphqlEndpoint(db: ShopData): (req: HttpRequest) => HttpRespons
     const given = params.variables;
     if (given !== undefined && given !== null && (typeof given !== "object" || Array.isArray(given))) return requestError(400, [new GraphQLError("variables must be a JSON object.")]);
     const opName = typeof params.operationName === "string" ? params.operationName : null;
-    let defs: Definition[];
-    try {
-      defs = parse(params.query);
-    } catch (e) {
-      if (e instanceof GraphQLError) return requestError(400, [e]);
-      throw e;
-    }
+    const defs = parse(params.query);
     const ops = defs.filter((d): d is Operation => d.kind === "operation");
     const op = opName ? ops.find((o) => o.name === opName) : ops.length === 1 ? ops[0] : undefined;
     if (!op) return requestError(400, [new GraphQLError(opName ? `Unknown operation named "${opName}".` : ops.length ? "Must provide operation name if query contains multiple operations." : "The document has no operation to run.")]);

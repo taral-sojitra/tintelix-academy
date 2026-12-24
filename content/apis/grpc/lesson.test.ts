@@ -42,6 +42,12 @@ describe("lesson 19's tasks", () => {
     expect(await check("list-orders", call('{"customer_id": 4}'))).toEqual({ ok: true });
   });
 
+  it("quote the Connect error, and don't blame the optional protocol header", async () => {
+    const f = await check("get-product", 'POST /tintelix.shop.v1.ProductService/GetProduct\nContent-Type: application/json\n\n{"id": 99}');
+    expect(f.ok ? "" : f.message).toContain("It said: No product has id 99.");
+    expect(f.ok ? "" : f.message).not.toContain("Connect-Protocol-Version");
+  });
+
   it("name the procedure a call went to when it's the wrong one", async () => {
     const f = await check("list-books", 'POST /tintelix.shop.v1.ProductService/GetProduct\nContent-Type: application/json\n\n{"id": 10}');
     expect(f).toMatchObject({ ok: false, kind: "path" });

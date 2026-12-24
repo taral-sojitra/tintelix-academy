@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { direct } from "@tintelix/api";
 import { getApiLesson } from "@tintelix/content";
+import { ApiReference } from "./ApiReference";
 import { ApiWalkthrough } from "./ApiWalkthrough";
 
 const lesson = getApiLesson("what-is-an-api")!;
@@ -74,6 +75,14 @@ describe("ApiWalkthrough", () => {
       expect(panel(container, "request").querySelector(".api-note")!.textContent).toBe(shown);
       unmount();
     }
+  });
+
+  it("shows the .proto under the endpoint list when the shop has Connect procedures", () => {
+    const { container, unmount } = render(<ApiReference options={{ rpc: true }} />);
+    expect(container.querySelector(".api-proto summary")!.textContent).toBe("The shop's .proto");
+    expect(container.querySelector(".api-proto code")!.textContent).toContain("int32 price = 4;");
+    unmount();
+    expect(render(<ApiReference options={{}} />).container.querySelector(".api-proto")).toBeNull();
   });
 
   it("covers the reply until the prediction is answered", async () => {

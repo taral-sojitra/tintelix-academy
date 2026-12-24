@@ -49,7 +49,9 @@ describe("Connect calls", () => {
 
   it("answers mistakes with Connect errors", () => {
     expect(connectError(call("ProductService/GetProduct", '{"id": 99}'))).toEqual([404, "not_found", "No product has id 99."]);
-    expect(connectError(call("OrderService/ListOrders", '{"customer": 3}'))).toEqual([400, "invalid_argument", 'unknown field "customer" in tintelix.shop.v1.ListOrdersRequest']);
+    // Connect servers ignore fields their .proto doesn't have, so a misspelt field reads as unset.
+    expect(connectError(call("OrderService/ListOrders", '{"customer": 3}'))).toEqual([400, "invalid_argument", "customer_id must be set."]);
+    expect(body(call("ProductService/GetProduct", '{"id": 3, "colour": "red"}'))).toMatchObject({ id: 3, name: "Power Bank" });
     expect(connectError(call("OrderService/ListOrders", '{"customerId": "three"}'))).toEqual([400, "invalid_argument", 'invalid value for int32 field customer_id: "three"']);
     expect(connectError(call("OrderService/ListOrders", "{}"))).toEqual([400, "invalid_argument", "customer_id must be set."]);
     expect(connectError(call("ProductService/GetProduct", ""))[1]).toBe("invalid_argument");

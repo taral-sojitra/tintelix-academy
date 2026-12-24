@@ -114,7 +114,10 @@ const connectError = (code: string, message: string): HttpResponse => {
   return json(status, { code, message });
 };
 
-/** Reads a request message: known fields only, each the right type, zero values where a field is left out. */
+/**
+ * Reads a request message: each known field the right type, zero values where one is left out. Fields the .proto doesn't
+ * have are ignored, as Connect servers do, so a misspelt field reads as unset.
+ */
 function readMessage(body: string, proc: Procedure): { ok: true; input: Record<string, number | string> } | { ok: false; message: string } {
   const read = readJson(body);
   if (!read.ok) return { ok: false, message: `The body isn't valid JSON: line ${read.line}, column ${read.column}: ${read.message}.` };
@@ -123,8 +126,7 @@ function readMessage(body: string, proc: Procedure): { ok: true; input: Record<s
   const input: Record<string, number | string> = Object.fromEntries(Object.entries(proc.fields).map(([f, t]) => [f, t === "int32" ? 0 : ""]));
   for (const [key, v] of Object.entries(value)) {
     const field = Object.keys(proc.fields).find((f) => f === key || camel(f) === key);
-    if (!field) return { ok: false, message: `unknown field "${key}" in ${RPC_PACKAGE}.${proc.request}` };
-    if (v === null) continue;
+    if (!field || v === null) continue;
     if (proc.fields[field] === "string") {
       if (typeof v !== "string") return { ok: false, message: `invalid value for string field ${field}: ${JSON.stringify(v)}` };
       input[field] = v;
@@ -161,7 +163,13 @@ function rpcEndpoint(db: ShopData): (req: HttpRequest, params: string[]) => Http
       return reply(415, "text/plain", "This server speaks Connect with the JSON codec: send Content-Type: application/json.", [["Accept-Post", "application/json"]]);
     const version = header(req.headers, "Connect-Protocol-Version");
     if (version !== undefined && version.trim() !== "1") return connectError("invalid_argument", `connect-protocol-version must be "1", not "${version.trim()}".`);
-    const message = readMessage(req.body, proc);
+    let message: ReturnType<typeof readMessage>;
+    try {
+      message = readMessage(req.body, proc);
+    } catch {
+      // Only a body nested past the stack's depth gets here; answer it rather than leave the call hanging.
+      return connectError("invalid_argument", "The body is nested too deeply to read.");
+    }
     if (!message.ok) return connectError("invalid_argument", message.message);
     const result = proc.run(message.input, db);
     return result.ok ? json(200, result.value) : connectError(result.code, result.message);

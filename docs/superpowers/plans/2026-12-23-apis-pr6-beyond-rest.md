@@ -23,7 +23,7 @@
 
 1. GraphQL: a field typo, a selection on a scalar, a missing selection on an object, a missing required argument, a wrong argument type and a missing required variable each get 400 with a message that names the problem and a line/column; none crash.
 2. GraphQL: aliases, `__typename`, variables with defaults, comments and commas parse; two operations without `operationName` are refused.
-3. Connect: an unknown field, a wrong type, a missing body or a non-JSON Content-Type gets a Connect error, never a 200; snake_case and lowerCamelCase both work.
+3. Connect: an unknown field (ignored, so it reads as unset), a wrong type, a missing body or a non-JSON Content-Type gets a Connect error, never a 200; snake_case and lowerCamelCase both work.
 4. Webhooks: deliveries due at a moment are made exactly once even when several requests come in between; the signature is reproducible from the secret.
 5. A receiver that recovers stops the retries; one that never does stops after the last scheduled try.
 
@@ -41,7 +41,7 @@
 
 **Files:** create `packages/api/src/rpc.ts`, `packages/api/src/protobuf.ts` (+tests); modify `shop.ts`, `reference.ts`, `openapi.ts`, schema.
 
-- `rpc` shop: `tintelix.shop.v1.ProductService/GetProduct {id}` → Product; `ProductService/ListProducts {category, pageSize}` → `{products}`; `OrderService/ListOrders {customerId}` → `{orders: [{id, customerId, orderedAt, status, total}]}`. Errors: `not_found` 404, `invalid_argument` 400 (`unknown field "customer"`, `id must be an integer`), a `Connect-Protocol-Version` other than 1 → 400; non-POST → 405 `Allow: POST`; non-JSON content type → 415.
+- `rpc` shop: `tintelix.shop.v1.ProductService/GetProduct {id}` → Product; `ProductService/ListProducts {category, pageSize}` → `{products}`; `OrderService/ListOrders {customerId}` → `{orders: [{id, customerId, orderedAt, status, total}]}`. Errors: `not_found` 404, `invalid_argument` 400 (a field of the wrong type, or a required one left unset; fields the `.proto` lacks are ignored, as Connect servers do — corrected after the final review), a `Connect-Protocol-Version` other than 1 → 400; non-POST → 405 `Allow: POST`; non-JSON content type → 415.
 - `protobuf.ts`: `encodeMessage(fields)` for varint and length-delimited fields, `grpcFrame(bytes)`, `hex(bytes)`; vectors: field 1 = 150 → `08 96 01`; field 2 = "testing" → `12 07 74 65 73 74 69 6e 67`.
 
 ### Task 3: Webhooks

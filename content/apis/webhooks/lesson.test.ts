@@ -1,4 +1,4 @@
-import { checkApiTask } from "@tintelix/api";
+import { checkApiTask, RETRY_DELAYS } from "@tintelix/api";
 import { describe, expect, it } from "vitest";
 import { webhooksLesson } from "./lesson";
 
@@ -15,6 +15,19 @@ describe("lesson 20's retry task", () => {
   it("fails a wait that ends before it", async () => {
     expect((await check("wait-for-retry", withWait("304s"))).ok).toBe(false);
     expect((await check("wait-for-retry", withWait("10s"))).ok).toBe(false);
+  });
+});
+
+describe("lesson 20's copy", () => {
+  it("states the retry window the schedule really has: ten tries over about three days", () => {
+    const tries = RETRY_DELAYS.length;
+    const hours = RETRY_DELAYS.reduce((a, b) => a + b, 0) / 3600;
+    expect([tries, Math.round(hours / 24)]).toEqual([10, 3]);
+    expect(webhooksLesson.cheatsheet.flatMap((c) => c.text).join(" ")).toContain("for about three days");
+  });
+
+  it("says the signature is keyed by the secret's decoded bytes", () => {
+    expect(webhooksLesson.walk.find((s) => s.id === "verify")!.body).toContain("the base64 after `whsec_`, decoded");
   });
 });
 
