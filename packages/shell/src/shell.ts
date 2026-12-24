@@ -9,7 +9,7 @@ import { defaultAction, signalName } from "./signals";
 import { Systemd } from "./systemd";
 import { runScript } from "./script";
 import { startCron } from "./cron";
-import { parseLine, type Redirect, type Simple, type Word } from "./parse";
+import { parseLine, simples, type Command as AstCommand, type Redirect, type Simple, type Word } from "./parse";
 import { accounts, explainDenial } from "./users";
 
 /** The practice machine's clock: 2026-11-01 10:00:00 UTC, the same instant as the API shop's. */
@@ -51,6 +51,24 @@ const REDIRECT: Record<Redirect["op"], [string, string]> = {
   "2>": ["write the errors to this file", "the file for the errors"],
   "2>>": ["add the errors to the end of this file", "the file for the errors"],
   "2>&1": ["send the errors where the output goes", ""],
+  ">&2": ["send the output where the errors go", ""],
+  "&>": ["write the output and the errors to this file", "the file to write"],
+  "&>>": ["add the output and the errors to the end of this file", "the file to add to"],
+  "<<": ["read the input from the lines below, up to the end marker", "the line that ends the input"],
+  "<<-": ["read the input from the lines below, tabs removed, up to the end marker", "the line that ends the input"],
+  "<<<": ["read this text as the input", "the text to read"],
+};
+const KEYWORD: Record<Exclude<AstCommand["kind"], "simple">, [string, string]> = {
+  if: ["if", "runs the commands after then when the test after if succeeds"],
+  for: ["for", "runs the commands between do and done once for each word"],
+  while: ["while", "runs the commands between do and done while the test succeeds"],
+  until: ["until", "runs the commands between do and done until the test succeeds"],
+  group: ["{ }", "runs the commands inside as one, in this shell"],
+  subshell: ["( )", "runs the commands inside in a copy of this shell"],
+  function: ["function", "names the commands inside so you can run them by that name"],
+  arith: ["(( ))", "works out arithmetic: true when the answer isn't 0"],
+  test: ["[[ ]]", "tests files, strings and numbers: bash's own form of test"],
+  unsupported: ["case", "not in this practice shell"],
 };
 
 const basename = (p: string) => p.slice(p.lastIndexOf("/") + 1);
@@ -482,11 +500,12 @@ export class Shell {
       if (before === "&&" && this.status !== 0) return;
       if (before === "||" && this.status === 0) return;
       let input: string | null = null;
+      const pipeline = item.pipeline.filter((c): c is Simple => c.kind === "simple");
       // Bash starts a pipeline's commands together: each gets the next PID, and ps sees the others.
-      const members = item.pipeline.map((simple, k) => ({ pid: this.nextPid + k, argv: simple.words.flatMap((w) => this.expand(w)) }));
+      const members = pipeline.map((simple, k) => ({ pid: this.nextPid + k, argv: simple.words.flatMap((w) => this.expand(w)) }));
       for (const e of this.pendingErr.splice(0)) say(e.stream, e.text);
-      item.pipeline.forEach((simple, k) => {
-        const last = k === item.pipeline.length - 1;
+      pipeline.forEach((simple, k) => {
+        const last = k === pipeline.length - 1;
         const r = this.runSimple(simple, members[k]!.argv, { pid: members[k]!.pid, pipeline: members }, input, last, say);
         input = r.piped;
         this.status = r.status;
@@ -522,7 +541,7 @@ export class Shell {
     let pattern = "";
     let split = false;
     for (const p of word.parts) {
-      const text = p.kind === "tilde" ? this.home() : p.kind === "text" ? p.text : p.kind === "sub" ? this.capture(p.line) : p.name === "?" ? String(this.status) : p.name === "$" ? "1467" : (this.env.get(p.name) ?? "");
+      const text = p.kind === "tilde" ? this.home() : p.kind === "text" ? p.text : p.kind === "sub" ? this.capture(p.line) : p.kind !== "var" ? "" : p.name === "?" ? String(this.status) : p.name === "$" ? "1467" : (this.env.get(p.name) ?? "");
       s += text;
       pattern += p.kind !== "tilde" && !p.quoted ? text : escapeGlob(text);
       if ((p.kind === "var" || p.kind === "sub") && !p.quoted) split = true;
@@ -738,20 +757,33 @@ export function explainLine(shell: Shell, line: string): Part[] {
     return labelArgs(first, cmd.summary, cmd.spec, rest, ctx);
   };
   parsed.items.forEach((item, i) => {
-    item.pipeline.forEach((simple, k) => {
+    item.pipeline.forEach((command, k) => {
       if (k > 0) parts.push({ text: "|", role: "operator", label: OPERATOR["|"][0], note: OPERATOR["|"][1] });
-      const [first, ...rest] = simple.words.map((w) => w.raw);
-      const from = parts.length;
-      if (first !== undefined) parts.push(...label(first, rest));
-      // The command never sees an unquoted pattern, only the names it expands to, so its own note for the word would mislead.
-      const globs = new Set(simple.words.slice(1).filter(isGlob).map((w) => w.raw));
-      for (let j = from; j < parts.length; j++) if (parts[j]!.role === "operand" && globs.has(parts[j]!.text)) parts[j] = { ...parts[j]!, note: GLOB_NOTE };
-      for (const r of simple.redirects) {
-        parts.push({ text: r.op, role: "redirect", label: "redirect", note: REDIRECT[r.op][0] });
-        if (r.target) parts.push({ text: r.target.raw, role: "operand", label: "file", note: REDIRECT[r.op][1] });
+      if (command.kind !== "simple") {
+        const [word, note] = KEYWORD[command.kind];
+        parts.push({ text: word, role: "operator", label: "keyword", note });
+        for (const s of simples([{ pipeline: [command], bang: false, line: 1 }])) parts.push(...simpleParts(s));
+        return;
       }
+      parts.push(...simpleParts(command));
     });
-    if (item.then && i < parsed.items.length - 1) parts.push({ text: item.then, role: "operator", label: OPERATOR[item.then][0], note: OPERATOR[item.then][1] });
+    if (item.then && item.then !== "\n" && i < parsed.items.length - 1) parts.push({ text: item.then, role: "operator", label: OPERATOR[item.then][0], note: OPERATOR[item.then][1] });
   });
   return parts;
+
+  function simpleParts(simple: Simple): Part[] {
+      const out: Part[] = [];
+      for (const a of simple.assigns) out.push({ text: `${a.name}${a.append ? "+=" : "="}${a.value.raw}`, role: "operand", label: "variable", note: `sets ${a.name}${simple.words.length ? " for this command only" : " in this shell"}` });
+      const [first, ...rest] = simple.words.map((w) => w.raw);
+      const from = out.length;
+      if (first !== undefined) out.push(...label(first, rest));
+      // The command never sees an unquoted pattern, only the names it expands to, so its own note for the word would mislead.
+      const globs = new Set(simple.words.slice(1).filter(isGlob).map((w) => w.raw));
+      for (let j = from; j < out.length; j++) if (out[j]!.role === "operand" && globs.has(out[j]!.text)) out[j] = { ...out[j]!, note: GLOB_NOTE };
+      for (const r of simple.redirects) {
+        out.push({ text: r.op, role: "redirect", label: "redirect", note: REDIRECT[r.op][0] });
+        if (r.target) out.push({ text: r.target.raw, role: "operand", label: r.op === "<<" || r.op === "<<-" ? "end marker" : r.op === "<<<" ? "text" : "file", note: REDIRECT[r.op][1] });
+      }
+      return out;
+  }
 }
