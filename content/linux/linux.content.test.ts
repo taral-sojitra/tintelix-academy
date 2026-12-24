@@ -34,8 +34,8 @@ describe("the Linux subject", () => {
     expect(all.filter((l) => l.available).map((l) => l.id)).toEqual(linuxLessons.map((l) => l.id));
   });
 
-  it("has written the Getting around module so far", () => {
-    expect(linuxLessons.map((l) => l.slug)).toEqual(["file-system", "ls-cd-pwd", "mkdir-touch", "cp-mv-rm", "reading-files"]);
+  it("has written the lessons up to Permissions and users so far", () => {
+    expect(linuxLessons.map((l) => l.slug)).toEqual(["file-system", "ls-cd-pwd", "mkdir-touch", "cp-mv-rm", "reading-files", "users-groups"]);
   });
 
   it("builds on earlier Linux lessons, or on lessons that exist in other subjects", () => {
