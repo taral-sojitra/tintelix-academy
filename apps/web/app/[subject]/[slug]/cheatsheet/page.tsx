@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { apiLessons, components, dsaCode, dsaLessons, getApiLesson, getDsaLesson, getLesson, getSqlLesson, getSubject, lessonFacts, lessons, sqlLessons, type LessonFacts } from "@tintelix/content";
+import { apiLessons, components, dsaCode, dsaLessons, getApiLesson, getDsaLesson, getLesson, getLinuxLesson, getSqlLesson, getSubject, lessonFacts, lessons, linuxLessons, sqlLessons, type LessonFacts } from "@tintelix/content";
 import { cheatsheetCounts, parseListing } from "@tintelix/dsa";
 import type { DsaLesson } from "@tintelix/schema";
 import { Icon } from "../../../../ui/Icon";
@@ -12,7 +12,7 @@ import "../../../../ui/dsa/dsa.css";
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return [...lessons, ...sqlLessons, ...apiLessons, ...dsaLessons].map((l) => ({ subject: l.home, slug: l.slug }));
+  return [...lessons, ...sqlLessons, ...apiLessons, ...linuxLessons, ...dsaLessons].map((l) => ({ subject: l.home, slug: l.slug }));
 }
 
 type Params = Promise<{ subject: string; slug: string }>;
@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 export default async function CheatsheetPage({ params }: { params: Params }) {
   const { subject: subjectId, slug } = await params;
-  const taskLesson = subjectId === "sql" ? getSqlLesson(slug) : subjectId === "apis" ? getApiLesson(slug) : undefined;
+  const taskLesson = subjectId === "sql" ? getSqlLesson(slug) : subjectId === "apis" ? getApiLesson(slug) : subjectId === "linux" ? getLinuxLesson(slug) : undefined;
   const subject = getSubject(subjectId);
   if (taskLesson && subject) return <TaskCheatsheet lesson={taskLesson} subject={subject} />;
   const dsaLesson = subjectId === "dsa" ? getDsaLesson(slug) : undefined;

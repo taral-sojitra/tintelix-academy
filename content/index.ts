@@ -1,4 +1,4 @@
-import type { ApiLesson, DsaLesson, Lesson, SqlLesson, Subject } from "@tintelix/schema";
+import type { ApiLesson, DsaLesson, Lesson, ShellLesson, SqlLesson, Subject } from "@tintelix/schema";
 import { apiKeysLesson } from "./apis/api-keys/lesson";
 import { corsLesson } from "./apis/cors/lesson";
 import { endpointsLesson } from "./apis/endpoints/lesson";
@@ -20,6 +20,7 @@ import { statusCodes } from "./apis/status-codes/lesson";
 import { versioningLesson } from "./apis/versioning/lesson";
 import { whatIsAnApi } from "./apis/what-is-an-api/lesson";
 import { components } from "./components";
+import { fileSystemLesson } from "./linux/file-system/lesson";
 import { osiLesson } from "./networks/osi-model/lesson";
 import { tcpIpLesson } from "./networks/tcp-ip-model/lesson";
 import { ipLesson } from "./networks/ip-addressing/lesson";
@@ -172,6 +173,13 @@ export function getApiLesson(slug: string): ApiLesson | undefined {
   return apiLessons.find((l) => l.slug === slug);
 }
 
+/** Every written Linux lesson (task lessons in the practice shell). */
+export const linuxLessons: ShellLesson[] = [fileSystemLesson];
+
+export function getLinuxLesson(slug: string): ShellLesson | undefined {
+  return linuxLessons.find((l) => l.slug === slug);
+}
+
 /** A written DSA lesson by slug. */
 export function getDsaLesson(slug: string): DsaLesson | undefined {
   return allDsaLessons.find((l) => l.slug === slug);
@@ -191,7 +199,7 @@ export interface LessonFacts {
   topic: string;
   promise: string;
   minutes: number;
-  /** Steps of a diagram lesson, or tasks of a SQL or API lesson. */
+  /** Steps of a diagram lesson, or tasks of a SQL, API or Linux lesson. */
   steps: number;
   unit: "step" | "task";
 }
@@ -203,6 +211,8 @@ export function lessonFacts(subject: string, slug: string): LessonFacts | undefi
   if (s) return { title: s.title, topic: s.topic, promise: s.promise, minutes: s.minutes, steps: s.tasks.length, unit: "task" };
   const p = subject === "apis" ? getApiLesson(slug) : undefined;
   if (p) return { title: p.title, topic: p.topic, promise: p.promise, minutes: p.minutes, steps: p.tasks.length, unit: "task" };
+  const x = subject === "linux" ? getLinuxLesson(slug) : undefined;
+  if (x) return { title: x.title, topic: x.topic, promise: x.promise, minutes: x.minutes, steps: x.tasks.length, unit: "task" };
   const a = subject === "dsa" ? getDsaLesson(slug) : undefined;
   if (a) return { title: a.title, topic: a.topic, promise: a.promise, minutes: a.minutes, steps: a.steps.length, unit: "step" };
   return undefined;
@@ -237,7 +247,7 @@ export function lessonSummaries(subjectId: string): LessonSummary[] {
       summary: stub.summary,
       module: m.title,
       order: ++order,
-      available: [lessons, sqlLessons, apiLessons, allDsaLessons].some((written) => written.some((l) => l.id === stub.id)),
+      available: [lessons, sqlLessons, apiLessons, linuxLessons, allDsaLessons].some((written) => written.some((l) => l.id === stub.id)),
       home: stub.home ?? subjectId,
       href: `/${stub.home ?? subjectId}/${stub.slug}`,
     })),

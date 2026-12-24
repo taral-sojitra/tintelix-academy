@@ -24,6 +24,7 @@
     "@tintelix/content": "workspace:*",
     "@tintelix/dsa": "workspace:*",
     "@tintelix/schema": "workspace:*",
+    "@tintelix/shell": "workspace:*",
     "@tintelix/sql": "workspace:*",
     "@tintelix/stage": "workspace:*",
     "@tintelix/store": "workspace:*",

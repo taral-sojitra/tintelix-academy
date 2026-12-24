@@ -1,0 +1,34 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { vi } from "vitest";
+import { ShellLessonView } from "./ShellLessonView";
+
+/** A store whose saved progress arrives only when the test lets it. */
+let release: (done: string[]) => void = () => undefined;
+vi.mock("../store", () => ({
+  getStore: () => ({
+    getPref: () => new Promise<string[]>((resolve) => (release = resolve)),
+    setPref: async () => undefined,
+    saveStep: async () => undefined,
+    getProgress: async () => null,
+  }),
+}));
+
+const input = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Command" });
+
+describe("ShellLessonView and saved progress", () => {
+  it("leaves the learner on their task once they start typing, however late the saved progress arrives", async () => {
+    render(<ShellLessonView slug="file-system" />);
+    fireEvent.change(input(), { target: { value: "cd /var" } });
+    release(["go-to-tmp"]);
+    await waitFor(() => expect(screen.getByText("1 of 4 solved")).toBeTruthy());
+    expect(screen.getByText("Task 1 of 4")).toBeTruthy();
+    expect(input().value).toBe("cd /var");
+  });
+
+  it("opens on the first unsolved task when the learner hasn't started", async () => {
+    render(<ShellLessonView slug="file-system" />);
+    release(["go-to-tmp"]);
+    await waitFor(() => expect(screen.getByText("Task 2 of 4")).toBeTruthy());
+  });
+});

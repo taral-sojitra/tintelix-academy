@@ -1,0 +1,95 @@
+import { checkShellTask, createShell, parseLine, runShellStep } from "@tintelix/shell";
+import { ShellLesson } from "@tintelix/schema";
+import { describe, expect, it } from "vitest";
+import { getLinuxLesson, getSubject, lessonFacts, lessonSummaries, linuxLessons } from "../index";
+
+/** The HLD's Linux plan: 20 lessons in 6 modules, in teaching order. */
+const HLD_MODULES: [string, string[]][] = [
+  ["Getting around", ["file-system", "ls-cd-pwd", "mkdir-touch", "cp-mv-rm", "reading-files"]],
+  ["Permissions and users", ["users-groups", "chmod", "chown"]],
+  ["Finding and combining", ["grep", "find", "pipes"]],
+  ["Processes", ["processes", "signals", "systemd", "cron"]],
+  ["Shell environment", ["environment", "bash-scripting", "packages"]],
+  ["Remote and network", ["ssh", "network-tools"]],
+];
+
+describe("the Linux subject", () => {
+  it("lists 20 lessons in six modules, in the HLD's order", () => {
+    const linux = getSubject("linux")!;
+    expect(linux.modules.map((m) => m.title)).toEqual(HLD_MODULES.map(([t]) => t));
+    expect(lessonSummaries("linux").map((l) => l.slug)).toEqual(HLD_MODULES.flatMap(([, slugs]) => slugs));
+    expect(linux.blurb).toBe("Files, permissions, processes and pipes, in a practice shell that runs in your browser.");
+  });
+
+  it("gives every lesson a hook title of 40 characters or fewer", () => {
+    for (const l of lessonSummaries("linux")) {
+      expect(l.title?.length ?? 0, l.slug).toBeGreaterThan(0);
+      expect(l.title!.length, l.slug).toBeLessThanOrEqual(40);
+    }
+  });
+
+  it("opens the written lessons, lesson 1 first", () => {
+    const all = lessonSummaries("linux");
+    expect(all[0]).toMatchObject({ id: "linux-file-system", order: 1, available: true, title: "One tree, starting at /", href: "/linux/file-system" });
+    expect(all.filter((l) => l.available).map((l) => l.id)).toEqual(linuxLessons.map((l) => l.id));
+  });
+
+  it("builds on earlier Linux lessons, or on lessons that exist in other subjects", () => {
+    const order = lessonSummaries("linux").map((l) => l.id);
+    const elsewhere = new Set([...lessonSummaries("networks"), ...lessonSummaries("apis")].map((l) => l.id));
+    for (const stub of getSubject("linux")!.modules.flatMap((m) => m.lessons)) {
+      for (const b of stub.buildsOn) {
+        if (b.startsWith("linux-")) expect(order.indexOf(b), `${stub.id} builds on ${b}`).toBeLessThan(order.indexOf(stub.id));
+        else expect(elsewhere.has(b), `${stub.id} builds on ${b}`).toBe(true);
+      }
+    }
+    expect(getSubject("linux")!.modules[5]!.lessons.map((l) => l.buildsOn)).toEqual([["linux-users-groups", "net-tls"], ["net-ports-sockets", "net-latency", "api-request-and-response"]]);
+  });
+
+  it("finds a lesson by slug and counts its tasks", () => {
+    expect(getLinuxLesson("file-system")?.id).toBe("linux-file-system");
+    expect(getLinuxLesson("nope")).toBeUndefined();
+    expect(lessonFacts("linux", "file-system")).toMatchObject({ title: "One tree, starting at /", unit: "task", steps: 4 });
+  });
+});
+
+describe.each(linuxLessons.map((l) => [l.slug, l] as const))("lesson %s", (_slug, lesson) => {
+  const stub = getSubject("linux")!.modules.flatMap((m) => m.lessons).find((s) => s.id === lesson.id)!;
+
+  it("is a valid lesson that matches its listing", () => {
+    const parsed = ShellLesson.safeParse(lesson);
+    expect(parsed.success ? [] : parsed.error.issues.map((i) => i.message)).toEqual([]);
+    expect([lesson.slug, lesson.topic, lesson.title, lesson.buildsOn]).toEqual([stub.slug, stub.topic, stub.title, stub.buildsOn]);
+  });
+
+  it.each(lesson.walk.map((s) => [s.id, s] as const))("step %s says what the shell does", (_id, step) => {
+    const run = runShellStep(step, lesson.start);
+    if (step.tag === "concept") return expect(run.kind).toBe("none");
+    if (run.kind !== "ran") throw new Error("the step didn't run");
+    const last = run.results.at(-1)!;
+    const e = step.expect ?? {};
+    if (e.exit !== undefined) expect(last.exit).toBe(e.exit);
+    if (e.stdout !== undefined) expect(last.stdout).toBe(e.stdout);
+    for (const phrase of e.contains ?? []) expect(last.stdout + last.stderr).toContain(phrase);
+    if (e.cwd !== undefined) expect(last.cwd).toBe(e.cwd);
+    expect(step.expect, "every command step makes a claim").toBeDefined();
+  });
+
+  it("never shows a prediction's answer in the step's own commands", () => {
+    for (const s of lesson.walk.filter((x) => x.predict)) expect(s.commands ?? "", s.id).not.toContain(s.predict!.options[s.predict!.answer]!);
+  });
+
+  it.each(lesson.tasks.map((t) => [t.id, t] as const))("task %s: the starter runs and fails, the solution passes, no walk step passes", (_id, task) => {
+    expect(parseLine(task.starter).ok).toBe(true);
+    const fresh = () => createShell(lesson.start ?? {});
+    const starter = fresh();
+    expect(checkShellTask(task, starter, starter.run(task.starter), lesson.start).ok, "the starter passes").toBe(false);
+    const solved = fresh();
+    expect(checkShellTask(task, solved, solved.run(task.solution), lesson.start)).toEqual({ ok: true });
+    for (const step of lesson.walk) {
+      const run = runShellStep(step, lesson.start);
+      if (run.kind !== "ran") continue;
+      expect(checkShellTask(task, run.shell, run.results.at(-1)!, lesson.start).ok, `walk step ${step.id} passes the task`).toBe(false);
+    }
+  });
+});
