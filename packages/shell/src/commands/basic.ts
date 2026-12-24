@@ -20,6 +20,18 @@ export function report(ctx: CommandContext, prefix: string, shown: string, error
   if (error.denial) ctx.note(ctx.shell.explain(error.denial));
 }
 
+/** Prints `{start}{error}` as a tool would, and the note saying why when a permission check said no. */
+export function sayError(ctx: CommandContext, start: string, error: FsError): void {
+  ctx.err(`${start}${ERROR_TEXT[error.code]}\n`);
+  if (error.denial) ctx.note(ctx.shell.explain(error.denial));
+}
+
+/** GNU's message when a command is given nothing to work on: exit 1. */
+export function missing(ctx: CommandContext, name: string, what = "missing operand"): number {
+  ctx.err(`${name}: ${what}\nTry '${name} --help' for more information.\n`);
+  return 1;
+}
+
 const pwd: Command = {
   name: "pwd",
   summary: "prints the folder you're in",
