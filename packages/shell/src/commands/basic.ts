@@ -1,0 +1,173 @@
+import { pathNote } from "../args";
+import type { FsError } from "../fs";
+import type { Command, CommandContext } from "./types";
+
+/** The words the C library uses for each error, as every tool prints them. */
+export const ERROR_TEXT: Record<FsError["code"], string> = {
+  ENOENT: "No such file or directory",
+  ENOTDIR: "Not a directory",
+  EACCES: "Permission denied",
+  EISDIR: "Is a directory",
+  EEXIST: "File exists",
+};
+
+/** Prints `{prefix}: {path}: {error}` as a tool would, and, when a permission check said no, a note saying why. */
+export function report(ctx: CommandContext, prefix: string, shown: string, error: FsError): void {
+  ctx.err(`${prefix}: ${shown}: ${ERROR_TEXT[error.code]}\n`);
+  if (error.denial) ctx.note(ctx.shell.explain(error.denial));
+}
+
+const pwd: Command = {
+  name: "pwd",
+  summary: "prints the folder you're in",
+  builtin: true,
+  usage: "pwd [-LP]",
+  spec: { flags: { L: "the path as you reached it, links and all (the default)", P: "the real path, with every link followed" }, permute: false },
+  run(ctx, flags) {
+    const sh = ctx.shell;
+    const real = flags.has("P") ? sh.fs.lookup(sh.cwd, sh.who()) : null;
+    ctx.out(`${real?.ok ? real.real : sh.cwd}\n`);
+    return 0;
+  },
+};
+
+const cd: Command = {
+  name: "cd",
+  summary: "changes the folder you're in",
+  builtin: true,
+  usage: "cd [-L|[-P [-e]] [-@]] [dir]",
+  spec: {
+    flags: { L: "keep links in the path (the default)", P: "follow every link to the real folder" },
+    permute: false,
+    operand: { label: "folder", note: (w, c) => (w === "-" ? "the folder you were in before" : pathNote(w, c)) },
+  },
+  run(ctx, flags, operands) {
+    const sh = ctx.shell;
+    if (operands.length > 1) {
+      ctx.err("bash: cd: too many arguments\n");
+      return 1;
+    }
+    let arg = operands[0] ?? sh.env.get("HOME") ?? sh.home();
+    const back = arg === "-";
+    if (back) {
+      const old = sh.env.get("OLDPWD");
+      if (!old) {
+        ctx.err("bash: cd: OLDPWD not set\n");
+        return 1;
+      }
+      arg = old;
+    }
+    const target = sh.fs.normalize(sh.cwd, arg);
+    const found = sh.fs.lookup(target, sh.who());
+    if (!found.ok) {
+      report(ctx, "bash: cd", arg, found.error);
+      return 1;
+    }
+    if (found.node.kind !== "dir") {
+      ctx.err(`bash: cd: ${arg}: Not a directory\n`);
+      return 1;
+    }
+    if (!sh.fs.can(found.node, sh.who(), "exec")) {
+      report(ctx, "bash: cd", arg, { code: "EACCES", path: target, denial: { path: found.real, need: "search", node: found.node } });
+      return 1;
+    }
+    sh.env.set("OLDPWD", sh.cwd);
+    sh.cwd = flags.has("P") ? found.real : target;
+    sh.env.set("PWD", sh.cwd);
+    if (back) ctx.out(`${sh.cwd}\n`);
+    return 0;
+  },
+};
+
+const echo: Command = {
+  name: "echo",
+  summary: "prints its words",
+  builtin: true,
+  spec: { flags: { n: "no newline at the end" }, permute: false, literalUnknown: true, operand: { label: "text", note: () => "printed as it is" } },
+  run(ctx, flags, operands) {
+    ctx.out(operands.join(" ") + (flags.has("n") ? "" : "\n"));
+    return 0;
+  },
+};
+
+const cat: Command = {
+  name: "cat",
+  summary: "prints files, one after another",
+  spec: { operand: { label: "file", note: (w, c) => (w === "-" ? "the input piped in" : pathNote(w, c)) } },
+  run(ctx, _flags, operands) {
+    const sh = ctx.shell;
+    let status = 0;
+    for (const name of operands.length ? operands : ["-"]) {
+      if (name === "-") {
+        ctx.out(ctx.stdin ?? "");
+        continue;
+      }
+      const read = sh.fs.read(sh.fs.normalize(sh.cwd, name), sh.who());
+      if (read.ok) ctx.out(read.content);
+      else {
+        report(ctx, "cat", name, read.error);
+        status = 1;
+      }
+    }
+    return status;
+  },
+};
+
+const whoami: Command = {
+  name: "whoami",
+  summary: "prints the name of the user you are",
+  spec: {},
+  run(ctx) {
+    ctx.out(`${ctx.shell.user}\n`);
+    return 0;
+  },
+};
+
+const hostname: Command = {
+  name: "hostname",
+  summary: "prints the machine's name",
+  spec: {},
+  run(ctx) {
+    ctx.out(`${ctx.shell.host}\n`);
+    return 0;
+  },
+};
+
+const which: Command = {
+  name: "which",
+  summary: "shows which program a command runs",
+  spec: { flags: { a: "every match in PATH, not just the first" }, operand: { label: "command", note: () => "the command to look for in the folders of your PATH" } },
+  run(ctx, flags, operands) {
+    let status = operands.length ? 0 : 1;
+    for (const name of operands) {
+      const found = ctx.shell.findPrograms(name);
+      if (!found.length) status = 1;
+      for (const p of flags.has("a") ? found : found.slice(0, 1)) ctx.out(`${p}\n`);
+    }
+    return status;
+  },
+};
+
+const help: Command = {
+  name: "help",
+  summary: "lists the commands this practice shell has",
+  builtin: true,
+  spec: {},
+  run(ctx) {
+    const names = ctx.shell.commandNames();
+    ctx.out(`This practice shell has these commands:\n${names.map((n) => `${n.padEnd(10)}${ctx.shell.command(n)!.summary}`).join("\n")}\n`);
+    return 0;
+  },
+};
+
+const clear: Command = {
+  name: "clear",
+  summary: "clears the terminal",
+  spec: {},
+  run(ctx) {
+    ctx.shell.clearRequested = true;
+    return 0;
+  },
+};
+
+export const BASIC: Command[] = [pwd, cd, echo, cat, whoami, hostname, which, help, clear];

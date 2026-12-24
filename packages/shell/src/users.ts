@@ -33,13 +33,13 @@ export function accounts(fs: FileSystem): Accounts {
   };
 }
 
-const VERB = { read: "reading", write: "changing", search: "entering", create: "adding files to" } as const;
+const VERB = { read: "reading", write: "changing", search: "entering", create: "adding files to", run: "running" } as const;
 
 /** Why a check said no, in one sentence: what the node is, who may do this to it, and who you are. */
 export function explainDenial(denial: Denial, who: Who, acc: Accounts): string {
   const { node, need } = denial;
   const verb = need === "read" && node.kind === "dir" ? "listing" : VERB[need];
-  const bits = need === "read" ? 4 : need === "write" ? 2 : need === "search" ? 1 : 3;
+  const bits = need === "read" ? 4 : need === "write" ? 2 : need === "create" ? 3 : 1;
   const has = (shift: number) => ((node.mode >> shift) & bits) === bits;
   const owner = acc.name(node.uid);
   const group = acc.group(node.gid);

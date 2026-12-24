@@ -1,0 +1,159 @@
+import { shopData } from "@tintelix/sql/shop";
+import type { FileSystem, Node } from "./fs";
+
+/**
+ * The shop's server as the practice shell first finds it: a standard Ubuntu tree from /, the users in /etc, the shop
+ * API's logs, and dev's home with the shop's files, built from the same seed as the SQL database and the mock API
+ * (the HLD's "One seed file generates … the Linux practice files in ~/shop"). Every time is fixed and before NOW.
+ */
+
+const at = (y: number, mo: number, d: number, h = 0, mi = 0, s = 0) => Date.UTC(y, mo - 1, d, h, mi, s) / 1000;
+const INSTALLED = at(2026, 9, 15, 8, 0);
+
+const ROOT = { uid: 0, gid: 0 };
+const DEV = { uid: 1000, gid: 1000 };
+const WWW = { uid: 33, gid: 4 };
+
+const dir = (mode: number, mtime = INSTALLED, who = ROOT): Node => ({ kind: "dir", mode, ...who, mtime, children: new Map() });
+const file = (content: string, mode = 0o644, mtime = INSTALLED, who = ROOT): Node => ({ kind: "file", mode, ...who, mtime, content });
+const link = (target: string): Node => ({ kind: "link", mode: 0o777, ...ROOT, mtime: INSTALLED, target });
+
+/** The programs in /usr/bin, with the sizes Ubuntu 24.04's files have. Builtins (cd, echo's twin, help) live in bash. */
+export const PROGRAMS: Record<string, number> = { bash: 1446024, cat: 39368, clear: 14568, echo: 35208, hostname: 22760, ls: 138208, pwd: 35208, which: 1073, whoami: 35208 };
+
+const PASSWD = [
+  "root:x:0:0:root:/root:/bin/bash",
+  "www-data:x:33:33:www-data:/var/www:/usr/sbin/nologin",
+  "postgres:x:115:116:PostgreSQL administrator,,,:/var/lib/postgresql:/bin/bash",
+  "dev:x:1000:1000:Dev:/home/dev:/bin/bash",
+  "nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin",
+];
+const GROUP = ["root:x:0:", "adm:x:4:dev", "sudo:x:27:dev", "www-data:x:33:", "shadow:x:42:", "postgres:x:116:", "dev:x:1000:", "nogroup:x:65534:"];
+const SHADOW = ["root:*:20346:0:99999:7:::", "www-data:*:20346:0:99999:7:::", "postgres:*:20346:0:99999:7:::", "dev:$y$j9T$5hK2pQ8rVwX1zA4c$Lm3nB7vT9yR2qW5eF8gH1jK4lP6oI0uZ:20346:0:99999:7:::", "nobody:*:20346:0:99999:7:::"];
+
+const OS_RELEASE = `PRETTY_NAME="Ubuntu 24.04.1 LTS"
+NAME="Ubuntu"
+VERSION_ID="24.04"
+VERSION="24.04.1 LTS (Noble Numbat)"
+VERSION_CODENAME=noble
+ID=ubuntu
+ID_LIKE=debian
+HOME_URL="https://www.ubuntu.com/"
+`;
+
+const lines = (xs: string[]) => `${xs.join("\n")}\n`;
+const csvField = (v: string | number | null) => {
+  const s = v === null ? "" : String(v);
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+const csv = (header: string[], rows: (string | number | null)[][]) => lines([header.join(","), ...rows.map((r) => r.map(csvField).join(","))]);
+
+/** A small fixed generator, so the access log is the same on every machine. */
+function lcg(seed: number) {
+  let s = seed;
+  return () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
+}
+
+const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const clf = (t: number) => {
+  const d = new Date(t * 1000);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getUTCDate())}/${MONTH[d.getUTCMonth()]}/${d.getUTCFullYear()}:${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())} +0000`;
+};
+
+const AGENTS = ["TintelixShop/2.4 (Android 14)", "TintelixShop/2.4 (iOS 18.1)", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0"];
+const IPS = ["203.0.113.7", "203.0.113.42", "198.51.100.23", "198.51.100.61", "192.0.2.15"];
+
+/** The shop API's requests between 09:00 and 10:00, in the combined log format nginx and Apache write. */
+export function accessLog(): { text: string; last: number } {
+  const rand = lcg(2026);
+  const pick = <T,>(xs: T[]) => xs[Math.floor(rand() * xs.length)]!;
+  const out: string[] = [];
+  let t = at(2026, 11, 1, 9, 0, 4);
+  for (let i = 0; i < 48; i++) {
+    const r = rand();
+    const [method, path, status, size] =
+      r < 0.3 ? ["GET", "/v1/products", 200, 2114] : r < 0.6 ? (() => {
+        const id = 1 + Math.floor(rand() * 15);
+        return ["GET", `/v1/products/${id}`, 200, 140 + id * 3];
+      })() : r < 0.75 ? (() => {
+        const id = 1 + Math.floor(rand() * 20);
+        return ["GET", `/v1/customers/${id}/orders`, 200, 96 + id * 11];
+      })() : r < 0.87 ? ["POST", "/v1/orders", 201, 187] : r < 0.95 ? ["GET", "/v1/products/99", 404, 133] : ["POST", "/v1/payments", 500, 151];
+    out.push(`${pick(IPS)} - - [${clf(t)}] "${method} ${path} HTTP/1.1" ${status} ${size} "-" "${pick(AGENTS)}"`);
+    t += 20 + Math.floor(rand() * 55);
+  }
+  return { text: lines(out), last: t };
+}
+
+const ERRORS = lines([
+  "2026-11-01T09:12:44Z ERROR payment provider timed out after 10s (order 61)",
+  "2026-11-01T09:12:44Z WARN retrying payment for order 61 (attempt 2 of 3)",
+  "2026-11-01T09:31:07Z ERROR payment provider timed out after 10s (order 62)",
+  "2026-11-01T09:47:03Z ERROR database connection reset; reconnecting",
+]);
+
+/** Fills an empty file system with the shop server's files. */
+export function seedMachine(fs: FileSystem): void {
+  const data = shopData();
+  const log = accessLog();
+  const put = (path: string, node: Node) => fs.add(path, node);
+
+  put("/bin", link("usr/bin"));
+  put("/lib", link("usr/lib"));
+  put("/sbin", link("usr/sbin"));
+  for (const d of ["boot", "dev", "media", "mnt", "opt", "proc", "run", "srv", "sys"]) put(`/${d}`, dir(0o755));
+  put("/tmp", dir(0o1777, at(2026, 11, 1, 9, 55)));
+  put("/root", dir(0o700));
+  put("/root/.bashrc", file("# ~/.bashrc: run by bash for root's terminals\nexport PATH=\"/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin\"\n", 0o644));
+
+  put("/etc", dir(0o755, at(2026, 10, 20, 9, 30)));
+  put("/etc/bash.bashrc", file("# System-wide .bashrc file for interactive bash shells.\nPS1='\\u@\\h:\\w\\$ '\n"));
+  put("/etc/crontab", file("# /etc/crontab: system-wide crontab\nSHELL=/bin/sh\n17 *  * * *  root  cd / && run-parts --report /etc/cron.hourly\n"));
+  put("/etc/cron.d", dir(0o755));
+  put("/etc/environment", file('PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"\n'));
+  put("/etc/fstab", file("# <file system> <mount point> <type> <options> <dump> <pass>\nLABEL=cloudimg-rootfs  /  ext4  discard,errors=remount-ro  0 1\n"));
+  put("/etc/group", file(lines(GROUP), 0o644, at(2026, 10, 2, 11, 20)));
+  put("/etc/hostname", file("shop-server\n"));
+  put("/etc/hosts", file("127.0.0.1 localhost\n127.0.1.1 shop-server\n"));
+  put("/etc/os-release", file(OS_RELEASE));
+  put("/etc/passwd", file(lines(PASSWD), 0o644, at(2026, 10, 2, 11, 20)));
+  put("/etc/profile", file("# /etc/profile: system-wide .profile file for the Bourne shell.\nif [ -d /etc/profile.d ]; then\n  for i in /etc/profile.d/*.sh; do . \"$i\"; done\nfi\n"));
+  put("/etc/shadow", file(lines(SHADOW), 0o640, at(2026, 10, 2, 11, 20), { uid: 0, gid: 42 }));
+  put("/etc/ssh", dir(0o755));
+  put("/etc/sudoers", file("Defaults env_reset\nroot ALL=(ALL:ALL) ALL\n%sudo ALL=(ALL:ALL) ALL\n", 0o440));
+  put("/etc/systemd", dir(0o755));
+  put("/etc/timezone", file("Etc/UTC\n"));
+
+  put("/usr", dir(0o755));
+  for (const d of ["bin", "lib", "local", "sbin", "share"]) put(`/usr/${d}`, dir(0o755));
+  put("/usr/local/bin", dir(0o755));
+  for (const [name, size] of Object.entries(PROGRAMS)) put(`/usr/bin/${name}`, { ...file(`\u007fELF ${name}`, 0o755, at(2024, 4, 8, 15, 4)), size });
+
+  put("/var", dir(0o755));
+  put("/var/backups", dir(0o755, at(2026, 11, 1, 2, 0)));
+  put("/var/lib", dir(0o755));
+  put("/var/log", dir(0o775, at(2026, 11, 1, 0, 0), { uid: 0, gid: 4 }));
+  put("/var/log/shop", dir(0o750, at(2026, 10, 2, 11, 20), WWW));
+  put("/var/log/shop/access.log", file(log.text, 0o640, log.last, WWW));
+  put("/var/log/shop/error.log", file(ERRORS, 0o640, at(2026, 11, 1, 9, 47, 3), WWW));
+  put("/var/www", dir(0o755));
+
+  put("/home", dir(0o755));
+  put("/home/dev", dir(0o750, at(2026, 10, 20, 9, 30), DEV));
+  put("/home/dev/.bashrc", file("# ~/.bashrc: run by bash for each new terminal\nexport PATH=\"$HOME/bin:$PATH\"\nalias ll='ls -alF'\n", 0o644, at(2026, 10, 2, 11, 20), DEV));
+  put("/home/dev/.profile", file('# ~/.profile: run when you log in\nif [ -f "$HOME/.bashrc" ]; then\n  . "$HOME/.bashrc"\nfi\n', 0o644, at(2026, 10, 2, 11, 20), DEV));
+  put("/home/dev/shop", dir(0o755, at(2026, 10, 28, 14, 12), DEV));
+  put(
+    "/home/dev/shop/README.md",
+    file("# Tintelix Shop\n\nThe shop's API runs on this server as the shop-api service.\n\n- data/: last night's CSV exports of the database\n- scripts/backup.sh: the nightly backup\n- .env: passwords and keys (keep it private)\n", 0o644, at(2026, 10, 20, 9, 30), DEV),
+  );
+  put("/home/dev/shop/.env", file("DATABASE_URL=postgres://shop:plum-river-42@localhost:5432/shop\nPAYMENT_API_KEY=pay_live_4f8a1c9e2b7d6a3f\nSESSION_SECRET=3c1e9a7f5b2d8e4a\n", 0o644, at(2026, 10, 28, 14, 5), DEV));
+  put("/home/dev/shop/data", dir(0o755, at(2026, 11, 1, 2, 0), DEV));
+  const exported = at(2026, 11, 1, 2, 0);
+  put("/home/dev/shop/data/customers.csv", file(csv(["id", "name", "email", "city", "country", "signed_up"], data.customers.map((c) => [c.id, c.name, c.email, c.city, c.country, c.signed_up])), 0o644, exported, DEV));
+  put("/home/dev/shop/data/products.csv", file(csv(["id", "name", "category", "price", "stock"], data.products.map((p) => [p.id, p.name, p.category, p.price, p.stock])), 0o644, exported, DEV));
+  put("/home/dev/shop/data/orders.csv", file(csv(["id", "customer_id", "ordered_at", "status", "total", "coupon"], data.orders.map((o) => [o.id, o.customer_id, o.ordered_at, o.status, o.total, o.coupon])), 0o644, exported, DEV));
+  put("/home/dev/shop/scripts", dir(0o755, at(2026, 10, 28, 14, 12), DEV));
+  put("/home/dev/shop/scripts/backup.sh", file("#!/bin/bash\n# Nightly backup of the shop database.\nset -e\npg_dump shop | gzip > /var/backups/shop-$(date +%F).sql.gz\n", 0o644, at(2026, 10, 28, 14, 12), DEV));
+}

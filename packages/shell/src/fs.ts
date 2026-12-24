@@ -31,7 +31,7 @@ export type Need = "read" | "write" | "search";
 /** A refused check: which node said no, and what was needed of it. */
 export interface Denial {
   path: string;
-  need: Need | "create";
+  need: Need | "create" | "run";
   node: Node;
 }
 
