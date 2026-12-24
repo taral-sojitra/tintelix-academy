@@ -17,6 +17,13 @@ function suffix(node: Node, classify: boolean): string {
   return node.mode & 0o111 ? "*" : "";
 }
 
+/** GNU's orders: by name, newest first with -t, largest first with -S (ties by name), all turned round by -r. */
+function order<T extends Entry>(entries: T[], flags: Set<string>, size: (n: Node) => number): T[] {
+  const key = flags.has("S") ? (e: T) => -size(e.node) : flags.has("t") ? (e: T) => -e.node.mtime : null;
+  const sorted = [...entries].sort((a, b) => (key ? key(a) - key(b) : 0) || byName(a.name, b.name));
+  return flags.has("r") ? sorted.reverse() : sorted;
+}
+
 /** Names as the terminal shows them: quoted where a shell would split them, with a space before the rest to keep them lined up. */
 function shown(ctx: CommandContext, entries: Entry[], classify: boolean, align: boolean): string[] {
   const quote = ctx.tty && align && entries.some((e) => needsQuote(e.name));
@@ -66,8 +73,12 @@ export const ls: Command = {
       d: "the folder itself, not what's in it",
       "1": "one name per line",
       F: "mark kinds: / after folders, * after programs, @ after links",
+      t: "newest first, by the time each was last changed",
+      S: "largest first",
+      r: "reverse the order",
+      R: "every folder below too, each under its own header",
     },
-    long: { all: "a", "almost-all": "A", "human-readable": "h", directory: "d", classify: "F" },
+    long: { all: "a", "almost-all": "A", "human-readable": "h", directory: "d", classify: "F", reverse: "r", recursive: "R" },
     operand: { label: "path", note: pathNote },
   },
   run(ctx, flags, operands) {
@@ -75,7 +86,7 @@ export const ls: Command = {
     const who = sh.who();
     let status = 0;
     const files: Entry[] = [];
-    const dirs: { shown: string; abs: string }[] = [];
+    const dirs: (Entry & { abs: string })[] = [];
     for (const name of operands.length ? operands : ["."]) {
       const abs = sh.resolve(name);
       const self = sh.fs.lookup(abs, who, false);
@@ -93,19 +104,21 @@ export const ls: Command = {
         status = 2;
         continue;
       }
-      if (target.node.kind === "dir" && !flags.has("d")) dirs.push({ shown: name, abs });
+      if (target.node.kind === "dir" && !flags.has("d")) dirs.push({ name, node: target.node, abs });
       else files.push({ name, node: target.node });
     }
-    files.sort((a, b) => byName(a.name, b.name));
-    dirs.sort((a, b) => byName(a.shown, b.shown));
-    const headers = files.length + dirs.length > 1 || status !== 0;
-    if (files.length) print(ctx, files, flags, false);
-    dirs.forEach((d, i) => {
-      if (files.length || i > 0) ctx.out("\n");
-      if (headers) ctx.out(`${d.shown}:\n`);
-      const listed = sh.fs.list(d.abs, who);
+    const size = (n: Node) => sh.fs.size(n);
+    const recursive = flags.has("R");
+    const headers = files.length + dirs.length > 1 || status !== 0 || recursive;
+    if (files.length) print(ctx, order(files, flags, size), flags, false);
+    let printed = files.length > 0;
+    const listDir = (shownName: string, abs: string) => {
+      if (printed) ctx.out("\n");
+      printed = true;
+      if (headers) ctx.out(`${shownName}:\n`);
+      const listed = sh.fs.list(abs, who);
       if (!listed.ok) {
-        ctx.err(`ls: cannot open directory '${d.shown}': Permission denied\n`);
+        ctx.err(`ls: cannot open directory '${shownName}': Permission denied\n`);
         if (listed.error.denial) ctx.note(sh.explain(listed.error.denial));
         status = 2;
         return;
@@ -113,10 +126,17 @@ export const ls: Command = {
       const entries: Entry[] = listed.entries.filter(([n]) => flags.has("a") || flags.has("A") || !isHidden(n)).map(([name, node]) => ({ name, node }));
       if (flags.has("a")) {
         const parent = sh.fs.lstat(sh.fs.normalize(listed.real, ".."))!; // .. of a real path: its parent folder
-        entries.unshift({ name: ".", node: sh.fs.lstat(listed.real)! }, { name: "..", node: parent });
+        entries.push({ name: ".", node: sh.fs.lstat(listed.real)! }, { name: "..", node: parent });
       }
-      print(ctx, entries, flags, true);
-    });
+      const sorted = order(entries, flags, size);
+      print(ctx, sorted, flags, true);
+      if (!recursive) return;
+      for (const e of sorted) {
+        if (e.node.kind !== "dir" || e.name === "." || e.name === "..") continue;
+        listDir(shownName.endsWith("/") ? `${shownName}${e.name}` : `${shownName}/${e.name}`, `${listed.real === "/" ? "" : listed.real}/${e.name}`);
+      }
+    };
+    for (const d of order(dirs, flags, size)) listDir(d.name, d.abs);
     return status;
   },
 };
