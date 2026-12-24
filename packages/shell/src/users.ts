@@ -8,18 +8,23 @@ export interface Accounts {
   /** A user's ids: their uid, their primary group, then every group that lists them. */
   who(name: string): Who | undefined;
   home(name: string): string | undefined;
+  /** A user by name or number, with their /etc/passwd line. */
+  user(key: string): { name: string; uid: number; gid: number; home: string; line: string } | undefined;
+  /** A group by name or number, with its /etc/group line. */
+  groupEntry(key: string): { name: string; gid: number; members: string[]; line: string } | undefined;
 }
 
 const rows = (fs: FileSystem, path: string) =>
   (fs.lstat(path)?.content ?? "")
     .split("\n")
     .filter((l) => l && !l.startsWith("#"))
-    .map((l) => l.split(":"));
+    .map((l) => Object.assign(l.split(":"), { line: l }));
+const byKey = <T extends { name: string }>(xs: T[], key: string, id: (x: T) => number) => xs.find((x) => x.name === key) ?? (/^\d+$/.test(key) ? xs.find((x) => id(x) === Number(key)) : undefined);
 
 /** Users and groups as the machine's own /etc/passwd and /etc/group say, read fresh each time. */
 export function accounts(fs: FileSystem): Accounts {
-  const users = rows(fs, "/etc/passwd").map(([name, , uid, gid, , home]) => ({ name: name!, uid: Number(uid), gid: Number(gid), home: home ?? "" }));
-  const groups = rows(fs, "/etc/group").map(([name, , gid, members]) => ({ name: name!, gid: Number(gid), members: (members ?? "").split(",").filter(Boolean) }));
+  const users = rows(fs, "/etc/passwd").map((r) => ({ name: r[0]!, uid: Number(r[2]), gid: Number(r[3]), home: r[5] ?? "", line: r.line }));
+  const groups = rows(fs, "/etc/group").map((r) => ({ name: r[0]!, gid: Number(r[2]), members: (r[3] ?? "").split(",").filter(Boolean), line: r.line }));
   return {
     name: (uid) => users.find((u) => u.uid === uid)?.name ?? String(uid),
     group: (gid) => groups.find((g) => g.gid === gid)?.name ?? String(gid),
@@ -30,6 +35,8 @@ export function accounts(fs: FileSystem): Accounts {
       return { uid: u.uid, gids: [u.gid, ...groups.filter((g) => g.members.includes(name) && g.gid !== u.gid).map((g) => g.gid)] };
     },
     home: (name) => users.find((u) => u.name === name)?.home,
+    user: (key) => byKey(users, key, (u) => u.uid),
+    groupEntry: (key) => byKey(groups, key, (g) => g.gid),
   };
 }
 
