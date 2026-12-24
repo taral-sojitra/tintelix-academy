@@ -196,3 +196,56 @@ describe("changing the tree", () => {
     expect(!to.ok && [to.error.code, to.side]).toEqual(["EACCES", "to"]);
   });
 });
+
+describe("changing modes and owners", () => {
+  const setup = () => {
+    const fs = tiny();
+    fs.write("/etc/group", "root:x:0:\nadm:x:4:dev\nshadow:x:42:\nwww-data:x:33:\ndev:x:1000:\n", root, T, { umask: 0o022 });
+    fs.add("/home/dev/run.sh", file("#!/bin/bash\n", 0o4755, 1000, 1000));
+    fs.add("/home/dev/notes.txt", file("n\n", 0o644, 1000, 1000));
+    return fs;
+  };
+  const devIn: Who = { uid: 1000, gids: [1000, 4] };
+  const code = (r: { ok: boolean; error?: { code: string } }) => (r.ok ? "ok" : r.error!.code);
+
+  it("lets only the owner or root change a mode, and keeps the time", () => {
+    const fs = setup();
+    expect(fs.chmod("/home/dev/notes.txt", devIn, 0o600).ok).toBe(true);
+    expect(fs.lstat("/home/dev/notes.txt")).toMatchObject({ mode: 0o600, mtime: T - 86400 });
+    expect(fs.changes.at(-1)).toEqual({ path: "/home/dev/notes.txt", what: "modified" });
+    const r = fs.chmod("/etc/passwd", devIn, 0o666);
+    expect(code(r)).toBe("EPERM");
+    expect(!r.ok && explainDenial(r.error.denial!, devIn, accounts(fs))).toBe("/etc/passwd belongs to root: only its owner or root may change its permissions, and you are dev.");
+    expect(fs.chmod("/etc/passwd", root, 0o600).ok).toBe(true);
+  });
+
+  it("drops setgid when a user sets it on a file whose group isn't theirs", () => {
+    const fs = setup();
+    fs.add("/home/dev/shared", dir(0o775, 1000, 42));
+    fs.chmod("/home/dev/shared", devIn, 0o2775);
+    expect(fs.lstat("/home/dev/shared")!.mode).toBe(0o775);
+    fs.chmod("/home/dev/notes.txt", devIn, 0o2664);
+    expect(fs.lstat("/home/dev/notes.txt")!.mode).toBe(0o2664);
+  });
+
+  it("lets only root give a file away, and an owner move it only into their own groups", () => {
+    const fs = setup();
+    const give = fs.chown("/home/dev/notes.txt", devIn, 33, null);
+    expect(code(give)).toBe("EPERM");
+    expect(!give.ok && explainDenial(give.error.denial!, devIn, accounts(fs))).toBe("Only root may give a file to another user, and you are dev; sudo chown runs it as root.");
+    expect(fs.chown("/home/dev/notes.txt", devIn, null, 4).ok).toBe(true);
+    expect(fs.lstat("/home/dev/notes.txt")!.gid).toBe(4);
+    const other = fs.chown("/home/dev/notes.txt", devIn, null, 33);
+    expect(!other.ok && explainDenial(other.error.denial!, devIn, accounts(fs))).toBe("You may move your own file only into a group you're in (dev, adm); www-data isn't one of them.");
+    const notOwner = fs.chown("/etc/passwd", devIn, null, 4);
+    expect(!notOwner.ok && explainDenial(notOwner.error.denial!, devIn, accounts(fs))).toBe("/etc/passwd belongs to root: only its owner or root may change its owner or group, and you are dev.");
+    expect(fs.chown("/home/dev/notes.txt", root, 33, 33).ok).toBe(true);
+    expect(fs.lstat("/home/dev/notes.txt")).toMatchObject({ uid: 33, gid: 33 });
+  });
+
+  it("clears setuid when a program changes hands, root included", () => {
+    const fs = setup();
+    expect(fs.chown("/home/dev/run.sh", root, 33, null).ok).toBe(true);
+    expect(fs.lstat("/home/dev/run.sh")!.mode).toBe(0o755);
+  });
+});

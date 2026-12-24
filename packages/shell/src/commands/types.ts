@@ -23,6 +23,8 @@ export interface Command {
   spec: OptionSpec;
   /** Part of bash itself (cd, echo, pwd, help), not a program in /usr/bin. */
   builtin?: boolean;
+  /** The rest of the line after its options is another command (sudo): the breakdown labels that one with its own spec. */
+  wraps?: true;
   /** A builtin's usage line, which bash prints after an invalid option. */
   usage?: string;
   /**

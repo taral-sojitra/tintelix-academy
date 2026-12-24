@@ -12,6 +12,11 @@ const CLASSES = [
   [3, "group"],
   [0, "others"],
 ] as const;
+const SPECIAL = [
+  [0o4000, "setuid"],
+  [0o2000, "setgid"],
+  [0o1000, "sticky"],
+] as const;
 const sentence = (s: string) => `${s[0]!.toUpperCase()}${s.slice(1)}.`;
 const tilde = (path: string, home: string) => (path === home ? "~" : path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path);
 
@@ -26,6 +31,10 @@ function modeWords(got: Node, want: Node, shown: string): string[] {
       if (g && !w) out.push(`${who} can still ${verbs[i]} ${shown}`);
       if (!g && w) out.push(`${who} can't ${verbs[i]} ${shown} yet`);
     });
+  }
+  for (const [bit, name] of SPECIAL) {
+    if (got.mode & bit && !(want.mode & bit)) out.push(`${shown} still has the ${name} bit`);
+    if (!(got.mode & bit) && want.mode & bit) out.push(`${shown} doesn't have the ${name} bit yet`);
   }
   return out;
 }
@@ -69,7 +78,10 @@ export function checkShellTask(task: ShellTask, shell: Shell, last: RunResult | 
     solved = createShell(start ?? {});
     theirs = solved.run(task.solution);
   }
-  const home = shell.home();
+  // ~ and relative task paths mean the lesson's starting user and folder, not wherever a root shell has taken the learner.
+  let base: Shell | undefined;
+  const fresh = () => (base ??= createShell(start ?? {}));
+  const home = fresh().home();
   if (task.check === "output") {
     theirs ??= createShell(start ?? {}).run(task.solution);
     if (last.stdout === theirs.stdout) return { ok: true };
@@ -83,10 +95,8 @@ export function checkShellTask(task: ShellTask, shell: Shell, last: RunResult | 
     };
     return real(shell) === real(solved) ? { ok: true } : { ok: false, kind: "folder", message: `You're in ${tilde(shell.cwd, home)}. This task ends in another folder.` };
   }
-  let base: Shell | undefined;
-  const fresh = () => (base ??= createShell(start ?? {}));
   for (const p of task.paths ?? []) {
-    const abs = shell.fs.normalize(shell.cwd, p === "~" ? home : p.startsWith("~/") ? `${home}${p.slice(1)}` : p);
+    const abs = shell.fs.normalize(fresh().cwd, p === "~" ? home : p.startsWith("~/") ? `${home}${p.slice(1)}` : p);
     const diff = compare(shell, solved, abs, p, fresh);
     if (diff) return diff;
   }

@@ -3,6 +3,7 @@ import { lsDate } from "../format";
 import { createShell } from "../shell";
 
 const ROOT_LS = "bin   dev  home  media  opt   root  sbin  sys  usr\nboot  etc  lib   mnt    proc  run   srv   tmp  var\n";
+const outcomeOf = (r: { stdout: string; stderr: string; exit: number }) => [r.stdout, r.stderr, r.exit];
 const notes = (r: { chunks: { stream: string; text: string }[] }) => r.chunks.filter((c) => c.stream === "note").map((c) => c.text).join("");
 
 describe("ls", () => {
@@ -81,6 +82,16 @@ describe("ls", () => {
     const sh = createShell();
     sh.run("mkdir -p ~/shop/data/2026/q4");
     expect(sh.run("ls -R shop/data").stdout).toBe("shop/data:\n2026  customers.csv  orders.csv  products.csv\n\nshop/data/2026:\nq4\n\nshop/data/2026/q4:\n");
+  });
+
+  it("shows question marks for what's in a folder dev may read but not enter (Review Focus 5)", () => {
+    const sh = createShell();
+    sh.run("chmod -x shop/data");
+    const r = sh.run("ls -l shop/data");
+    expect(r.stderr).toBe(["customers.csv", "orders.csv", "products.csv"].map((n) => `ls: cannot access 'shop/data/${n}': Permission denied\n`).join(""));
+    expect(r.stdout).toBe("total 0\n-????????? ? ? ? ?            ? customers.csv\n-????????? ? ? ? ?            ? orders.csv\n-????????? ? ? ? ?            ? products.csv\n");
+    expect(r.exit).toBe(1);
+    expect(outcomeOf(sh.run("ls shop/data"))).toEqual(["customers.csv  orders.csv  products.csv\n", "", 0]);
   });
 
   it("is listed among the commands", () => {

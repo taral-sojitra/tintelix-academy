@@ -4,7 +4,8 @@ import { columns, humanSize, lsDate, needsQuote, quoteName } from "../format";
 import { accounts } from "../users";
 import type { Command, CommandContext } from "./types";
 
-type Entry = { name: string; node: Node };
+/** unknown: in a folder dev may read but not enter, so ls has its name but nothing else. */
+type Entry = { name: string; node: Node; unknown?: boolean };
 
 const isHidden = (name: string) => name.startsWith(".");
 const blocks = (node: Node, size: number) => (node.kind === "dir" ? 4 : node.kind === "link" || size === 0 ? 0 : Math.ceil(size / 4096) * 4);
@@ -41,6 +42,7 @@ function print(ctx: CommandContext, entries: Entry[], flags: Set<string>, total:
   const acc = accounts(sh.fs);
   const rows = entries.map((e, i) => {
     const size = sh.fs.size(e.node);
+    if (e.unknown) return { mode: `${modeString(e.node)[0]}?????????`, links: "?", owner: "?", group: "?", size: "?", blocks: 0, date: "?".padStart(12), name: names[i]! };
     return {
       mode: modeString(e.node),
       links: String(links(e.node)),
@@ -127,6 +129,14 @@ export const ls: Command = {
       if (flags.has("a")) {
         const parent = sh.fs.lstat(sh.fs.normalize(listed.real, ".."))!; // .. of a real path: its parent folder
         entries.push({ name: ".", node: sh.fs.lstat(listed.real)! }, { name: "..", node: parent });
+      }
+      // Reading a folder gives its names; their details need x on it too. Without it, -l has only question marks.
+      if (flags.has("l") && !sh.fs.can(sh.fs.lstat(listed.real)!, who, "exec")) {
+        for (const e of order(entries, flags, size)) {
+          ctx.err(`ls: cannot access '${shownName.endsWith("/") ? shownName : `${shownName}/`}${e.name}': Permission denied\n`);
+          e.unknown = true;
+        }
+        status = Math.max(status, 1);
       }
       const sorted = order(entries, flags, size);
       print(ctx, sorted, flags, true);

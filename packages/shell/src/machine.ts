@@ -19,7 +19,25 @@ const file = (content: string, mode = 0o644, mtime = INSTALLED, who = ROOT): Nod
 const link = (target: string): Node => ({ kind: "link", mode: 0o777, ...ROOT, mtime: INSTALLED, target });
 
 /** The programs in /usr/bin, with the sizes Ubuntu 24.04's files have. Builtins (cd, echo's twin, help) live in bash. */
-export const PROGRAMS: Record<string, number> = { bash: 1446024, cat: 39368, clear: 14568, cp: 141848, echo: 35208, head: 43528, hostname: 22760, less: 194952, ls: 138208, mkdir: 76296, mv: 137752, pwd: 35208, rm: 59912, rmdir: 47528, tail: 64032, touch: 96776, which: 1073, whoami: 35208 };
+export const PROGRAMS: Record<string, number> = { bash: 1446024, cat: 39368, chgrp: 59912, chmod: 55816, chown: 59912, clear: 14568, cp: 141848, echo: 35208, getent: 39648, groups: 35336, head: 43528, hostname: 22760, id: 39432, less: 194952, ls: 138208, mkdir: 76296, mv: 137752, pwd: 35208, rm: 59912, rmdir: 47528, su: 55680, sudo: 282032, tail: 64032, touch: 96776, which: 1073, whoami: 35208 };
+
+const SETUID = new Set(["su", "sudo"]);
+const SUDOERS = `#
+# This file MUST be edited with the 'visudo' command as root.
+#
+Defaults  env_reset
+Defaults  mail_badpass
+Defaults  secure_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin"
+Defaults  use_pty
+
+# User privilege specification
+root  ALL=(ALL:ALL) ALL
+
+# Allow members of group sudo to execute any command
+%sudo  ALL=(ALL:ALL) ALL
+
+@includedir /etc/sudoers.d
+`;
 
 const PASSWD = [
   "root:x:0:0:root:/root:/bin/bash",
@@ -138,14 +156,17 @@ export function seedMachine(fs: FileSystem): void {
   put("/etc/profile", file("# /etc/profile: system-wide .profile file for the Bourne shell.\nif [ -d /etc/profile.d ]; then\n  for i in /etc/profile.d/*.sh; do . \"$i\"; done\nfi\n"));
   put("/etc/shadow", file(lines(SHADOW), 0o640, at(2026, 10, 2, 11, 20), { uid: 0, gid: 42 }));
   put("/etc/ssh", dir(0o755));
-  put("/etc/sudoers", file("Defaults env_reset\nroot ALL=(ALL:ALL) ALL\n%sudo ALL=(ALL:ALL) ALL\n", 0o440));
+  put("/etc/sudoers", file(SUDOERS, 0o440));
+  put("/etc/sudoers.d", dir(0o750, at(2026, 9, 15, 8, 0)));
+  put("/etc/sudoers.d/90-cloud-init-users", file("# Created by cloud-init v. 24.1.3 on Tue, 15 Sep 2026 08:00:00 +0000\n\n# User rules for dev\ndev ALL=(ALL) NOPASSWD:ALL\n", 0o440, at(2026, 9, 15, 8, 0)));
   put("/etc/systemd", dir(0o755));
   put("/etc/timezone", file("Etc/UTC\n"));
 
   put("/usr", dir(0o755));
   for (const d of ["bin", "lib", "local", "sbin", "share"]) put(`/usr/${d}`, dir(0o755));
   put("/usr/local/bin", dir(0o755));
-  for (const [name, size] of Object.entries(PROGRAMS)) put(`/usr/bin/${name}`, { ...file(`\u007fELF ${name}`, 0o755, at(2024, 4, 8, 15, 4)), size });
+  // sudo and su run as root whoever starts them: the setuid bit.
+  for (const [name, size] of Object.entries(PROGRAMS)) put(`/usr/bin/${name}`, { ...file(`\u007fELF ${name}`, SETUID.has(name) ? 0o4755 : 0o755, at(2024, 4, 8, 15, 4)), size });
 
   put("/var", dir(0o755));
   put("/var/backups", dir(0o755, at(2026, 11, 1, 2, 0)));
@@ -155,6 +176,8 @@ export function seedMachine(fs: FileSystem): void {
   put("/var/log/shop/access.log", file(log.text, 0o640, log.last, WWW));
   put("/var/log/shop/error.log", file(ERRORS, 0o640, at(2026, 11, 1, 9, 47, 3), WWW));
   put("/var/www", dir(0o755));
+  put("/var/www/html", dir(0o755, at(2026, 9, 15, 8, 0)));
+  put("/var/www/html/index.html", file("<!doctype html>\n<title>Tintelix Shop</title>\n<p>The shop's new site is on its way.</p>\n", 0o644, at(2026, 9, 15, 8, 0)));
 
   put("/home", dir(0o755));
   put("/home/dev", dir(0o750, at(2026, 10, 20, 9, 30), DEV));
