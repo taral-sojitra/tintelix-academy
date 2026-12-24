@@ -227,3 +227,75 @@ describe("ssh", () => {
     expect(notes(mid)).toContain("only when it's the whole line");
   });
 });
+
+describe("scp", () => {
+  const progress = (name: string, size: string) => `${name.padEnd(45)} 100% ${size} 640.0KB/s   00:00    \n`;
+
+  it("copies a file down and up, with scp's progress line at the terminal", () => {
+    const sh = laptop();
+    const server = sh.reach("shop-server")!.shell;
+    const products = server.run("cat ~/shop/data/products.csv").stdout;
+    const size = server.run("wc -c < ~/shop/data/products.csv").stdout.trim();
+    expect(outcome(sh.run("scp shop-server:~/shop/data/products.csv ~/Downloads/"))).toEqual([progress("products.csv", size.padStart(4) + "  "), "", 0]);
+    expect(sh.run("cat ~/Downloads/products.csv").stdout).toBe(products);
+    expect(sh.run("scp shop-server:shop/data/orders.csv ~/Downloads/o.csv").exit).toBe(0);
+    expect(sh.run("ls ~/Downloads").stdout).toBe("o.csv  products.csv\n");
+    expect(sh.run("scp ~/projects/shop-api/package.json shop-server:/tmp/").exit).toBe(0);
+    expect(server.run("ls -l /tmp/package.json").stdout).toContain(" dev dev ");
+    expect(server.run("grep version /tmp/package.json").stdout).toBe('  "version": "1.4.3",\n');
+    expect(outcome(sh.run("scp shop-server:/etc/hostname ~/h | cat"))).toEqual(["", "", 0]);
+    expect(progress("big.bin", " 121KB")).toBe("big.bin                                       100%  121KB 640.0KB/s   00:00    \n");
+  });
+
+  it("names its failures as scp does", () => {
+    const sh = laptop();
+    expect(outcome(sh.run("scp shop-server:/nope ~/"))).toEqual(["", "scp: /nope: No such file or directory\n", 1]);
+    expect(outcome(sh.run("scp ~/projects/shop-api/package.json shop-server:/root/"))).toEqual(["", 'scp: dest open "/root/package.json": Permission denied\nscp: failed to upload file /home/dev/projects/shop-api/package.json to /root/\n', 1]);
+    expect(outcome(sh.run("scp ~/projects shop-server:/tmp/"))).toEqual(["", 'scp: local "/home/dev/projects" is not a regular file\nscp: failed to upload file /home/dev/projects to /tmp/\n', 1]);
+    expect(outcome(sh.run("scp nope.csv shop-server:/tmp/"))).toEqual(["", 'scp: stat local "nope.csv": No such file or directory\n', 255]);
+    expect(outcome(sh.run("scp root@shop-server:/etc/hostname ~/"))).toEqual(["", "root@shop-server: Permission denied (publickey).\nscp: Connection closed\n", 255]);
+    const usage = sh.run("scp");
+    expect([usage.stderr.split("\n")[0], usage.exit]).toEqual(["usage: scp [-346ABCOpqRrsTv] [-c cipher] [-D sftp_server_path] [-F ssh_config]", 1]);
+  });
+
+  it("copies a folder with -r", () => {
+    const sh = laptop();
+    expect(sh.run("scp -r ~/projects shop-server:/tmp/").exit).toBe(0);
+    const server = sh.reach("shop-server")!.shell;
+    expect(server.run("find /tmp/projects -type f | sort").stdout).toBe("/tmp/projects/shop-api/package.json\n/tmp/projects/shop-api/server.js\n");
+    expect(sh.run("scp -r shop-server:shop/scripts ~/").exit).toBe(0);
+    expect(sh.run("ls ~/scripts").stdout).toBe("backup.sh\n");
+  });
+});
+
+describe("ssh-copy-id", () => {
+  const INFO = "/usr/bin/ssh-copy-id: INFO: ";
+
+  it("installs a public key once, logging in with a key the server already takes", () => {
+    const sh = laptop();
+    sh.run("ssh-keygen -q -t ed25519 -f ~/.ssh/ci -N ''");
+    expect(outcome(sh.run("ssh-copy-id -i ~/.ssh/ci.pub shop-server"))).toEqual([
+      "\nNumber of key(s) added: 1\n\nNow try logging into the machine, with:   \"ssh 'shop-server'\"\nand check to make sure that only the key(s) you wanted were added.\n\n",
+      `${INFO}Source of key(s) to be installed: "/home/dev/.ssh/ci.pub"\n${INFO}attempting to log in with the new key(s), to filter out any that are already installed\n${INFO}1 key(s) remain to be installed -- if you are prompted now it is to install the new keys\n`,
+      0,
+    ]);
+    expect(sh.run("ssh -i ~/.ssh/ci -o IdentitiesOnly=yes shop-server whoami").stdout).toBe("dev\n");
+    expect(outcome(sh.run("ssh-copy-id -i ~/.ssh/ci dev@shop-server"))).toEqual([
+      "",
+      `${INFO}Source of key(s) to be installed: "/home/dev/.ssh/ci.pub"\n${INFO}attempting to log in with the new key(s), to filter out any that are already installed\n\n/usr/bin/ssh-copy-id: WARNING: All keys were skipped because they already exist on the remote system.\n\t\t(if you think this is a mistake, you may want to use -f option)\n\n`,
+      0,
+    ]);
+    expect(sh.reach("shop-server")!.shell.run("wc -l < ~/.ssh/authorized_keys").stdout).toBe("2\n");
+  });
+
+  it("makes the server's ~/.ssh when it's missing, and names its failures", () => {
+    const sh = laptop();
+    sh.run("ssh-keygen -q -t ed25519 -f ~/.ssh/ci -N ''");
+    expect(outcome(sh.run("ssh-copy-id -i ~/.ssh/nope.pub shop-server"))).toEqual(["", "\n/usr/bin/ssh-copy-id: ERROR: failed to open ID file '/home/dev/.ssh/nope.pub': No such file\n", 1]);
+    const usage = sh.run("ssh-copy-id");
+    expect([usage.stderr.split("\n")[0], usage.exit]).toEqual(["Usage: /usr/bin/ssh-copy-id [-h|-?|-f|-n|-s|-x] [-i [identity_file]] [-p port] [-F alternative ssh_config file] [-t target_path] [[-o <ssh -o options>] ...] [user@]hostname", 1]);
+    const denied = sh.run("ssh-copy-id -i ~/.ssh/ci root@shop-server");
+    expect([denied.stderr.split("\n").at(-2), denied.exit]).toEqual(["root@shop-server: Permission denied (publickey).", 1]);
+    expect(notes(denied)).toContain("Password login is off");
+  });
+});

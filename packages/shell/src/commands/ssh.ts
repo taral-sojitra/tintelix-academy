@@ -7,6 +7,7 @@ import { connect, readOptions, target, wholeLineOnly, type Target } from "../ssh
 import { strftime } from "./time";
 import { fingerprint, fingerprintDigest, hostMatches, keyFiles, publicBlob, publicLine, randomart, readPrivate, readPublic } from "../ssh/keys";
 import type { Shell } from "../shell";
+import { accounts } from "../users";
 import { ERROR_TEXT } from "./basic";
 import type { Command, CommandContext } from "./types";
 
@@ -245,4 +246,244 @@ const ssh: Command = {
   },
 };
 
-export const SSH: Command[] = [sshKeygen, ssh];
+// ---- scp -----------------------------------------------------------------------------------------------------------
+
+const SCP_USAGE = `usage: scp [-346ABCOpqRrsTv] [-c cipher] [-D sftp_server_path] [-F ssh_config]
+           [-i identity_file] [-J destination] [-l limit] [-o ssh_option]
+           [-P port] [-S program] [-X sftp_option] source ... target
+`;
+
+/** OpenSSH's progress meter sizes: four digits, then a unit once the number reaches 10000. */
+function meterSize(bytes: number): string {
+  const units = " KMGT";
+  let i = 0;
+  for (; bytes >= 10000 && i < 4; i++) bytes = Math.floor((bytes + 512) / 1024);
+  return `${String(bytes).padStart(4)}${units[i]}${i ? "B" : " "}`;
+}
+
+/** OpenSSH's progress meter rate, one decimal and a unit. */
+function meterRate(bytes: number): string {
+  const units = " KMGT";
+  let b = bytes * 100;
+  let i = 0;
+  for (; b >= 100 * 1000 && i < 4; i++) b = Math.floor((b + 512) / 1024);
+  if (i === 0) {
+    i++;
+    b = Math.floor((b + 512) / 1024);
+  }
+  return `${String(Math.floor((b + 5) / 100)).padStart(3)}.${Math.floor((b + 5) / 10) % 10}${units[i]}${i ? "B" : " "}`;
+}
+
+/** The line scp's meter ends on for one file, on an 80-column terminal. The rate is a fixed figure. */
+const meterLine = (name: string, size: number) => `${name.padEnd(45)} 100% ${meterSize(size)} ${meterRate(655360)}/s   00:00    \n`;
+
+/** One side of a copy: a machine, the user on it and an absolute path. */
+interface Side {
+  shell: Shell;
+  who: ReturnType<Shell["who"]>;
+  path: string;
+  /** The path as typed, for scp's messages. */
+  shown: string;
+}
+
+/** `[user@]host:path`, when the word has a colon before any slash. */
+function remoteSpec(word: string): { dest: string; path: string } | null {
+  const colon = word.indexOf(":");
+  if (colon <= 0) return null;
+  const slash = word.indexOf("/");
+  if (slash >= 0 && slash < colon) return null;
+  return { dest: word.slice(0, colon), path: word.slice(colon + 1) };
+}
+
+/** A path on the server as sftp reads it: relative to the user's home, with ~ meaning home. */
+const remotePath = (server: Shell, path: string) => {
+  const home = server.home();
+  const p = path.replace(/^~(?=\/|$)/, home);
+  return p.startsWith("/") ? p : `${home}/${p || "."}`.replace(/\/\.$/, "");
+};
+
+/** Copies `from` to `to` (a file, or with recursive a folder and all inside); prints the meter for each file. */
+function copy(ctx: CommandContext, from: Side, to: Side, recursive: boolean, upload: boolean): number {
+  const found = from.shell.fs.lookup(from.path, from.who);
+  if (!found.ok) {
+    if (upload) {
+      ctx.err(`scp: stat local "${from.shown}": ${ERROR_TEXT[found.error.code]}\n`);
+      return 255;
+    }
+    ctx.err(`scp: ${from.shown}: ${ERROR_TEXT[found.error.code]}\n`);
+    return 1;
+  }
+  const name = from.path.slice(from.path.lastIndexOf("/") + 1);
+  const target = to.shell.fs.lookup(to.path, to.who);
+  const dest = target.ok && target.node.kind === "dir" ? `${to.path.replace(/\/$/, "")}/${name}` : to.path;
+  const failed = (why: string) => {
+    ctx.err(`scp: ${why}\n${upload ? `scp: failed to upload file ${from.shown} to ${to.shown}\n` : ""}`);
+    return 1;
+  };
+  if (found.node.kind === "dir") {
+    if (!recursive) return failed(upload ? `local "${from.shown}" is not a regular file` : `download ${from.shown}: not a regular file`);
+    if (!to.shell.fs.lstat(dest)) {
+      const made = to.shell.fs.mkdir(dest, to.who, to.shell.now, 0o022);
+      if (!made.ok) return failed(`mkdir ${dest}: ${ERROR_TEXT[made.error.code]}`);
+    }
+    for (const [child] of [...found.node.children!].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+      const status = copy(ctx, { ...from, path: `${from.path}/${child}`, shown: `${from.shown}/${child}` }, { ...to, path: dest, shown: dest }, true, upload);
+      if (status) return status;
+    }
+    return 0;
+  }
+  const read = from.shell.fs.read(from.path, from.who);
+  if (!read.ok) return failed(upload ? `open local "${from.shown}": ${ERROR_TEXT[read.error.code]}` : `${from.shown}: ${ERROR_TEXT[read.error.code]}`);
+  const fresh = !to.shell.fs.lstat(dest);
+  const wrote = to.shell.fs.write(dest, read.content, to.who, to.shell.now, { umask: 0o022 });
+  if (!wrote.ok) return failed(upload ? `dest open "${dest}": ${ERROR_TEXT[wrote.error.code]}` : `open local "${dest}": ${ERROR_TEXT[wrote.error.code]}`);
+  if (fresh) to.shell.fs.chmod(dest, to.who, found.node.mode & 0o777 & ~0o022);
+  if (ctx.tty) ctx.out(meterLine(name, new TextEncoder().encode(read.content).length));
+  return 0;
+}
+
+const scp: Command = {
+  name: "scp",
+  summary: "copies files between machines over ssh",
+  spec: {
+    flags: { r: "copy folders and everything in them", q: "no progress meter", p: "keep the files' times and modes", C: "compress" },
+    values: { P: "the port sshd listens on (22)", i: "the private key file to log in with", o: "an ssh option: Key=value" },
+    repeat: ["o", "i"],
+    operand: { label: "path", note: (w) => (remoteSpec(w) ? `on ${remoteSpec(w)!.dest}: ${remoteSpec(w)!.path || "your home folder there"}` : "on this machine") },
+  },
+  run(ctx, flags, operands, values) {
+    const sh = ctx.shell;
+    if (operands.length < 2) {
+      ctx.err(SCP_USAGE);
+      return 1;
+    }
+    const options = readOptions(ctx, values.get("o")?.split("\n") ?? []);
+    if (!options) return 255;
+    const to = operands.at(-1)!;
+    const froms = operands.slice(0, -1);
+    const remoteTo = remoteSpec(to);
+    const remoteFroms = froms.map(remoteSpec);
+    const remote = remoteTo ?? remoteFroms.find((r) => r);
+    if (!remote) {
+      ctx.note("Both paths are on this machine, so scp would copy as cp does: use cp here.");
+      return 1;
+    }
+    if (remoteTo && remoteFroms.some((r) => r)) {
+      ctx.note("This practice scp copies between this machine and one other, not between two remote ones.");
+      return 1;
+    }
+    const t = target(ctx, remote.dest, { port: values.get("P"), identity: values.get("i")?.split("\n"), options });
+    const quiet = flags.has("q");
+    const out: CommandContext = quiet ? { ...ctx, tty: false } : ctx;
+    let connected = false;
+    const status = connect(
+      ctx,
+      t,
+      (server) => {
+        connected = true;
+        server.login();
+        const here = (path: string): Side => ({ shell: sh, who: sh.who(), path: sh.resolve(path), shown: path });
+        const there = (path: string): Side => ({ shell: server, who: server.who(), path: remotePath(server, path), shown: path || "." });
+        let result = 0;
+        for (let k = 0; k < froms.length; k++) {
+          const r = remoteTo ? copy(out, here(froms[k]!), there(remoteTo.path), flags.has("r"), true) : copy(out, there(remoteFroms[k]!.path), here(to), flags.has("r"), false);
+          if (r) result = r;
+          if (r === 255) break;
+        }
+        sh.syncClock(server);
+        return result;
+      },
+      { program: "scp" },
+    );
+    if (status === 255 && !connected && !sh.waiting()) ctx.err("scp: Connection closed\n");
+    return status;
+  },
+};
+
+// ---- ssh-copy-id ---------------------------------------------------------------------------------------------------
+
+const COPY_ID_USAGE = `Usage: /usr/bin/ssh-copy-id [-h|-?|-f|-n|-s|-x] [-i [identity_file]] [-p port] [-F alternative ssh_config file] [-t target_path] [[-o <ssh -o options>] ...] [user@]hostname
+\t-f: force mode -- copy keys without trying to check if they are already installed
+\t-n: dry run    -- no keys are actually copied
+\t-s: use sftp   -- use sftp instead of executing remote-commands. Can be useful if the remote only allows sftp
+\t-x: debug      -- enables -x in this shell, for debugging
+\t-h|-?: print this help
+`;
+
+const sshCopyId: Command = {
+  name: "ssh-copy-id",
+  summary: "adds your public key to a server's ~/.ssh/authorized_keys, so you can log in with it",
+  spec: {
+    flags: { f: "add the key without checking whether it's there already", n: "dry run: show what would be added" },
+    values: { i: "the key file to install (its .pub)", p: "the port sshd listens on (22)", o: "an ssh option: Key=value" },
+    repeat: ["o"],
+    operand: { label: "destination", note: (w) => `the machine to install the key on: [user@]host (${w})` },
+  },
+  run(ctx, flags, operands, values) {
+    const sh = ctx.shell;
+    const me = "/usr/bin/ssh-copy-id";
+    if (operands.length !== 1) {
+      ctx.err(COPY_ID_USAGE);
+      return 1;
+    }
+    let file = values.get("i");
+    if (file !== undefined) {
+      if (!file.endsWith(".pub")) file += ".pub";
+    } else {
+      // The newest ~/.ssh/id*.pub, as ssh-copy-id picks its default.
+      const dir = sh.fs.list(`${sh.home()}/.ssh`, sh.who());
+      const pubs = dir.ok ? dir.entries.filter(([n, node]) => /^id.*\.pub$/.test(n) && node.kind === "file").sort((a, b) => b[1].mtime - a[1].mtime) : [];
+      file = pubs.length ? `${sh.home()}/.ssh/${pubs[0]![0]}` : `${sh.home()}/.ssh/id_ed25519.pub`;
+    }
+    const path = sh.resolve(file);
+    const read = sh.fs.read(path, sh.who());
+    const keys = read.ok ? read.content.split("\n").filter((l) => readPublic(l)) : [];
+    if (!read.ok || !keys.length) {
+      ctx.err(`\n${me}: ERROR: failed to open ID file '${file}': No such file\n`);
+      return 1;
+    }
+    const options = readOptions(ctx, values.get("o")?.split("\n") ?? []);
+    if (!options) return 1;
+    ctx.err(`${me}: INFO: Source of key(s) to be installed: "${file}"\n`);
+    const t = target(ctx, operands[0]!, { port: values.get("p"), options });
+    const status = connect(
+      ctx,
+      t,
+      (server) => {
+        const acc = accounts(server.fs);
+        const home = acc.home(t.user)!;
+        const owner = acc.who(t.user)!;
+        const authorized = `${home}/.ssh/authorized_keys`;
+        const have = server.fs.read(authorized, owner);
+        const present = new Set((have.ok ? have.content : "").split("\n").map((l) => readPublic(l)).filter((k) => k).map((k) => btoa(String.fromCharCode(...k!.blob))));
+        ctx.err(`${me}: INFO: attempting to log in with the new key(s), to filter out any that are already installed\n`);
+        const fresh = flags.has("f") ? keys : keys.filter((l) => !present.has(btoa(String.fromCharCode(...readPublic(l)!.blob))));
+        if (!fresh.length) {
+          ctx.err(`\n${me}: WARNING: All keys were skipped because they already exist on the remote system.\n\t\t(if you think this is a mistake, you may want to use -f option)\n\n`);
+          return 0;
+        }
+        ctx.err(`${me}: INFO: ${fresh.length} key(s) remain to be installed -- if you are prompted now it is to install the new keys\n`);
+        if (flags.has("n")) {
+          ctx.out(`=-=-=-=-=-=-=\nWould have added the following key(s):\n\n${fresh.join("\n")}\n=-=-=-=-=-=-=\n`);
+          return 0;
+        }
+        // What ssh-copy-id runs there: umask 077; mkdir -p .ssh && cat >> .ssh/authorized_keys.
+        if (!server.fs.lstat(`${home}/.ssh`)) server.fs.mkdir(`${home}/.ssh`, owner, server.now, 0o077);
+        const text = have.ok ? have.content : "";
+        server.fs.write(authorized, `${text}${text && !text.endsWith("\n") ? "\n" : ""}${fresh.join("\n")}\n`, owner, server.now, { umask: 0o077 });
+        sh.syncClock(server);
+        const port = t.port === 22 ? "" : `-p ${t.port} `;
+        ctx.out(`\nNumber of key(s) added: ${fresh.length}\n\nNow try logging into the machine, with:   "ssh ${port}'${operands[0]}'"\nand check to make sure that only the key(s) you wanted were added.\n\n`);
+        return 0;
+      },
+      { program: "ssh-copy-id" },
+    );
+    if (status === 255) {
+      if (!sh.waiting()) ctx.note("ssh-copy-id logs in with a key the server already takes to add the new one. Password login is off on this server, so without such a key there's no way in: someone who can log in has to add it.");
+      return 1;
+    }
+    return status;
+  },
+};
+
+export const SSH: Command[] = [sshKeygen, ssh, scp, sshCopyId];
