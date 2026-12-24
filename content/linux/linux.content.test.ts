@@ -35,7 +35,7 @@ describe("the Linux subject", () => {
   });
 
   it("has written the Getting around module so far", () => {
-    expect(linuxLessons.map((l) => l.slug)).toEqual(["file-system", "ls-cd-pwd"]);
+    expect(linuxLessons.map((l) => l.slug)).toEqual(["file-system", "ls-cd-pwd", "mkdir-touch"]);
   });
 
   it("builds on earlier Linux lessons, or on lessons that exist in other subjects", () => {
