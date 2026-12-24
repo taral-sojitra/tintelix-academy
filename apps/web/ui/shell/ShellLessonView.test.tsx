@@ -68,4 +68,26 @@ describe("ShellLessonView", () => {
     expect(taskLog().textContent).toBe("");
     expect(document.querySelector(".sql-work .term-input")!.textContent).toContain("dev@shop-server:~$");
   });
+
+  it("shows > while a heredoc is open and checks only when the command is whole (PR 6)", async () => {
+    render(<ShellLessonView slug="file-system" />);
+    await waitFor(() => expect(input().value).toBe("cd /tmp"));
+    type("cat > /tmp/note <<'EOF'");
+    expect(document.querySelector(".sql-work .term-input")!.textContent).toContain("> ");
+    expect(document.querySelector(".fb-idle")).toBeTruthy();
+    type("hello");
+    type("EOF");
+    expect(document.querySelector(".fb-idle")).toBeNull();
+    expect(taskLog().textContent).toContain("> hello");
+  });
+
+  it("Ctrl+C drops unfinished input and shows ^C (PR 6)", async () => {
+    render(<ShellLessonView slug="file-system" />);
+    await waitFor(() => expect(input().value).toBe("cd /tmp"));
+    type("if true");
+    fireEvent.keyDown(input(), { key: "c", ctrlKey: true });
+    expect(taskLog().textContent).toContain("> ^C");
+    expect(document.querySelector(".sql-work .term-input")!.textContent).toContain("dev@shop-server:~$");
+  });
+
 });

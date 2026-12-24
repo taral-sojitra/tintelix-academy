@@ -71,10 +71,12 @@ export function ShellLessonView({ slug }: { slug: string }) {
   const submit = (line: string) => {
     acted.current = true;
     const s = sessions.current.get(task.id)!;
-    s.parts = line.trim() ? explainLine(s.shell, line) : s.parts;
+    // A line typed at the > prompt, or answering a program, is part of something else: no breakdown of it alone.
+    if (!s.entries.at(-1)?.waiting && line.trim()) s.parts = explainLine(s.shell, line);
     const result = s.shell.run(line);
     s.entries = result.clear ? [] : [...s.entries, result];
-    if (line.trim()) {
+    // Checked once the command is whole: not while the > prompt waits for more, or a program for its answer.
+    if (line.trim() && !result.waiting) {
       s.last = result;
       s.feedback = checkShellTask(task, s.shell, result, lesson.start);
       if (s.feedback.ok && !solved.includes(task.id)) {
@@ -87,6 +89,13 @@ export function ShellLessonView({ slug }: { slug: string }) {
         });
       }
     }
+    redraw();
+  };
+
+  const interrupt = () => {
+    const s = sessions.current.get(task.id)!;
+    if (!s.entries.at(-1)?.waiting) return;
+    s.entries = [...s.entries, s.shell.cancelInput()];
     redraw();
   };
 
@@ -212,7 +221,7 @@ export function ShellLessonView({ slug }: { slug: string }) {
           <p className="sql-status" role="status">
             {status}
           </p>
-          <Terminal key={task.id} entries={session.entries} prompt={session.shell.prompt()} value={draft} onChange={setDraft} onSubmit={submit} onClear={() => ((session.entries = []), redraw())} label="Command" />
+          <Terminal key={task.id} entries={session.entries} prompt={session.shell.prompt()} value={draft} onChange={setDraft} onSubmit={submit} onClear={() => ((session.entries = []), redraw())} onInterrupt={interrupt} label="Command" />
           <div className="sql-runbar">
             <button type="button" className="btn ghost sm" onClick={reset}>
               <Icon name="replay" />

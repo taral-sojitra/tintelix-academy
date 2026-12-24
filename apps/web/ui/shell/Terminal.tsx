@@ -76,7 +76,8 @@ export function Transcript({ entries, snapshots }: { entries: RunResult[]; snaps
 
 /**
  * The practice terminal: the transcript and a real text input at the prompt. Enter runs the line; the arrow keys walk
- * through earlier lines; Ctrl+L clears and Ctrl+C empties the line; a pasted block runs line by line. A new line that
+ * through earlier lines; Ctrl+L clears and Ctrl+C empties the line (and drops an unfinished command); a pasted block
+ * runs line by line. A new line that
  * opened less takes over the screen until q, as less's own screen does.
  */
 export function Terminal({
@@ -86,6 +87,7 @@ export function Terminal({
   onChange,
   onSubmit,
   onClear,
+  onInterrupt,
   disabled,
   label,
 }: {
@@ -95,6 +97,8 @@ export function Terminal({
   onChange: (v: string) => void;
   onSubmit: (line: string) => void;
   onClear: () => void;
+  /** Ctrl+C: stop an unfinished command (the > prompt) or a program's question. */
+  onInterrupt?: () => void;
   disabled?: boolean;
   label: string;
 }) {
@@ -161,6 +165,7 @@ export function Terminal({
       e.preventDefault();
       setBack(-1);
       onChange("");
+      onInterrupt?.();
     }
   };
 
@@ -169,8 +174,10 @@ export function Terminal({
     const text = e.clipboardData.getData("text").replace(/\r/g, "");
     if (!text.includes("\n")) return;
     e.preventDefault();
+    // Every line goes in, blank ones too (a heredoc keeps them); only the empty end after a final newline is dropped.
     const lines = (value + text).split("\n");
-    for (const line of lines) if (line.trim()) submit(line);
+    if (lines.at(-1) === "") lines.pop();
+    for (const line of lines) submit(line);
   };
 
   return (
