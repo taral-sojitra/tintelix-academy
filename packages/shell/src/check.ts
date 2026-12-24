@@ -67,6 +67,17 @@ function compare(mine: Shell, theirs: Shell, abs: string, shown: string, fresh: 
 }
 
 /**
+ * An output with each path it names written out in full from the folder it ran in, so `find .` from ~ and `find ~`
+ * print the same thing: a word (or the part of one before a colon, as grep -r prints) that names an existing file.
+ */
+function fullPaths(sh: Shell, cwd: string, text: string): string {
+  return text.replace(/(^|\s)([^\s:]+)/g, (all, space: string, word: string) => {
+    const abs = sh.fs.normalize(cwd, word);
+    return sh.fs.lstat(abs) ? `${space}${abs}` : all;
+  });
+}
+
+/**
  * Checks a task after a command: the learner's machine against a fresh one that ran the solution, by the task's kind
  * (the Linux design, "Tasks and the checker"). `ref` lets a test hand in the solution's machine.
  */
@@ -74,8 +85,9 @@ export function checkShellTask(task: ShellTask, shell: Shell, last: RunResult | 
   if (!last) return { ok: false, kind: "output", message: "Run a command to check it." };
   let solved = ref;
   let theirs: RunResult | null = null;
+  let ran: Shell | undefined;
   if (!solved) {
-    solved = createShell(start ?? {});
+    solved = ran = createShell(start ?? {});
     theirs = solved.run(task.solution);
   }
   // ~ and relative task paths mean the lesson's starting user and folder, not wherever a root shell has taken the learner.
@@ -83,8 +95,12 @@ export function checkShellTask(task: ShellTask, shell: Shell, last: RunResult | 
   const fresh = () => (base ??= createShell(start ?? {}));
   const home = fresh().home();
   if (task.check === "output") {
-    theirs ??= createShell(start ?? {}).run(task.solution);
+    if (!theirs) {
+      ran = createShell(start ?? {});
+      theirs = ran.run(task.solution);
+    }
     if (last.stdout === theirs.stdout) return { ok: true };
+    if (fullPaths(shell, last.cwd, last.stdout) === fullPaths(ran!, theirs.cwd, theirs.stdout)) return { ok: true };
     if (last.exit !== 0 && !last.stdout) return { ok: false, kind: "error", message: `It printed: ${last.stderr.split("\n")[0] || "nothing"}` };
     return { ok: false, kind: "output", message: "The output isn't the one the task wants.", want: theirs.stdout, got: last.stdout };
   }

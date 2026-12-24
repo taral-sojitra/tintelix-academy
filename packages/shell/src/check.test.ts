@@ -23,6 +23,17 @@ describe("checkShellTask", () => {
     expect(wrong.ok ? "" : wrong.want).toContain("bin   dev  home");
   });
 
+  it("accepts paths printed from another folder or spelled another way, when they name the same files", () => {
+    const sh = task({ solution: "find ~ -name '*.sh'" });
+    expect(after(sh, "find . -name '*.sh'")).toEqual({ ok: true });
+    expect(after(sh, "find shop -name '*.sh'")).toEqual({ ok: true });
+    expect(after(sh, "cd ~/shop && find . -name '*.sh'")).toEqual({ ok: true });
+    expect(after(task({ solution: "grep -rl shop-api ~/shop" }), "cd ~/shop && grep -rl shop-api .")).toEqual({ ok: true });
+    expect(after(task({ solution: "wc -l ~/shop/data/orders.csv" }), "cd ~/shop && wc -l data/orders.csv")).toEqual({ ok: true });
+    expect(after(sh, "find ~ -name '*.csv'").ok).toBe(false);
+    expect(after(task({ solution: "ls ~/shop/data" }), "cd ~/shop/data && ls")).toEqual({ ok: true });
+  });
+
   it("quotes the error when the command failed and printed nothing", () => {
     expect(after(task({}), "ls /log")).toEqual({ ok: false, kind: "error", message: "It printed: ls: cannot access '/log': No such file or directory" });
   });
