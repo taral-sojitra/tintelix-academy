@@ -193,3 +193,21 @@ describe("apt", () => {
     expect(outcome(sh.run("dpkg -L tree"))).toEqual(["", "dpkg-query: package 'tree' is not installed\nUse dpkg --contents (= dpkg-deb --contents) to list archive files contents.\n", 1]);
   });
 });
+
+describe("apt's question after the final review", () => {
+  it("asks only when apt is the whole line; otherwise stops the line before the rest runs", () => {
+    const sh = createShell();
+    const r = sh.run("sudo apt install jq && jq --version; echo after");
+    expect(r.waiting).toBeUndefined();
+    expect(r.exit).toBe(1);
+    expect(r.stdout).toContain("Do you want to continue? [Y/n] \n");
+    expect(r.stdout).not.toContain("after");
+    expect(r.chunks.filter((c) => c.stream === "note").map((c) => c.text).join("")).toContain(
+      "apt waits here for your answer, and the rest of the line waits with it. This practice terminal can take an answer only when apt is the whole line: run sudo apt install on a line of its own, or add -y to answer yes in advance.\n",
+    );
+    expect(sh.run("which jq").exit).toBe(1);
+    sh.run("for p in jq tree; do sudo apt install $p; done");
+    expect([sh.run("which jq").exit, sh.run("which tree").exit]).toEqual([1, 1]);
+    expect(sh.run("sudo apt install jq").waiting).toBe("answer");
+  });
+});

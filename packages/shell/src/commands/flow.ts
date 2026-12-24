@@ -34,6 +34,25 @@ const constant = (name: string, status: number, summary: string): Command => ({
   run: () => status,
 });
 
+/** A bash builtin this practice shell leaves out: a note says what to do instead, never a fake error. */
+const missingBuiltin = (name: string, summary: string, status: number, note: string): Command => ({
+  name,
+  summary,
+  builtin: true,
+  raw: true,
+  spec: { permute: false },
+  run: (ctx) => {
+    ctx.note(note);
+    return status;
+  },
+});
+
+const MISSING = [
+  missingBuiltin("trap", "runs a command when the shell gets a signal or exits", 0, "This practice shell has no trap, so a script here can't run a command when it's stopped or ends; the rest of the script runs as usual. On a real server, trap 'rm -f /tmp/work' EXIT is how a script cleans up after itself."),
+  missingBuiltin("eval", "joins its words and runs them as a command", 1, "This practice shell has no eval: type the command itself, or put it in a script."),
+  missingBuiltin("exec", "replaces the shell with a command", 1, "This practice shell has no exec. At a real prompt exec ls would replace your shell with ls, and the terminal would close when ls ended; run the command itself instead."),
+];
+
 const set: Command = {
   name: "set",
   summary: "turns shell options on and off (set -e, set -x) or sets $1 $2 … (set -- a b)",
@@ -270,4 +289,4 @@ function splitRead(line: string, ifs: string, count: number, raw: boolean): stri
   return out;
 }
 
-export const FLOW: Command[] = [tester("test"), tester("["), constant("true", 0, "does nothing, successfully"), constant("false", 1, "does nothing, unsuccessfully"), constant(":", 0, "does nothing, successfully (the same as true)"), set, shift, local, returner, looper("break"), looper("continue"), read];
+export const FLOW: Command[] = [tester("test"), tester("["), constant("true", 0, "does nothing, successfully"), constant("false", 1, "does nothing, unsuccessfully"), constant(":", 0, "does nothing, successfully (the same as true)"), set, shift, local, returner, looper("break"), looper("continue"), read, ...MISSING];

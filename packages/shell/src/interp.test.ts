@@ -91,3 +91,83 @@ describe("the interpreter", () => {
     expect(out("set -o pipefail; false | true; echo $?")).toBe("1\n");
   });
 });
+
+describe("the interpreter after the final review", () => {
+  const notes = (r: { chunks: { stream: string; text: string }[] }) => r.chunks.filter((c) => c.stream === "note").map((c) => c.text).join("");
+  const bashC = (script: string) => outcome(createShell().run(`bash -c '${script}'`));
+
+  it("splits on an IFS character that isn't a blank, as bash does, without hanging", () => {
+    expect(out('IFS=,; x="a,b"; echo $x')).toBe("a b\n");
+    expect(out('IFS=,; x="a,,b"; for w in $x; do echo "[$w]"; done')).toBe(lines("[a]", "[]", "[b]"));
+    expect(out('IFS=,; x="a,b,"; for w in $x; do echo "[$w]"; done')).toBe(lines("[a]", "[b]"));
+    expect(out('IFS=,; x=",a"; for w in $x; do echo "[$w]"; done')).toBe(lines("[]", "[a]"));
+    expect(out('IFS=", "; x=" a,, b "; for w in $x; do echo "[$w]"; done')).toBe(lines("[a]", "[]", "[b]"));
+    expect(out('IFS=", "; x="a , b"; for w in $x; do echo "[$w]"; done')).toBe(lines("[a]", "[b]"));
+    const sh = createShell();
+    const path = sh.run("echo $PATH").stdout.trim();
+    expect(sh.run("IFS=:; for d in $PATH; do echo $d; done").stdout).toBe(lines(...path.split(":")));
+    expect(sh.run("echo $PATH").stdout).toBe(`${path.split(":").join(" ")}\n`);
+  });
+
+  it("keeps going after a loop, group or if that only failed inside an && test, as set -e does in bash", () => {
+    expect(bashC("set -e; for f in a; do [ $f = b ] && echo b; done; echo end")).toEqual(["end\n", "", 0]);
+    expect(bashC("set -e; { false && true; }; echo end")).toEqual(["end\n", "", 0]);
+    expect(bashC("set -e; if true; then false && true; fi; echo end")).toEqual(["end\n", "", 0]);
+    expect(bashC("set -e; f() { false && true; }; f; echo end")).toEqual(["", "", 1]);
+    expect(bashC("set -e; (false && true); echo end")).toEqual(["", "", 1]);
+    expect(bashC("set -e; for f in a; do false; done; echo end")).toEqual(["", "", 1]);
+  });
+
+  it("doesn't carry set -e into $( ), as bash doesn't", () => {
+    expect(bashC('set -e; x=$(false; echo y); echo "[$x]"')).toEqual(["[y]\n", "", 0]);
+    expect(bashC('set -e; x=$(false); echo "[$x]"')).toEqual(["", "", 1]);
+  });
+
+  it("stops a line that runs away, as Ctrl+C would, and the next line runs as usual", () => {
+    const sh = createShell();
+    const r = sh.run("while true; do date; sleep 1; done");
+    expect(r.exit).toBe(130);
+    expect(notes(r)).toBe("This was still running after 10,000 commands, so the practice terminal stopped it, as Ctrl+C would. On a real server it would keep going until you pressed Ctrl+C.\n");
+    expect(r.stdout.split("\n").length).toBeLessThan(5000);
+    expect(sh.run("echo next").stdout).toBe("next\n");
+    expect(sh.run("f() { f; f; }; f").exit).toBe(130);
+    expect(sh.run("while :; do while :; do :; done; done").exit).toBe(130);
+    sh.run("printf 'while :; do :; done\\necho after\\n' > ~/loop.sh");
+    const script = sh.run("bash ~/loop.sh; echo next");
+    expect([script.stdout, script.exit]).toEqual(["", 130]);
+  });
+
+  it("reports a command that grows too large instead of crashing the page", () => {
+    const sh = createShell();
+    let r: ReturnType<typeof sh.run> | undefined;
+    expect(() => (r = sh.run("printf '%999999999d' 1"))).not.toThrow();
+    expect(r!.exit).toBe(1);
+    expect(notes(r!)).toBe("The practice terminal couldn't finish this: it grew too large to hold.\n");
+    expect(sh.run("echo ok").stdout).toBe("ok\n");
+  });
+
+  it("gives trap, eval and exec a note instead of command not found", () => {
+    const sh = createShell();
+    for (const [line, note] of [
+      ["trap 'echo bye' EXIT", /has no trap/],
+      ["eval echo hi", /has no eval/],
+      ["exec ls", /has no exec/],
+    ] as const) {
+      const r = sh.run(line);
+      expect(r.stderr).toBe("");
+      expect(notes(r)).toMatch(note);
+    }
+    expect(sh.run("type trap eval exec").stdout).toBe(lines("trap is a shell builtin", "eval is a shell builtin", "exec is a shell builtin"));
+  });
+
+  it("runs C-style for loops", () => {
+    expect(out("for ((i=0; i<3; i++)); do echo $i; done")).toBe(lines("0", "1", "2"));
+    expect(out("for ((i=0;i<2;i++)) do echo x$i; done")).toBe(lines("x0", "x1"));
+    expect(out("for (( ; ; )); do echo once; break; done")).toBe("once\n");
+    expect(out('for ((i=0;i<2;i++)); do :; done; echo "i=$i"')).toBe("i=2\n");
+    const sh = createShell();
+    expect(sh.run("for ((i=5; i>3; i--))").waiting).toBe("more");
+    sh.run("do echo $i");
+    expect(sh.run("done").stdout).toBe(lines("5", "4"));
+  });
+});

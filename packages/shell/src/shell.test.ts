@@ -192,3 +192,21 @@ describe("running a file without execute permission (final review)", () => {
     expect(notes(sh.run("ls /root 2>&1"))).toContain("listing it needs root");
   });
 });
+
+describe("explainLine after the final review", () => {
+  it("calls the first line of a longer command unfinished, not a syntax error, and explains the whole command", () => {
+    const sh = createShell();
+    expect(explainLine(sh, "cat > ~/greet.sh <<'EOF'")).toEqual([
+      { text: "cat > ~/greet.sh <<'EOF'", role: "unknown", label: "unfinished", note: "bash shows > because this command goes on below; the breakdown covers all of it once it's finished" },
+    ]);
+    expect(explainLine(sh, "if [ -f x ]; then").map((p) => p.label)).toEqual(["unfinished"]);
+    expect(explainLine(sh, "cat > ~/greet.sh <<'EOF'\necho hi\nEOF").map((p) => [p.text, p.label])).toEqual([
+      ["cat", "command"],
+      [">", "redirect"],
+      ["~/greet.sh", "file"],
+      ["<<", "redirect"],
+      ["'EOF'", "end marker"],
+    ]);
+    expect(explainLine(sh, "echo )")[0]!.label).toBe("error");
+  });
+});

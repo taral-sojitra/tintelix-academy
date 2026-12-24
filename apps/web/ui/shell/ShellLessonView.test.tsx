@@ -90,4 +90,25 @@ describe("ShellLessonView", () => {
     expect(document.querySelector(".sql-work .term-input")!.textContent).toContain("dev@shop-server:~$");
   });
 
+  it("Ctrl+C still drops > after Ctrl+L cleared the screen (final review)", async () => {
+    render(<ShellLessonView slug="file-system" />);
+    await waitFor(() => expect(input().value).toBe("cd /tmp"));
+    type("if true");
+    fireEvent.keyDown(input(), { key: "l", ctrlKey: true });
+    fireEvent.keyDown(input(), { key: "c", ctrlKey: true });
+    expect(document.querySelector(".sql-work .term-input")!.textContent).toContain("dev@shop-server:~$");
+  });
+
+  it("calls a heredoc's first line unfinished in the breakdown, then explains the whole command (final review)", async () => {
+    render(<ShellLessonView slug="file-system" />);
+    await waitFor(() => expect(input().value).toBe("cd /tmp"));
+    const labels = () => [...document.querySelectorAll(".bd-label")].map((e) => e.textContent);
+    type("cat > /tmp/note <<'EOF'");
+    expect(labels()).toEqual(["unfinished"]);
+    expect(document.querySelector(".bd")!.textContent).not.toContain("syntax error");
+    type("hello");
+    expect(labels()).toEqual(["unfinished"]);
+    type("EOF");
+    expect(labels()).toEqual(["command", "redirect", "file", "redirect", "end marker"]);
+  });
 });

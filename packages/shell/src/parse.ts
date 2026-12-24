@@ -57,6 +57,7 @@ export type Command =
   | Simple
   | (Compound & { kind: "if"; branches: { cond: Item[]; body: Item[] }[]; otherwise?: Item[] })
   | (Compound & { kind: "for"; name: string; words: Word[] | null; body: Item[] })
+  | (Compound & { kind: "cfor"; init: string; cond: string; step: string; body: Item[] })
   | (Compound & { kind: "while" | "until"; cond: Item[]; body: Item[] })
   | (Compound & { kind: "group" | "subshell"; body: Item[] })
   | (Compound & { kind: "function"; name: string; body: Command; text: string })
@@ -701,6 +702,22 @@ class Parser {
 
   forCommand(): Command {
     const kw = this.lx.next();
+    const open = this.lx.peek();
+    if (isWord(kw, "for") && open.type === "op" && open.op === "(" && this.lx.text[open.start + 1] === "(") {
+      // for ((init; cond; step)): three arithmetic expressions.
+      this.lx.rescan();
+      this.lx.i = open.start;
+      const a = this.lx.arith();
+      const parts = a.type === "arith" ? a.expr.split(";") : [];
+      if (parts.length !== 3) throw new SyntaxErr("((", open.line);
+      const t = this.lx.peek();
+      if (t.type === "op" && t.op === ";") this.lx.next();
+      this.skipNewlines();
+      this.expectWord("do");
+      const body = this.body();
+      this.expectWord("done");
+      return this.withRedirects({ kind: "cfor", init: parts[0]!, cond: parts[1]!, step: parts[2]!, body, redirects: [], line: kw.line });
+    }
     const name = this.lx.next();
     if (!isWord(name) || !IS_NAME.test(name.word.raw)) this.fail(name);
     if (kw.type === "word" && kw.word.raw === "select") return this.unsupportedUntil("select", "done", kw.line);
@@ -860,7 +877,7 @@ export function simples(items: Item[]): Simple[] {
         walk(b.body);
       }
       if (c.otherwise) walk(c.otherwise);
-    } else if (c.kind === "for") walk(c.body);
+    } else if (c.kind === "for" || c.kind === "cfor") walk(c.body);
     else if (c.kind === "while" || c.kind === "until") {
       walk(c.cond);
       walk(c.body);

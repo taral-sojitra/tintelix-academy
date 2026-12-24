@@ -57,8 +57,21 @@ interface Field {
 
 const DEFAULT_IFS = " \t\n";
 
+/** How many commands one line typed at the prompt may run before the practice terminal stops it, as Ctrl+C would. */
+export const STEP_LIMIT = 10000;
+/** A line that ran past STEP_LIMIT: unwinds everything, scripts and functions included, back to the prompt. */
+export class Runaway {}
+
 export class Interp {
   constructor(readonly sh: Shell) {}
+
+  /** Commands run since the line at the prompt started; run() sets it back to 0. */
+  steps = 0;
+
+  /** Counts one command or loop round, and stops the line once it has run too many. */
+  tick(): void {
+    if (++this.steps > STEP_LIMIT) throw new Runaway();
+  }
 
   // ---- output ------------------------------------------------------------------------------------------------------
 
@@ -103,7 +116,11 @@ export class Interp {
       } finally {
         if (tested) sh.condDepth--;
       }
-      if (sh.options.errexit && sh.status !== 0 && !tested && sh.condDepth === 0) throw new ExitSignal(sh.status);
+      // A loop, group or if whose body didn't stop the shell failed only where set -e was ignored (false && x): bash
+      // goes on. A function call or ( ) still stops it.
+      const only = item.pipeline.length === 1 ? item.pipeline[0]!.kind : "";
+      const ignored = ["if", "for", "cfor", "while", "until", "group"].includes(only);
+      if (sh.options.errexit && sh.status !== 0 && !tested && !ignored && sh.condDepth === 0) throw new ExitSignal(sh.status);
     }
     return sh.status;
   }
@@ -175,6 +192,7 @@ export class Interp {
         sh.loopDepth++;
         try {
           for (const w of words) {
+            this.tick();
             sh.setVar(cmd.name, w);
             try {
               status = this.runList(cmd.body, inner);
@@ -188,16 +206,36 @@ export class Interp {
         }
         return status;
       }
+      case "cfor": {
+        // for ((init; cond; step)): an empty condition is true.
+        let status = 0;
+        sh.loopDepth++;
+        try {
+          if (cmd.init.trim()) this.arith(this.expandArithText(cmd.init, inner), inner);
+          for (;;) {
+            this.tick();
+            if (cmd.cond.trim() && this.arith(this.expandArithText(cmd.cond, inner), inner) === 0) break;
+            try {
+              status = this.runList(cmd.body, inner);
+            } catch (e) {
+              const r = this.loopSignal(e);
+              if (r === "break") break;
+            }
+            if (cmd.step.trim()) this.arith(this.expandArithText(cmd.step, inner), inner);
+          }
+        } finally {
+          sh.loopDepth--;
+        }
+        sh.status = status;
+        return status;
+      }
       case "while":
       case "until": {
         let status = 0;
         sh.loopDepth++;
         try {
-          for (let guard = 0; ; guard++) {
-            if (guard > 100000) {
-              this.note(inner, "This loop ran 100,000 times without ending, so the practice shell stopped it (a real one would keep going until Ctrl+C).");
-              return 130;
-            }
+          for (;;) {
+            this.tick();
             const c = this.testList(cmd.cond, inner);
             if ((cmd.kind === "while") !== (c === 0)) break;
             try {
@@ -265,6 +303,7 @@ export class Interp {
 
   runSimple(s: Simple, io: IO, place: { pid: number; pipeline: { pid: number; argv: string[] }[] | null }): number {
     const sh = this.sh;
+    this.tick();
     this.track(s.line);
     sh.lastSubStatus = null;
     let words = s.words;
@@ -613,6 +652,8 @@ export class Interp {
             cur = null;
           }
           add(piece, false, false);
+          // Two IFS commas in a row (a,,b) make an empty field, which stays: mark it so it isn't dropped.
+          if (!piece) start().quoted = true;
         });
       }
     }
@@ -633,6 +674,8 @@ export class Interp {
     const out: Sink = { kind: "buffer", text: "" };
     sh.subshells++;
     this.frozen++;
+    // bash leaves set -e behind in $( ) (inherit_errexit is off): x=$(false; echo y) gives y.
+    sh.options = { ...sh.options, errexit: false };
     try {
       const parsed = parseScript(text, true);
       if (!parsed.ok) {
@@ -701,9 +744,12 @@ function splitIFS(text: string, ifs: string): (string | null)[] {
       out.push(piece);
       piece = "";
       have = false;
-      let j = i;
-      while (j < text.length && blanks.includes(text[j]!)) j++;
-      if (others.includes(text[j] ?? "") && !others.includes(c)) j++;
+      // One break: this character, the blanks after it, and (after blanks) one other IFS character with its blanks.
+      let j = i + 1;
+      if (blanks.includes(c)) {
+        while (j < text.length && blanks.includes(text[j]!)) j++;
+        if (others.includes(text[j] ?? "")) j++;
+      }
       while (j < text.length && blanks.includes(text[j]!)) j++;
       i = j - 1;
       if (j >= text.length) out.push(null);

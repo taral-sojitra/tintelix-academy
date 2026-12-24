@@ -82,3 +82,15 @@ describe("the clock's events", () => {
     expect(minutes).toEqual([1, 2]);
   });
 });
+
+describe("time zones after the final review", () => {
+  it("says when it doesn't know a real zone, and stays quiet about a name that isn't one", () => {
+    const sh = createShell();
+    const r = sh.run("TZ=Australia/Sydney date");
+    expect(r.chunks.filter((c) => c.stream === "note").map((c) => c.text).join("")).toBe(
+      "This practice terminal knows only a few time zones (UTC, Asia/Kolkata, Asia/Tokyo, Asia/Singapore, Europe/London, Europe/Berlin, Europe/Paris, Europe/Amsterdam and four in America), so it printed UTC's time. A real server has every zone, and prints Australia/Sydney's time.\n",
+    );
+    expect(sh.run("TZ=Mars/Phobos date").chunks.some((c) => c.stream === "note")).toBe(false);
+    expect(sh.run("TZ=Asia/Kolkata date").chunks.some((c) => c.stream === "note")).toBe(false);
+  });
+});

@@ -20,6 +20,8 @@ interface Session {
   last: RunResult | null;
   parts: Part[];
   feedback: ShellFeedback | null;
+  /** The lines typed so far of a command that isn't finished (the > prompt), for its breakdown once it is. */
+  typed: string;
 }
 
 /**
@@ -29,7 +31,7 @@ interface Session {
 export function ShellLessonView({ slug }: { slug: string }) {
   const lesson = getLinuxLesson(slug)!;
   const prefKey = `linux-tasks:${lesson.id}`;
-  const fresh = useCallback((): Session => ({ shell: createShell(lesson.start ?? {}), entries: [], last: null, parts: [], feedback: null }), [lesson]);
+  const fresh = useCallback((): Session => ({ shell: createShell(lesson.start ?? {}), entries: [], last: null, parts: [], feedback: null, typed: "" }), [lesson]);
   const sessions = useRef(new Map<string, Session>());
   const [, setTick] = useState(0);
   const [current, setCurrent] = useState(0);
@@ -71,9 +73,13 @@ export function ShellLessonView({ slug }: { slug: string }) {
   const submit = (line: string) => {
     acted.current = true;
     const s = sessions.current.get(task.id)!;
-    // A line typed at the > prompt, or answering a program, is part of something else: no breakdown of it alone.
-    if (!s.entries.at(-1)?.waiting && line.trim()) s.parts = explainLine(s.shell, line);
+    // A line typed at the > prompt joins the lines before it, and the breakdown covers them together; an answer to a
+    // program's question gets none.
+    const before = s.shell.waiting();
+    const whole = before === "more" ? `${s.typed}\n${line}` : line;
+    if (before !== "answer" && whole.trim()) s.parts = explainLine(s.shell, whole);
     const result = s.shell.run(line);
+    s.typed = result.waiting === "more" ? whole : "";
     s.entries = result.clear ? [] : [...s.entries, result];
     // Checked once the command is whole: not while the > prompt waits for more, or a program for its answer.
     if (line.trim() && !result.waiting) {
@@ -94,7 +100,9 @@ export function ShellLessonView({ slug }: { slug: string }) {
 
   const interrupt = () => {
     const s = sessions.current.get(task.id)!;
-    if (!s.entries.at(-1)?.waiting) return;
+    // The shell knows whether it's waiting, even after Ctrl+L cleared the screen.
+    if (!s.shell.waiting()) return;
+    s.typed = "";
     s.entries = [...s.entries, s.shell.cancelInput()];
     redraw();
   };

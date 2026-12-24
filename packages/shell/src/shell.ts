@@ -10,7 +10,7 @@ import { Systemd } from "./systemd";
 import { runScript } from "./script";
 import { startCron } from "./cron";
 import { REPO } from "./apt";
-import { AbortLine, ExitSignal, Interp, LoopSignal, ReturnSignal, TERM_IO, type IO } from "./interp";
+import { AbortLine, ExitSignal, Interp, LoopSignal, ReturnSignal, Runaway, STEP_LIMIT, TERM_IO, type IO } from "./interp";
 import { parseLine, parseScript, simples, type Command as AstCommand, type Item, type Redirect, type Simple, type Word } from "./parse";
 import { accounts, explainDenial } from "./users";
 
@@ -64,6 +64,7 @@ const REDIRECT: Record<Redirect["op"], [string, string]> = {
 const KEYWORD: Record<Exclude<AstCommand["kind"], "simple">, [string, string]> = {
   if: ["if", "runs the commands after then when the test after if succeeds"],
   for: ["for", "runs the commands between do and done once for each word"],
+  cfor: ["for (( ))", "sets up a counter, then runs the commands between do and done while its test is true, stepping it each time"],
   while: ["while", "runs the commands between do and done while the test succeeds"],
   until: ["until", "runs the commands between do and done until the test succeeds"],
   group: ["{ }", "runs the commands inside as one, in this shell"],
@@ -73,6 +74,12 @@ const KEYWORD: Record<Exclude<AstCommand["kind"], "simple">, [string, string]> =
   test: ["[[ ]]", "tests files, strings and numbers: bash's own form of test"],
   unsupported: ["case", "not in this practice shell"],
 };
+
+/** What sudo was told about the environment: -E (true) or --preserve-env=A,B, and VAR=value words. */
+export interface SudoOptions {
+  preserve?: true | string[];
+  assign?: [string, string][];
+}
 
 const basename = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 const EDITORS = new Set(["nano", "vim", "vi", "emacs", "pico", "ed", "micro", "joe"]);
@@ -224,11 +231,42 @@ export class Shell {
     return out;
   }
 
+  /**
+   * The environment sudo gives what it runs. env_reset by default: LANG, TERM and TZ kept, PATH from secure_path,
+   * the target's HOME, USER, LOGNAME, MAIL and SHELL. -E keeps every exported variable (and HOME) but PATH;
+   * --preserve-env=A,B keeps those; VAR=value words on sudo's line are set last.
+   */
+  sudoEnvironment(user: string, command: string[], outer: { env: Map<string, string>; exported: Set<string> }, opts: SudoOptions = {}): Map<string, string> {
+    const caller = this.callers.at(-1) ?? this.user;
+    const callerWho = accounts(this.fs).who(caller) ?? { uid: 65534, gids: [65534] };
+    const target = accounts(this.fs).user(user);
+    const exported = (k: string) => (outer.exported.has(k) ? outer.env.get(k) : undefined);
+    const fresh = new Map<string, string>();
+    if (opts.preserve === true) {
+      for (const k of outer.exported) if (outer.env.has(k) && !k.startsWith("BASH_FUNC_") && !k.startsWith("LD_")) fresh.set(k, outer.env.get(k)!);
+    } else {
+      for (const k of ["LANG", "TERM"]) if (exported(k) !== undefined) fresh.set(k, exported(k)!);
+      fresh.set("HOME", target?.home ?? "/");
+      fresh.set("SHELL", (target?.line ?? "").split(":")[6] || "/bin/bash");
+    }
+    fresh.set("PATH", SECURE_PATH);
+    fresh.set("MAIL", `/var/mail/${user}`);
+    fresh.set("LOGNAME", user);
+    fresh.set("USER", user);
+    if (exported("TZ") !== undefined) fresh.set("TZ", exported("TZ")!);
+    if (Array.isArray(opts.preserve)) for (const k of opts.preserve) if (exported(k) !== undefined) fresh.set(k, exported(k)!);
+    fresh.set("SUDO_COMMAND", command.join(" "));
+    fresh.set("SUDO_USER", caller);
+    fresh.set("SUDO_UID", String(callerWho.uid));
+    fresh.set("SUDO_GID", String(callerWho.gids[0] ?? callerWho.uid));
+    for (const [k, v] of opts.assign ?? []) fresh.set(k, v);
+    return fresh;
+  }
+
   /** Runs a command's words as another user, as sudo does: programs from secure_path only, never a builtin. */
-  runAs(user: string, argv: string[], ctx: CommandContext): number {
+  runAs(user: string, argv: string[], ctx: CommandContext, opts: SudoOptions = {}): number {
     const before = this.user;
     const depth = this.sessions.length;
-    const callerUid = this.who();
     this.callers.push(before);
     this.user = user;
     const outer = { env: this.env, exported: this.exported };
@@ -255,21 +293,7 @@ export class Shell {
         return 1;
       }
       // env_reset: the command gets sudo's short environment, not the caller's exported variables.
-      const acc = accounts(this.fs);
-      const target = acc.user(user);
-      const fresh = new Map<string, string>();
-      for (const k of ["LANG", "TERM", "TZ"]) if (outer.exported.has(k) && outer.env.has(k) && k !== "TZ") fresh.set(k, outer.env.get(k)!);
-      fresh.set("PATH", SECURE_PATH);
-      fresh.set("MAIL", `/var/mail/${user}`);
-      fresh.set("LOGNAME", user);
-      fresh.set("USER", user);
-      fresh.set("HOME", target?.home ?? "/");
-      fresh.set("SHELL", (target?.line ?? "").split(":")[6] || "/bin/bash");
-      if (outer.exported.has("TZ") && outer.env.has("TZ")) fresh.set("TZ", outer.env.get("TZ")!);
-      fresh.set("SUDO_COMMAND", [path, ...argv.slice(1)].join(" "));
-      fresh.set("SUDO_USER", before);
-      fresh.set("SUDO_UID", String(callerUid.uid));
-      fresh.set("SUDO_GID", String(callerUid.gids[0] ?? callerUid.uid));
+      const fresh = this.sudoEnvironment(user, [path, ...argv.slice(1)], outer, opts);
       this.env = fresh;
       this.exported = new Set(fresh.keys());
       return this.invoke(cmd, argv.slice(1), ctx);
@@ -313,6 +337,27 @@ export class Shell {
       this.cwd = this.home();
       this.env.set("PWD", this.cwd);
     }
+  }
+
+  /** sudo -i and sudo -s: a new bash as the user, with sudo's environment and what bash sets for itself. */
+  enterSudoShell(user: string, login: boolean, opts: SudoOptions = {}): void {
+    const outer = { env: this.env, exported: this.exported };
+    this.callers.push(this.user);
+    let env: Map<string, string>;
+    try {
+      env = this.sudoEnvironment(user, ["/bin/bash"], outer, opts);
+    } finally {
+      this.callers.pop();
+    }
+    const own = ["HOSTNAME", "BASH", "BASH_VERSION", "HOSTTYPE", "OSTYPE", "MACHTYPE", "PS1", "PS2", "PS4", "PPID"].map((k) => [k, outer.env.get(k)] as const);
+    this.enterShell(user, login);
+    env.set("SHLVL", "1");
+    env.set("PWD", this.cwd);
+    const exported = new Set(env.keys());
+    for (const [k, v] of own) if (v !== undefined && !exported.has(k)) env.set(k, v);
+    env.set("IFS", " \t\n");
+    this.env = env;
+    this.exported = exported;
   }
 
   /** Leaves the shell exit was typed in, back to the one that opened it; null in the first shell. */
@@ -510,6 +555,7 @@ export class Shell {
       if (last?.stream === stream && stream !== "note") last.text += text;
       else chunks.push({ stream, text });
     };
+    this.interp.steps = 0;
     try {
       if (this.awaiting) {
         // The line answers the program that asked (apt's [Y/n]), not the shell.
@@ -525,17 +571,32 @@ export class Shell {
           if (!parsed.ok) {
             this.say("err", `bash: ${parsed.message}\n`);
             this.status = 2;
-          } else this.runItems(parsed.items, TERM_IO());
+          } else {
+            // A program that asks a question (apt) can wait for the answer only when it's the whole line.
+            const [only] = parsed.items;
+            this.wholeLine = parsed.items.length === 1 && only!.pipeline.length === 1 && only!.pipeline[0]!.kind === "simple";
+            this.runItems(parsed.items, TERM_IO());
+          }
         }
       }
+    } catch (e) {
+      if (e instanceof Runaway) {
+        this.say("note", `This was still running after ${STEP_LIMIT.toLocaleString("en-US")} commands, so the practice terminal stopped it, as Ctrl+C would. On a real server it would keep going until you pressed Ctrl+C.\n`);
+        this.status = 130;
+      } else if (e instanceof RangeError) {
+        // A string or list past what JavaScript can hold (printf '%999999999d'): say so rather than crash the page.
+        this.say("note", "The practice terminal couldn't finish this: it grew too large to hold.\n");
+        this.status = 1;
+      } else throw e;
     } finally {
+      this.wholeLine = false;
       this.say = say;
     }
     const clear = this.clearRequested;
     const pager = this.pagerRequested;
     this.clearRequested = false;
     this.pagerRequested = null;
-    const waiting = this.awaiting ? "answer" : this.pending !== null ? "more" : undefined;
+    const waiting = this.waiting();
     const text = (...s: Chunk["stream"][]) => chunks.filter((c) => s.includes(c.stream)).map((c) => c.text).join("");
     return { line, prompt, chunks, stdout: text("out", "match"), stderr: text("err"), exit: this.status, cwd: this.cwd, clear, ...(pager ? { pager } : {}), ...(waiting ? { waiting } : {}) };
   }
@@ -544,6 +605,14 @@ export class Shell {
   private pending: string | null = null;
   /** A program waiting for the next line typed as its answer (apt's Do you want to continue? [Y/n]). */
   private awaiting: { prompt: string; answer: (line: string) => number } | null = null;
+
+  /** Whether the line being run is one simple command: only then can a program wait for an answer to its question. */
+  wholeLine = false;
+
+  /** What the next line typed goes to: a program's question ("answer"), the rest of a command ("more"), or the shell. */
+  waiting(): "answer" | "more" | undefined {
+    return this.awaiting ? "answer" : this.pending !== null ? "more" : undefined;
+  }
 
   /** Has the next line answer a program instead of going to the shell; the program prints its own question. */
   ask(prompt: string, answer: (line: string) => number): void {
@@ -970,6 +1039,7 @@ const isGlob = (w: Word) => hasGlob(w.parts.map((p) => (p.kind === "text" && !p.
 
 export function explainLine(shell: Shell, line: string): Part[] {
   const parsed = parseLine(line.replace(/\r/g, ""));
+  if (!parsed.ok && parsed.incomplete) return [{ text: line, role: "unknown", label: "unfinished", note: "bash shows > because this command goes on below; the breakdown covers all of it once it's finished" }];
   if (!parsed.ok) return [{ text: line, role: "unknown", label: "error", note: parsed.message }];
   const ctx = { cwd: shell.cwd, home: shell.home() };
   const parts: Part[] = [];
@@ -983,7 +1053,13 @@ export function explainLine(shell: Shell, line: string): Part[] {
       return [head!, { text: rest[0]!, role: "option", label: "option", note: old.note }, ...after];
     }
     const at = cmd.wraps ? firstOperand(cmd.spec, rest) : rest.length;
-    if (at < rest.length) return [...labelArgs(first, cmd.summary, cmd.spec, rest.slice(0, at), ctx), ...label(rest[at]!, rest.slice(at + 1))];
+    if (at < rest.length) {
+      // sudo SHOP_ENV=staging printenv: the VAR=value words before the command are set for it.
+      const vars: Part[] = [];
+      let k = at;
+      for (; k < rest.length - 1 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(rest[k]!); k++) vars.push({ text: rest[k]!, role: "operand", label: "variable", note: `sets ${rest[k]!.slice(0, rest[k]!.indexOf("="))} for the command ${first} runs` });
+      return [...labelArgs(first, cmd.summary, cmd.spec, rest.slice(0, at), ctx), ...vars, ...label(rest[k]!, rest.slice(k + 1))];
+    }
     return labelArgs(first, cmd.summary, cmd.spec, rest, ctx);
   };
   parsed.items.forEach((item, i) => {

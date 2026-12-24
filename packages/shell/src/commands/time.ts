@@ -57,6 +57,13 @@ export function zone(tz: string | undefined, t: number): { offset: number; abbr:
   return { offset: 0, abbr: letters && letters[0].length >= 3 ? letters[0] : "UTC" };
 }
 
+/** A zone real servers have in tzdata (a region tzdata uses, then a city) that zone() above doesn't know. */
+export function missingZone(tz: string | undefined): boolean {
+  if (!tz) return false;
+  const name = tz.replace(/^:/, "");
+  return /^(Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific)\/[A-Za-z_+-]+(\/[A-Za-z_+-]+)?$/.test(name) && zone(name, 0).abbr === name.split("/")[0];
+}
+
 /** A time (epoch seconds, UTC) in GNU date's FORMAT: the C locale's names, and an unknown %X printed as typed. */
 export function strftime(format: string, t: number, z: { offset: number; abbr: string } = { offset: 0, abbr: "UTC" }): string {
   const d = new Date((Math.floor(t) + z.offset) * 1000);
@@ -132,6 +139,10 @@ const date: Command = {
     // TZ reaches date when it's exported, or set in front of the command (TZ=Asia/Kolkata date).
     const tz = flags.has("u") ? undefined : ctx.shell.exportedEnv().get("TZ");
     ctx.out(`${strftime(format, t, zone(tz, t))}\n`);
+    if (missingZone(tz))
+      ctx.note(
+        `This practice terminal knows only a few time zones (UTC, Asia/Kolkata, Asia/Tokyo, Asia/Singapore, Europe/London, Europe/Berlin, Europe/Paris, Europe/Amsterdam and four in America), so it printed UTC's time. A real server has every zone, and prints ${tz!.replace(/^:/, "")}'s time.`,
+      );
     return 0;
   },
 };

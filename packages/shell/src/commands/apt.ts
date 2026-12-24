@@ -4,6 +4,7 @@
  * writes the package's files, so `which jq` and files checks see them; apt asks before installing extra packages
  * or removing any, and the next line typed answers it.
  */
+import { AbortLine } from "../interp";
 import { aptSize, databaseCount, packages, REPO, repo, upgradable, withDependencies, type Packages, type Pkg } from "../apt";
 import type { Shell } from "../shell";
 import type { Command, CommandContext } from "./types";
@@ -107,6 +108,15 @@ function confirm(ctx: CommandContext, yes: boolean, go: () => number): number {
     return 1;
   };
   if (ctx.tty && sh.interactive() && ctx.stdin === null) {
+    if (!sh.wholeLine || sh.funcDepth > 0) {
+      // A real apt would wait here with the rest of the line; the practice terminal can't wait mid-line.
+      ctx.out("\n");
+      throw new AbortLine(
+        "",
+        1,
+        "apt waits here for your answer, and the rest of the line waits with it. This practice terminal can take an answer only when apt is the whole line: run sudo apt install on a line of its own, or add -y to answer yes in advance.",
+      );
+    }
     const user = sh.user;
     sh.ask("", (line) => sh.asUser(user, () => decide(line)));
     return 0;

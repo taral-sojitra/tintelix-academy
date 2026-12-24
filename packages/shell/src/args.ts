@@ -99,8 +99,11 @@ export function parseArgs(name: string, spec: OptionSpec, words: string[]): Pars
         }
         return { ok: false, message: `${name}: unrecognized option '--${r.name}'` };
       }
-      if (!spec.values?.[r.letter]) flags.add(r.letter);
-      else if (r.value !== undefined) set(r.letter, r.value);
+      if (!spec.values?.[r.letter]) {
+        flags.add(r.letter);
+        // --preserve-env=SHOP_ENV: a flag's long form can carry a list; the command reads it as the flag's value.
+        if (r.value !== undefined) set(r.letter, r.value);
+      } else if (r.value !== undefined) set(r.letter, r.value);
       else if (i + 1 < words.length) set(r.letter, words[++i]!);
       else return { ok: false, message: `${name}: option '--${r.name}' requires an argument` };
     } else if (r.unknown.length) {

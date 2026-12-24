@@ -99,3 +99,38 @@ describe("su and exit", () => {
     expect(r.chunks.filter((c) => c.stream === "note")).toHaveLength(2);
   });
 });
+
+describe("sudo's environment after the final review", () => {
+  const SECURE = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin";
+  const lines = (...xs: string[]) => xs.map((x) => `${x}\n`).join("");
+
+  it("starts sudo -i and sudo -s with sudo's own environment, not your shell's, and gives yours back at exit", () => {
+    const sh = createShell();
+    sh.run("export SHOP_ENV=staging; Q=1");
+    sh.run("sudo -i");
+    expect(sh.run('echo "[$SHOP_ENV][$Q]"').stdout).toBe("[][]\n");
+    expect(sh.run("printenv PATH HOME USER SUDO_USER SUDO_COMMAND SHLVL").stdout).toBe(lines(SECURE, "/root", "root", "dev", "/bin/bash", "1"));
+    expect(sh.run("echo $HOSTNAME").stdout).toBe("shop-server\n");
+    sh.run("exit");
+    expect(sh.run('echo "[$SHOP_ENV][$Q]"').stdout).toBe("[staging][1]\n");
+    sh.run("sudo -s");
+    expect(sh.run('echo "[$SHOP_ENV][$Q] $HOME $PWD"').stdout).toBe("[][] /root /home/dev\n");
+    sh.run("exit");
+    expect(sh.run("echo $PATH").stdout).not.toBe(`${SECURE}\n`);
+  });
+
+  it("passes a variable given on sudo's command line, and keeps yours with -E or --preserve-env", () => {
+    const sh = createShell();
+    sh.run("export SHOP_ENV=staging");
+    expect(outcome(sh.run("sudo printenv SHOP_ENV"))).toEqual(["", "", 1]);
+    expect(outcome(sh.run("sudo SHOP_ENV=production printenv SHOP_ENV"))).toEqual(["production\n", "", 0]);
+    expect(sh.run("sudo -E printenv SHOP_ENV HOME PATH USER").stdout).toBe(lines("staging", "/home/dev", SECURE, "root"));
+    expect(sh.run("sudo --preserve-env=SHOP_ENV printenv SHOP_ENV HOME").stdout).toBe(lines("staging", "/root"));
+    expect(sh.run("sudo --preserve-env printenv SHOP_ENV HOME").stdout).toBe(lines("staging", "/home/dev"));
+    expect(explainLine(sh, "sudo SHOP_ENV=staging printenv SHOP_ENV").slice(0, 3).map((p) => [p.text, p.label, p.note])).toEqual([
+      ["sudo", "command", expect.any(String)],
+      ["SHOP_ENV=staging", "variable", "sets SHOP_ENV for the command sudo runs"],
+      ["printenv", "command", expect.any(String)],
+    ]);
+  });
+});

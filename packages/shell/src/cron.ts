@@ -181,7 +181,13 @@ function runJob(sh: Shell, t: number, user: string, entry: string, env: Map<stri
   };
   try {
     sh.inChild({ kind: "dash", name: "/bin/sh", line: 1 }, false, () => {
-      for (const [k, v] of [["HOME", home], ["LOGNAME", user], ["USER", user], ["SHELL", "/bin/sh"], ["PATH", "/usr/bin:/bin"], ["PWD", home], ...env] as const) sh.env.set(k, v);
+      // cron starts a job afresh: none of the variables exported at the prompt, only its own and the crontab's.
+      for (const k of sh.exported) sh.env.delete(k);
+      sh.exported = new Set();
+      for (const [k, v] of [["HOME", home], ["LOGNAME", user], ["USER", user], ["SHELL", "/bin/sh"], ["PATH", "/usr/bin:/bin"], ["PWD", home], ...env] as const) {
+        sh.env.set(k, v);
+        sh.exported.add(k);
+      }
       runLines(sh, [command], "/bin/sh", ctx, true, false);
     });
   } finally {
