@@ -333,7 +333,8 @@ export class Shell {
       stdin: input,
       out: (t) => emit(out, "out", t),
       err: (t) => emit(err, "err", t),
-      note: (t) => say("note", t.endsWith("\n") ? t : `${t}\n`),
+      // A note explains an error, so it shows only where the errors do.
+      note: (t) => err.kind === "term" && say("note", t.endsWith("\n") ? t : `${t}\n`),
       tty: out.kind === "term",
       page: (name, text) => {
         this.pagerRequested = { name, text };

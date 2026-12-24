@@ -138,6 +138,7 @@ export function seedMachine(fs: FileSystem): void {
   put("/lib", link("usr/lib"));
   put("/sbin", link("usr/sbin"));
   for (const d of ["boot", "dev", "media", "mnt", "opt", "proc", "run", "srv", "sys"]) put(`/${d}`, dir(0o755));
+  put("/dev/null", { kind: "file", mode: 0o666, ...ROOT, mtime: at(2026, 11, 1, 9, 0), device: "null" });
   put("/tmp", dir(0o1777, at(2026, 11, 1, 9, 55)));
   put("/root", dir(0o700));
   put("/root/.bashrc", file("# ~/.bashrc: run by bash for root's terminals\nexport PATH=\"/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin\"\n", 0o644));

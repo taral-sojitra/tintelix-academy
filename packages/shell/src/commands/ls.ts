@@ -48,7 +48,7 @@ function print(ctx: CommandContext, entries: Entry[], flags: Set<string>, total:
       links: String(links(e.node)),
       owner: acc.name(e.node.uid),
       group: acc.group(e.node.gid),
-      size: flags.has("h") ? humanSize(size) : String(size),
+      size: e.node.device ? "1, 3" : flags.has("h") ? humanSize(size) : String(size),
       blocks: blocks(e.node, size),
       date: lsDate(e.node.mtime, sh.now),
       name: names[i]! + (e.node.kind === "link" ? ` -> ${e.node.target}` : ""),

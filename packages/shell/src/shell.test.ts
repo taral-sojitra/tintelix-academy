@@ -169,4 +169,13 @@ describe("running a file without execute permission (final review)", () => {
     expect([r.stderr, r.exit]).toEqual(["bash: shop/scripts/backup.sh: cannot execute: this practice shell can't run it\n", 126]);
     expect(notes(r)).toBe("This practice shell runs scripts from the Bash scripting lesson on. What made this one runnable is its x bit, which ls -l shows.\n");
   });
+
+  it("has /dev/null, which swallows what's written and reads empty (Review Focus 4)", () => {
+    const sh = createShell();
+    expect([sh.run("echo hi > /dev/null").stdout, sh.run("cat /dev/null").stdout, sh.run("echo more >> /dev/null").exit]).toEqual(["", "", 0]);
+    expect(sh.run("ls -l /dev/null").stdout).toBe("crw-rw-rw- 1 root root 1, 3 Nov  1 09:00 /dev/null\n");
+    const hidden = sh.run("ls /root 2>/dev/null");
+    expect([hidden.stdout, hidden.stderr, hidden.exit, notes(hidden)]).toEqual(["", "", 2, ""]);
+    expect(notes(sh.run("ls /root 2>&1"))).toContain("listing it needs root");
+  });
 });
