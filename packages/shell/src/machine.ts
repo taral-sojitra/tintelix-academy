@@ -19,7 +19,7 @@ const file = (content: string, mode = 0o644, mtime = INSTALLED, who = ROOT): Nod
 const link = (target: string): Node => ({ kind: "link", mode: 0o777, ...ROOT, mtime: INSTALLED, target });
 
 /** The programs in /usr/bin, with the sizes Ubuntu 24.04's files have. Builtins (cd, echo's twin, help) live in bash. */
-export const PROGRAMS: Record<string, number> = { bash: 1446024, cat: 39368, chgrp: 59912, chmod: 55816, chown: 59912, clear: 14568, cp: 141848, echo: 35208, getent: 39648, groups: 35336, head: 43528, hostname: 22760, id: 39432, less: 194952, ls: 138208, mkdir: 76296, mv: 137752, pwd: 35208, rm: 59912, rmdir: 47528, su: 55680, sudo: 282032, tail: 64032, touch: 96776, which: 1073, whoami: 35208 };
+export const PROGRAMS: Record<string, number> = { bash: 1446024, cat: 39368, chgrp: 59912, chmod: 55816, chown: 59912, clear: 14568, cp: 141848, echo: 35208, getent: 39648, grep: 186824, groups: 35336, head: 43528, hostname: 22760, id: 39432, less: 194952, ls: 138208, mkdir: 76296, mv: 137752, pwd: 35208, rm: 59912, rmdir: 47528, su: 55680, sudo: 282032, tail: 64032, touch: 96776, which: 1073, whoami: 35208 };
 
 const SETUID = new Set(["su", "sudo"]);
 const SUDOERS = `#
@@ -182,7 +182,7 @@ export function seedMachine(fs: FileSystem): void {
 
   put("/home", dir(0o755));
   put("/home/dev", dir(0o750, at(2026, 10, 20, 9, 30), DEV));
-  put("/home/dev/.bashrc", file("# ~/.bashrc: run by bash for each new terminal\nexport PATH=\"$HOME/bin:$PATH\"\nalias ll='ls -alF'\n", 0o644, at(2026, 10, 2, 11, 20), DEV));
+  put("/home/dev/.bashrc", file("# ~/.bashrc: run by bash for each new terminal\nexport PATH=\"$HOME/bin:$PATH\"\nalias ll='ls -alF'\nalias grep='grep --color=auto'\n", 0o644, at(2026, 10, 2, 11, 20), DEV));
   put("/home/dev/.profile", file('# ~/.profile: run when you log in\nif [ -f "$HOME/.bashrc" ]; then\n  . "$HOME/.bashrc"\nfi\n', 0o644, at(2026, 10, 2, 11, 20), DEV));
   put("/home/dev/shop", dir(0o755, at(2026, 10, 28, 14, 12), DEV));
   put(

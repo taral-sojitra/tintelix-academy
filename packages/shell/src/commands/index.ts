@@ -1,5 +1,6 @@
 import { ACCOUNTS } from "./accounts";
 import { BASIC } from "./basic";
+import { GREP } from "./grep";
 import { ls } from "./ls";
 import { MAKE } from "./make";
 import { MOVE } from "./move";
@@ -11,4 +12,4 @@ import type { Command } from "./types";
 export type { Command, CommandContext } from "./types";
 
 /** Every command the practice shell has, by name. */
-export const COMMANDS: Map<string, Command> = new Map([...BASIC, ls, ...MAKE, ...MOVE, ...READ, ...ACCOUNTS, ...SUDO, ...PERMS].map((c) => [c.name, c]));
+export const COMMANDS: Map<string, Command> = new Map([...BASIC, ls, ...MAKE, ...MOVE, ...READ, ...ACCOUNTS, ...SUDO, ...PERMS, ...GREP].map((c) => [c.name, c]));

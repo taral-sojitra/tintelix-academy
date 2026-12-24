@@ -14,6 +14,8 @@ export interface OptionSpec {
   flags?: Record<string, string>;
   /** Option letters that take a value (head's -n 5), and what the value is. */
   values?: Record<string, string>;
+  /** Value letters that may repeat, their values joined by newlines (grep -e a -e b is the patterns a and b). */
+  repeat?: string[];
   /** The value letter that -NUM stands for: head -5 is head -n 5. */
   number?: string;
   /** Long option names and the letter each stands for. */
@@ -72,6 +74,7 @@ export type Parsed = { ok: true; flags: Set<string>; operands: string[]; values:
 export function parseArgs(name: string, spec: OptionSpec, words: string[]): Parsed {
   const flags = new Set<string>();
   const values = new Map<string, string>();
+  const set = (letter: string, value: string) => values.set(letter, spec.repeat?.includes(letter) && values.has(letter) ? `${values.get(letter)}\n${value}` : value);
   const operands: string[] = [];
   let ended = false;
   for (let i = 0; i < words.length; i++) {
@@ -92,8 +95,8 @@ export function parseArgs(name: string, spec: OptionSpec, words: string[]): Pars
         return { ok: false, message: `${name}: unrecognized option '--${r.name}'` };
       }
       if (!spec.values?.[r.letter]) flags.add(r.letter);
-      else if (r.value !== undefined) values.set(r.letter, r.value);
-      else if (i + 1 < words.length) values.set(r.letter, words[++i]!);
+      else if (r.value !== undefined) set(r.letter, r.value);
+      else if (i + 1 < words.length) set(r.letter, words[++i]!);
       else return { ok: false, message: `${name}: option '--${r.name}' requires an argument` };
     } else if (r.unknown.length) {
       if (spec.literalUnknown) {
@@ -105,8 +108,8 @@ export function parseArgs(name: string, spec: OptionSpec, words: string[]): Pars
     } else {
       r.letters.filter((c) => c !== r.valued).forEach((c) => flags.add(c));
       if (r.valued) {
-        if (r.joined !== undefined) values.set(r.valued, r.joined);
-        else if (i + 1 < words.length) values.set(r.valued, words[++i]!);
+        if (r.joined !== undefined) set(r.valued, r.joined);
+        else if (i + 1 < words.length) set(r.valued, words[++i]!);
         else return { ok: false, message: `${name}: option requires an argument -- '${r.valued}'` };
       }
     }

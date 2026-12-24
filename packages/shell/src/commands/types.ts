@@ -12,6 +12,8 @@ export interface CommandContext {
   note(text: string): void;
   /** Whether the output goes to the terminal (not a pipe or a file): ls lays out columns only then. */
   tty: boolean;
+  /** Writes to standard output like out, but marked as a match when it reaches the terminal (grep --color=auto). */
+  mark(text: string): void;
   /** Opens a pager on the terminal (less): the terminal pages through the text when the line ends. */
   page(name: string, text: string): void;
 }

@@ -11,7 +11,8 @@ import { accounts, explainDenial } from "./users";
 export const NOW = 1793527200;
 
 export interface Chunk {
-  stream: "out" | "err" | "note";
+  /** match: standard output that grep marks as a match in the terminal; it counts as out everywhere else. */
+  stream: "out" | "match" | "err" | "note";
   text: string;
 }
 
@@ -243,8 +244,8 @@ export class Shell {
     const pager = this.pagerRequested;
     this.clearRequested = false;
     this.pagerRequested = null;
-    const text = (s: Chunk["stream"]) => chunks.filter((c) => c.stream === s).map((c) => c.text).join("");
-    return { line, prompt, chunks, stdout: text("out"), stderr: text("err"), exit: this.status, cwd: this.cwd, clear, ...(pager ? { pager } : {}) };
+    const text = (...s: Chunk["stream"][]) => chunks.filter((c) => s.includes(c.stream)).map((c) => c.text).join("");
+    return { line, prompt, chunks, stdout: text("out", "match"), stderr: text("err"), exit: this.status, cwd: this.cwd, clear, ...(pager ? { pager } : {}) };
   }
 
   /**
@@ -332,6 +333,7 @@ export class Shell {
       shell: this,
       stdin: input,
       out: (t) => emit(out, "out", t),
+      mark: (t) => (out.kind === "term" ? say("match", t) : emit(out, "out", t)),
       err: (t) => emit(err, "err", t),
       // A note explains an error, so it shows only where the errors do.
       note: (t) => err.kind === "term" && say("note", t.endsWith("\n") ? t : `${t}\n`),
