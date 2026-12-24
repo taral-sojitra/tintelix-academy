@@ -39,7 +39,8 @@
   padding: 0;
 }
 .term:focus-within { box-shadow: 0 0 0 2px var(--primary); }
-.term-pager pre { margin: 0; font: inherit; white-space: pre; min-width: 80ch; }
+.term:has(.term-pager) { max-height: none; }
+.term .term-pager pre { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; white-space: pre; min-width: 80ch; overflow: visible; }
 .term-pager .t-status-line { display: flex; gap: 16px; align-items: baseline; }
 .term-pager .t-status { background: var(--term-ink); color: var(--term-bg); padding: 0 2px; }
 .term-pager .t-hint { color: var(--term-muted); font-style: italic; }
