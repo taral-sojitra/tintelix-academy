@@ -23,6 +23,7 @@ import { components } from "./components";
 import { fileSystemLesson } from "./linux/file-system/lesson";
 import { lsCdPwdLesson } from "./linux/ls-cd-pwd/lesson";
 import { mkdirTouchLesson } from "./linux/mkdir-touch/lesson";
+import { cpMvRmLesson } from "./linux/cp-mv-rm/lesson";
 import { osiLesson } from "./networks/osi-model/lesson";
 import { tcpIpLesson } from "./networks/tcp-ip-model/lesson";
 import { ipLesson } from "./networks/ip-addressing/lesson";
@@ -176,7 +177,7 @@ export function getApiLesson(slug: string): ApiLesson | undefined {
 }
 
 /** Every written Linux lesson (task lessons in the practice shell). */
-export const linuxLessons: ShellLesson[] = [fileSystemLesson, lsCdPwdLesson, mkdirTouchLesson];
+export const linuxLessons: ShellLesson[] = [fileSystemLesson, lsCdPwdLesson, mkdirTouchLesson, cpMvRmLesson];
 
 export function getLinuxLesson(slug: string): ShellLesson | undefined {
   return linuxLessons.find((l) => l.slug === slug);
