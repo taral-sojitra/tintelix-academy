@@ -34,8 +34,8 @@ describe("the Linux subject", () => {
     expect(all.filter((l) => l.available).map((l) => l.id)).toEqual(linuxLessons.map((l) => l.id));
   });
 
-  it("has written the lessons up to Finding and combining so far", () => {
-    expect(linuxLessons.map((l) => l.slug)).toEqual(["file-system", "ls-cd-pwd", "mkdir-touch", "cp-mv-rm", "reading-files", "users-groups", "chmod", "chown", "grep", "find", "pipes"]);
+  it("has written the lessons up to Processes so far", () => {
+    expect(linuxLessons.map((l) => l.slug)).toEqual(["file-system", "ls-cd-pwd", "mkdir-touch", "cp-mv-rm", "reading-files", "users-groups", "chmod", "chown", "grep", "find", "pipes", "processes"]);
   });
 
   it("doesn't claim other users can read ~/shop/.env, which /home/dev keeps them out of", () => {
