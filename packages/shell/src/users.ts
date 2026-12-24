@@ -33,16 +33,17 @@ export function accounts(fs: FileSystem): Accounts {
   };
 }
 
-const VERB = { read: "reading", write: "changing", search: "entering", create: "adding files to", run: "running" } as const;
+const VERB = { read: "reading", write: "changing", search: "entering", create: "adding files to", delete: "removing files from", run: "running" } as const;
 
 /** Why a check said no, in one sentence: what the node is, who may do this to it, and who you are. */
 export function explainDenial(denial: Denial, who: Who, acc: Accounts): string {
   const { node, need } = denial;
   const verb = need === "read" && node.kind === "dir" ? "listing" : VERB[need];
-  const bits = need === "read" ? 4 : need === "write" ? 2 : need === "create" ? 3 : 1;
+  const bits = need === "read" ? 4 : need === "write" ? 2 : need === "create" || need === "delete" ? 3 : 1;
   const has = (shift: number) => ((node.mode >> shift) & bits) === bits;
   const owner = acc.name(node.uid);
   const group = acc.group(node.gid);
+  if (denial.entry) return `${denial.path} is ${modeString(node)} ${owner} ${group}: the t (sticky bit) lets only a file's owner, the folder's owner or root remove it; this one belongs to ${acc.name(denial.entry.uid)}, and you are ${acc.name(who.uid)}.`;
   // Running needs an x bit even for root, so with none at all no one may run it.
   if (need === "run" && (node.mode & 0o111) === 0) return `${denial.path} is ${modeString(node)} ${owner} ${group}: no one can run it, root included, until it has an x permission.`;
   const can = ["root", ...(node.uid !== 0 && has(6) ? [owner] : []), ...(has(3) ? [`group ${group}`] : [])];

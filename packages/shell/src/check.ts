@@ -1,4 +1,5 @@
 import type { ShellLesson, ShellTask } from "@tintelix/schema";
+import { lsDate } from "./format";
 import type { Node } from "./fs";
 import { createShell, type RunResult, type Shell } from "./shell";
 import { accounts } from "./users";
@@ -30,7 +31,7 @@ function modeWords(got: Node, want: Node, shown: string): string[] {
 }
 
 /** The first way a path differs between the learner's machine and the solution's, or null when it doesn't. */
-function compare(mine: Shell, theirs: Shell, abs: string, shown: string): ShellFeedback | null {
+function compare(mine: Shell, theirs: Shell, abs: string, shown: string, fresh: () => Shell): ShellFeedback | null {
   const got = mine.fs.lstat(abs);
   const want = theirs.fs.lstat(abs);
   const fail = (message: string, extra: { want?: string; got?: string } = {}): ShellFeedback => ({ ok: false, kind: "files", message, ...extra });
@@ -44,6 +45,15 @@ function compare(mine: Shell, theirs: Shell, abs: string, shown: string): ShellF
   if (got.gid !== want.gid) return fail(`${shown} is in group ${ga.group(got.gid)}; it should be in group ${wa.group(want.gid)}.`);
   if (got.kind === "link" && got.target !== want.target) return fail(`${shown} points to ${got.target}; it should point to ${want.target}.`);
   if (got.kind === "file" && (got.content ?? "") !== (want.content ?? "")) return fail(`${shown} has different contents.`, { want: want.content ?? "", got: got.content ?? "" });
+  // A file's time counts only as touched or not: both machines' clocks may have moved on by different amounts.
+  if (got.kind === "file" && got.mtime !== want.mtime) {
+    const before = fresh().fs.lstat(abs);
+    const touched = (n: Node) => !before || n.mtime !== before.mtime;
+    if (touched(got) !== touched(want)) {
+      const [g, w] = [lsDate(got.mtime, mine.now), lsDate(want.mtime, theirs.now)];
+      return fail(touched(want) ? `${shown} still shows ${g}; it should show ${w}.` : `${shown} shows ${g}; it should still show ${w}.`);
+    }
+  }
   return null;
 }
 
@@ -73,9 +83,11 @@ export function checkShellTask(task: ShellTask, shell: Shell, last: RunResult | 
     };
     return real(shell) === real(solved) ? { ok: true } : { ok: false, kind: "folder", message: `You're in ${tilde(shell.cwd, home)}. This task ends in another folder.` };
   }
+  let base: Shell | undefined;
+  const fresh = () => (base ??= createShell(start ?? {}));
   for (const p of task.paths ?? []) {
     const abs = shell.fs.normalize(shell.cwd, p === "~" ? home : p.startsWith("~/") ? `${home}${p.slice(1)}` : p);
-    const diff = compare(shell, solved, abs, p);
+    const diff = compare(shell, solved, abs, p, fresh);
     if (diff) return diff;
   }
   return { ok: true };

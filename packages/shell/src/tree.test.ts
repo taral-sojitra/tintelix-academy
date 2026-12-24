@@ -24,6 +24,19 @@ describe("treeView", () => {
     expect(rows.find((r) => r.path === "/tmp/note.txt")).toMatchObject({ change: "new", size: 3, mode: "-rw-rw-r--" });
   });
 
+  it("shows what was removed as gone, where it was", () => {
+    const sh = createShell();
+    sh.fs.remove("/home/dev/shop/scripts/backup.sh", sh.who(), sh.now, { dir: false });
+    sh.fs.rename("/home/dev/shop/README.md", "/tmp/README.md", sh.who(), sh.now);
+    const rows = treeView(sh, sh.fs.changes);
+    expect(rows.find((r) => r.path === "/home/dev/shop/scripts")).toMatchObject({ open: true });
+    expect(rows.find((r) => r.path === "/home/dev/shop/scripts/backup.sh")).toMatchObject({ change: "gone", kind: "file", depth: 5, date: "Oct 28 14:12" });
+    expect(rows.find((r) => r.path === "/home/dev/shop/README.md")).toMatchObject({ change: "gone" });
+    expect(rows.find((r) => r.path === "/tmp/README.md")).toMatchObject({ change: "new" });
+    const names = rows.filter((r) => r.depth === 4 && r.path.startsWith("/home/dev/shop/")).map((r) => r.name);
+    expect(names).toEqual(["README.md", "data", "scripts"]);
+  });
+
   it("stops a long folder at 30 rows and counts the rest", () => {
     const sh = createShell();
     sh.run("cd /tmp");

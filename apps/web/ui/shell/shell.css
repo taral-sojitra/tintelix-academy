@@ -57,6 +57,9 @@
 .fv-tag.t-here { background: var(--primary); color: #fff; border-color: transparent; }
 .fv-tag.t-new { background: var(--green-ink); color: #fff; border-color: transparent; }
 .fv-tag.t-changed { background: var(--amber-ink); color: #fff; border-color: transparent; }
+.fv-gone { background: var(--red-soft); }
+.fv-gone .fv-name, .fv-gone td { text-decoration: line-through; color: var(--muted); }
+.fv-tag.t-gone { background: var(--red-ink); color: #fff; border-color: transparent; }
 .fv-more td { color: var(--muted); font-style: italic; }
 .shell-files { overflow-x: auto; }
 

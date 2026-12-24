@@ -9,6 +9,9 @@ export const ERROR_TEXT: Record<FsError["code"], string> = {
   EACCES: "Permission denied",
   EISDIR: "Is a directory",
   EEXIST: "File exists",
+  ENOTEMPTY: "Directory not empty",
+  EPERM: "Operation not permitted",
+  EINVAL: "Invalid argument",
 };
 
 /** Prints `{prefix}: {path}: {error}` as a tool would, and, when a permission check said no, a note saying why. */
