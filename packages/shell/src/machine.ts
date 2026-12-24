@@ -150,7 +150,7 @@ const PASSWD = [
   "dev:x:1000:1000:Dev:/home/dev:/bin/bash",
   "nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin",
 ];
-const GROUP = ["root:x:0:", "adm:x:4:dev", "sudo:x:27:dev", "www-data:x:33:", "shadow:x:42:", "postgres:x:116:", "dev:x:1000:", "nogroup:x:65534:"];
+const GROUP = ["root:x:0:", "adm:x:4:dev", "sudo:x:27:dev", "www-data:x:33:", "shadow:x:42:", "postgres:x:116:", "crontab:x:109:", "dev:x:1000:", "nogroup:x:65534:"];
 const SHADOW = ["root:*:20346:0:99999:7:::", "www-data:*:20346:0:99999:7:::", "postgres:*:20346:0:99999:7:::", "dev:$y$j9T$5hK2pQ8rVwX1zA4c$Lm3nB7vT9yR2qW5eF8gH1jK4lP6oI0uZ:20346:0:99999:7:::", "nobody:*:20346:0:99999:7:::"];
 
 const OS_RELEASE = `PRETTY_NAME="Ubuntu 24.04.1 LTS"
@@ -296,12 +296,17 @@ export function seedMachine(fs: FileSystem): void {
   for (const [name, size] of Object.entries(PROGRAMS)) put(`/usr/bin/${name}`, { ...file(`\u007fELF ${name}`, SETUID.has(name) ? 0o4755 : 0o755, at(2024, 4, 8, 15, 4)), size });
   put("/usr/bin/pkill", { ...link("pgrep"), mtime: at(2024, 4, 8, 15, 4) });
   put("/usr/bin/sh", { ...link("dash"), mtime: at(2024, 4, 8, 15, 4) });
+  // crontab is setgid crontab: it writes into the spool folder users can't list.
+  put("/usr/bin/crontab", { ...file("\u007fELF crontab", 0o2755, at(2024, 3, 31, 12, 0), { uid: 0, gid: 109 }), size: 39664 });
   put("/usr/share/postgresql-common", dir(0o755, at(2026, 9, 15, 8, 0)));
   put("/usr/share/postgresql-common/pg_wrapper", { ...file("#!/usr/bin/perl\n# pg_wrapper: run the PostgreSQL client tools for the right cluster\n", 0o755, at(2024, 3, 11, 9, 0)), size: 14596 });
   put("/usr/bin/pg_dump", { ...link("../share/postgresql-common/pg_wrapper"), mtime: at(2026, 9, 15, 8, 0) });
 
   put("/var", dir(0o755));
   put("/var/backups", dir(0o755, at(2026, 11, 1, 2, 0)));
+  put("/var/spool", dir(0o755));
+  put("/var/spool/cron", dir(0o755));
+  put("/var/spool/cron/crontabs", dir(0o1730, INSTALLED, { uid: 0, gid: 109 }));
   put("/var/lib", dir(0o755));
   put("/var/log", dir(0o775, at(2026, 11, 1, 0, 0), { uid: 0, gid: 4 }));
   put("/var/log/shop", dir(0o750, at(2026, 10, 2, 11, 20), WWW));

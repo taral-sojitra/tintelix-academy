@@ -8,6 +8,7 @@ import { cpuTime, FIRST_PID, seedProcs, type Proc } from "./procs";
 import { defaultAction, signalName } from "./signals";
 import { Systemd } from "./systemd";
 import { runScript } from "./script";
+import { startCron } from "./cron";
 import { parseLine, type Redirect, type Simple, type Word } from "./parse";
 import { accounts, explainDenial } from "./users";
 
@@ -114,8 +115,11 @@ export class Shell {
 
   /** New files get 0o664 for users, 0o644 for root, as Ubuntu's login.defs sets the umask. */
   umask(): number {
-    return this.who().uid === 0 ? 0o022 : 0o002;
+    return this.forcedUmask ?? (this.who().uid === 0 ? 0o022 : 0o002);
   }
+
+  /** A umask a daemon gives its children whoever they run as: cron's is 022. */
+  forcedUmask: number | null = null;
 
   /** The working folder with every link followed: where the kernel starts a relative path. */
   physicalCwd(): string {
@@ -667,6 +671,7 @@ export function createShell(options: { user?: string; cwd?: string } = {}): Shel
   const user = options.user ?? "dev";
   const shell = new Shell(fs, user, options.cwd ?? "/");
   shell.systemd = new Systemd(shell);
+  startCron(shell);
   shell.cwd = options.cwd ?? shell.home();
   shell.env.set("PWD", shell.cwd);
   return shell;

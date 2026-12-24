@@ -153,7 +153,7 @@ export class Systemd {
   /** The journal lines of one cron job: the PAM session around its CMD, and the No MTA line if it printed anything. */
   cronRun(t: number, pid: number, user: string, uid: number, cmd: string, printed: boolean): void {
     const add = (p: number, msg: string) => this.journal.push({ t, ident: "CRON", pid: p, unit: "cron.service", msg, prio: 6 });
-    add(pid, `pam_unix(cron:session): session opened for user ${user}(uid=${uid}) by ${user === "root" ? "root" : user}(uid=0)`);
+    add(pid, `pam_unix(cron:session): session opened for user ${user}(uid=${uid}) by (uid=0)`);
     add(pid + 1, `(${user}) CMD (${cmd})`);
     if (printed) add(pid, "(CRON) info (No MTA installed, discarding output)");
     add(pid, `pam_unix(cron:session): session closed for user ${user}`);

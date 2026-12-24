@@ -139,7 +139,7 @@ describe("journalctl", () => {
     const sh = createShell();
     expect(sh.run("journalctl -u shop-api").stdout).toBe(lines(STARTED, LISTENING));
     expect(sh.run("journalctl -u cron -n 3").stdout).toBe(
-      lines("Nov 01 09:17:00 shop-server CRON[1325]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)", "Nov 01 09:17:00 shop-server CRON[1326]: (root) CMD (cd / && run-parts --report /etc/cron.hourly)", "Nov 01 09:17:00 shop-server CRON[1325]: pam_unix(cron:session): session closed for user root"),
+      lines("Nov 01 09:17:00 shop-server CRON[1325]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)", "Nov 01 09:17:00 shop-server CRON[1326]: (root) CMD (cd / && run-parts --report /etc/cron.hourly)", "Nov 01 09:17:00 shop-server CRON[1325]: pam_unix(cron:session): session closed for user root"),
     );
     expect(sh.run("journalctl -u shop-api -r -n 1").stdout).toBe(`${LISTENING}\n`);
     expect(sh.run("journalctl -u shop-api --since '2026-11-01 07:00'").stdout).toBe("-- No entries --\n");
