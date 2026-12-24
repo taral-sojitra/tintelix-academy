@@ -20,6 +20,8 @@ interface Session {
   last: RunResult | null;
   parts: Part[];
   feedback: ShellFeedback | null;
+  /** The lines typed so far of a command that isn't finished (the > prompt), for its breakdown once it is. */
+  typed: string;
 }
 
 /**
@@ -29,7 +31,7 @@ interface Session {
 export function ShellLessonView({ slug }: { slug: string }) {
   const lesson = getLinuxLesson(slug)!;
   const prefKey = `linux-tasks:${lesson.id}`;
-  const fresh = useCallback((): Session => ({ shell: createShell(lesson.start ?? {}), entries: [], last: null, parts: [], feedback: null }), [lesson]);
+  const fresh = useCallback((): Session => ({ shell: createShell(lesson.start ?? {}), entries: [], last: null, parts: [], feedback: null, typed: "" }), [lesson]);
   const sessions = useRef(new Map<string, Session>());
   const [, setTick] = useState(0);
   const [current, setCurrent] = useState(0);
@@ -71,10 +73,16 @@ export function ShellLessonView({ slug }: { slug: string }) {
   const submit = (line: string) => {
     acted.current = true;
     const s = sessions.current.get(task.id)!;
-    s.parts = line.trim() ? explainLine(s.shell, line) : s.parts;
+    // A line typed at the > prompt joins the lines before it, and the breakdown covers them together; an answer to a
+    // program's question gets none.
+    const before = s.shell.waiting();
+    const whole = before === "more" ? `${s.typed}\n${line}` : line;
+    if (before !== "answer" && whole.trim()) s.parts = explainLine(s.shell, whole);
     const result = s.shell.run(line);
+    s.typed = result.waiting === "more" ? whole : "";
     s.entries = result.clear ? [] : [...s.entries, result];
-    if (line.trim()) {
+    // Checked once the command is whole: not while the > prompt waits for more, or a program for its answer.
+    if (line.trim() && !result.waiting) {
       s.last = result;
       s.feedback = checkShellTask(task, s.shell, result, lesson.start);
       if (s.feedback.ok && !solved.includes(task.id)) {
@@ -87,6 +95,15 @@ export function ShellLessonView({ slug }: { slug: string }) {
         });
       }
     }
+    redraw();
+  };
+
+  const interrupt = () => {
+    const s = sessions.current.get(task.id)!;
+    // The shell knows whether it's waiting, even after Ctrl+L cleared the screen.
+    if (!s.shell.waiting()) return;
+    s.typed = "";
+    s.entries = [...s.entries, s.shell.cancelInput()];
     redraw();
   };
 
@@ -212,7 +229,7 @@ export function ShellLessonView({ slug }: { slug: string }) {
           <p className="sql-status" role="status">
             {status}
           </p>
-          <Terminal key={task.id} entries={session.entries} prompt={session.shell.prompt()} value={draft} onChange={setDraft} onSubmit={submit} onClear={() => ((session.entries = []), redraw())} label="Command" />
+          <Terminal key={task.id} entries={session.entries} prompt={session.shell.prompt()} value={draft} onChange={setDraft} onSubmit={submit} onClear={() => ((session.entries = []), redraw())} onInterrupt={interrupt} label="Command" />
           <div className="sql-runbar">
             <button type="button" className="btn ghost sm" onClick={reset}>
               <Icon name="replay" />

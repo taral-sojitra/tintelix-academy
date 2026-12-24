@@ -64,6 +64,16 @@ describe("Terminal", () => {
     expect(onSubmit.mock.calls).toEqual([["pwd"], ["ls"]]);
   });
 
+  it("keeps a pasted heredoc's blank lines, and calls onInterrupt on Ctrl+C (PR 6)", () => {
+    const onSubmit = vi.fn();
+    const onInterrupt = vi.fn();
+    render(<Terminal entries={[]} prompt="$ " value="" onChange={() => {}} onSubmit={onSubmit} onClear={() => {}} onInterrupt={onInterrupt} label="Command" />);
+    fireEvent.paste(input(), { clipboardData: { getData: () => "cat <<EOF\na\n\nb\nEOF\n" } });
+    expect(onSubmit.mock.calls).toEqual([["cat <<EOF"], ["a"], [""], ["b"], ["EOF"]]);
+    fireEvent.keyDown(input(), { key: "c", ctrlKey: true });
+    expect(onInterrupt).toHaveBeenCalledTimes(1);
+  });
+
   it("shows each past line with its prompt, errors and notes styled apart", () => {
     const { container } = render(<Harness entries={[createShell().run("cat /etc/shadow")]} onSubmit={() => {}} />);
     expect(container.querySelector(".term-log li")!.textContent).toContain("dev@shop-server:~$ cat /etc/shadow");

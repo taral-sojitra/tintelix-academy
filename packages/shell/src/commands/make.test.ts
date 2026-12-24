@@ -88,6 +88,6 @@ describe("touch", () => {
   it("are programs in /usr/bin, listed among the commands", () => {
     const sh = createShell();
     expect(sh.run("which mkdir rmdir touch").stdout).toBe("/usr/bin/mkdir\n/usr/bin/rmdir\n/usr/bin/touch\n");
-    expect(notes(sh.run("vim"))).toContain(" mkdir ");
+    expect(notes(sh.run("htop"))).toContain(" mkdir ");
   });
 });

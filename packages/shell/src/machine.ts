@@ -19,7 +19,23 @@ const file = (content: string, mode = 0o644, mtime = INSTALLED, who = ROOT): Nod
 const link = (target: string): Node => ({ kind: "link", mode: 0o777, ...ROOT, mtime: INSTALLED, target });
 
 /** The programs in /usr/bin, with the sizes Ubuntu 24.04's files have. Builtins (cd, echo's twin, help) live in bash. */
-export const PROGRAMS: Record<string, number> = { bash: 1446024, cat: 39368, chgrp: 59912, chmod: 55816, chown: 59912, clear: 14568, cp: 141848, cut: 39432, dash: 129784, date: 109064, echo: 35208, find: 204264, getent: 39648, grep: 186824, groups: 35336, gzip: 93424, head: 43528, hostname: 22760, id: 39432, journalctl: 80800, kill: 22912, less: 194952, ls: 138208, mkdir: 76296, mv: 137752, pgrep: 35296, ps: 146424, pwd: 35208, rm: 59912, rmdir: 47528, "run-parts": 27464, sleep: 35336, sort: 105272, su: 55680, sudo: 282032, systemctl: 1501304, tail: 64032, tee: 39432, top: 134864, touch: 96776, tr: 47624, uniq: 39432, wc: 55824, which: 1073, whoami: 35208 };
+/** The shop API's package.json: what jq reads in the package-manager lesson. */
+const PACKAGE_JSON = `{
+  "name": "shop-api",
+  "version": "1.4.2",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}
+`;
+
+export const PROGRAMS: Record<string, number> = { apt: 18824, "apt-get": 51680, bash: 1446024, cat: 39368, chgrp: 59912, chmod: 55816, chown: 59912, clear: 14568, cp: 141848, cut: 39432, dash: 129784, date: 109064, dpkg: 318176, echo: 35208, env: 48072, find: 204264, getent: 39648, grep: 186824, groups: 35336, gzip: 93424, head: 43528, hostname: 22760, id: 39432, journalctl: 80800, kill: 22912, less: 194952, ls: 138208, mkdir: 76296, mv: 137752, pgrep: 35296, printenv: 35208, printf: 55744, ps: 146424, pwd: 35208, rm: 59912, rmdir: 47528, "run-parts": 27464, sleep: 35336, sort: 105272, su: 55680, sudo: 282032, systemctl: 1501304, tail: 64032, tee: 39432, top: 134864, touch: 96776, tr: 47624, uniq: 39432, wc: 55824, which: 1073, whoami: 35208 };
 
 const SETUID = new Set(["su", "sudo"]);
 const EXPORT_PY = `#!/usr/bin/env python3
@@ -250,6 +266,7 @@ export function seedMachine(fs: FileSystem): void {
   put("/opt/reports/export.py", file(EXPORT_PY, 0o644, at(2026, 10, 31, 16, 20), DEV));
   put("/srv/shop-api", dir(0o755, at(2026, 10, 2, 11, 20)));
   put("/srv/shop-api/server.js", file(SERVER_JS, 0o644, at(2026, 10, 2, 11, 20)));
+  put("/srv/shop-api/package.json", file(PACKAGE_JSON, 0o644, at(2026, 10, 2, 11, 20)));
   put("/root", dir(0o700));
   put("/root/.bashrc", file("# ~/.bashrc: run by bash for root's terminals\nexport PATH=\"/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin\"\n", 0o644));
 

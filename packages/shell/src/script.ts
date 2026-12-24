@@ -1,52 +1,83 @@
 /**
- * Shell scripts, run the simple way: line by line in a child shell, comments and blank lines skipped, `set -e` honoured.
- * if, loops, functions and variables arrive with the Bash scripting lesson; a script that needs them stops with a note.
+ * Shell scripts and `bash -c`, run through the interpreter in a child shell: only exported variables, the script's
+ * own arguments, errors named by the script and the line. Like bash, a script is read one complete command at a
+ * time, so the lines before a syntax error run, and the error stops the script with bash's two lines.
  */
 import type { CommandContext } from "./commands/types";
+import { AbortLine, ExitSignal, type IO } from "./interp";
+import { parseScript } from "./parse";
 import type { Shell } from "./shell";
 
-const KEYWORDS = new Set(["if", "then", "else", "elif", "fi", "for", "while", "until", "do", "done", "case", "esac", "function", "select", "{", "}", "[[", "[", "test", "read", "local", "export", "source", "."]);
-const LATER = "This practice shell runs scripts line by line for now; if, loops, functions and variables arrive in the Bash scripting lesson.";
+/** The sinks a child shell writes to: the command that started it. */
+export const ioOf = (ctx: CommandContext): IO => ({
+  input: ctx.input ?? (ctx.stdin === null ? null : { text: ctx.stdin, pos: 0, file: !!ctx.stdinFile }),
+  out: { kind: "ctx", ctx, stream: "out" },
+  err: { kind: "ctx", ctx, stream: "err" },
+});
 
-/** Sends a child shell's output to the command that started it. */
-const toCtx = (ctx: CommandContext) => (stream: "out" | "err" | "note" | "match", text: string) => (stream === "out" ? ctx.out(text) : stream === "match" ? ctx.mark(text) : stream === "err" ? ctx.err(text) : ctx.note(text));
+export interface RunOptions {
+  errexit?: boolean;
+  xtrace?: boolean;
+  nounset?: boolean;
+}
 
-/** Runs lines as a script would; returns the exit status. */
-export function runLines(sh: Shell, lines: string[], name: string, ctx: CommandContext, dash: boolean, numbered = true): number {
-  return sh.inChild({ kind: dash ? "dash" : "script", name, line: 0 }, ctx.tty, (setLine) => {
-    let errexit = false;
+/**
+ * Runs `text` as a script (`script`), a `bash -c` line (`c`) or sh (`dash`) would; returns the exit status. `name`
+ * is what errors start with: the script as started, or the shell's own name for -c.
+ */
+export function runText(sh: Shell, text: string, name: string, args: string[], ctx: CommandContext, kind: "script" | "dash" | "c", options: RunOptions = {}): number {
+  const io = ioOf(ctx);
+  return sh.child({ kind, name }, args, ctx.tty, () => {
+    Object.assign(sh.options, options);
+    const lines = text.split("\n");
+    if (lines.at(-1) === "") lines.pop();
     let status = 0;
-    for (const [i, raw] of lines.entries()) {
-      setLine(numbered ? i + 1 : 1);
-      const line = raw.trim();
-      if (!line || line.startsWith("#")) continue;
-      const words = line.split(/\s+/);
-      if (words[0] === "set") {
-        for (const w of words.slice(1)) {
-          if (/^-\w*e/.test(w) || w === "errexit") errexit = true;
-          if (/^\+\w*e/.test(w)) errexit = false;
+    let start = 0;
+    while (start < lines.length) {
+      // Read lines until they make a whole command (or the file ends part-way through one).
+      let end = start + 1;
+      let parsed = parseScript(lines.slice(start, end).join("\n"));
+      while (!parsed.ok && parsed.incomplete && end < lines.length) {
+        end++;
+        parsed = parseScript(lines.slice(start, end).join("\n"));
+      }
+      if (!parsed.ok && parsed.incomplete) parsed = parseScript(`${lines.slice(start, end).join("\n")}\n`, true);
+      if (!parsed.ok) {
+        const line = start + parsed.line;
+        const where = kind === "c" ? `${name}: -c: line ${line}` : kind === "dash" ? `${name}: ${line}` : `${name}: line ${line}`;
+        if (kind === "dash") ctx.err(`${where}: Syntax error: ${parsed.message.includes("end of file") ? "end of file unexpected" : `"${/`(.*)'/.exec(parsed.message)?.[1] ?? ""}" unexpected`}\n`);
+        else {
+          ctx.err(`${where}: ${parsed.message}\n`);
+          if (parsed.text !== undefined) ctx.err(`${where}: \`${parsed.text}'\n`);
         }
-        status = 0;
-        continue;
+        return 2;
       }
-      if (words[0] === "exit") return /^\d+$/.test(words[1] ?? "") ? Number(words[1]) : status;
-      if (KEYWORDS.has(words[0]!) || /^[A-Za-z_]\w*=/.test(words[0]!) || /^\w[\w-]*\s*\(\)/.test(line)) {
-        ctx.note(LATER);
-        return 1;
+      for (const w of parsed.warnings ?? []) ctx.err(`${kind === "c" ? `${name}: -c` : name}: line ${end}: ${w}\n`);
+      sh.setBase(start + 1);
+      try {
+        status = sh.runItems(parsed.items, io);
+      } catch (e) {
+        if (e instanceof ExitSignal) return e.status;
+        if (e instanceof AbortLine) return e.status;
+        throw e;
       }
-      status = sh.runLine(line, toCtx(ctx));
-      if (errexit && status !== 0) return status;
+      start = end;
     }
     return status;
   });
 }
 
+/** Runs lines as a script would (cron's jobs, bash -c); returns the exit status. */
+export function runLines(sh: Shell, lines: string[], name: string, ctx: CommandContext, dash: boolean, numbered = true): number {
+  return runText(sh, lines.join("\n"), name, [], ctx, dash ? "dash" : numbered ? "script" : "c");
+}
+
 /** Runs the script at `abs`, started as `shown` (./s.sh, bash s.sh); dash for #!/bin/sh. */
-export function runScript(sh: Shell, shown: string, abs: string, _args: string[], ctx: CommandContext, dash: boolean): number {
+export function runScript(sh: Shell, shown: string, abs: string, args: string[], ctx: CommandContext, dash: boolean, options: RunOptions = {}): number {
   const read = sh.fs.read(sh.resolve(abs), sh.who());
   if (!read.ok) {
     ctx.err(`${dash ? "sh" : "bash"}: ${shown}: ${read.error.code === "ENOENT" ? "No such file or directory" : "Permission denied"}\n`);
     return read.error.code === "ENOENT" ? 127 : 126;
   }
-  return runLines(sh, read.content.split("\n"), shown, ctx, dash);
+  return runText(sh, read.content, shown, args, ctx, dash ? "dash" : "script", options);
 }

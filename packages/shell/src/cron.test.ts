@@ -112,3 +112,14 @@ describe("cron", () => {
     expect(sh.run("journalctl -u cron | grep -c CMD").stdout).toBe("3\n");
   });
 });
+
+describe("cron's environment after the final review", () => {
+  it("gives a job only cron's variables, not the ones you exported", () => {
+    const sh = createShell();
+    sh.run("export FOO=1");
+    sh.run(`echo '* * * * * echo "[$FOO][$SSH_TTY][$HOME][$PATH]" >> ~/env.log' | crontab -`);
+    sh.run("sleep 1m");
+    expect(sh.run("head -n 1 ~/env.log").stdout).toBe("[][][/home/dev][/usr/bin:/bin]\n");
+    expect(sh.run("echo $FOO").stdout).toBe("1\n");
+  });
+});
