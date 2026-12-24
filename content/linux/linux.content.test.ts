@@ -34,8 +34,8 @@ describe("the Linux subject", () => {
     expect(all.filter((l) => l.available).map((l) => l.id)).toEqual(linuxLessons.map((l) => l.id));
   });
 
-  it("has written the lessons up to SSH so far", () => {
-    expect(linuxLessons.map((l) => l.slug)).toEqual(["file-system", "ls-cd-pwd", "mkdir-touch", "cp-mv-rm", "reading-files", "users-groups", "chmod", "chown", "grep", "find", "pipes", "processes", "signals", "systemd", "cron", "environment", "bash-scripting", "packages", "ssh"]);
+  it("has written all 20 lessons", () => {
+    expect(linuxLessons.map((l) => l.slug)).toEqual(["file-system", "ls-cd-pwd", "mkdir-touch", "cp-mv-rm", "reading-files", "users-groups", "chmod", "chown", "grep", "find", "pipes", "processes", "signals", "systemd", "cron", "environment", "bash-scripting", "packages", "ssh", "network-tools"]);
   });
 
   it("doesn't claim other users can read ~/shop/.env, which /home/dev keeps them out of", () => {

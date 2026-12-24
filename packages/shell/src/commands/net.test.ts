@@ -126,3 +126,9 @@ describe("netstat", () => {
     expect(notes(r)).toBe("netstat comes from net-tools, which Ubuntu no longer installs; ss shows the same: ss -tlnp is the old netstat -tlnp.\n");
   });
 });
+
+describe("ss -H", () => {
+  it("leaves out the header line", () => {
+    expect(createShell().run("ss -tlnH | wc -l").stdout).toBe("7\n");
+  });
+});

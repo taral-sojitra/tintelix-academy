@@ -75,7 +75,8 @@ const ss: Command = {
   name: "ss",
   summary: "lists network sockets: the ports programs listen on and the connections open",
   spec: {
-    flags: { t: "TCP sockets", u: "UDP sockets", l: "listening sockets only", a: "listening and connected sockets", n: "port numbers, not service names", p: "the process using each socket", s: "a summary of socket counts", x: "unix sockets" },
+    flags: { t: "TCP sockets", u: "UDP sockets", l: "listening sockets only", a: "listening and connected sockets", n: "port numbers, not service names", p: "the process using each socket", s: "a summary of socket counts", x: "unix sockets", H: "no header line" },
+    long: { "no-header": "H", tcp: "t", udp: "u", listening: "l", all: "a", numeric: "n", processes: "p" },
     operand: { label: "filter", note: () => "a filter: sport = :3000 keeps sockets on local port 3000" },
   },
   run(ctx, flags, operands) {
@@ -107,7 +108,7 @@ const ss: Command = {
     const header = ["State", "Recv-Q", "Send-Q", "Local Address:", "Port", "Peer Address:", "Port", "Process"];
     const rows = list.map((s) => [s.state, String(s.recvQ), String(s.sendQ), addr(s.local), port(s.localPort), addr(s.peer), port(s.peerPort), users(s)]);
     const lines = ssLayout(netid ? ["Netid", ...header] : header, netid ? rows.map((r) => ["tcp", ...r]) : rows, ctx.tty, netid);
-    ctx.out(lines.map((l) => `${l}\n`).join(""));
+    ctx.out((flags.has("H") ? lines.slice(1) : lines).map((l) => `${l}\n`).join(""));
     if (!types.length) ctx.note("A real server lists dozens of unix sockets here too (programs talking on the same machine); ss -t keeps to TCP.");
     return 0;
   },
