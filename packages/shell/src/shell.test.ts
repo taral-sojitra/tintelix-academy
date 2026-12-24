@@ -78,12 +78,12 @@ describe("commands", () => {
   it("finds programs in PATH, and says when a name isn't a command", () => {
     const w = run("which ls cd");
     expect([w.stdout, w.exit]).toEqual(["/usr/bin/ls\n", 1]);
-    const v = run("vim notes.txt");
-    expect([v.stderr, v.exit]).toEqual(["bash: vim: command not found\n", 127]);
-    expect(notes(v)).toMatch(/^This practice shell has: bash .*cat cd .* ls .*whoami\n$/);
+    const v = run("htop -d 5");
+    expect([v.stderr, v.exit]).toEqual(["bash: htop: command not found\n", 127]);
+    expect(notes(v)).toMatch(/^This practice shell has: (.* )?bash .*cat cd .* ls .*whoami\n$/);
     expect(run("whoami").stdout).toBe("dev\n");
     expect(run("hostname").stdout).toBe("shop-server\n");
-    expect(run("help").stdout).toMatch(/^This practice shell has these commands:\nbash {6}runs a bash script, or a line with -c\n(.*\n)*cat {7}prints files, one after another\n/);
+    expect(run("help").stdout).toMatch(/^This practice shell has these commands:\n(.*\n)*bash {6}runs a bash script, or a line with -c\n(.*\n)*cat {7}prints files, one after another\n/);
     expect(run("clear").clear).toBe(true);
     const nested = run("/usr/bin/bash");
     expect([nested.stderr, nested.exit]).toEqual(["", 0]);

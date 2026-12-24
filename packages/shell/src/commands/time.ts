@@ -5,9 +5,61 @@ const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const pad = (n: number, w = 2, c = "0") => String(n).padStart(w, c);
 
+/** The n-th given weekday (0 Sunday) of a month at an hour UTC; n = -1 for the last one. */
+function nthDay(year: number, month: number, weekday: number, n: number, hourUtc: number): number {
+  if (n > 0) {
+    const first = new Date(Date.UTC(year, month, 1)).getUTCDay();
+    const day = 1 + ((weekday - first + 7) % 7) + (n - 1) * 7;
+    return Date.UTC(year, month, day, hourUtc) / 1000;
+  }
+  const last = new Date(Date.UTC(year, month + 1, 0));
+  const day = last.getUTCDate() - ((last.getUTCDay() - weekday + 7) % 7);
+  return Date.UTC(year, month, day, hourUtc) / 1000;
+}
+
+/**
+ * The offset and abbreviation TZ names at a time: UTC, Asia/Kolkata, Asia/Tokyo, Europe/London and Berlin (EU summer
+ * time), America/New_York, Chicago, Denver and Los_Angeles (US daylight time). A name glibc can't find counts as UTC
+ * under the letters it starts with, as glibc does (Mars/Phobos shows Mars).
+ */
+export function zone(tz: string | undefined, t: number): { offset: number; abbr: string } {
+  if (!tz || /^(:?(Etc\/)?(UTC|UCT|Universal|Zulu))$/.test(tz)) return { offset: 0, abbr: "UTC" };
+  const year = new Date(t * 1000).getUTCFullYear();
+  const eu = t >= nthDay(year, 2, 0, -1, 1) && t < nthDay(year, 9, 0, -1, 1);
+  const us = (std: number) => t >= nthDay(year, 2, 0, 2, 2 - std) && t < nthDay(year, 10, 0, 1, 1 - std);
+  switch (tz.replace(/^:/, "")) {
+    case "GMT":
+    case "Etc/GMT":
+      return { offset: 0, abbr: "GMT" };
+    case "Asia/Kolkata":
+    case "Asia/Calcutta":
+      return { offset: 19800, abbr: "IST" };
+    case "Asia/Tokyo":
+      return { offset: 32400, abbr: "JST" };
+    case "Asia/Singapore":
+      return { offset: 28800, abbr: "+08" };
+    case "Europe/London":
+      return eu ? { offset: 3600, abbr: "BST" } : { offset: 0, abbr: "GMT" };
+    case "Europe/Berlin":
+    case "Europe/Paris":
+    case "Europe/Amsterdam":
+      return eu ? { offset: 7200, abbr: "CEST" } : { offset: 3600, abbr: "CET" };
+    case "America/New_York":
+      return us(-5) ? { offset: -14400, abbr: "EDT" } : { offset: -18000, abbr: "EST" };
+    case "America/Chicago":
+      return us(-6) ? { offset: -18000, abbr: "CDT" } : { offset: -21600, abbr: "CST" };
+    case "America/Denver":
+      return us(-7) ? { offset: -21600, abbr: "MDT" } : { offset: -25200, abbr: "MST" };
+    case "America/Los_Angeles":
+      return us(-8) ? { offset: -25200, abbr: "PDT" } : { offset: -28800, abbr: "PST" };
+  }
+  const letters = /^[A-Za-z]+/.exec(tz.replace(/^:/, ""));
+  return { offset: 0, abbr: letters && letters[0].length >= 3 ? letters[0] : "UTC" };
+}
+
 /** A time (epoch seconds, UTC) in GNU date's FORMAT: the C locale's names, and an unknown %X printed as typed. */
-export function strftime(format: string, t: number): string {
-  const d = new Date(Math.floor(t) * 1000);
+export function strftime(format: string, t: number, z: { offset: number; abbr: string } = { offset: 0, abbr: "UTC" }): string {
+  const d = new Date((Math.floor(t) + z.offset) * 1000);
   const [Y, m, dd, H, M, S, w] = [d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds(), d.getUTCDay()];
   const yday = Math.floor((Date.UTC(Y, m, dd) - Date.UTC(Y, 0, 1)) / 86400000) + 1;
   const codes: Record<string, () => string> = {
@@ -33,8 +85,8 @@ export function strftime(format: string, t: number): string {
     u: () => String(w || 7),
     w: () => String(w),
     s: () => String(Math.floor(t)),
-    Z: () => "UTC",
-    z: () => "+0000",
+    Z: () => z.abbr,
+    z: () => `${z.offset < 0 ? "-" : "+"}${pad(Math.floor(Math.abs(z.offset) / 3600))}${pad(Math.floor((Math.abs(z.offset) % 3600) / 60))}`,
     F: () => `${Y}-${pad(m + 1)}-${pad(dd)}`,
     T: () => `${pad(H)}:${pad(M)}:${pad(S)}`,
     R: () => `${pad(H)}:${pad(M)}`,
@@ -77,7 +129,9 @@ const date: Command = {
     }
     if (rest.length) return missing(ctx, "date", `extra operand ‘${rest[0]}’`);
     const format = first !== undefined ? first.slice(1) : flags.has("R") ? "%a, %d %b %Y %H:%M:%S %z" : flags.has("I") ? "%F" : DATE_FORMAT;
-    ctx.out(`${strftime(format, t)}\n`);
+    // TZ reaches date when it's exported, or set in front of the command (TZ=Asia/Kolkata date).
+    const tz = flags.has("u") ? undefined : ctx.shell.exportedEnv().get("TZ");
+    ctx.out(`${strftime(format, t, zone(tz, t))}\n`);
     return 0;
   },
 };

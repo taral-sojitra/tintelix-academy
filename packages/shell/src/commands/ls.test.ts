@@ -95,7 +95,7 @@ describe("ls", () => {
   });
 
   it("is listed among the commands", () => {
-    const r = createShell().run("vim");
-    expect(notes(r)).toMatch(/^This practice shell has: bash .*cat cd .* ls .*whoami\n$/);
+    const r = createShell().run("htop");
+    expect(notes(r)).toMatch(/^This practice shell has: (.* )?bash .*cat cd .* ls .*whoami\n$/);
   });
 });

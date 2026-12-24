@@ -9,8 +9,8 @@ import { defaultAction, signalName } from "./signals";
 import { Systemd } from "./systemd";
 import { runScript } from "./script";
 import { startCron } from "./cron";
-import { AbortLine, ExitSignal, Interp, LoopSignal, ReturnSignal, type IO } from "./interp";
-import { parseLine, simples, type Command as AstCommand, type Item, type Redirect, type Simple, type Word } from "./parse";
+import { AbortLine, ExitSignal, Interp, LoopSignal, ReturnSignal, TERM_IO, type IO } from "./interp";
+import { parseLine, parseScript, simples, type Command as AstCommand, type Item, type Redirect, type Simple, type Word } from "./parse";
 import { accounts, explainDenial } from "./users";
 
 /** The practice machine's clock: 2026-11-01 10:00:00 UTC, the same instant as the API shop's. */
@@ -72,6 +72,9 @@ const KEYWORD: Record<Exclude<AstCommand["kind"], "simple">, [string, string]> =
 };
 
 const basename = (p: string) => p.slice(p.lastIndexOf("/") + 1);
+const EDITORS = new Set(["nano", "vim", "vi", "emacs", "pico", "ed", "micro", "joe"]);
+/** The PATH /etc/environment gives a login on Ubuntu 24.04, before ~/.profile adds to it. */
+const LOGIN_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin";
 /** sudo's PATH on Ubuntu (secure_path in /etc/sudoers). */
 const SECURE_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin";
 
@@ -98,7 +101,7 @@ export class Shell {
   /** Set by less in a terminal; read once by the line that ran it. */
   pagerRequested: { name: string; text: string } | null = null;
   /** Shells opened inside this one by sudo -i, sudo -s or su: who, where and with what to return to on exit. */
-  sessions: { user: string; cwd: string; env: [string, string | undefined][]; login: boolean }[] = [];
+  sessions: { user: string; cwd: string; env: Map<string, string>; exported: Set<string>; login: boolean }[] = [];
   /** The users outside the commands sudo is running right now, outermost first. */
   private callers: string[] = [];
   /** Whether this shell has said why sudo didn't ask for a password. */
@@ -110,18 +113,47 @@ export class Shell {
     public cwd: string,
   ) {
     this.host = (fs.lstat("/etc/hostname")?.content ?? "localhost").trim();
+    const uid = this.who().uid;
+    // What sshd and PAM give a login on a 24.04 cloud server, before ~/.profile runs (createShell sources it).
     this.env = new Map([
-      ["HOME", this.home()],
-      ["USER", user],
-      ["LOGNAME", user],
-      ["PATH", "/usr/local/bin:/usr/bin:/bin"],
-      ["PWD", cwd],
       ["SHELL", "/bin/bash"],
-      ["HOSTNAME", this.host],
+      ["PWD", cwd],
+      ["LOGNAME", user],
+      ["XDG_SESSION_TYPE", "tty"],
+      ["MOTD_SHOWN", "pam"],
+      ["HOME", this.home()],
       ["LANG", "C.UTF-8"],
+      ["SSH_CONNECTION", "203.0.113.50 51822 10.0.1.25 22"],
+      ["LESSCLOSE", "/usr/bin/lesspipe %s %s"],
+      ["XDG_SESSION_CLASS", "user"],
       ["TERM", "xterm-256color"],
+      ["LESSOPEN", "| /usr/bin/lesspipe %s"],
+      ["USER", user],
+      ["SHLVL", "1"],
+      ["XDG_SESSION_ID", "3"],
+      ["XDG_RUNTIME_DIR", `/run/user/${uid}`],
+      ["SSH_CLIENT", "203.0.113.50 51822 22"],
+      ["XDG_DATA_DIRS", "/usr/local/share:/usr/share:/var/lib/snapd/desktop"],
+      ["PATH", LOGIN_PATH],
+      ["DBUS_SESSION_BUS_ADDRESS", `unix:path=/run/user/${uid}/bus`],
+      ["SSH_TTY", "/dev/pts/0"],
     ]);
-    this.exported = new Set([...this.env.keys()].filter((k) => k !== "HOSTNAME"));
+    this.exported = new Set([...this.env.keys(), "OLDPWD"]);
+    // Variables bash sets for itself, which programs don't see unless exported.
+    for (const [k, v] of [
+      ["HOSTNAME", this.host],
+      ["BASH", "/usr/bin/bash"],
+      ["BASH_VERSION", "5.2.21(1)-release"],
+      ["HOSTTYPE", "x86_64"],
+      ["OSTYPE", "linux-gnu"],
+      ["MACHTYPE", "x86_64-pc-linux-gnu"],
+      ["IFS", " \t\n"],
+      ["PS1", "\\u@\\h:\\w\\$ "],
+      ["PS2", "> "],
+      ["PS4", "+ "],
+      ["PPID", "1466"],
+    ] as const)
+      this.env.set(k, v);
   }
 
   who(): Who {
@@ -190,8 +222,11 @@ export class Shell {
   runAs(user: string, argv: string[], ctx: CommandContext): number {
     const before = this.user;
     const depth = this.sessions.length;
+    const callerUid = this.who();
     this.callers.push(before);
     this.user = user;
+    const outer = { env: this.env, exported: this.exported };
+    this.sudoOuter = outer;
     try {
       const name = argv[0]!;
       const who = this.who();
@@ -213,8 +248,31 @@ export class Shell {
         ctx.err(`sudo: ${name}: this practice shell can't run it\n`);
         return 1;
       }
+      // env_reset: the command gets sudo's short environment, not the caller's exported variables.
+      const acc = accounts(this.fs);
+      const target = acc.user(user);
+      const fresh = new Map<string, string>();
+      for (const k of ["LANG", "TERM", "TZ"]) if (outer.exported.has(k) && outer.env.has(k) && k !== "TZ") fresh.set(k, outer.env.get(k)!);
+      fresh.set("PATH", SECURE_PATH);
+      fresh.set("MAIL", `/var/mail/${user}`);
+      fresh.set("LOGNAME", user);
+      fresh.set("USER", user);
+      fresh.set("HOME", target?.home ?? "/");
+      fresh.set("SHELL", (target?.line ?? "").split(":")[6] || "/bin/bash");
+      if (outer.exported.has("TZ") && outer.env.has("TZ")) fresh.set("TZ", outer.env.get("TZ")!);
+      fresh.set("SUDO_COMMAND", [path, ...argv.slice(1)].join(" "));
+      fresh.set("SUDO_USER", before);
+      fresh.set("SUDO_UID", String(callerUid.uid));
+      fresh.set("SUDO_GID", String(callerUid.gids[0] ?? callerUid.uid));
+      this.env = fresh;
+      this.exported = new Set(fresh.keys());
       return this.invoke(cmd, argv.slice(1), ctx);
     } finally {
+      this.sudoOuter = null;
+      if (this.sessions.length === depth) {
+        this.env = outer.env;
+        this.exported = outer.exported;
+      }
       this.callers.pop();
       // A su or sudo -i run this way opened a shell as its user: that user stays until exit.
       if (this.sessions.length === depth) this.user = before;
@@ -239,8 +297,8 @@ export class Shell {
 
   /** Opens a shell as another user (sudo -i, sudo -s, su); a login shell starts in their home. */
   enterShell(user: string, login: boolean): void {
-    const saved = ["HOME", "USER", "LOGNAME"].map((k) => [k, this.env.get(k)] as [string, string | undefined]);
-    this.sessions.push({ user: this.callers[0] ?? this.user, cwd: this.cwd, env: saved, login });
+    const outer = this.sudoOuter ?? { env: this.env, exported: this.exported };
+    this.sessions.push({ user: this.callers[0] ?? this.user, cwd: this.cwd, env: new Map(outer.env), exported: new Set(outer.exported), login });
     this.user = user;
     this.env.set("HOME", this.home());
     this.env.set("USER", user);
@@ -257,9 +315,9 @@ export class Shell {
     if (!s) return null;
     this.user = s.user;
     this.cwd = s.cwd;
+    this.env = s.env;
+    this.exported = s.exported;
     this.env.set("PWD", s.cwd);
-    for (const [k, v] of s.env) if (v === undefined) this.env.delete(k);
-    else this.env.set(k, v);
     return { login: s.login };
   }
 
@@ -596,7 +654,7 @@ export class Shell {
       this.status = 2;
       return 2;
     }
-    return this.runItems(parsed.items, { input: null, out: { kind: "term" }, err: { kind: "term" } });
+    return this.runItems(parsed.items, TERM_IO());
   }
 
   /** Runs parsed items as one command read by the shell: an error in an expansion stops the rest of them. */
@@ -625,6 +683,72 @@ export class Shell {
     say("err", this.dash() ? `${this.errName()}: cannot create ${shown}: ${error.code === "ENOENT" ? "Directory nonexistent" : ERROR_TEXT[error.code]}\n` : `${this.errName()}: ${shown}: ${ERROR_TEXT[error.code]}\n`);
     if (error.denial) say("note", `${this.explain(error.denial)}\n`);
     return this.dash() ? 2 : 1;
+  }
+
+  /** While sudo runs a command: the caller's variables, which a shell sudo opens (su) returns to on exit. */
+  sudoOuter: { env: Map<string, string>; exported: Set<string> } | null = null;
+
+  /** The environment a program gets, in the order bash builds it (FNV-1 hash of the name, 1024 buckets), `_` last. */
+  exportedEnv(program?: string): Map<string, string> {
+    const fnv = (name: string) => {
+      let h = 0x811c9dc5;
+      for (const b of new TextEncoder().encode(name)) {
+        h = Math.imul(h, 0x01000193) >>> 0;
+        h = (h ^ b) >>> 0;
+      }
+      return h & 1023;
+    };
+    const names = [...this.exported].filter((n) => this.env.has(n)).sort((a, b) => fnv(a) - fnv(b) || (a < b ? -1 : 1));
+    const out = new Map(names.map((n) => [n, this.env.get(n)!]));
+    if (program) out.set("_", program);
+    return out;
+  }
+
+  /** Runs `body` with the environment `change` makes from the exported one (env NAME=value cmd), then puts it back. */
+  withEnvironment<T>(change: (env: Map<string, string>) => void, body: () => T): T {
+    const outer = { env: this.env, exported: this.exported };
+    const e = this.exportedEnv();
+    change(e);
+    this.env = new Map([...outer.env].filter(([k]) => !outer.exported.has(k)));
+    for (const [k, v] of e) this.env.set(k, v);
+    this.exported = new Set(e.keys());
+    try {
+      return body();
+    } finally {
+      this.env = outer.env;
+      this.exported = outer.exported;
+    }
+  }
+
+  /** source and .: a file's commands run in this shell, its errors named by the file and line; return leaves it. */
+  sourceText(text: string, name: string, args: string[], ctx: CommandContext): number {
+    const positional = this.positional;
+    if (args.length) this.positional = args;
+    this.sourcing++;
+    this.modes.push({ kind: "script", name, line: 1, base: 1 });
+    const io = ctx.io ?? { input: null, out: { kind: "ctx" as const, ctx, stream: "out" as const }, err: { kind: "ctx" as const, ctx, stream: "err" as const } };
+    try {
+      const parsed = parseScript(text, true);
+      if (!parsed.ok) {
+        this.setLine(parsed.line);
+        ctx.err(`${this.errName()}: ${parsed.message}\n`);
+        if (parsed.text !== undefined) ctx.err(`${this.errName()}: \`${parsed.text}'\n`);
+        return 2;
+      }
+      return this.interp.runList(parsed.items, io);
+    } catch (e) {
+      if (e instanceof ReturnSignal) return e.status;
+      if (e instanceof AbortLine) {
+        if (e.message) ctx.err(`${e.message}\n`);
+        if (e.note) ctx.note(e.note);
+        return e.status;
+      }
+      throw e;
+    } finally {
+      this.modes.pop();
+      this.sourcing--;
+      if (args.length) this.positional = positional;
+    }
   }
 
   /** Whether a name is a builtin of this shell, not a program in PATH. */
@@ -689,10 +813,24 @@ export class Shell {
           return 126;
         }
         path = found.real;
-      } else path = this.findPrograms(name)[0];
+      } else if (!this.env.get("PATH")) {
+        // With no PATH, bash looks in the folder you're in, and says the file isn't there.
+        const here = this.fs.lookup(this.resolve(name), who);
+        if (!here.ok || here.node.kind !== "file" || !this.fs.can(here.node, who, "exec")) {
+          ctx.err(`${this.errName()}: ${name}: No such file or directory\n`);
+          ctx.note("PATH is empty, so bash looks only in the folder you're in. Put it back: export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
+          return 127;
+        }
+        path = here.real;
+      } else {
+        const hashed = this.hash.get(name);
+        const still = hashed && this.fs.lookup(hashed.path, who).ok;
+        path = still ? hashed.path : this.findPrograms(name)[0];
+        if (path) this.hash.set(name, { path, hits: (still ? hashed.hits : 0) + 1 });
+      }
       if (!path) {
         ctx.err(`${this.errName()}: ${name}: ${this.dash() ? "not found" : "command not found"}\n`);
-        ctx.note(`This practice shell has: ${this.commandNames().join(" ")}`);
+        ctx.note(EDITORS.has(name) ? `${name} is a text editor, and this practice shell has none. Write a file with cat > notes.txt <<'EOF' (then the lines, then EOF), or add a line with echo 'text' >> notes.txt.` : `This practice shell has: ${this.commandNames().join(" ")}`);
         return 127;
       }
       cmd = COMMANDS.get(basename(path));
@@ -740,6 +878,14 @@ export function createShell(options: { user?: string; cwd?: string } = {}): Shel
   startCron(shell);
   shell.cwd = options.cwd ?? shell.home();
   shell.env.set("PWD", shell.cwd);
+  // A login runs ~/.profile, which runs ~/.bashrc: PATH gains ~/bin, and the aliases are set.
+  const profile = `${shell.home()}/.profile`;
+  const read = fs.read(profile, shell.who());
+  if (read.ok) {
+    const quiet: CommandContext = { shell, stdin: null, out: () => {}, err: () => {}, note: () => {}, tty: false, mark: () => {}, page: () => {} };
+    shell.sourceText(read.content, profile, [], quiet);
+    shell.status = 0;
+  }
   return shell;
 }
 

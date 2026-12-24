@@ -33,7 +33,9 @@ export class AbortLine {
   ) {}
 }
 
-export type Sink = { kind: "term" } | { kind: "buffer"; text: string } | { kind: "file"; path: string; who: Who } | { kind: "ctx"; ctx: CommandContext };
+/** Where output goes; a terminal sink remembers whether it's the screen's output or its errors (2>&1 makes errors output). */
+export type Sink = { kind: "term"; stream: "out" | "err" } | { kind: "buffer"; text: string } | { kind: "file"; path: string; who: Who } | { kind: "ctx"; ctx: CommandContext; stream: "out" | "err" };
+export const TERM_IO = (): IO => ({ input: null, out: { kind: "term", stream: "out" }, err: { kind: "term", stream: "err" } });
 export interface Input {
   text: string;
   pos: number;
@@ -63,9 +65,9 @@ export class Interp {
   emit(sink: Sink, stream: "out" | "err" | "match", text: string) {
     if (!text) return;
     const sh = this.sh;
-    if (sink.kind === "term") sh.say(stream === "err" ? "err" : stream, text);
+    if (sink.kind === "term") sh.say(sink.stream === "err" ? "err" : stream === "match" ? "match" : "out", text);
     else if (sink.kind === "buffer") sink.text += text;
-    else if (sink.kind === "ctx") (stream === "err" ? sink.ctx.err : stream === "match" ? sink.ctx.mark : sink.ctx.out)(text);
+    else if (sink.kind === "ctx") (sink.stream === "err" ? sink.ctx.err : stream === "match" ? sink.ctx.mark : sink.ctx.out)(text);
     else sh.fs.write(sink.path, text, sink.who, sh.now, { umask: sh.umask(), append: true });
   }
 
@@ -341,7 +343,7 @@ export class Interp {
       pid: place.pid,
       pipeline: place.pipeline ?? [{ pid: place.pid, argv }],
       out: (t) => this.emit(io.out, "out", t),
-      mark: (t) => (io.out.kind === "term" ? sh.say("match", t) : this.emit(io.out, "match", t)),
+      mark: (t) => this.emit(io.out, "match", t),
       err: (t) => this.emit(io.err, "err", t),
       note: (t) => this.note(io, t),
       tty: this.tty(io.out),

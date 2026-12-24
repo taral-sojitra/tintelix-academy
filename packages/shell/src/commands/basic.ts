@@ -144,12 +144,30 @@ const echo: Command = {
   name: "echo",
   summary: "prints its words",
   builtin: true,
-  spec: { flags: { n: "no newline at the end" }, permute: false, literalUnknown: true, operand: { label: "text", note: () => "printed as it is" } },
+  spec: { flags: { n: "no newline at the end", e: "read backslash escapes: \\n a new line, \\t a tab", E: "leave backslashes as they are (the default)" }, permute: false, literalUnknown: true, operand: { label: "text", note: () => "printed as it is" } },
   run(ctx, flags, operands) {
-    ctx.out(operands.join(" ") + (flags.has("n") ? "" : "\n"));
+    const text = operands.join(" ");
+    if (flags.has("e") && !flags.has("E")) {
+      const stop = text.indexOf("\\c");
+      const shown = echoEscapes(stop < 0 ? text : text.slice(0, stop));
+      ctx.out(shown + (flags.has("n") || stop >= 0 ? "" : "\n"));
+      return 0;
+    }
+    ctx.out(text + (flags.has("n") ? "" : "\n"));
     return 0;
   },
 };
+
+/** echo -e's escapes: \n \t \\ \a \b \e \f \r \v, \0nnn in octal and \xHH in hex. */
+function echoEscapes(s: string): string {
+  const simple: Record<string, string> = { n: "\n", t: "\t", r: "\r", a: "\x07", b: "\b", f: "\f", v: "\v", e: "\x1b", E: "\x1b", "\\": "\\" };
+  return s.replace(/\\(0[0-7]{0,3}|x[0-9a-fA-F]{1,2}|.)/g, (all, d: string) => {
+    if (d in simple) return simple[d]!;
+    if (d.startsWith("0")) return String.fromCharCode(parseInt(d.slice(1) || "0", 8));
+    if (d.startsWith("x") && d.length > 1) return String.fromCharCode(parseInt(d.slice(1), 16));
+    return all;
+  });
+}
 
 const cat: Command = {
   name: "cat",

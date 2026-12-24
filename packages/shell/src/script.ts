@@ -9,7 +9,7 @@ import { parseScript } from "./parse";
 import type { Shell } from "./shell";
 
 /** The sinks a child shell writes to: the command that started it. */
-export const ioOf = (ctx: CommandContext): IO => ({ input: ctx.input ?? (ctx.stdin === null ? null : { text: ctx.stdin, pos: 0, file: !!ctx.stdinFile }), out: { kind: "ctx", ctx }, err: { kind: "ctx", ctx } });
+export const ioOf = (ctx: CommandContext): IO => ({ input: ctx.input ?? (ctx.stdin === null ? null : { text: ctx.stdin, pos: 0, file: !!ctx.stdinFile }), out: { kind: "ctx", ctx, stream: "out" }, err: { kind: "ctx", ctx, stream: "err" } });
 
 /** Runs `text` as a script or `bash -c` line would; returns the exit status. */
 export function runText(sh: Shell, text: string, name: string, args: string[], ctx: CommandContext, kind: "script" | "dash" | "c"): number {
