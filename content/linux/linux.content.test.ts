@@ -75,6 +75,10 @@ describe.each(linuxLessons.map((l) => [l.slug, l] as const))("lesson %s", (_slug
     expect(step.expect, "every command step makes a claim").toBeDefined();
   });
 
+  it("never shows a prediction's answer in the step's own commands", () => {
+    for (const s of lesson.walk.filter((x) => x.predict)) expect(s.commands ?? "", s.id).not.toContain(s.predict!.options[s.predict!.answer]!);
+  });
+
   it.each(lesson.tasks.map((t) => [t.id, t] as const))("task %s: the starter runs and fails, the solution passes, no walk step passes", (_id, task) => {
     expect(parseLine(task.starter).ok).toBe(true);
     const fresh = () => createShell(lesson.start ?? {});

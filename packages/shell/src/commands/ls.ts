@@ -18,14 +18,15 @@ function suffix(node: Node, classify: boolean): string {
 }
 
 /** Names as the terminal shows them: quoted where a shell would split them, with a space before the rest to keep them lined up. */
-function shown(ctx: CommandContext, entries: Entry[], classify: boolean): string[] {
-  const quote = ctx.tty && entries.some((e) => needsQuote(e.name));
+function shown(ctx: CommandContext, entries: Entry[], classify: boolean, align: boolean): string[] {
+  const quote = ctx.tty && align && entries.some((e) => needsQuote(e.name));
   return entries.map((e) => (ctx.tty ? (quote && !needsQuote(e.name) ? ` ${e.name}` : quoteName(e.name)) : e.name) + suffix(e.node, classify));
 }
 
 function print(ctx: CommandContext, entries: Entry[], flags: Set<string>, total: boolean) {
   const sh = ctx.shell;
-  const names = shown(ctx, entries, flags.has("F"));
+  // GNU pads unquoted names with a space only where they line up in columns: the grid and -l, not -1.
+  const names = shown(ctx, entries, flags.has("F"), flags.has("l") || !flags.has("1"));
   if (!flags.has("l")) {
     ctx.out(ctx.tty && !flags.has("1") ? columns(names) : names.map((n) => `${n}\n`).join(""));
     return;
@@ -76,7 +77,7 @@ export const ls: Command = {
     const files: Entry[] = [];
     const dirs: { shown: string; abs: string }[] = [];
     for (const name of operands.length ? operands : ["."]) {
-      const abs = sh.fs.normalize(sh.cwd, name);
+      const abs = sh.resolve(name);
       const self = sh.fs.lookup(abs, who, false);
       if (!self.ok) {
         ctx.err(`ls: cannot access '${name}': ${self.error.code === "EACCES" ? "Permission denied" : self.error.code === "ENOTDIR" ? "Not a directory" : "No such file or directory"}\n`);
@@ -111,7 +112,7 @@ export const ls: Command = {
       }
       const entries: Entry[] = listed.entries.filter(([n]) => flags.has("a") || flags.has("A") || !isHidden(n)).map(([name, node]) => ({ name, node }));
       if (flags.has("a")) {
-        const parent = sh.fs.lstat(sh.fs.normalize(listed.real, ".."))!;
+        const parent = sh.fs.lstat(sh.fs.normalize(listed.real, ".."))!; // .. of a real path: its parent folder
         entries.unshift({ name: ".", node: sh.fs.lstat(listed.real)! }, { name: "..", node: parent });
       }
       print(ctx, entries, flags, true);

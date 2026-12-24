@@ -32,15 +32,19 @@ export function humanSize(bytes: number): string {
   return `${whole}${UNITS[unit]}`;
 }
 
-const SAFE = /^[A-Za-z0-9%+,\-./:=@_^]+$/;
+/** Characters a shell would treat specially anywhere in a word; # and ~ only start one. Checked against GNU ls 9.4. */
+const SPECIAL = /[\s!"$&'()*;<=>?[\\^`|]/;
+const control = (name: string) => [...name].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127);
 
 /** Whether ls would quote this name in a terminal. */
-export const needsQuote = (name: string) => !SAFE.test(name);
+export const needsQuote = (name: string) => SPECIAL.test(name) || /^[#~]/.test(name) || control(name);
 
-/** A name as GNU ls's shell-escape style shows it in a terminal: as is, in single quotes, or in double quotes if it holds one. */
+/** A name as GNU ls's shell-escape style shows it: as is; in single quotes; in double quotes if it holds a ' and nothing double quotes would change; else '…'\''…'. */
 export function quoteName(name: string): string {
   if (!needsQuote(name)) return name;
-  return name.includes("'") ? `"${name.replace(/(["\\$`])/g, "\\$1")}"` : `'${name}'`;
+  if (!name.includes("'")) return `'${name}'`;
+  if (!/[$`\\"!]/.test(name)) return `"${name}"`;
+  return `'${name.replace(/'/g, "'\\''")}'`;
 }
 
 /**

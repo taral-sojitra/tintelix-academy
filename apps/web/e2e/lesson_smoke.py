@@ -2430,7 +2430,7 @@ async def linux_walkthrough(page):
     await expect(term).to_contain_text("bin   dev  home  media")
     await page.goto(BASE + "/linux/file-system?step=logs", wait_until="load")
     await expect(term).to_contain_text("Answer the question above", timeout=15000)
-    await page.get_by_role("button", name="/var/log/shop", exact=True).click()
+    await page.get_by_role("button", name="2", exact=True).click()
     await expect(term).to_contain_text("access.log  error.log")
     await page.goto(BASE + "/linux/file-system?step=roots-home", wait_until="load")
     await expect(term).to_contain_text("listing it needs root, and you are dev.", timeout=15000)

@@ -60,6 +60,7 @@ describe("ls", () => {
     sh.run("cd /tmp && echo hi > 'my file' && echo hi > notes.txt");
     expect(sh.run("ls").stdout).toBe("'my file'   notes.txt\n");
     expect(sh.run("ls | cat").stdout).toBe("my file\nnotes.txt\n");
+    expect(sh.run("ls -1").stdout).toBe("'my file'\nnotes.txt\n");
     expect(sh.run("ls -l").stdout.split("\n").slice(1, 3).map((l) => l.slice(l.lastIndexOf(":") + 4))).toEqual(["'my file'", " notes.txt"]);
   });
 

@@ -56,4 +56,18 @@ describe("Terminal", () => {
     expect(container.querySelector(".t-err")!.textContent).toBe("cat: /etc/shadow: Permission denied\n");
     expect(container.querySelector(".t-note")!.textContent).toContain("reading it needs root or group shadow");
   });
+
+  it("never scrolls the page: on load it stays put, and new output scrolls only the terminal box", () => {
+    const intoView = vi.fn();
+    Element.prototype.scrollIntoView = intoView;
+    const sh = createShell();
+    const { container, rerender } = render(<Terminal entries={[sh.run("pwd")]} prompt="$ " value="" onChange={() => {}} onSubmit={() => {}} onClear={() => {}} label="Command" />);
+    const box = container.querySelector<HTMLElement>(".term")!;
+    Object.defineProperty(box, "scrollHeight", { value: 640, configurable: true });
+    expect(intoView).not.toHaveBeenCalled();
+    expect(box.scrollTop).toBe(0);
+    rerender(<Terminal entries={[sh.run("pwd"), sh.run("ls")]} prompt="$ " value="" onChange={() => {}} onSubmit={() => {}} onClear={() => {}} label="Command" />);
+    expect(intoView).not.toHaveBeenCalled();
+    expect(box.scrollTop).toBe(640);
+  });
 });

@@ -90,15 +90,20 @@ export class FileSystem {
 
   /** Walks to a path, needing search on every folder passed through and following symlinks (the last one only if asked). */
   lookup(abs: string, who: Who, follow = true): Found {
-    let parts = segments(abs);
+    // "." and ".." stay in the walk, and a trailing slash counts as a final ".", so each needs a folder before it.
+    let parts = abs.split("/").filter(Boolean);
+    if (abs.length > 1 && abs.endsWith("/")) parts.push(".");
     let node = this.root;
     let real: string[] = [];
     let hops = 0;
     for (let i = 0; i < parts.length; i++) {
       const name = parts[i]!;
-      if (name === "..") {
-        real.pop();
-        node = this.lstat(join(real))!;
+      if (name === "." || name === "..") {
+        if (node.kind !== "dir") return fail("ENOTDIR", abs);
+        if (name === "..") {
+          real.pop();
+          node = this.lstat(join(real))!;
+        }
         continue;
       }
       if (node.kind !== "dir") return fail("ENOTDIR", abs);
@@ -108,7 +113,7 @@ export class FileSystem {
       if (child.kind === "link" && (i < parts.length - 1 || follow)) {
         if (++hops > MAX_HOPS) return fail("ENOENT", abs);
         const target = child.target!;
-        parts = [...(target.startsWith("/") ? [] : real), ...segments(target), ...parts.slice(i + 1)];
+        parts = [...(target.startsWith("/") ? [] : real), ...target.split("/").filter(Boolean), ...parts.slice(i + 1)];
         node = this.root;
         real = [];
         i = -1;
@@ -155,6 +160,8 @@ export class FileSystem {
       return { ok: true };
     }
     if (found.error.code !== "ENOENT") return found;
+    // A name ending in / or a dot can only be a folder, and a file can't be written there.
+    if (/\/\.{0,2}$/.test(abs)) return fail("EISDIR", abs);
     const segs = segments(abs);
     const name = segs.pop();
     const parent = this.lookup(join(segs), who);

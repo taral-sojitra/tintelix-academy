@@ -57,8 +57,24 @@ const cd: Command = {
       }
       arg = old;
     }
-    const target = sh.fs.normalize(sh.cwd, arg);
-    const found = sh.fs.lookup(target, sh.who());
+    // bash's logical cd: .. drops the last name, but only after checking the path before it is a folder.
+    const who = sh.who();
+    const logical = arg.startsWith("/") ? [] : sh.cwd.split("/").filter(Boolean);
+    for (const s of arg.split("/")) {
+      if (!s || s === ".") continue;
+      if (s !== "..") {
+        logical.push(s);
+        continue;
+      }
+      const before = sh.fs.lookup(`/${logical.join("/")}`, who);
+      if (!before.ok || before.node.kind !== "dir") {
+        report(ctx, "bash: cd", arg, before.ok ? { code: "ENOTDIR", path: arg } : before.error);
+        return 1;
+      }
+      logical.pop();
+    }
+    const target = `/${logical.join("/")}`;
+    const found = sh.fs.lookup(flags.has("P") ? sh.resolve(arg) : target, who);
     if (!found.ok) {
       report(ctx, "bash: cd", arg, found.error);
       return 1;
@@ -67,7 +83,7 @@ const cd: Command = {
       ctx.err(`bash: cd: ${arg}: Not a directory\n`);
       return 1;
     }
-    if (!sh.fs.can(found.node, sh.who(), "exec")) {
+    if (!sh.fs.can(found.node, who, "exec")) {
       report(ctx, "bash: cd", arg, { code: "EACCES", path: target, denial: { path: found.real, need: "search", node: found.node } });
       return 1;
     }
@@ -102,7 +118,7 @@ const cat: Command = {
         ctx.out(ctx.stdin ?? "");
         continue;
       }
-      const read = sh.fs.read(sh.fs.normalize(sh.cwd, name), sh.who());
+      const read = sh.fs.read(sh.resolve(name), sh.who());
       if (read.ok) ctx.out(read.content);
       else {
         report(ctx, "cat", name, read.error);

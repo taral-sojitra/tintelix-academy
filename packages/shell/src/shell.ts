@@ -87,6 +87,19 @@ export class Shell {
     return this.who().uid === 0 ? 0o022 : 0o002;
   }
 
+  /** The working folder with every link followed: where the kernel starts a relative path. */
+  physicalCwd(): string {
+    const found = this.fs.lookup(this.cwd, this.who());
+    return found.ok ? found.real : this.cwd;
+  }
+
+  /** A path as the kernel sees it: relative ones joined to the real working folder, dots and slashes left for the walk. */
+  resolve(path: string): string {
+    if (path.startsWith("/")) return path;
+    const cwd = this.physicalCwd();
+    return `${cwd === "/" ? "" : cwd}/${path}`;
+  }
+
   explain(denial: Denial): string {
     return explainDenial(denial, this.who(), accounts(this.fs));
   }
@@ -191,7 +204,7 @@ export class Shell {
         continue;
       }
       const shown = this.expand(r.target!).join(" ");
-      const path = this.fs.normalize(this.cwd, shown);
+      const path = this.resolve(shown);
       if (r.op === "<") {
         const read = this.fs.read(path, who);
         if (!read.ok) return this.redirectFailed(shown, read.error, say, fail);
@@ -240,7 +253,7 @@ export class Shell {
       const who = this.who();
       let path: string | undefined;
       if (name.includes("/")) {
-        const found = this.fs.lookup(this.fs.normalize(this.cwd, name), who);
+        const found = this.fs.lookup(this.resolve(name), who);
         if (!found.ok) {
           ctx.err(`bash: ${name}: ${ERROR_TEXT[found.error.code]}\n`);
           if (found.error.denial) ctx.note(this.explain(found.error.denial));

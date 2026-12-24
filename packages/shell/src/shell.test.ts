@@ -124,4 +124,41 @@ describe("explainLine", () => {
     expect(parts[3]!.note).toBe("the file to write");
     expect(explainLine(createShell(), "vim x")[0]).toMatchObject({ role: "unknown", note: "not a command in this practice shell" });
   });
+
+describe("paths the kernel resolves (final review)", () => {
+  it("resolves .. physically, as the kernel does, outside cd's own logical path", () => {
+    expect(run("cd /bin && ls ..").stdout).toBe("bin  lib  local  sbin  share\n");
+    expect(run("ls /bin/..").stdout).toBe("bin  lib  local  sbin  share\n");
+    expect(run("cd /bin && cd -P .. && pwd").stdout).toBe("/usr\n");
+    expect(run("cd /bin && cd .. && pwd").stdout).toBe("/\n");
+    expect(run("cat /nope/../etc/hostname").stderr).toBe("cat: /nope/../etc/hostname: No such file or directory\n");
+  });
+
+  it("needs a folder before a trailing slash or a dot", () => {
+    expect(run("cat /etc/hostname/").stderr).toBe("cat: /etc/hostname/: Not a directory\n");
+    expect(run("cat /etc/hostname/.").stderr).toBe("cat: /etc/hostname/.: Not a directory\n");
+    const sh = createShell();
+    expect(sh.run("echo hi > newf/").stderr).toBe("bash: newf/: Is a directory\n");
+    expect(sh.fs.lstat("/home/dev/newf")).toBeUndefined();
+    sh.run("echo hi > /tmp/newf");
+    expect(sh.run("ls /tmp/newf/").stderr).toBe("ls: cannot access '/tmp/newf/': Not a directory\n");
+    expect(run("ls -ld /bin/").stdout).toMatch(/^drwxr-xr-x \d+ root root 4096 .* \/bin\/\n$/);
+    expect(run("ls -l /bin/").stdout.startsWith("total ")).toBe(true);
+  });
+
+  it("refuses cd through a missing folder or a file, even with .. after it", () => {
+    expect(run("cd /nope/..").stderr).toBe("bash: cd: /nope/..: No such file or directory\n");
+    expect(run("cd /etc/hostname/..").stderr).toBe("bash: cd: /etc/hostname/..: Not a directory\n");
+  });
+});
+
+describe("running a file without execute permission (final review)", () => {
+  it("says that no one may run it until it has an x bit, root included", () => {
+    for (const user of ["dev", "root"]) {
+      const r = run("/home/dev/shop/scripts/backup.sh", createShell({ user }));
+      expect([r.stderr, r.exit]).toEqual(["bash: /home/dev/shop/scripts/backup.sh: Permission denied\n", 126]);
+      expect(notes(r)).toBe("/home/dev/shop/scripts/backup.sh is -rw-r--r-- dev dev: no one can run it, root included, until it has an x permission.\n");
+    }
+  });
+});
 });

@@ -43,6 +43,8 @@ export function explainDenial(denial: Denial, who: Who, acc: Accounts): string {
   const has = (shift: number) => ((node.mode >> shift) & bits) === bits;
   const owner = acc.name(node.uid);
   const group = acc.group(node.gid);
+  // Running needs an x bit even for root, so with none at all no one may run it.
+  if (need === "run" && (node.mode & 0o111) === 0) return `${denial.path} is ${modeString(node)} ${owner} ${group}: no one can run it, root included, until it has an x permission.`;
   const can = ["root", ...(node.uid !== 0 && has(6) ? [owner] : []), ...(has(3) ? [`group ${group}`] : [])];
   const list = can.length === 1 ? can[0] : `${can.slice(0, -1).join(", ")} or ${can.at(-1)}`;
   return `${denial.path} is ${modeString(node)} ${owner} ${group}: ${verb} it needs ${list}, and you are ${acc.name(who.uid)}.`;

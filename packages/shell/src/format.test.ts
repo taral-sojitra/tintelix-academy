@@ -49,5 +49,9 @@ describe("sizes and names", () => {
   it("quote names a shell would split, as GNU's shell-escape style does", () => {
     expect([quoteName("my file"), quoteName("it's"), quoteName("notes.txt"), quoteName("a-b_c.d@e")]).toEqual(["'my file'", "\"it's\"", "notes.txt", "a-b_c.d@e"]);
     expect([needsQuote("plain"), needsQuote("has space")]).toEqual([false, true]);
+    // From GNU ls 9.4 in C.UTF-8: these always quote, # and ~ only at the start, the rest stay plain.
+    const quoted = ["a=b", "x^y", "a b", "a!b", "#a", "~a", "it's", "it's $x"].map(quoteName);
+    expect(quoted).toEqual(["'a=b'", "'x^y'", "'a b'", "'a!b'", "'#a'", "'~a'", "\"it's\"", "'it'\\''s $x'"]);
+    expect(["café", "a]", "{a}", "a#b", "a~b", "a%b", "a+b", "a,b", "a:b", "a@b"].map(quoteName)).toEqual(["café", "a]", "{a}", "a#b", "a~b", "a%b", "a+b", "a,b", "a:b", "a@b"]);
   });
 });

@@ -47,12 +47,15 @@ export function Terminal({
   label: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const end = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const seen = useRef(entries.length);
   const [back, setBack] = useState(-1);
   const history = entries.map((e) => e.line).filter((l) => l.trim());
 
+  // New output scrolls the terminal's own box to its end; the page itself never moves, on load or after.
   useEffect(() => {
-    end.current?.scrollIntoView?.({ block: "nearest" });
+    if (entries.length > seen.current && box.current) box.current.scrollTop = box.current.scrollHeight;
+    seen.current = entries.length;
   }, [entries.length]);
 
   const submit = (line: string) => {
@@ -91,7 +94,7 @@ export function Terminal({
 
   return (
     // Clicking anywhere in the terminal puts the cursor at the prompt, as a real one does.
-    <div className="term" onClick={() => (window.getSelection?.()?.toString() ? undefined : input.current?.focus())}>
+    <div className="term" ref={box} onClick={() => (window.getSelection?.()?.toString() ? undefined : input.current?.focus())}>
       <Transcript entries={entries} />
       <label className="term-input">
         <span className="t-prompt" aria-hidden="true">
@@ -111,7 +114,6 @@ export function Terminal({
           autoCorrect="off"
         />
       </label>
-      <div ref={end} />
     </div>
   );
 }

@@ -34,7 +34,7 @@ describe("ShellWalkthrough", () => {
     expect(container.querySelector(".walk-tag")!.textContent).toBe("Predict");
     expect(panel(container, "terminal")!.textContent).toContain("Answer the question above");
     expect(panel(container, "files")!.textContent).toContain("Answer the question above");
-    fireEvent.click(screen.getByRole("button", { name: "/var/log/shop" }));
+    fireEvent.click(screen.getByRole("button", { name: "2" }));
     expect(panel(container, "terminal")!.textContent).toContain("access.log  error.log");
   });
 
