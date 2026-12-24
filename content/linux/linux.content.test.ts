@@ -34,6 +34,10 @@ describe("the Linux subject", () => {
     expect(all.filter((l) => l.available).map((l) => l.id)).toEqual(linuxLessons.map((l) => l.id));
   });
 
+  it("has written the Getting around module so far", () => {
+    expect(linuxLessons.map((l) => l.slug)).toEqual(["file-system", "ls-cd-pwd"]);
+  });
+
   it("builds on earlier Linux lessons, or on lessons that exist in other subjects", () => {
     const order = lessonSummaries("linux").map((l) => l.id);
     const elsewhere = new Set([...lessonSummaries("networks"), ...lessonSummaries("apis")].map((l) => l.id));
