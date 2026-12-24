@@ -1102,6 +1102,8 @@ export class Shell {
             ? `${name} isn't installed on this server; the ${pkg.name} package has it: sudo apt install ${pkg.name}`
             : assign
             ? `To set a variable, leave out the spaces: ${name}=${argv[1]!.slice(1) || argv[2] || "value"}. With spaces, bash runs ${name} as a command, with ${argv.slice(1).join(" and ")} as its arguments.`
+            : name === "netstat"
+            ? "netstat comes from net-tools, which Ubuntu no longer installs; ss shows the same: ss -tlnp is the old netstat -tlnp."
             : EDITORS.has(name)
               ? `${name} is a text editor, and this practice shell has none. Write a file with cat > notes.txt <<'EOF' (then the lines, then EOF), or add a line with echo 'text' >> notes.txt.`
               : `This practice shell has: ${this.commandNames().join(" ")}`,

@@ -23,8 +23,9 @@ import { READ } from "./read";
 import { SUDO } from "./sudo";
 import type { Command } from "./types";
 import { SSH } from "./ssh";
+import { NET } from "./net";
 
 export type { Command, CommandContext } from "./types";
 
 /** Every command the practice shell has, by name. */
-export const COMMANDS: Map<string, Command> = new Map([...BASIC, ls, ...MAKE, ...MOVE, ...READ, ...ACCOUNTS, ...SUDO, ...PERMS, ...GREP, ...FIND, ...TEXT, ...TIME, ...PS, ...KILL, ...SYSTEMD, ...SHELLS, ...BACKUP, ...CRONTAB, ...FLOW, ...VARS, ...APT, ...JQ, ...TREE, ...SSH].map((c) => [c.name, c]));
+export const COMMANDS: Map<string, Command> = new Map([...BASIC, ls, ...MAKE, ...MOVE, ...READ, ...ACCOUNTS, ...SUDO, ...PERMS, ...GREP, ...FIND, ...TEXT, ...TIME, ...PS, ...KILL, ...SYSTEMD, ...SHELLS, ...BACKUP, ...CRONTAB, ...FLOW, ...VARS, ...APT, ...JQ, ...TREE, ...SSH, ...NET].map((c) => [c.name, c]));
