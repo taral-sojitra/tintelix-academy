@@ -80,6 +80,9 @@ importers:
       '@tintelix/schema':
         specifier: workspace:*
         version: link:../../packages/schema
+      '@tintelix/shell':
+        specifier: workspace:*
+        version: link:../../packages/shell
       '@tintelix/sql':
         specifier: workspace:*
         version: link:../../packages/sql
@@ -132,6 +135,9 @@ importers:
       '@tintelix/schema':
         specifier: workspace:*
         version: link:../packages/schema
+      '@tintelix/shell':
+        specifier: workspace:*
+        version: link:../packages/shell
       '@tintelix/sql':
         specifier: workspace:*
         version: link:../packages/sql
@@ -160,6 +166,12 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+
+  packages/shell:
+    dependencies:
+      '@tintelix/sql':
+        specifier: workspace:*
+        version: link:../sql
 
   packages/sql:
     dependencies:

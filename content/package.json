@@ -10,6 +10,7 @@
     "@tintelix/api": "workspace:*",
     "@tintelix/dsa": "workspace:*",
     "@tintelix/schema": "workspace:*",
+    "@tintelix/shell": "workspace:*",
     "@tintelix/sql": "workspace:*"
   }
 }
