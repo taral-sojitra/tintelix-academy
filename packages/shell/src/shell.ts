@@ -25,6 +25,8 @@ export interface RunResult {
   exit: number;
   cwd: string;
   clear: boolean;
+  /** A pager less opened: the terminal pages through it until q. */
+  pager?: { name: string; text: string };
 }
 
 type Sink = { kind: "term" } | { kind: "pipe" } | { kind: "file"; path: string; shown: string };
@@ -54,6 +56,8 @@ export class Shell {
   now = NOW;
   /** Set by clear; read once by the line that ran it. */
   clearRequested = false;
+  /** Set by less in a terminal; read once by the line that ran it. */
+  pagerRequested: { name: string; text: string } | null = null;
 
   constructor(
     readonly fs: FileSystem,
@@ -167,9 +171,11 @@ export class Shell {
       });
     }
     const clear = this.clearRequested;
+    const pager = this.pagerRequested;
     this.clearRequested = false;
+    this.pagerRequested = null;
     const text = (s: Chunk["stream"]) => chunks.filter((c) => c.stream === s).map((c) => c.text).join("");
-    return { line, prompt, chunks, stdout: text("out"), stderr: text("err"), exit: this.status, cwd: this.cwd, clear };
+    return { line, prompt, chunks, stdout: text("out"), stderr: text("err"), exit: this.status, cwd: this.cwd, clear, ...(pager ? { pager } : {}) };
   }
 
   /** Expands a word: ~ to home, variables to their values. Unquoted variables split on blanks; an empty one vanishes. */
@@ -233,6 +239,9 @@ export class Shell {
       err: (t) => emit(err, "err", t),
       note: (t) => say("note", t.endsWith("\n") ? t : `${t}\n`),
       tty: out.kind === "term",
+      page: (name, text) => {
+        this.pagerRequested = { name, text };
+      },
     };
     const status = this.exec(argv, ctx);
     for (const [path, text] of files) if (text) this.fs.write(path, text, who, this.now, { umask: this.umask(), append: true });
@@ -292,7 +301,7 @@ export class Shell {
       } else ctx.err(`${parsed.message}\nTry '${cmd.name} --help' for more information.\n`);
       return 2;
     }
-    return cmd.run(ctx, parsed.flags, parsed.operands);
+    return cmd.run(ctx, parsed.flags, parsed.operands, parsed.values);
   }
 }
 

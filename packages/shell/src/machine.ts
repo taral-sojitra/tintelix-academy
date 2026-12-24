@@ -19,7 +19,7 @@ const file = (content: string, mode = 0o644, mtime = INSTALLED, who = ROOT): Nod
 const link = (target: string): Node => ({ kind: "link", mode: 0o777, ...ROOT, mtime: INSTALLED, target });
 
 /** The programs in /usr/bin, with the sizes Ubuntu 24.04's files have. Builtins (cd, echo's twin, help) live in bash. */
-export const PROGRAMS: Record<string, number> = { bash: 1446024, cat: 39368, clear: 14568, cp: 141848, echo: 35208, hostname: 22760, ls: 138208, mkdir: 76296, mv: 137752, pwd: 35208, rm: 59912, rmdir: 47528, touch: 96776, which: 1073, whoami: 35208 };
+export const PROGRAMS: Record<string, number> = { bash: 1446024, cat: 39368, clear: 14568, cp: 141848, echo: 35208, head: 43528, hostname: 22760, less: 194952, ls: 138208, mkdir: 76296, mv: 137752, pwd: 35208, rm: 59912, rmdir: 47528, tail: 64032, touch: 96776, which: 1073, whoami: 35208 };
 
 const PASSWD = [
   "root:x:0:0:root:/root:/bin/bash",
@@ -64,24 +64,41 @@ const clf = (t: number) => {
 const AGENTS = ["TintelixShop/2.4 (Android 14)", "TintelixShop/2.4 (iOS 18.1)", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0"];
 const IPS = ["203.0.113.7", "203.0.113.42", "198.51.100.23", "198.51.100.61", "192.0.2.15"];
 
-/** The shop API's requests between 09:00 and 10:00, in the combined log format nginx and Apache write. */
+/** One request in the combined log format nginx and Apache write, drawn from the shop API's usual traffic. */
+function request(rand: () => number, t: number): string {
+  const pick = <T,>(xs: T[]) => xs[Math.floor(rand() * xs.length)]!;
+  const r = rand();
+  const [method, path, status, size] =
+    r < 0.3 ? ["GET", "/v1/products", 200, 2114] : r < 0.6 ? (() => {
+      const id = 1 + Math.floor(rand() * 15);
+      return ["GET", `/v1/products/${id}`, 200, 140 + id * 3];
+    })() : r < 0.75 ? (() => {
+      const id = 1 + Math.floor(rand() * 20);
+      return ["GET", `/v1/customers/${id}/orders`, 200, 96 + id * 11];
+    })() : r < 0.87 ? ["POST", "/v1/orders", 201, 187] : r < 0.95 ? ["GET", "/v1/products/99", 404, 133] : ["POST", "/v1/payments", 500, 151];
+  return `${pick(IPS)} - - [${clf(t)}] "${method} ${path} HTTP/1.1" ${status} ${size} "-" "${pick(AGENTS)}"`;
+}
+
+/** The shop API's requests between 09:00 and 10:00. */
 export function accessLog(): { text: string; last: number } {
   const rand = lcg(2026);
-  const pick = <T,>(xs: T[]) => xs[Math.floor(rand() * xs.length)]!;
   const out: string[] = [];
   let t = at(2026, 11, 1, 9, 0, 4);
   for (let i = 0; i < 48; i++) {
-    const r = rand();
-    const [method, path, status, size] =
-      r < 0.3 ? ["GET", "/v1/products", 200, 2114] : r < 0.6 ? (() => {
-        const id = 1 + Math.floor(rand() * 15);
-        return ["GET", `/v1/products/${id}`, 200, 140 + id * 3];
-      })() : r < 0.75 ? (() => {
-        const id = 1 + Math.floor(rand() * 20);
-        return ["GET", `/v1/customers/${id}/orders`, 200, 96 + id * 11];
-      })() : r < 0.87 ? ["POST", "/v1/orders", 201, 187] : r < 0.95 ? ["GET", "/v1/products/99", 404, 133] : ["POST", "/v1/payments", 500, 151];
-    out.push(`${pick(IPS)} - - [${clf(t)}] "${method} ${path} HTTP/1.1" ${status} ${size} "-" "${pick(AGENTS)}"`);
+    out.push(request(rand, t));
     t += 20 + Math.floor(rand() * 55);
+  }
+  return { text: lines(out), last: t };
+}
+
+/** The next requests after `after`, all within the following minute: what tail -f sees arrive. */
+export function moreAccess(after: number, count: number): { text: string; last: number } {
+  const rand = lcg(after);
+  const out: string[] = [];
+  let t = after;
+  for (let i = 0; i < count; i++) {
+    t += 6 + Math.floor(rand() * 12);
+    out.push(request(rand, t));
   }
   return { text: lines(out), last: t };
 }

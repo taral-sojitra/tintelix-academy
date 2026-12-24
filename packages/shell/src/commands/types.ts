@@ -12,6 +12,8 @@ export interface CommandContext {
   note(text: string): void;
   /** Whether the output goes to the terminal (not a pipe or a file): ls lays out columns only then. */
   tty: boolean;
+  /** Opens a pager on the terminal (less): the terminal pages through the text when the line ends. */
+  page(name: string, text: string): void;
 }
 
 export interface Command {
@@ -23,5 +25,6 @@ export interface Command {
   builtin?: boolean;
   /** A builtin's usage line, which bash prints after an invalid option. */
   usage?: string;
-  run(ctx: CommandContext, flags: Set<string>, operands: string[]): number;
+  /** `values` holds the options that take a value, by letter: head -n 5 gives n → "5". */
+  run(ctx: CommandContext, flags: Set<string>, operands: string[], values: Map<string, string>): number;
 }
