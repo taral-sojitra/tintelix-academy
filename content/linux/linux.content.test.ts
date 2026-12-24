@@ -35,7 +35,7 @@ describe("the Linux subject", () => {
   });
 
   it("has written the lessons up to Finding and combining so far", () => {
-    expect(linuxLessons.map((l) => l.slug)).toEqual(["file-system", "ls-cd-pwd", "mkdir-touch", "cp-mv-rm", "reading-files", "users-groups", "chmod", "chown", "grep"]);
+    expect(linuxLessons.map((l) => l.slug)).toEqual(["file-system", "ls-cd-pwd", "mkdir-touch", "cp-mv-rm", "reading-files", "users-groups", "chmod", "chown", "grep", "find"]);
   });
 
   it("doesn't claim other users can read ~/shop/.env, which /home/dev keeps them out of", () => {
@@ -107,6 +107,15 @@ describe.each(linuxLessons.map((l) => [l.slug, l] as const))("lesson %s", (_slug
       const sh = createShell(lesson.start ?? {});
       sh.run("cd ~/shop/data");
       const relative = task.solution.replace(/~\/shop\/data\/?/g, "").trimEnd();
+      expect(checkShellTask(task, sh, sh.run(relative), lesson.start), `${task.id}: ${relative}`).toEqual({ ok: true });
+    }
+  });
+
+  it("accepts an output task's answer that spells ~/ paths from the home folder", () => {
+    for (const task of lesson.tasks.filter((t) => t.check === "output" && t.solution.includes("~/"))) {
+      const sh = createShell(lesson.start ?? {});
+      sh.run("cd ~");
+      const relative = task.solution.replace(/~\//g, "");
       expect(checkShellTask(task, sh, sh.run(relative), lesson.start), `${task.id}: ${relative}`).toEqual({ ok: true });
     }
   });

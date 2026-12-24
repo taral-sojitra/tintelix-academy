@@ -29,6 +29,7 @@ import { usersGroupsLesson } from "./linux/users-groups/lesson";
 import { chmodLesson } from "./linux/chmod/lesson";
 import { chownLesson } from "./linux/chown/lesson";
 import { grepLesson } from "./linux/grep/lesson";
+import { findLesson } from "./linux/find/lesson";
 import { osiLesson } from "./networks/osi-model/lesson";
 import { tcpIpLesson } from "./networks/tcp-ip-model/lesson";
 import { ipLesson } from "./networks/ip-addressing/lesson";
@@ -182,7 +183,7 @@ export function getApiLesson(slug: string): ApiLesson | undefined {
 }
 
 /** Every written Linux lesson (task lessons in the practice shell). */
-export const linuxLessons: ShellLesson[] = [fileSystemLesson, lsCdPwdLesson, mkdirTouchLesson, cpMvRmLesson, readingFilesLesson, usersGroupsLesson, chmodLesson, chownLesson, grepLesson];
+export const linuxLessons: ShellLesson[] = [fileSystemLesson, lsCdPwdLesson, mkdirTouchLesson, cpMvRmLesson, readingFilesLesson, usersGroupsLesson, chmodLesson, chownLesson, grepLesson, findLesson];
 
 export function getLinuxLesson(slug: string): ShellLesson | undefined {
   return linuxLessons.find((l) => l.slug === slug);
