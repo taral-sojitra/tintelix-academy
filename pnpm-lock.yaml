@@ -169,6 +169,9 @@ importers:
 
   packages/shell:
     dependencies:
+      '@tintelix/api':
+        specifier: workspace:*
+        version: link:../api
       '@tintelix/schema':
         specifier: workspace:*
         version: link:../schema
