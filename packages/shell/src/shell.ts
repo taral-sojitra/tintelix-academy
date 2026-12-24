@@ -214,7 +214,7 @@ export class Shell {
     const say = (stream: Chunk["stream"], text: string) => {
       if (!text) return;
       const last = chunks.at(-1);
-      if (last?.stream === stream) last.text += text;
+      if (last?.stream === stream && stream !== "note") last.text += text;
       else chunks.push({ stream, text });
     };
     const parsed = parseLine(line);

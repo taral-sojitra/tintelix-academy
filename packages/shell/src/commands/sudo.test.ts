@@ -87,4 +87,9 @@ describe("su and exit", () => {
     expect(outcome(r)).toEqual(["", "", 0]);
     expect(notes(r)).toBe("exit would close this terminal and log you out; the practice terminal stays open.\n");
   });
+
+  it("keeps each note its own chunk, so each gets its own note: label", () => {
+    const r = createShell().run("sudo -i");
+    expect(r.chunks.filter((c) => c.stream === "note")).toHaveLength(2);
+  });
 });
