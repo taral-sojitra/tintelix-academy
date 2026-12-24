@@ -309,6 +309,7 @@ export class Shell {
     const argv = simple.words.flatMap((w) => this.expand(w));
     const who = this.who();
     let input = stdin;
+    let fromFile = false;
     let out: Sink = last ? { kind: "term" } : { kind: "pipe" };
     let err: Sink = { kind: "term" };
     const fail = (status: number) => ({ status, piped: last ? null : "" });
@@ -325,6 +326,7 @@ export class Shell {
         const read = this.fs.read(path, who);
         if (!read.ok) return this.redirectFailed(shown, read.error, say, fail);
         input = read.content;
+        fromFile = true;
         continue;
       }
       const opened = this.fs.write(path, "", who, this.now, { umask: this.umask(), append: r.op.endsWith(">>") });
@@ -345,6 +347,7 @@ export class Shell {
     const ctx: CommandContext = {
       shell: this,
       stdin: input,
+      stdinFile: fromFile,
       out: (t) => emit(out, "out", t),
       mark: (t) => (out.kind === "term" ? say("match", t) : emit(out, "out", t)),
       err: (t) => emit(err, "err", t),

@@ -19,7 +19,7 @@ const file = (content: string, mode = 0o644, mtime = INSTALLED, who = ROOT): Nod
 const link = (target: string): Node => ({ kind: "link", mode: 0o777, ...ROOT, mtime: INSTALLED, target });
 
 /** The programs in /usr/bin, with the sizes Ubuntu 24.04's files have. Builtins (cd, echo's twin, help) live in bash. */
-export const PROGRAMS: Record<string, number> = { bash: 1446024, cat: 39368, chgrp: 59912, chmod: 55816, chown: 59912, clear: 14568, cp: 141848, echo: 35208, find: 204264, getent: 39648, grep: 186824, groups: 35336, head: 43528, hostname: 22760, id: 39432, less: 194952, ls: 138208, mkdir: 76296, mv: 137752, pwd: 35208, rm: 59912, rmdir: 47528, su: 55680, sudo: 282032, tail: 64032, touch: 96776, which: 1073, whoami: 35208 };
+export const PROGRAMS: Record<string, number> = { bash: 1446024, cat: 39368, chgrp: 59912, chmod: 55816, chown: 59912, clear: 14568, cp: 141848, cut: 39432, echo: 35208, find: 204264, getent: 39648, grep: 186824, groups: 35336, head: 43528, hostname: 22760, id: 39432, less: 194952, ls: 138208, mkdir: 76296, mv: 137752, pwd: 35208, rm: 59912, rmdir: 47528, sort: 105272, su: 55680, sudo: 282032, tail: 64032, tee: 39432, touch: 96776, tr: 47624, uniq: 39432, wc: 55824, which: 1073, whoami: 35208 };
 
 const SETUID = new Set(["su", "sudo"]);
 const SUDOERS = `#

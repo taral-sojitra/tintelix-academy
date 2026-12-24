@@ -21,7 +21,7 @@ export interface OptionSpec {
   /** Long option names and the letter each stands for. */
   long?: Record<string, string>;
   /** split: an operand shown as several labelled parts (chmod's mode as who, operation, permissions); index counts operands from 0. */
-  operand?: { label: string; note?: (word: string, ctx: NoteContext) => string; split?: (word: string, index: number) => Part[] | null };
+  operand?: { label: string; note?: (word: string, ctx: NoteContext, index: number) => string; split?: (word: string, index: number) => Part[] | null };
   /** Every word is an operand, read by the command itself (find's expression). */
   raw?: boolean;
   /** Labels for every word, when the command reads them itself (find). */
@@ -154,9 +154,10 @@ export function labelArgs(name: string, summary: string, spec: OptionSpec, words
       parts.push({ text: word, role: "option", label: r.letters.length > 1 ? "options" : "option", note });
       if (r.valued && r.joined === undefined) i = valueNext(i, r.valued, `-${r.valued}`);
     } else {
-      const split = spec.operand?.split?.(word, operandIndex++);
+      const index = operandIndex++;
+      const split = spec.operand?.split?.(word, index);
       if (split) parts.push(...split);
-      else parts.push({ text: word, role: "operand", label: spec.operand?.label ?? "argument", note: spec.operand?.note?.(word, ctx) ?? "" });
+      else parts.push({ text: word, role: "operand", label: spec.operand?.label ?? "argument", note: spec.operand?.note?.(word, ctx, index) ?? "" });
       if (spec.permute === false) ended = true;
     }
   }

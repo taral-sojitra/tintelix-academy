@@ -6,6 +6,8 @@ export interface CommandContext {
   shell: Shell;
   /** The input piped or redirected in; null when it would be the keyboard. */
   stdin: string | null;
+  /** The input was redirected from a file with <, not piped: wc sizes its columns from the file then. */
+  stdinFile?: boolean;
   out(text: string): void;
   err(text: string): void;
   /** An explanation for the learner: shown muted in the terminal, never piped, redirected or checked. */
