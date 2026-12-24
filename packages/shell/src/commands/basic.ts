@@ -1,3 +1,4 @@
+import { ExitSignal } from "../interp";
 import { pathNote } from "../args";
 import type { FsError } from "../fs";
 import type { Command, CommandContext } from "./types";
@@ -44,8 +45,13 @@ const exit: Command = {
   builtin: true,
   usage: "exit [n]",
   spec: { permute: false, operand: { label: "status" } },
-  run(ctx) {
-    const left = ctx.shell.leaveShell();
+  run(ctx, _flags, operands) {
+    const sh = ctx.shell;
+    if (!sh.interactive()) {
+      const n = operands[0] === undefined ? sh.status : Number(operands[0]);
+      throw new ExitSignal(Number.isInteger(n) ? ((n % 256) + 256) % 256 : 2);
+    }
+    const left = sh.leaveShell();
     if (!left) {
       ctx.note("exit would close this terminal and log you out; the practice terminal stays open.");
       return 0;

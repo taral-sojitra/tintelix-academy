@@ -2,14 +2,15 @@ import { firstOperand, labelArgs, parseArgs, type Part } from "./args";
 import { COMMANDS, type Command, type CommandContext } from "./commands";
 import { ERROR_TEXT } from "./commands/basic";
 import { byName, FileSystem, type Denial, type Who } from "./fs";
-import { escapeGlob, fnmatch, hasGlob, unescape } from "./glob";
+import { fnmatch, hasGlob, unescape } from "./glob";
 import { seedMachine } from "./machine";
 import { cpuTime, FIRST_PID, seedProcs, type Proc } from "./procs";
 import { defaultAction, signalName } from "./signals";
 import { Systemd } from "./systemd";
 import { runScript } from "./script";
 import { startCron } from "./cron";
-import { parseLine, simples, type Command as AstCommand, type Redirect, type Simple, type Word } from "./parse";
+import { AbortLine, ExitSignal, Interp, LoopSignal, ReturnSignal, type IO } from "./interp";
+import { parseLine, simples, type Command as AstCommand, type Item, type Redirect, type Simple, type Word } from "./parse";
 import { accounts, explainDenial } from "./users";
 
 /** The practice machine's clock: 2026-11-01 10:00:00 UTC, the same instant as the API shop's. */
@@ -36,7 +37,6 @@ export interface RunResult {
   pager?: { name: string; text: string };
 }
 
-type Sink = { kind: "term" } | { kind: "pipe" } | { kind: "file"; path: string; shown: string };
 
 const OPERATOR = {
   "|": ["pipe", "the output on the left becomes the input on the right"],
@@ -121,6 +121,7 @@ export class Shell {
       ["LANG", "C.UTF-8"],
       ["TERM", "xterm-256color"],
     ]);
+    this.exported = new Set([...this.env.keys()].filter((k) => k !== "HOSTNAME"));
   }
 
   who(): Who {
@@ -168,7 +169,7 @@ export class Shell {
   }
 
   commandNames(): string[] {
-    return [...COMMANDS.keys()].sort();
+    return [...COMMANDS.keys()].filter((n) => /^[a-z]/.test(n)).sort();
   }
 
   /** Every executable file called `name` in the folders of PATH (or of `path`), in order. */
@@ -438,13 +439,18 @@ export class Shell {
     const line = raw.replace(/\r/g, "");
     const prompt = this.prompt();
     const chunks: Chunk[] = [];
-    const say = (stream: Chunk["stream"], text: string) => {
+    const say = this.say;
+    this.say = (stream: Chunk["stream"], text: string) => {
       if (!text) return;
       const last = chunks.at(-1);
       if (last?.stream === stream && stream !== "note") last.text += text;
       else chunks.push({ stream, text });
     };
-    this.runLine(line, say);
+    try {
+      this.runLine(line);
+    } finally {
+      this.say = say;
+    }
     const clear = this.clearRequested;
     const pager = this.pagerRequested;
     this.clearRequested = false;
@@ -453,12 +459,13 @@ export class Shell {
     return { line, prompt, chunks, stdout: text("out", "match"), stderr: text("err"), exit: this.status, cwd: this.cwd, clear, ...(pager ? { pager } : {}) };
   }
 
+  /** Where the terminal's output goes while a line runs: run() collects it into chunks. */
+  say: (stream: Chunk["stream"], text: string) => void = () => {};
+
   /** Where errors come from: bash at the prompt, a script and its line, or sh (dash) as cron runs jobs. */
-  private modes: { kind: "bash" | "script" | "dash"; name: string; line: number }[] = [{ kind: "bash", name: "bash", line: 0 }];
-  /** Whether a command's output reaches a terminal when it isn't piped (false inside $(…) or a piped script). */
-  private ttyOut = true;
-  /** Errors from $(…) expansions, shown before the command that used them. */
-  private pendingErr: { stream: Chunk["stream"]; text: string }[] = [];
+  private modes: { kind: "bash" | "script" | "dash" | "c"; name: string; line: number; base: number }[] = [{ kind: "bash", name: "bash", line: 0, base: 1 }];
+  /** Whether a command's output reaches a terminal when it isn't piped (false inside a piped script). */
+  ttyOut = true;
 
   /** The name before an error message: `bash`, `./s.sh: line 4`, `bash: line 1` (bash -c) or `/bin/sh: 1` (dash). */
   errName(): string {
@@ -472,87 +479,161 @@ export class Shell {
     return this.modes.at(-1)!.kind === "dash";
   }
 
-  /** Runs `body` as a script or sh would: its own error names, its own folder and variables afterwards undone. */
-  inChild<T>(mode: { kind: "script" | "dash"; name: string; line: number }, tty: boolean, body: (setLine: (n: number) => void) => T): T {
-    const saved = { cwd: this.cwd, env: new Map(this.env), tty: this.ttyOut };
-    this.modes.push(mode);
-    this.ttyOut = tty;
-    try {
-      return body((n) => (mode.line = n));
-    } finally {
-      this.modes.pop();
-      this.cwd = saved.cwd;
-      this.env = saved.env;
-      this.ttyOut = saved.tty;
-    }
+  /** Typed at the prompt, not run from a script, bash -c, cron or a subshell: aliases expand only here. */
+  interactive(): boolean {
+    return this.modes.length === 1 && this.subshells === 0;
   }
 
-  /** Runs one command line, its output and errors through `say`; returns its exit status. */
-  runLine(line: string, say: (stream: Chunk["stream"], text: string) => void): number {
-    const parsed = parseLine(line);
-    if (!parsed.ok) {
-      say("err", `${parsed.message.replace(/^bash: /, `${this.errName()}: `)}\n`);
-      this.status = 2;
-      return 2;
-    }
-    parsed.items.forEach((item, i) => {
-      const before = parsed.items[i - 1]?.then;
-      if (before === "&&" && this.status !== 0) return;
-      if (before === "||" && this.status === 0) return;
-      let input: string | null = null;
-      const pipeline = item.pipeline.filter((c): c is Simple => c.kind === "simple");
-      // Bash starts a pipeline's commands together: each gets the next PID, and ps sees the others.
-      const members = pipeline.map((simple, k) => ({ pid: this.nextPid + k, argv: simple.words.flatMap((w) => this.expand(w)) }));
-      for (const e of this.pendingErr.splice(0)) say(e.stream, e.text);
-      pipeline.forEach((simple, k) => {
-        const last = k === pipeline.length - 1;
-        const r = this.runSimple(simple, members[k]!.argv, { pid: members[k]!.pid, pipeline: members }, input, last, say);
-        input = r.piped;
-        this.status = r.status;
-      });
-    });
-    return this.status;
+  /** $0: the script as it was started, sh for cron's jobs, -bash at the prompt (a login shell). */
+  scriptName(): string {
+    const m = this.modes.at(-1)!;
+    return m.kind === "bash" ? "-bash" : m.name;
   }
 
-  /** $(…): runs the line in a subshell and returns what it printed, trailing newlines dropped. */
-  private capture(line: string): string {
-    const saved = { cwd: this.cwd, env: new Map(this.env), tty: this.ttyOut };
-    let out = "";
-    this.ttyOut = false;
-    try {
-      this.runLine(line, (stream, text) => {
-        if (stream === "out" || stream === "match") out += text;
-        else this.pendingErr.push({ stream, text });
-      });
-    } finally {
-      this.cwd = saved.cwd;
-      this.env = saved.env;
-      this.ttyOut = saved.tty;
-    }
-    return out.replace(/\n+$/, "");
+  /** In a script, the line the running command starts on (counted from the script's first line). */
+  setLine(line: number): void {
+    const m = this.modes.at(-1)!;
+    if (m.kind !== "bash") m.line = m.base + line - 1;
+  }
+
+  // ---- variables and the state a subshell copies -------------------------------------------------------------------
+
+  /** Variables a program started from this shell sees: those marked with export. */
+  exported = new Set<string>();
+  readonly = new Set<string>();
+  /** $1, $2 …: a script's or function's arguments. */
+  positional: string[] = [];
+  functions = new Map<string, Extract<AstCommand, { kind: "function" }>>();
+  aliases = new Map<string, string>();
+  /** Where bash found each program it ran, and how often (the hash builtin); reset when PATH changes. */
+  hash = new Map<string, { path: string; hits: number }>();
+  options = { errexit: false, xtrace: false, nounset: false, pipefail: false };
+  /** For each function running, the variables it made local and what they were before. */
+  locals: Map<string, { value: string | undefined; exported: boolean }>[] = [];
+  loopDepth = 0;
+  funcDepth = 0;
+  /** Inside an if/while test or the left of && ||: set -e leaves failures there alone. */
+  condDepth = 0;
+  subshells = 0;
+  /** Inside a file run with source (or .): return leaves it. */
+  sourcing = 0;
+  /** The status of the last $( ) in a command with no words: x=$(false) leaves $? at 1. */
+  lastSubStatus: number | null = null;
+  readonly interp: Interp = new Interp(this);
+
+  setVar(name: string, value: string): void {
+    this.env.set(name, value);
+    if (name === "PATH") this.hash.clear();
+  }
+
+  snapshot() {
+    return {
+      cwd: this.cwd,
+      env: new Map(this.env),
+      exported: new Set(this.exported),
+      readonly: new Set(this.readonly),
+      positional: [...this.positional],
+      functions: new Map(this.functions),
+      aliases: new Map(this.aliases),
+      hash: new Map(this.hash),
+      options: { ...this.options },
+      locals: this.locals.map((m) => new Map(m)),
+      tty: this.ttyOut,
+    };
+  }
+
+  restore(s: ReturnType<Shell["snapshot"]>): void {
+    this.cwd = s.cwd;
+    this.env = s.env;
+    this.exported = s.exported;
+    this.readonly = s.readonly;
+    this.positional = s.positional;
+    this.functions = s.functions;
+    this.aliases = s.aliases;
+    this.hash = s.hash;
+    this.options = s.options;
+    this.locals = s.locals;
+    this.ttyOut = s.tty;
   }
 
   /**
-   * Expands a word: ~ to home, variables to their values, then an unquoted pattern to the paths it matches. Unquoted
-   * variables split on blanks; an empty one vanishes.
+   * Runs `body` as a new bash (a script, bash -c) or sh (cron, #!/bin/sh) would: only exported variables and the
+   * ones a new shell sets itself, SHLVL one up, its own arguments, no functions or aliases, and everything undone after.
    */
-  private expand(word: Word): string[] {
-    let s = "";
-    let pattern = "";
-    let split = false;
-    for (const p of word.parts) {
-      const text = p.kind === "tilde" ? this.home() : p.kind === "text" ? p.text : p.kind === "sub" ? this.capture(p.line) : p.kind !== "var" ? "" : p.name === "?" ? String(this.status) : p.name === "$" ? "1467" : (this.env.get(p.name) ?? "");
-      s += text;
-      pattern += p.kind !== "tilde" && !p.quoted ? text : escapeGlob(text);
-      if ((p.kind === "var" || p.kind === "sub") && !p.quoted) split = true;
+  child<T>(mode: { kind: "script" | "dash" | "c"; name: string; base?: number }, args: string[], tty: boolean, body: () => T): T {
+    const saved = this.snapshot();
+    const keep = new Set(["HOSTNAME", "BASH", "BASH_VERSION", "HOSTTYPE", "OSTYPE", "MACHTYPE", "IFS", "PS4", "PPID"]);
+    for (const k of [...this.env.keys()]) if (!this.exported.has(k) && !keep.has(k)) this.env.delete(k);
+    if (this.exported.has("SHLVL")) this.env.set("SHLVL", String(Number(this.env.get("SHLVL") ?? "0") + 1));
+    this.functions = new Map();
+    this.aliases = new Map();
+    this.options = { errexit: false, xtrace: false, nounset: false, pipefail: false };
+    this.positional = args;
+    this.locals = [];
+    this.ttyOut = tty;
+    const depths = [this.loopDepth, this.funcDepth, this.condDepth, this.subshells] as const;
+    this.loopDepth = this.funcDepth = this.condDepth = this.subshells = 0;
+    this.modes.push({ kind: mode.kind, name: mode.name, line: mode.base ?? 1, base: mode.base ?? 1 });
+    try {
+      return body();
+    } finally {
+      this.modes.pop();
+      [this.loopDepth, this.funcDepth, this.condDepth, this.subshells] = depths;
+      this.restore(saved);
     }
-    if (!split) return hasGlob(pattern) ? this.glob(pattern) : [s];
-    if (word.parts.every((p) => (p.kind === "var" || p.kind === "sub") && !p.quoted)) return s.split(/[ \t\n]+/).filter(Boolean);
-    return [s];
+  }
+
+  /** Runs `body` as cron's sh would, with the variables the job is given (set inside body). */
+  inChild<T>(mode: { kind: "script" | "dash"; name: string; line: number }, tty: boolean, body: (setLine: (n: number) => void) => T): T {
+    return this.child({ kind: mode.kind, name: mode.name, base: mode.line || 1 }, [], tty, () => body((n) => (this.modes.at(-1)!.line = n)));
+  }
+
+  /** Runs one command line typed at the prompt (or given as one line), its output through say; returns its status. */
+  runLine(line: string): number {
+    const parsed = parseLine(line);
+    if (!parsed.ok) {
+      this.say("err", `${parsed.message.replace(/^bash: /, `${this.errName()}: `)}\n`);
+      this.status = 2;
+      return 2;
+    }
+    return this.runItems(parsed.items, { input: null, out: { kind: "term" }, err: { kind: "term" } });
+  }
+
+  /** Runs parsed items as one command read by the shell: an error in an expansion stops the rest of them. */
+  runItems(items: Item[], io: IO): number {
+    try {
+      return this.interp.runList(items, io);
+    } catch (e) {
+      if (e instanceof AbortLine) {
+        if (e.message) this.interp.error(io, e.message);
+        if (e.note) this.interp.note(io, e.note);
+        this.status = e.status;
+        if (e.exits && !this.interactive()) throw new ExitSignal(e.status);
+        return e.status;
+      }
+      if (e instanceof LoopSignal || e instanceof ReturnSignal) return this.status;
+      if (e instanceof ExitSignal && this.interactive()) {
+        this.status = e.status;
+        return e.status;
+      }
+      throw e;
+    }
+  }
+
+  /** bash's or dash's words when a redirect can't open its file; returns the status the command gets. */
+  redirectFailed(shown: string, error: { code: keyof typeof ERROR_TEXT; denial?: Denial }, say: (s: "err" | "note", t: string) => void): number {
+    say("err", this.dash() ? `${this.errName()}: cannot create ${shown}: ${error.code === "ENOENT" ? "Directory nonexistent" : ERROR_TEXT[error.code]}\n` : `${this.errName()}: ${shown}: ${ERROR_TEXT[error.code]}\n`);
+    if (error.denial) say("note", `${this.explain(error.denial)}\n`);
+    return this.dash() ? 2 : 1;
+  }
+
+  /** Whether a name is a builtin of this shell, not a program in PATH. */
+  isBuiltin(name: string): boolean {
+    return !!COMMANDS.get(name)?.builtin;
   }
 
   /** Bash's pathname expansion: each folder on the way listed and matched, the results sorted; no match leaves it typed. */
-  private glob(pattern: string): string[] {
+  glob(pattern: string): string[] {
     const who = this.who();
     const absolute = pattern.startsWith("/");
     const segments = pattern.split("/").filter((seg, i) => seg || i === 0);
@@ -576,78 +657,6 @@ export class Shell {
     return found.length ? found.sort(byName) : [unescape(pattern)];
   }
 
-  private runSimple(
-    simple: Simple,
-    argv: string[],
-    place: { pid: number; pipeline: { pid: number; argv: string[] }[] },
-    stdin: string | null,
-    last: boolean,
-    say: (s: Chunk["stream"], t: string) => void,
-  ): { status: number; piped: string | null } {
-    const who = this.who();
-    let input = stdin;
-    let fromFile = false;
-    let out: Sink = last ? { kind: "term" } : { kind: "pipe" };
-    let err: Sink = { kind: "term" };
-    const fail = (status: number) => ({ status, piped: last ? null : "" });
-
-    // Redirects are set up in order, before the command runs, as bash opens them.
-    for (const r of simple.redirects) {
-      if (r.op === "2>&1") {
-        err = out;
-        continue;
-      }
-      const shown = this.expand(r.target!).join(" ");
-      const path = this.resolve(shown);
-      if (r.op === "<") {
-        const read = this.fs.read(path, who);
-        if (!read.ok) return this.redirectFailed(shown, read.error, say, fail);
-        input = read.content;
-        fromFile = true;
-        continue;
-      }
-      const opened = this.fs.write(path, "", who, this.now, { umask: this.umask(), append: r.op.endsWith(">>") });
-      if (!opened.ok) return this.redirectFailed(shown, opened.error, say, fail);
-      const sink: Sink = { kind: "file", path, shown };
-      if (r.op.startsWith("2")) err = sink;
-      else out = sink;
-    }
-    if (!argv.length) return { status: 0, piped: last ? null : "" };
-
-    let piped = "";
-    const files = new Map<string, string>();
-    const emit = (sink: Sink, stream: "out" | "err", text: string) => {
-      if (sink.kind === "term") say(stream, text);
-      else if (sink.kind === "pipe") piped += text;
-      else files.set(sink.path, (files.get(sink.path) ?? "") + text);
-    };
-    const ctx: CommandContext = {
-      shell: this,
-      stdin: input,
-      stdinFile: fromFile,
-      pid: place.pid,
-      pipeline: place.pipeline,
-      out: (t) => emit(out, "out", t),
-      mark: (t) => (out.kind === "term" ? say("match", t) : emit(out, "out", t)),
-      err: (t) => emit(err, "err", t),
-      // A note explains an error, so it shows only where the errors do.
-      note: (t) => err.kind === "term" && say("note", t.endsWith("\n") ? t : `${t}\n`),
-      tty: out.kind === "term" && this.ttyOut,
-      page: (name, text) => {
-        this.pagerRequested = { name, text };
-      },
-    };
-    const status = this.exec(argv, ctx);
-    for (const [path, text] of files) if (text) this.fs.write(path, text, who, this.now, { umask: this.umask(), append: true });
-    return { status, piped: last ? null : piped };
-  }
-
-  private redirectFailed(shown: string, error: { code: keyof typeof ERROR_TEXT; denial?: Denial }, say: (s: Chunk["stream"], t: string) => void, fail: (s: number) => { status: number; piped: string | null }) {
-    say("err", this.dash() ? `${this.errName()}: cannot create ${shown}: ${error.code === "ENOENT" ? "Directory nonexistent" : ERROR_TEXT[error.code]}\n` : `${this.errName()}: ${shown}: ${ERROR_TEXT[error.code]}\n`);
-    if (error.denial) say("note", `${this.explain(error.denial)}\n`);
-    return fail(this.dash() ? 2 : 1);
-  }
-
   /** Which shell a script's #! line asks for: bash, sh, or null for another language or no #! line. */
   private scriptShell(path: string): "bash" | "sh" | null {
     const found = this.fs.lookup(path, this.who());
@@ -657,7 +666,7 @@ export class Shell {
   }
 
   /** Finds the command (a builtin, a path, or a program in PATH), parses its options and runs it. */
-  private exec(argv: string[], ctx: CommandContext): number {
+  execArgv(argv: string[], ctx: CommandContext): number {
     const name = argv[0]!;
     let cmd = COMMANDS.get(name);
     if (!cmd?.builtin) {
@@ -704,6 +713,7 @@ export class Shell {
 
   /** Parses a found command's words with its spec and runs it, or prints the option error bash or the tool would. */
   private invoke(cmd: Command, args: string[], ctx: CommandContext): number {
+    if (cmd.raw) return cmd.run(ctx, new Set(), args, new Map());
     const old = cmd.obsolete?.(args);
     const words = old ? old.words : args;
     const parsed = parseArgs(cmd.name, cmd.spec, words);

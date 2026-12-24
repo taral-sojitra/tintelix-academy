@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { createShell } from "./shell";
 
 const outcome = (r: { stdout: string; stderr: string; exit: number }) => [r.stdout, r.stderr, r.exit];
-const notes = (r: { chunks: { stream: string; text: string }[] }) => r.chunks.filter((c) => c.stream === "note").map((c) => c.text).join("");
 const script = (...lines: string[]) => lines.map((l, i) => `echo '${l}' ${i ? ">>" : ">"} s.sh`).join("; ");
 
 describe("command substitution", () => {
@@ -57,12 +56,10 @@ describe("scripts", () => {
     expect(sh.run("bash s.sh").stdout).toBe("one\n");
   });
 
-  it("stop with a note at what the Bash scripting lesson brings", () => {
+  it("run if, loops and variables now that the interpreter has them (PR 6)", () => {
     const sh = createShell();
-    sh.run(script("#!/bin/bash", "echo one", "if true; then echo yes; fi", "echo two") + "; chmod +x s.sh");
-    const r = sh.run("./s.sh");
-    expect(outcome(r)).toEqual(["one\n", "", 1]);
-    expect(notes(r)).toMatch(/Bash scripting lesson/);
+    sh.run(script("#!/bin/bash", "echo one", "if true; then echo yes; fi", "n=2", "echo two $n") + "; chmod +x s.sh");
+    expect(outcome(sh.run("./s.sh"))).toEqual(["one\nyes\ntwo 2\n", "", 0]);
   });
 });
 

@@ -1,4 +1,5 @@
 import type { OptionSpec } from "../args";
+import type { Input, IO } from "../interp";
 import type { Shell } from "../shell";
 
 /** What a running command can reach: the shell, its input, and its three ways to speak. */
@@ -8,6 +9,10 @@ export interface CommandContext {
   stdin: string | null;
   /** The input was redirected from a file with <, not piped: wc sizes its columns from the file then. */
   stdinFile?: boolean;
+  /** The input as a cursor, for read, which takes one line and leaves the rest for the next command. */
+  input?: Input | null;
+  /** Where this command's output and errors go, for builtins that run more shell code (source, eval). */
+  io?: IO;
   /** This command's PID, and the commands of its pipeline with theirs (ps lists them). */
   pid?: number;
   pipeline?: { pid: number; argv: string[] }[];
@@ -34,6 +39,8 @@ export interface Command {
   wraps?: true;
   /** For a builtin that is also a program in /usr/bin (kill): the program, which sudo and paths run. */
   program?: Command;
+  /** Takes its words as they are, with no option parsing (test, [, which read their own). */
+  raw?: true;
   /** A builtin's usage line, which bash prints after an invalid option. */
   usage?: string;
   /**
