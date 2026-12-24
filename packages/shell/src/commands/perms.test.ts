@@ -71,3 +71,69 @@ describe("chmod", () => {
     expect(createShell().run("which chmod").stdout).toBe("/usr/bin/chmod\n");
   });
 });
+
+describe("chown and chgrp", () => {
+  it("leave giving a file away to root, and say why", () => {
+    const sh = createShell();
+    const r = sh.run("chown www-data shop/README.md");
+    expect(outcome(r)).toEqual(["", "chown: changing ownership of 'shop/README.md': Operation not permitted\n", 1]);
+    expect(notes(r)).toBe("Only root may give a file to another user, and you are dev; sudo chown runs it as root.\n");
+    expect(outcome(sh.run("sudo chown www-data:www-data shop/README.md"))).toEqual(["", "", 0]);
+    expect(sh.run("ls -l shop/README.md").stdout).toBe("-rw-r--r-- 1 www-data www-data 213 Oct 20 09:30 shop/README.md\n");
+  });
+
+  it("let an owner move a file into one of their groups, and no other (Review Focus 4)", () => {
+    const sh = createShell();
+    expect(outcome(sh.run("chgrp adm shop/data/orders.csv"))).toEqual(["", "", 0]);
+    expect(outcome(sh.run("chown :adm shop/data/customers.csv"))).toEqual(["", "", 0]);
+    expect([sh.fs.lstat("/home/dev/shop/data/orders.csv")!.gid, sh.fs.lstat("/home/dev/shop/data/customers.csv")!.gid]).toEqual([4, 4]);
+    const other = sh.run("chgrp www-data shop/README.md");
+    expect(outcome(other)).toEqual(["", "chgrp: changing group of 'shop/README.md': Operation not permitted\n", 1]);
+    expect(notes(other)).toBe("You may move your own file only into a group you're in (dev, adm, sudo); www-data isn't one of them.\n");
+    expect(notes(sh.run("chgrp adm /etc/hostname"))).toBe("/etc/hostname belongs to root: only its owner or root may change its owner or group, and you are dev.\n");
+  });
+
+  it("refuse unknown users and groups, and missing operands, as GNU does", () => {
+    const sh = createShell();
+    expect(outcome(sh.run("chown nosuch shop"))).toEqual(["", "chown: invalid user: ‘nosuch’\n", 1]);
+    expect(sh.run("chown dev:nosuch shop").stderr).toBe("chown: invalid group: ‘dev:nosuch’\n");
+    expect(sh.run("chgrp nosuch shop").stderr).toBe("chgrp: invalid group: ‘nosuch’\n");
+    expect(sh.run("chown").stderr).toBe("chown: missing operand\nTry 'chown --help' for more information.\n");
+    expect(sh.run("chgrp adm").stderr).toBe("chgrp: missing operand after ‘adm’\nTry 'chgrp --help' for more information.\n");
+    expect(sh.run("chown dev nope").stderr).toBe("chown: cannot access 'nope': No such file or directory\n");
+  });
+
+  it("say each change with -v in GNU's shapes", () => {
+    const sh = createShell();
+    expect(sh.run("sudo chown -v www-data:www-data shop/README.md").stdout).toBe("changed ownership of 'shop/README.md' from dev:dev to www-data:www-data\n");
+    expect(sh.run("sudo chown -v www-data shop/README.md").stdout).toBe("ownership of 'shop/README.md' retained as www-data\n");
+    expect(sh.run("sudo chown -v :adm shop/README.md").stdout).toBe("changed ownership of 'shop/README.md' from www-data:www-data to :adm\n");
+    expect(sh.run("sudo chown -v dev: shop/README.md").stdout).toBe("changed ownership of 'shop/README.md' from www-data:adm to dev:dev\n");
+    expect(sh.run("sudo chown -v 33:4 shop/README.md").stdout).toBe("changed ownership of 'shop/README.md' from dev:dev to 33:4\n");
+    expect(sh.run("chgrp -v adm shop/.env").stdout).toBe("changed group of 'shop/.env' from dev to adm\n");
+    expect(sh.run("chgrp -v adm shop/.env").stdout).toBe("group of 'shop/.env' retained as adm\n");
+    expect(sh.run("chgrp -c adm shop/.env").stdout).toBe("");
+    expect(sh.run("chown -v www-data shop/.env").stdout).toBe("failed to change ownership of 'shop/.env' from dev to www-data\n");
+  });
+
+  it("change a folder's contents first with -R, and clear setuid as a program changes hands", () => {
+    const sh = createShell();
+    expect(sh.run("sudo chown -Rv www-data: shop/scripts").stdout).toBe("changed ownership of 'shop/scripts/backup.sh' from dev:dev to www-data:www-data\nchanged ownership of 'shop/scripts' from dev:dev to www-data:www-data\n");
+    sh.run("sudo chmod 4755 shop/scripts/backup.sh");
+    sh.run("sudo chown root shop/scripts/backup.sh");
+    expect(mode(sh, "/home/dev/shop/scripts/backup.sh")).toBe(0o755);
+  });
+
+  it("label the owner and group in the breakdown", () => {
+    const sh = createShell();
+    expect(explainLine(sh, "chown www-data:adm f").map((p) => [p.text, p.label])).toEqual([
+      ["chown", "command"],
+      ["www-data", "owner"],
+      [":", "then"],
+      ["adm", "group"],
+      ["f", "file"],
+    ]);
+    expect(explainLine(sh, "chgrp adm f")[1]).toMatchObject({ text: "adm", label: "group" });
+    expect(sh.run("which chown chgrp").stdout).toBe("/usr/bin/chown\n/usr/bin/chgrp\n");
+  });
+});

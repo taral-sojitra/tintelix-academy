@@ -2,6 +2,7 @@ import { pathNote } from "../args";
 import { quoteArg as q, quoteName } from "../format";
 import { modeString, type Node } from "../fs";
 import { adjustMode, compileMode, modeParts } from "../mode";
+import { accounts } from "../users";
 import { missing, sayError } from "./basic";
 import type { Command, CommandContext } from "./types";
 
@@ -85,4 +86,105 @@ const chmod: Command = {
   },
 };
 
-export const PERMS: Command[] = [chmod];
+/** What chown or chgrp was asked for: ids to set (null: leave), and the names -v says, as GNU shows them. */
+type Owner = { uid: number | null; gid: number | null; user: string | null; group: string | null };
+
+/** OWNER[:[GROUP]] or :GROUP, by name or number; user: means the user's login group. A string is the error to print. */
+function parseOwner(ctx: CommandContext, spec: string): Owner | string {
+  const acc = accounts(ctx.shell.fs);
+  const colon = spec.indexOf(":");
+  const u = colon < 0 ? spec : spec.slice(0, colon);
+  const g = colon < 0 ? null : spec.slice(colon + 1);
+  if (!u && !g) return { uid: null, gid: null, user: null, group: null };
+  const user = u ? acc.user(u) : undefined;
+  if (u && !user) return `chown: invalid user: ‘${spec}’`;
+  if (g === "") return { uid: user!.uid, gid: user!.gid, user: u, group: acc.group(user!.gid) };
+  const group = g ? acc.groupEntry(g) : undefined;
+  if (g && !group) return `chown: invalid group: ‘${spec}’`;
+  return { uid: user?.uid ?? null, gid: group?.gid ?? null, user: u, group: g };
+}
+
+/** GNU's user_group_str: "user:group", "user" or "group", whichever were asked for. */
+const spec = (user: string | null, group: string | null) => (user !== null && group !== null ? `${user}:${group}` : (user ?? group ?? ""));
+
+/** chown and chgrp's shared work: each file, its contents first with -R, and -v's lines in GNU's shapes. */
+function changeOwners(ctx: CommandContext, cmd: "chown" | "chgrp", flags: Set<string>, owner: Owner, files: string[]): number {
+  const sh = ctx.shell;
+  const who = sh.who();
+  const acc = accounts(sh.fs);
+  const what = owner.user !== null ? "ownership" : "group";
+  return walk(ctx, cmd, files, flags.has("R"), "post", (shown) => {
+    const found = sh.fs.lookup(sh.resolve(shown), who);
+    if (!found.ok) return false;
+    const { uid, gid } = found.node;
+    const old = spec(owner.user !== null ? acc.name(uid) : null, owner.group !== null ? acc.group(gid) : null);
+    const want = spec(owner.user, owner.group);
+    const r = sh.fs.chown(sh.resolve(shown), who, owner.uid, owner.gid);
+    if (!r.ok) {
+      if (!flags.has("f")) sayError(ctx, `${cmd}: changing ${what === "ownership" ? "ownership" : "group"} of ${q(shown)}: `, r.error);
+      if (flags.has("v")) ctx.out(`failed to change ${what} of ${q(shown)} from ${old} to ${want}\n`);
+      return false;
+    }
+    const changed = (owner.uid !== null && owner.uid !== uid) || (owner.gid !== null && owner.gid !== gid);
+    if (flags.has("v") || (flags.has("c") && changed)) {
+      if (!want) ctx.out(`ownership of ${q(shown)} retained\n`);
+      else ctx.out(changed ? `changed ${what} of ${q(shown)} from ${old} to ${want}\n` : `${what} of ${q(shown)} retained as ${want}\n`);
+    }
+    return true;
+  });
+}
+
+const OWNER_FLAGS = {
+  flags: { R: "every file and folder inside too", v: "say what happened to each file", c: "say only what changed", f: "don't say why a change failed" },
+  long: { recursive: "R", verbose: "v", changes: "c", silent: "f", quiet: "f" },
+};
+
+/** chown's first operand in its parts: the owner, the colon, the group. */
+function ownerParts(word: string) {
+  const part = (text: string, label: string, note: string) => ({ text, role: "operand" as const, label, note });
+  const colon = word.indexOf(":");
+  if (colon < 0) return [part(word, "owner", `the user ${word} becomes the owner`)];
+  const u = word.slice(0, colon);
+  const g = word.slice(colon + 1);
+  return [
+    ...(u ? [part(u, "owner", `the user ${u} becomes the owner`)] : []),
+    part(":", "then", g ? "and the group" : "and the owner's own group becomes the group"),
+    ...(g ? [part(g, "group", `the group ${g}`)] : []),
+  ];
+}
+
+const chown: Command = {
+  name: "chown",
+  summary: "hands a file to another owner and group",
+  spec: { ...OWNER_FLAGS, operand: { label: "file", note: pathNote, split: (w, i) => (i === 0 ? ownerParts(w) : null) } },
+  run(ctx, flags, operands) {
+    if (!operands.length) return missing(ctx, "chown");
+    const [text, ...files] = operands as [string, ...string[]];
+    if (!files.length) return missing(ctx, "chown", `missing operand after ‘${text}’`);
+    const owner = parseOwner(ctx, text);
+    if (typeof owner === "string") {
+      ctx.err(`${owner}\n`);
+      return 1;
+    }
+    return changeOwners(ctx, "chown", flags, owner, files);
+  },
+};
+
+const chgrp: Command = {
+  name: "chgrp",
+  summary: "moves a file into another group",
+  spec: { ...OWNER_FLAGS, operand: { label: "file", note: pathNote, split: (w, i) => (i === 0 ? [{ text: w, role: "operand", label: "group", note: `the group ${w}` }] : null) } },
+  run(ctx, flags, operands) {
+    if (!operands.length) return missing(ctx, "chgrp");
+    const [name, ...files] = operands as [string, ...string[]];
+    if (!files.length) return missing(ctx, "chgrp", `missing operand after ‘${name}’`);
+    const group = accounts(ctx.shell.fs).groupEntry(name);
+    if (!group) {
+      ctx.err(`chgrp: invalid group: ‘${name}’\n`);
+      return 1;
+    }
+    return changeOwners(ctx, "chgrp", flags, { uid: null, gid: group.gid, user: null, group: name }, files);
+  },
+};
+
+export const PERMS: Command[] = [chmod, chown, chgrp];
