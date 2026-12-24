@@ -55,11 +55,18 @@ export function Transcript({ entries, snapshots }: { entries: RunResult[]; snaps
           <span className="t-prompt">{e.prompt}</span>
           <span className="t-line">{e.line}</span>
           {"\n"}
-          {e.chunks.map((c, k) => (
-            <span key={k} className={`t-${c.stream}`}>
-              {c.text}
-            </span>
-          ))}
+          {e.chunks.map((c, k) =>
+            // grep --color=auto: matches print bold red, as on a real terminal.
+            c.stream === "match" ? (
+              <mark key={k} className="t-match">
+                {c.text}
+              </mark>
+            ) : (
+              <span key={k} className={`t-${c.stream}`}>
+                {c.text}
+              </span>
+            ),
+          )}
           {snapshots && e.pager && <PagerScreen name={e.pager.name} lines={pageLines(e.pager.text)} top={0} />}
         </li>
       ))}

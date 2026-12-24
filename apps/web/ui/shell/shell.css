@@ -6,6 +6,7 @@
   --term-prompt: #7ee787;
   --term-err: #ff9b8e;
   --term-note: #9fb4cf;
+  --term-match: #ff6b6b;
   background: var(--term-bg);
   color: var(--term-ink);
   border-radius: 10px;
@@ -24,6 +25,7 @@
 .term .t-line { color: var(--term-ink); }
 .term .t-out { color: var(--term-ink); white-space: pre; }
 .term .t-err { color: var(--term-err); }
+.term .t-match { color: var(--term-match); font-weight: 700; background: transparent; white-space: pre; }
 .term .t-note { color: var(--term-note); font-style: italic; }
 .term .t-note::before { content: "note: "; font-style: normal; color: var(--term-muted); }
 .term-input { display: flex; align-items: baseline; min-width: 80ch; }
