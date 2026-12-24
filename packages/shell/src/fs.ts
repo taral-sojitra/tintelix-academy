@@ -31,10 +31,13 @@ export type Need = "read" | "write" | "search";
 /** A refused check: which node said no, and what was needed of it. */
 export interface Denial {
   path: string;
-  need: Need | "create" | "delete" | "run";
+  /** chmod and owner: only the owner or root may; give: only root may hand a file to another user; chgrp: not one of your groups. */
+  need: Need | "create" | "delete" | "run" | "chmod" | "owner" | "give" | "chgrp";
   node: Node;
   /** In a sticky folder, the entry whose owner decides who may remove it. */
   entry?: Node;
+  /** For chgrp: the group asked for. */
+  group?: number;
 }
 
 export type FsError = { code: "ENOENT" | "ENOTDIR" | "EACCES" | "EISDIR" | "EEXIST" | "ENOTEMPTY" | "EPERM" | "EINVAL"; path: string; denial?: Denial };
@@ -300,6 +303,43 @@ export class FileSystem {
       made.node.mode = src.node.mode & 0o777 & ~umask;
       if (src.node.size !== undefined) made.node.size = src.node.size;
     }
+    return { ok: true };
+  }
+
+  /** Sets a mode (chmod), following links. Only the owner or root may; a user's setgid needs the file's group to be theirs. */
+  chmod(abs: string, who: Who, mode: number): Done {
+    const found = this.lookup(abs, who);
+    if (!found.ok) return found;
+    const n = found.node;
+    if (who.uid !== 0 && who.uid !== n.uid) return fail("EPERM", abs, { path: found.real, need: "chmod", node: n });
+    // The kernel drops setgid silently when the caller isn't in the file's group.
+    n.mode = who.uid !== 0 && !who.gids.includes(n.gid) ? mode & ~0o2000 & 0o7777 : mode & 0o7777;
+    this.changes.push({ path: found.real, what: "modified" });
+    return { ok: true };
+  }
+
+  /**
+   * Sets an owner and group (chown), following links; null leaves one as it is. Root may do anything; an owner may only
+   * move the file into one of their groups. A program changing hands loses setuid (and setgid, when the group may run it).
+   */
+  chown(abs: string, who: Who, uid: number | null, gid: number | null): Done {
+    const found = this.lookup(abs, who);
+    if (!found.ok) return found;
+    const n = found.node;
+    if (uid === null && gid === null) return { ok: true };
+    if (who.uid !== 0) {
+      const denial = (need: Denial["need"], extra: Partial<Denial> = {}) => fail("EPERM", abs, { path: found.real, need, node: n, ...extra });
+      if (who.uid !== n.uid) return denial("owner");
+      if (uid !== null && uid !== n.uid) return denial("give");
+      if (gid !== null && gid !== n.gid && !who.gids.includes(gid)) return denial("chgrp", { group: gid });
+    }
+    if (uid !== null) n.uid = uid;
+    if (gid !== null) n.gid = gid;
+    if (n.kind === "file") {
+      if (n.mode & 0o111) n.mode &= ~0o4000;
+      if (n.mode & 0o010) n.mode &= ~0o2000;
+    }
+    this.changes.push({ path: found.real, what: "modified" });
     return { ok: true };
   }
 

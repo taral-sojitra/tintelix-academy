@@ -67,4 +67,14 @@ describe("checkShellTask", () => {
     const untouched = createShell();
     expect(checkShellTask(t, sh, sh.run("pwd"), undefined, untouched)).toEqual({ ok: false, kind: "files", message: "~/shop/README.md shows Nov  1 10:01; it should still show Oct 20 09:30." });
   });
+
+  it("names a special bit that differs, when nothing else does", () => {
+    const sh = createShell();
+    const ref = createShell();
+    ref.fs.lstat("/home/dev/shop/data")!.mode = 0o1755;
+    const t = task({ check: "files", paths: ["~/shop/data"], solution: "pwd" });
+    expect(checkShellTask(t, sh, sh.run("pwd"), undefined, ref)).toEqual({ ok: false, kind: "files", message: "~/shop/data doesn't have the sticky bit yet." });
+    sh.fs.lstat("/home/dev/shop/data")!.mode = 0o5755;
+    expect(checkShellTask(t, sh, sh.run("pwd"), undefined, ref)).toEqual({ ok: false, kind: "files", message: "~/shop/data still has the setuid bit." });
+  });
 });
