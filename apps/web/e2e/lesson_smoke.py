@@ -2201,11 +2201,11 @@ async def sql_cheatsheet(page):
 
 async def api_subject(page):
     await page.goto(BASE + "/apis", wait_until="load")
-    await expect(page.get_by_text("20 lessons in 5 modules · 17 open now")).to_be_visible()
+    await expect(page.get_by_text("20 lessons in 5 modules · 20 open now")).to_be_visible()
     await expect(page.get_by_role("link", name="Ask the shop, not its database").first).to_have_attribute("href", "/apis/what-is-an-api")
     await page.goto(BASE + "/", wait_until="load")
-    await expect(page.locator("article.s-apis").get_by_role("link", name="17 of 20 open")).to_be_visible()
-    return "APIs lists 20 lessons in 5 modules, 17 open; its Home card links in"
+    await expect(page.locator("article.s-apis").get_by_role("link", name="20 of 20 open")).to_be_visible()
+    return "APIs lists 20 lessons in 5 modules, all 20 open; its Home card links in"
 
 
 async def api_walkthrough(page):
@@ -2409,10 +2409,50 @@ async def api_module4(page):
     await send.click()
     await expect(page.locator(".fb-ok")).to_contain_text("Task solved", timeout=10000)
     assert keys == ['"pay-28-c41d"', '"pay-28-c41d"'], keys
+    return "APIs lessons 16–17: the waited request lands in a new window (a=4); the payment's Idempotency-Key goes out in real requests and solves the task"
 
-    await page.goto(BASE + "/apis", wait_until="load")
-    await expect(page.get_by_text("17 open now")).to_be_visible()
-    return "APIs lessons 16–17: the waited request lands in a new window (a=4); the payment's Idempotency-Key goes out in real requests and solves the task; 17 lessons open"
+
+async def api_module5(page):
+    """Beyond REST through the real worker: a nested GraphQL query, a Connect call and a recorded gRPC call, and webhook retries after a wait."""
+    async def ready(path):
+        await page.goto(BASE + path, wait_until="load")
+        await page.wait_for_function("navigator.serviceWorker.controller !== null", timeout=10000)
+        await expect(page.get_by_role("button", name="Send", exact=True)).to_be_enabled(timeout=15000)
+
+    walk = page.locator(".walk")
+    reply = walk.locator("[data-panel='response']")
+    send = page.get_by_role("button", name="Send", exact=True)
+
+    async def solve(path, ending, starter_ending=None):
+        await ready(path)
+        async with page.expect_response(lambda r: r.url.endswith(starter_ending or ending)):
+            await send.click()
+        await expect(page.locator(".fb h3")).to_be_visible(timeout=10000)
+        await page.get_by_role("button", name="Show solution").click()
+        await page.get_by_role("button", name="Put it in the editor").click()
+        async with page.expect_request(lambda r: r.url.endswith(ending) and r.method == "POST"):
+            await send.click()
+        await expect(page.locator(".fb-ok")).to_contain_text("Task solved", timeout=10000)
+
+    await ready("/apis/graphql?step=nested")
+    await expect(reply.locator(".api-status")).to_have_text("200 OK", timeout=15000)
+    await expect(reply).to_contain_text("Skipping Rope")
+    await expect(reply).to_contain_text("application/graphql-response+json")
+    await solve("/apis/graphql", "/sandbox/api/graphql")
+
+    await ready("/apis/grpc?step=connect-call")
+    await expect(reply).to_contain_text("Power Bank", timeout=15000)
+    await expect(walk.locator("[data-panel='request']")).to_contain_text("/sandbox/api/tintelix.shop.v1.ProductService/GetProduct")
+    await ready("/apis/grpc?step=grpc-on-the-wire")
+    await expect(reply).to_contain_text("grpc-status: 0", timeout=15000)
+    await expect(walk.locator("[data-panel='request']")).to_contain_text("Recorded: the sandbox speaks Connect")
+    await solve("/apis/grpc", "/sandbox/api/tintelix.shop.v1.ProductService/GetProduct", "/sandbox/api/v1/products/12")
+
+    await ready("/apis/webhooks?step=retries")
+    await page.get_by_role("button", name="4", exact=True).click()
+    await expect(reply).to_contain_text("2026-11-01T12:35:05Z", timeout=15000)
+    await solve("/apis/webhooks", "/sandbox/api/v1/webhooks")
+    return "APIs lessons 18–20: the nested query and a Connect call go through the worker and solve their tasks; the gRPC call shows as recorded; the webhook's retries line up after an hour's wait"
 
 DSA_READY = ".dsa-scene[data-ready='true']"
 
@@ -3436,7 +3476,7 @@ async def main() -> None:
     failed = 0
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
-        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow]:
+        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow]:
             ctx = await browser.new_context(viewport={"width": 1440, "height": 900})
             page = await ctx.new_page()
             errors: list[str] = []

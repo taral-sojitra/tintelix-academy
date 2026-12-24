@@ -39,7 +39,11 @@ export const oauthJwtLesson: ApiLesson = {
       tag: "request",
       title: "The browser goes to sign in",
       body: "The app opens the sign-in page with what it wants (`scope`), a random `state` to check on the way back, and a `code_challenge`: the SHA-256 hash of a secret only the app knows. Kabir signs in there, and the server sends the browser back to the app with a one-time `code`.",
-      recorded: { request: AUTHORIZE, response: "HTTP/1.1 302 Found\nLocation: https://shop.tintelix.app/callback?code=QzX4mT8vK2pL&state=Xy7pQ2\nCache-Control: no-store" },
+      recorded: {
+        request: AUTHORIZE,
+        response: "HTTP/1.1 302 Found\nLocation: https://shop.tintelix.app/callback?code=QzX4mT8vK2pL&state=Xy7pQ2\nCache-Control: no-store",
+        note: "this part happens between the browser and the sign-in server, outside the sandbox.",
+      },
       summary: "A recorded exchange: the browser asks auth.tintelix.app/authorize for a code for shop-android with scope orders:read profile; after Kabir signs in, 302 Found sends it to shop.tintelix.app/callback with code QzX4mT8vK2pL and the same state.",
     },
     {

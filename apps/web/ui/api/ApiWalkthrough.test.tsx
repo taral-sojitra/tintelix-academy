@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { direct } from "@tintelix/api";
 import { getApiLesson } from "@tintelix/content";
+import { ApiReference } from "./ApiReference";
 import { ApiWalkthrough } from "./ApiWalkthrough";
 
 const lesson = getApiLesson("what-is-an-api")!;
@@ -48,7 +49,7 @@ describe("ApiWalkthrough", () => {
       ...lesson,
       walk: lesson.walk.map((s, i) =>
         i === 1
-          ? { id: "sign-in", tag: "request" as const, title: "The sign-in page", body: "b", summary: "s", recorded: { request: "GET https://auth.tintelix.app/authorize?client_id=shop-android", response: "HTTP/1.1 302 Found\nLocation: https://shop.tintelix.app/callback?code=QzX4mT8vK2pL\n" } }
+          ? { id: "sign-in", tag: "request" as const, title: "The sign-in page", body: "b", summary: "s", recorded: { request: "GET https://auth.tintelix.app/authorize?client_id=shop-android", response: "HTTP/1.1 302 Found\nLocation: https://shop.tintelix.app/callback?code=QzX4mT8vK2pL\n", note: "this part happens between the browser and the sign-in server, outside the sandbox." } }
           : s,
       ),
     };
@@ -59,6 +60,29 @@ describe("ApiWalkthrough", () => {
     expect(panel(container, "response").textContent).toContain("https://shop.tintelix.app/callback?code=QzX4mT8vK2pL");
     expect(panel(container, "request").textContent).toContain("Recorded: this part happens between the browser and the sign-in server, outside the sandbox.");
     expect(panel(container, "app")).toBeNull();
+  });
+
+  it("says why a recording is shown, in the step's own words, or plainly when it gives none", async () => {
+    const step = (note?: string) => ({ id: "wire", tag: "pattern" as const, title: "On the wire", body: "b", summary: "s", recorded: { request: "POST /x.Y/Z HTTP/2", response: "HTTP/2 200\n\n00", ...(note ? { note } : {}) } });
+    for (const [note, shown] of [
+      ["the sandbox speaks Connect, not raw gRPC.", "Recorded: the sandbox speaks Connect, not raw gRPC."],
+      [undefined, "Recorded: the sandbox can't make this exchange, so this one was saved."],
+    ] as const) {
+      const one = { ...lesson, walk: lesson.walk.map((s, i) => (i === 1 ? step(note) : s)) };
+      const { container, unmount } = render(<ApiWalkthrough lesson={one} send={direct} />);
+      fireEvent.click(screen.getByRole("button", { name: "Next" }));
+      await waitFor(() => expect(panel(container, "response").querySelector(".api-status")!.textContent).toBe("200 OK"));
+      expect(panel(container, "request").querySelector(".api-note")!.textContent).toBe(shown);
+      unmount();
+    }
+  });
+
+  it("shows the .proto under the endpoint list when the shop has Connect procedures", () => {
+    const { container, unmount } = render(<ApiReference options={{ rpc: true }} />);
+    expect(container.querySelector(".api-proto summary")!.textContent).toBe("The shop's .proto");
+    expect(container.querySelector(".api-proto code")!.textContent).toContain("int32 price = 4;");
+    unmount();
+    expect(render(<ApiReference options={{}} />).container.querySelector(".api-proto")).toBeNull();
   });
 
   it("covers the reply until the prediction is answered", async () => {

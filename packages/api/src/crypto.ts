@@ -103,6 +103,19 @@ export function fromB64url(s: string): Uint8Array | null {
   return b64url(out) === s ? out : null;
 }
 
+/** Standard base64 with = padding (RFC 4648 §4), as Standard Webhooks writes secrets and signatures. */
+export const b64 = (bytes: Uint8Array): string => {
+  const plain = b64url(bytes).replace(/[-_]/g, (c) => (c === "-" ? "+" : "/"));
+  return plain + "=".repeat((4 - (plain.length % 4)) % 4);
+};
+
+/** The bytes of padded standard base64, or null if it isn't. */
+export function fromB64(s: string): Uint8Array | null {
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(s) || s.length % 4 !== 0) return null;
+  const bytes = fromB64url(s.replace(/=+$/, "").replace(/[+/]/g, (c) => (c === "+" ? "-" : "_")));
+  return bytes && b64(bytes) === s ? bytes : null;
+}
+
 /** PKCE's S256 code challenge for a verifier (RFC 7636 §4.2). */
 export const pkceChallenge = (verifier: string) => b64url(sha256(utf8(verifier)));
 

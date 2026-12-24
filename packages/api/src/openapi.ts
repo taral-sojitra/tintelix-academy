@@ -1,6 +1,8 @@
 import { LIST_PARAMS, paging, PRODUCT_SORTS, type Param } from "./params";
+import { RPC_PACKAGE } from "./rpc";
 import { endpoints, type Endpoint } from "./reference";
 import type { ShopOptions } from "./shop";
+import { WEBHOOK_EVENTS } from "./webhooks";
 
 type Schema = Record<string, unknown>;
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
@@ -122,6 +124,75 @@ function schemas(options: ShopOptions): Record<string, Schema> {
           PaymentList: listOf("Payment"),
         }
       : {}),
+    ...(options.webhooks
+      ? {
+          WebhookRequest: {
+            type: "object",
+            required: ["url", "events"],
+            properties: { url: { type: "string", format: "uri" }, events: { type: "array", minItems: 1, items: { type: "string", enum: [...WEBHOOK_EVENTS] } } },
+          },
+          Webhook: {
+            type: "object",
+            properties: { id: { type: "integer" }, url: { type: "string" }, events: { type: "array", items: { type: "string" } }, secret: { type: "string", description: "whsec_ and base64: the key deliveries are signed with." }, created: { type: "string", format: "date-time" } },
+          },
+          DeliveryList: {
+            type: "object",
+            properties: {
+              data: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    id: { type: "string", description: "The message id, sent as webhook-id; the same on every try." },
+                    event: { type: "string" },
+                    delivered: { type: "boolean" },
+                    attempts: { type: "array", items: { type: "object", properties: { at: { type: "string", format: "date-time" }, status: { type: ["integer", "null"] }, ms: { type: "integer" }, error: { type: "string" } } } },
+                    next_attempt: { type: ["string", "null"], format: "date-time" },
+                    request: { type: "object", properties: { headers: { type: "object" }, body: { type: "string" } } },
+                  },
+                },
+              },
+              next: { type: ["string", "null"] },
+            },
+          },
+          WebhookEvent: {
+            type: "object",
+            required: ["type", "timestamp", "data"],
+            properties: { type: { type: "string", enum: [...WEBHOOK_EVENTS] }, timestamp: { type: "string", format: "date-time" }, data: { type: "object" } },
+          },
+        }
+      : {}),
+    ...(options.rpc
+      ? {
+          GetProductRequest: { type: "object", properties: { id: { type: "integer" } } },
+          ListProductsRequest: { type: "object", properties: { category: { type: "string" }, pageSize: { type: "integer" } } },
+          ListOrdersRequest: { type: "object", properties: { customerId: { type: "integer" } } },
+          RpcProduct: { type: "object", description: "proto3 JSON: a field holding its zero value is left out.", properties: { id: { type: "integer" }, name: { type: "string" }, category: { type: "string" }, price: { type: "integer" }, stock: { type: "integer" } } },
+          ListProductsResponse: { type: "object", properties: { products: { type: "array", items: ref("RpcProduct") } } },
+          ListOrdersResponse: {
+            type: "object",
+            properties: { orders: { type: "array", items: { type: "object", properties: { id: { type: "integer" }, customerId: { type: "integer" }, orderedAt: { type: "string" }, status: { type: "string" }, total: { type: "integer" } } } } },
+          },
+          ConnectError: { type: "object", required: ["code"], properties: { code: { type: "string" }, message: { type: "string" }, details: { type: "array" } } },
+        }
+      : {}),
+    ...(options.graphql
+      ? {
+          GraphQLRequest: {
+            type: "object",
+            required: ["query"],
+            properties: { query: { type: "string" }, variables: { type: ["object", "null"] }, operationName: { type: ["string", "null"] } },
+          },
+          GraphQLResponse: {
+            type: "object",
+            properties: {
+              data: { type: ["object", "null"] },
+              errors: { type: "array", items: { type: "object", required: ["message"], properties: { message: { type: "string" }, locations: { type: "array" } } } },
+              extensions: { type: "object", properties: { sqlQueries: { type: "integer", description: "Database calls the resolvers made." } } },
+            },
+          },
+        }
+      : {}),
     SalesMonth: {
       type: "object",
       required: ["month", "orders", "revenue"],
@@ -144,10 +215,11 @@ const queryParam = (p: Param) => ({
   schema: { type: p.type, ...(p.enum ? { enum: p.enum } : {}), ...(p.minimum !== undefined ? { minimum: p.minimum } : {}), ...(p.maximum !== undefined ? { maximum: p.maximum } : {}) },
 });
 const ID = { name: "id", in: "path", required: true, schema: { type: "integer", minimum: 1 } };
+const CONNECT_ERROR = { description: "A Connect error: its code, and a message.", content: content("application/json", "ConnectError") };
 const PROBLEM = { description: "A problem, as RFC 9457 problem details.", content: content("application/problem+json", "Problem") };
 
 /** What an operation takes and sends, beyond its line. */
-function shape(e: Endpoint): { body?: Record<string, unknown>; status: string; reply?: string; query?: Param[]; created?: string; gone?: string; security?: object[]; errors?: object; headers?: object[] } {
+function shape(e: Endpoint): { body?: Record<string, unknown>; status: string; reply?: string; query?: Param[]; created?: string; gone?: string; security?: object[]; errors?: object; headers?: object[]; mediaType?: string } {
   const key = `${e.method} ${e.path}`;
   const list = LIST_PARAMS[e.path];
   if (e.method === "GET" && list) {
@@ -205,12 +277,51 @@ function shape(e: Endpoint): { body?: Record<string, unknown>; status: string; r
       return { status: "200", reply: "Payment" };
     case "GET /v1/orders/{id}/payments":
       return { status: "200", reply: "PaymentList" };
+    case "POST /graphql":
+      return {
+        body: content("application/json", "GraphQLRequest"),
+        status: "200",
+        reply: "GraphQLResponse",
+        mediaType: "application/graphql-response+json",
+        errors: { description: "A request that can't run (bad JSON, a syntax or validation error): 400 with errors and no data.", content: content("application/graphql-response+json", "GraphQLResponse") },
+      };
+    case `POST /${RPC_PACKAGE}.ProductService/GetProduct`:
+    case `POST /${RPC_PACKAGE}.ProductService/ListProducts`:
+    case `POST /${RPC_PACKAGE}.OrderService/ListOrders`: {
+      const method = e.path.split("/").pop()!;
+      const replyName = method === "GetProduct" ? "RpcProduct" : `${method}Response`;
+      return { body: content("application/json", `${method}Request`), status: "200", reply: replyName, errors: CONNECT_ERROR };
+    }
+    case "POST /v1/webhooks":
+      return { body: content("application/json", "WebhookRequest"), status: "201", reply: "Webhook", created: "Created: the endpoint, with the secret its deliveries are signed with." };
+    case "GET /v1/webhooks/{id}/deliveries":
+      return { status: "200", reply: "DeliveryList" };
     case "DELETE /v1/keys/{id}":
       return { status: "204", gone: "No Content: the key is revoked." };
   }
   const one: Record<string, string> = { "/v1/products/{id}": "Product", "/v2/products/{id}": "ProductV2", "/v1/customers/{id}": "Customer", "/v1/orders/{id}": "OrderWithItems" };
   return { status: "200", reply: one[e.path]! };
 }
+
+/** OpenAPI's top-level webhooks: the requests the shop sends, which a receiver implements. */
+const webhookOperations = () =>
+  Object.fromEntries(
+    WEBHOOK_EVENTS.map((event) => [
+      event,
+      {
+        post: {
+          summary: `The shop sends ${event}`,
+          parameters: [
+            { name: "webhook-id", in: "header", required: true, schema: { type: "string" }, description: "The message id: the same on every try, so a receiver can skip repeats." },
+            { name: "webhook-timestamp", in: "header", required: true, schema: { type: "integer" }, description: "When this try was sent, in Unix seconds." },
+            { name: "webhook-signature", in: "header", required: true, schema: { type: "string" }, description: "v1, then base64 HMAC-SHA256 of id.timestamp.body, keyed by the endpoint's secret." },
+          ],
+          requestBody: { required: true, content: content("application/json", "WebhookEvent") },
+          responses: { "200": { description: "Any 2xx means it arrived. Anything else, or no reply within 15 seconds, and the shop tries again later." } },
+        },
+      },
+    ]),
+  );
 
 const REPLY: Record<string, string> = { "200": "OK", "201": "Created: the new customer, with its address in Location.", "204": "No Content: it's gone." };
 
@@ -223,7 +334,7 @@ export function openApiDocument(options: ShopOptions = {}): object {
   for (const e of endpoints(options)) {
     const s = shape(e);
     const parameters = [...(e.path.includes("{id}") ? [ID] : []), ...(s.query ?? []).map(queryParam), ...(s.headers ?? [])];
-    const reply = s.reply ? { content: content("application/json", s.reply) } : e.path === "/v1/openapi.json" ? { content: { "application/json": { schema: { type: "object" } } } } : {};
+    const reply = s.reply ? { content: content(s.mediaType ?? "application/json", s.reply) } : e.path === "/v1/openapi.json" ? { content: { "application/json": { schema: { type: "object" } } } } : {};
     (paths[e.path] ??= {})[e.method.toLowerCase()] = {
       summary: e.does[0]!.toUpperCase() + e.does.slice(1),
       ...(e.note ? { description: e.note } : {}),
@@ -240,6 +351,7 @@ export function openApiDocument(options: ShopOptions = {}): object {
     info: { title: "Tintelix Shop API", version: "1.0.0", description: "The practice shop's API: products, customers and orders, as JSON." },
     servers: [{ url: "/sandbox/api" }],
     paths,
+    ...(options.webhooks ? { webhooks: webhookOperations() } : {}),
     ...(options.apiKeys ? { security: [{ apiKey: [] }] } : {}),
     components: {
       schemas: schemas(options),

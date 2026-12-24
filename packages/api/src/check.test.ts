@@ -1,6 +1,6 @@
 import type { ApiTask } from "@tintelix/schema";
 import { describe, expect, it } from "vitest";
-import { bodyDiff, checkApiTask, compareHeaders, direct, type Send } from "./check";
+import { bodyDiff, checkApiTask, compareHeaders, direct, problemDetail, type Send } from "./check";
 import type { HttpResponse } from "./http";
 
 const task = (solution: string, more: Partial<ApiTask> = {}): ApiTask => ({ id: "t", prompt: "Do it.", starter: "GET /v1/products/1", hint: "H.", solution, ...more });
@@ -196,4 +196,14 @@ describe("bodyDiff", () => {
     expect(d.length).toBeLessThanOrEqual(41);
     expect(d.at(-1)).toEqual({ op: " ", text: "…" });
   });
+
+describe("what the shop said, from any API style", () => {
+  const res = (body: string): HttpResponse => ({ status: 400, statusText: "Bad Request", headers: [], body });
+  it("reads problem details, Connect errors and GraphQL errors", () => {
+    expect(problemDetail(res('{"detail": "No product has id 99."}'))).toBe("No product has id 99.");
+    expect(problemDetail(res('{"code": "invalid_argument", "message": "customer_id must be set."}'))).toBe("customer_id must be set.");
+    expect(problemDetail(res('{"errors": [{"message": "Variable \\"$id\\" is not defined."}]}'))).toBe('Variable "$id" is not defined.');
+    expect(problemDetail(res('{"message": "not a Connect error"}'))).toBeUndefined();
+  });
+});
 });

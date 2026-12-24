@@ -1,4 +1,4 @@
-import { endpoints, type ShopOptions } from "@tintelix/api";
+import { endpoints, SHOP_PROTO, type ShopOptions } from "@tintelix/api";
 
 /** The shop API's endpoint list, as its docs would show it: the lesson's shop's, when it has more than the plain one. */
 export function ApiReference({ caption = "The Tintelix Shop API", options }: { caption?: string; options?: ShopOptions }) {
@@ -25,6 +25,14 @@ export function ApiReference({ caption = "The Tintelix Shop API", options }: { c
           ))}
         </tbody>
       </table>
+      {options?.rpc && (
+        <details className="api-proto">
+          <summary>The shop&apos;s .proto</summary>
+          <pre className="api-msg">
+            <code>{SHOP_PROTO}</code>
+          </pre>
+        </details>
+      )}
     </div>
   );
 }

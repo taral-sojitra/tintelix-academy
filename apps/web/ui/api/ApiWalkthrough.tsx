@@ -115,7 +115,7 @@ export function ApiWalkthrough({ lesson, send }: { lesson: ApiLesson; send: Send
           <pre className="api-msg">
             <code>{run.request}</code>
           </pre>
-          <p className="api-note">Recorded: this part happens between the browser and the sign-in server, outside the sandbox.</p>
+          <p className="api-note">Recorded: {step.recorded?.note ?? "the sandbox can't make this exchange, so this one was saved."}</p>
         </>
       ) : run?.kind === "parse" ? (
         <>

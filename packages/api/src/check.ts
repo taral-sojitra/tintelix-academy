@@ -36,11 +36,12 @@ export async function sendAll(shop: Shop, requests: HttpRequest[], send: Send = 
   return out;
 }
 
-/** The problem detail a reply carries, when it's RFC 9457 JSON with one. */
+/** What the shop said went wrong: an RFC 9457 detail, a Connect error's message, or a GraphQL response's first error. */
 export function problemDetail(res: HttpResponse): string | undefined {
   try {
-    const d = (JSON.parse(res.body) as { detail?: unknown }).detail;
-    return typeof d === "string" ? d : undefined;
+    const b = JSON.parse(res.body) as { detail?: unknown; code?: unknown; message?: unknown; errors?: { message?: unknown }[] };
+    const said = typeof b.detail === "string" ? b.detail : typeof b.code === "string" ? b.message : Array.isArray(b.errors) ? b.errors[0]?.message : undefined;
+    return typeof said === "string" ? said : undefined;
   } catch {
     return undefined;
   }

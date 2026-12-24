@@ -8,3 +8,6 @@ export { parseResponse } from "./response";
 export { appRows, formatRequest, headerClaims, itemCount, jsonAt, runApiStep, type ApiStepRun } from "./walk";
 export { readJson, type JsonRead } from "./json";
 export { accessToken, NOW, OAUTH } from "./oauth";
+export { encodeMessage, grpcFrame, hex, type ProtoField } from "./protobuf";
+export { SHOP_PROTO } from "./rpc";
+export { RETRY_DELAYS, signWebhook, WEBHOOK_EVENTS } from "./webhooks";
