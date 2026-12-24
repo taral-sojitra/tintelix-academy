@@ -51,13 +51,38 @@ const exit: Command = {
       const n = operands[0] === undefined ? sh.status : Number(operands[0]);
       throw new ExitSignal(Number.isInteger(n) ? ((n % 256) + 256) % 256 : 2);
     }
+    const n = operands[0] === undefined ? sh.status : Number(operands[0]);
+    const status = Number.isInteger(n) ? ((n % 256) + 256) % 256 : 2;
     const left = sh.leaveShell();
     if (!left) {
+      // The first shell of an ssh login: logging out closes the connection, and the laptop takes the line back.
+      if (sh.sshSession) {
+        ctx.err("logout\n");
+        sh.closed = status;
+        return status;
+      }
       ctx.note("exit would close this terminal and log you out; the practice terminal stays open.");
       return 0;
     }
     if (left.login) ctx.err("logout\n");
     return 0;
+  },
+};
+
+const logout: Command = {
+  name: "logout",
+  summary: "leaves a login shell: an ssh session, or the root shell sudo -i opened",
+  builtin: true,
+  usage: "logout [n]",
+  spec: { permute: false, operand: { label: "status" } },
+  run(ctx, flags, operands, values) {
+    const sh = ctx.shell;
+    const login = sh.sessions.length ? sh.sessions.at(-1)!.login : true;
+    if (!sh.interactive() || !login) {
+      ctx.err(`${sh.errName()}: logout: not login shell: use \`exit'\n`);
+      return 1;
+    }
+    return exit.run(ctx, flags, operands, values);
   },
 };
 
@@ -251,4 +276,4 @@ const clear: Command = {
   },
 };
 
-export const BASIC: Command[] = [pwd, cd, echo, cat, whoami, hostname, which, help, clear, exit];
+export const BASIC: Command[] = [pwd, cd, echo, cat, whoami, hostname, which, help, clear, exit, logout];

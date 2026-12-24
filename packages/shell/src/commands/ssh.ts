@@ -2,36 +2,13 @@
  * OpenSSH's client tools on the practice machines, worded as OpenSSH_9.6p1 Ubuntu-3ubuntu13.20 prints them (captured
  * in this session): ssh-keygen here; ssh, scp and ssh-copy-id with the connection rules in ../ssh/client.ts.
  */
-import { AbortLine } from "../interp";
+import { question } from "../ask";
+import { connect, readOptions, target, wholeLineOnly, type Target } from "../ssh/client";
+import { strftime } from "./time";
 import { fingerprint, fingerprintDigest, hostMatches, keyFiles, publicBlob, publicLine, randomart, readPrivate, readPublic } from "../ssh/keys";
 import type { Shell } from "../shell";
 import { ERROR_TEXT } from "./basic";
 import type { Command, CommandContext } from "./types";
-
-/**
- * Asks a question and hands the answer on. At the prompt the next line typed answers it, but only when the program
- * is the whole line: elsewhere at the prompt the line stops with a note, as apt's does. In a pipe or script the
- * answer is the next line of input; null when there's none.
- */
-export function question(ctx: CommandContext, program: string, prompt: string, answer: (line: string | null) => number, opts: { secret?: boolean } = {}): number {
-  const sh = ctx.shell;
-  ctx.out(prompt);
-  if (ctx.tty && sh.interactive() && ctx.stdin === null) {
-    if (!sh.wholeLine || sh.funcDepth > 0) {
-      ctx.out("\n");
-      throw new AbortLine("", 1, `${program} waits here for your answer, and the rest of the line waits with it. This practice terminal can take an answer only when ${program} is the whole line.`);
-    }
-    const user = sh.user;
-    sh.ask("", (line) => sh.asUser(user, () => answer(line)), opts);
-    return 0;
-  }
-  const input = ctx.input;
-  if (!input || input.pos >= input.text.length) return answer(null);
-  const nl = input.text.indexOf("\n", input.pos);
-  const line = input.text.slice(input.pos, nl < 0 ? undefined : nl);
-  input.pos = nl < 0 ? input.text.length : nl + 1;
-  return answer(line);
-}
 
 /** A path as a tool shows one it was given: as typed, with ~ already expanded by the shell. */
 const abs = (sh: Shell, path: string) => sh.resolve(path.replace(/^~(?=\/|$)/, sh.home()));
@@ -184,4 +161,88 @@ function forget(ctx: CommandContext, host: string): number {
   return 0;
 }
 
-export const SSH: Command[] = [sshKeygen];
+const USAGE = `usage: ssh [-46AaCfGgKkMNnqsTtVvXxYy] [-B bind_interface] [-b bind_address]
+           [-c cipher_spec] [-D [bind_address:]port] [-E log_file]
+           [-e escape_char] [-F configfile] [-I pkcs11] [-i identity_file]
+           [-J destination] [-L address] [-l login_name] [-m mac_spec]
+           [-O ctl_cmd] [-o option] [-P tag] [-p port] [-R address]
+           [-S ctl_path] [-W host:port] [-w local_tun[:remote_tun]]
+           destination [command [argument ...]]
+       ssh [-Q query_option]
+`;
+
+/** The message of the day a 24.04 cloud server shows at an interactive login, with the time it is there. */
+function motd(server: Shell): string {
+  const when = strftime("%a %b %e %H:%M:%S UTC %Y", server.now);
+  return [
+    "Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-1018-aws x86_64)",
+    "",
+    " * Documentation:  https://help.ubuntu.com",
+    " * Management:     https://landscape.canonical.com",
+    " * Support:        https://ubuntu.com/pro",
+    "",
+    ` System information as of ${when}`,
+    "",
+    "  System load:  0.08              Processes:             118",
+    "  Usage of /:   23.4% of 28.89GB   Users logged in:       1",
+    "  Memory usage: 31%               IPv4 address for ens5: 10.0.1.25",
+    "  Swap usage:   0%",
+    "",
+    "Last login: Sat Oct 31 18:02:44 2026 from 203.0.113.50",
+    "",
+  ].join("\n");
+}
+
+/** A context for running a command on the server whose output and errors reach this terminal. */
+export function remoteContext(ctx: CommandContext, server: Shell, tty: boolean): CommandContext {
+  return { shell: server, stdin: ctx.stdin, input: ctx.input ?? null, out: (t) => ctx.out(t), err: (t) => ctx.err(t), note: (t) => ctx.note(t), mark: (t) => ctx.out(t), tty, page: (_n, t) => ctx.out(t) };
+}
+
+/** Runs `bash -c command` on the server after a fresh login, as sshd does for ssh host command. */
+export function runRemote(ctx: CommandContext, server: Shell, command: string, tty = false): number {
+  const sh = ctx.shell;
+  server.login();
+  const status = server.runProgram(["bash", "-c", command], remoteContext(ctx, server, tty)) ?? 127;
+  sh.syncClock(server);
+  return status;
+}
+
+const ssh: Command = {
+  name: "ssh",
+  summary: "logs in to another machine, or runs one command there",
+  spec: {
+    flags: { q: "quiet: no warnings", t: "give the command a terminal", T: "no terminal", v: "print debugging lines", A: "forward your ssh agent", X: "forward X11", C: "compress" },
+    values: { i: "the private key file to log in with", p: "the port sshd listens on (22)", l: "the user to log in as", o: "an option, as in ~/.ssh/config: Key=value", F: "a config file other than ~/.ssh/config" },
+    repeat: ["o", "i"],
+    permute: false,
+    operand: { label: "destination", note: (w, _c, i) => (i === 0 ? `the machine to reach: [user@]host (${w})` : "the command to run there") },
+  },
+  run(ctx, flags, operands, values) {
+    const sh = ctx.shell;
+    if (!operands.length) {
+      ctx.err(USAGE);
+      return 255;
+    }
+    for (const f of ["v", "A", "X"]) if (flags.has(f)) ctx.note(`This practice ssh ignores -${f}.`);
+    const options = readOptions(ctx, values.get("o")?.split("\n") ?? []);
+    if (!options) return 255;
+    const t: Target = target(ctx, operands[0]!, { user: values.get("l"), port: values.get("p"), identity: values.get("i")?.split("\n"), options });
+    const command = operands.slice(1).join(" ");
+    if (!command && ctx.stdin === null) wholeLineOnly(ctx);
+    return connect(ctx, t, (server) => {
+      if (command) return runRemote(ctx, server, command, flags.has("t"));
+      if (ctx.stdin !== null) {
+        // Commands piped in run there one after another, with no terminal.
+        ctx.err("Pseudo-terminal will not be allocated because stdin is not a terminal.\n");
+        return runRemote(ctx, server, ctx.stdin);
+      }
+      server.login();
+      server.sshSession = true;
+      ctx.out(motd(server));
+      sh.remote = { shell: server, host: t.hostName };
+      return 0;
+    });
+  },
+};
+
+export const SSH: Command[] = [sshKeygen, ssh];

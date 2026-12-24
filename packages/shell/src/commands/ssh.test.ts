@@ -107,3 +107,123 @@ describe("ssh-keygen", () => {
     expect(outcome(sh.run("ssh-keygen -R nosuch"))).toEqual(["Host nosuch not found in /home/dev/.ssh/known_hosts\n", "", 0]);
   });
 });
+
+describe("ssh", () => {
+  it("logs in with the key, runs commands there, and comes back", () => {
+    const sh = laptop();
+    const r = sh.run("ssh shop-server");
+    expect(r.stdout.split("\n")[0]).toBe("Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-1018-aws x86_64)");
+    expect(r.stdout).toContain(" System information as of Sun Nov  1 10:00:00 UTC 2026\n");
+    expect(r.stdout.endsWith("\nLast login: Sat Oct 31 18:02:44 2026 from 203.0.113.50\n")).toBe(true);
+    expect([r.stderr, r.exit]).toEqual(["", 0]);
+    expect(sh.remote?.host).toBe("shop-server");
+    expect(sh.prompt()).toBe("dev@shop-server:~$ ");
+    expect(sh.run("hostname").stdout).toBe("shop-server\n");
+    expect(sh.active().machine).toBe("server");
+    expect(sh.run("echo $SSH_CONNECTION").stdout).toBe("203.0.113.50 51822 10.0.1.25 22\n");
+    expect(outcome(sh.run("exit"))).toEqual(["", "logout\nConnection to shop-server closed.\n", 0]);
+    expect(sh.prompt()).toBe("dev@laptop:~$ ");
+    expect(sh.active()).toBe(sh);
+    sh.run("ssh shop-server");
+    expect(outcome(sh.run("exit 3"))).toEqual(["", "logout\nConnection to shop-server closed.\n", 3]);
+    expect(sh.run("echo $?").stdout).toBe("3\n");
+  });
+
+  it("runs one command there and pipes its output here (Review Focus 2)", () => {
+    const sh = laptop();
+    const count = createShell().run("wc -l < ~/shop/data/orders.csv").stdout;
+    expect(outcome(sh.run("ssh shop-server hostname"))).toEqual(["shop-server\n", "", 0]);
+    expect(sh.run("ssh shop-server 'wc -l < ~/shop/data/orders.csv'").stdout).toBe(count);
+    expect(sh.run("ssh shop-server 'cat ~/shop/data/orders.csv' | wc -l").stdout).toBe(count);
+    expect(sh.run("ssh shop-server cat shop/data/orders.csv > ~/orders.csv; wc -l < ~/orders.csv").stdout).toBe(count);
+    expect(outcome(sh.run("ssh shop-server 'echo out; echo err >&2; exit 3'"))).toEqual(["out\n", "err\n", 3]);
+    expect(outcome(sh.run("ssh shop-server nosuchcmd"))).toEqual(["", "bash: line 1: nosuchcmd: command not found\n", 127]);
+    expect(sh.run("ssh shop-server 'echo $0; pwd'").stdout).toBe("bash\n/home/dev\n");
+    expect(sh.run("ssh shop-server ls").stdout).toBe("shop\n");
+  });
+
+  it("keeps the server's files between connections", () => {
+    const sh = laptop();
+    sh.run("ssh shop-server 'touch ~/from-laptop'");
+    expect(sh.run("ssh shop-server 'ls ~/from-laptop'").stdout).toBe("/home/dev/from-laptop\n");
+    expect(sh.run("ls ~/from-laptop").exit).toBe(2);
+    sh.run("ssh shop-server");
+    sh.run("x=1; cd /tmp");
+    sh.run("exit");
+    sh.run("ssh shop-server");
+    expect(sh.run('echo "[$x]"; pwd').stdout).toBe("[]\n/home/dev\n");
+  });
+
+  it("refuses without a key the server knows (Review Focus 3)", () => {
+    const sh = laptop();
+    expect(outcome(sh.run("ssh root@shop-server hostname"))).toEqual(["", "root@shop-server: Permission denied (publickey).\n", 255]);
+    expect(outcome(sh.run("ssh -l nobody shop-server hostname"))).toEqual(["", "nobody@shop-server: Permission denied (publickey).\n", 255]);
+    sh.run("chmod 644 ~/.ssh/id_ed25519");
+    expect(outcome(sh.run("ssh shop-server hostname"))).toEqual([
+      "",
+      "@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\n@         WARNING: UNPROTECTED PRIVATE KEY FILE!          @\n@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\nPermissions 0644 for '/home/dev/.ssh/id_ed25519' are too open.\nIt is required that your private key files are NOT accessible by others.\nThis private key will be ignored.\nLoad key \"/home/dev/.ssh/id_ed25519\": bad permissions\ndev@shop-server: Permission denied (publickey).\n",
+      255,
+    ]);
+    sh.run("chmod 600 ~/.ssh/id_ed25519");
+    expect(outcome(sh.run("ssh -i ~/.ssh/nope shop-server hostname"))).toEqual(["shop-server\n", "Warning: Identity file /home/dev/.ssh/nope not accessible: No such file or directory.\n", 0]);
+    sh.run("ssh-keygen -q -t ed25519 -f ~/.ssh/ci -N ''");
+    expect(outcome(sh.run("ssh -i ~/.ssh/ci shop-server true"))).toEqual(["", "dev@shop-server: Permission denied (publickey).\n", 255]);
+  });
+
+  it("asks about a host it hasn't met, at a whole line only", () => {
+    const sh = laptop();
+    const r = sh.run("ssh dev@api.tintelix.app hostname");
+    expect(r.waiting).toBe("answer");
+    expect(r.stderr).toMatch(/^The authenticity of host 'api\.tintelix\.app \(198\.51\.100\.24\)' can't be established\.\nED25519 key fingerprint is SHA256:[A-Za-z0-9+/]{43}\.\nThis host key is known by the following other names\/addresses:\n {4}~\/\.ssh\/known_hosts:1: \[hashed name\]\n {4}~\/\.ssh\/known_hosts:2: \[hashed name\]\nAre you sure you want to continue connecting \(yes\/no\/\[fingerprint\]\)\? $/);
+    expect(outcome(sh.run("maybe"))).toEqual(["", "Please type 'yes', 'no' or the fingerprint: ", 0]);
+    expect(outcome(sh.run("yes"))).toEqual(["shop-server\n", "Warning: Permanently added 'api.tintelix.app' (ED25519) to the list of known hosts.\n", 0]);
+    expect(sh.run("ssh dev@api.tintelix.app hostname").stdout).toBe("shop-server\n");
+    const other = laptop();
+    other.run("ssh dev@api.tintelix.app hostname");
+    expect(outcome(other.run("no"))).toEqual(["", "Host key verification failed.\n", 255]);
+    const mid = other.run("ssh dev@api.tintelix.app hostname; echo after");
+    expect([mid.stdout, mid.exit, mid.waiting]).toEqual(["", 1, undefined]);
+    expect(notes(mid)).toContain("only when ssh is the whole line");
+    expect(outcome(other.run("ssh -o StrictHostKeyChecking=accept-new dev@api.tintelix.app hostname"))).toEqual(["shop-server\n", "Warning: Permanently added 'api.tintelix.app' (ED25519) to the list of known hosts.\n", 0]);
+    const piped = laptop();
+    expect(outcome(piped.run("echo | ssh dev@api.tintelix.app hostname"))).toEqual(["", "Host key verification failed.\n", 255]);
+  });
+
+  it("reads ~/.ssh/config, and names the HostName when the session closes", () => {
+    const sh = laptop();
+    sh.run("printf 'Host prod\\n  HostName 198.51.100.24\\n  User dev\\n' > ~/.ssh/config");
+    expect(sh.run("ssh prod whoami").stdout).toBe("dev\n");
+    sh.run("ssh prod");
+    expect(sh.run("exit").stderr).toBe("logout\nConnection to 198.51.100.24 closed.\n");
+    expect(outcome(sh.run("ssh -o Bogus=1 prod true"))).toEqual(["", "command-line: line 0: Bad configuration option: bogus\n", 255]);
+  });
+
+  it("names its failures", () => {
+    const sh = laptop();
+    expect(outcome(sh.run("ssh nosuch"))).toEqual(["", "ssh: Could not resolve hostname nosuch: Name or service not known\n", 255]);
+    expect(outcome(sh.run("ssh -p 2222 shop-server"))).toEqual(["", "ssh: connect to host shop-server port 2222: Connection refused\n", 255]);
+    expect(outcome(sh.run("ssh 10.0.1.25 true"))).toEqual(["", "ssh: connect to host 10.0.1.25 port 22: Connection timed out\n", 255]);
+    const usage = sh.run("ssh");
+    expect([usage.stderr.split("\n")[0], usage.exit]).toEqual(["usage: ssh [-46AaCfGgKkMNnqsTtVvXxYy] [-B bind_interface] [-b bind_address]", 255]);
+    const server = sh.reach("shop-server")!.shell;
+    server.run("sudo systemctl stop ssh");
+    expect(outcome(sh.run("ssh shop-server true"))).toEqual(["", "ssh: connect to host shop-server port 22: Connection refused\n", 255]);
+  });
+
+  it("always gets back to the laptop (Review Focus 1)", () => {
+    const sh = laptop();
+    sh.run("ssh shop-server");
+    sh.run("sudo -i");
+    expect(sh.prompt()).toBe("root@shop-server:~# ");
+    sh.run("exit");
+    expect(sh.prompt()).toBe("dev@shop-server:~$ ");
+    expect(outcome(sh.run("logout"))).toEqual(["", "logout\nConnection to shop-server closed.\n", 0]);
+    expect(sh.prompt()).toBe("dev@laptop:~$ ");
+    sh.run("ssh dev@api.tintelix.app");
+    expect(sh.cancelInput().exit).toBe(130);
+    expect(sh.prompt()).toBe("dev@laptop:~$ ");
+    const mid = sh.run("ssh shop-server; echo after");
+    expect([mid.stdout, mid.exit]).toEqual(["", 1]);
+    expect(notes(mid)).toContain("only when it's the whole line");
+  });
+});

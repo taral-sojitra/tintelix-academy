@@ -229,6 +229,29 @@ export class Shell {
   /** Set on a machine while another one's ssh session is logged in to it: exit at its prompt closes the session. */
   sshSession = false;
 
+  /** Set when exit or logout ends the ssh session this machine is serving: the status the session ends with. */
+  closed: number | null = null;
+
+  /** A line typed while an ssh session is open: the server runs it; when it logs out, the session closes here. */
+  private runRemote(raw: string): RunResult {
+    const remote = this.remote!;
+    remote.shell.syncClock(this);
+    const r = remote.shell.run(raw);
+    this.syncClock(remote.shell);
+    if (remote.shell.closed === null) return r;
+    const status = remote.shell.closed;
+    remote.shell.closed = null;
+    remote.shell.sshSession = false;
+    this.remote = null;
+    this.status = status;
+    const closing = `Connection to ${remote.host} closed.\n`;
+    const chunks = [...r.chunks];
+    const last = chunks.at(-1);
+    if (last?.stream === "err") chunks[chunks.length - 1] = { ...last, text: last.text + closing };
+    else chunks.push({ stream: "err", text: closing });
+    return { ...r, chunks, stderr: r.stderr + closing, exit: status, cwd: this.cwd };
+  }
+
   /** The machine the learner is typing into: this one, or the one an ssh session is open on. */
   active(): Shell {
     return this.remote ? this.remote.shell.active() : this;
@@ -296,6 +319,7 @@ export class Shell {
 
   /** bash's prompt, \u@\h:\w\$ : the working folder with ~ for home, and # for root. */
   prompt(): string {
+    if (this.remote) return this.remote.shell.prompt();
     if (this.awaiting) return this.awaiting.prompt;
     if (this.pending !== null) return this.env.get("PS2") ?? "> ";
     const home = this.home();
@@ -639,6 +663,7 @@ export class Shell {
   }
 
   run(raw: string): RunResult {
+    if (this.remote) return this.runRemote(raw);
     this.settle();
     const line = raw.replace(/\r/g, "");
     let shown = line;
@@ -710,6 +735,7 @@ export class Shell {
 
   /** What the next line typed goes to: a program's question ("answer"), the rest of a command ("more"), or the shell. */
   waiting(): "answer" | "more" | undefined {
+    if (this.remote) return this.remote.shell.waiting();
     return this.awaiting ? "answer" : this.pending !== null ? "more" : undefined;
   }
 
@@ -720,6 +746,7 @@ export class Shell {
 
   /** Ctrl+C at the prompt: drops what was typed of an unfinished command, or stops the program that asked. */
   cancelInput(): RunResult {
+    if (this.remote) return this.remote.shell.cancelInput();
     const prompt = this.prompt();
     const had = this.pending !== null || this.awaiting !== null;
     this.pending = null;
