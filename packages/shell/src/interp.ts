@@ -483,7 +483,7 @@ export class Interp {
       case "?":
         return String(sh.status);
       case "$":
-        return "1467";
+        return String(this.sh.shellPid);
       case "#":
         return String(sh.positional.length);
       case "@":

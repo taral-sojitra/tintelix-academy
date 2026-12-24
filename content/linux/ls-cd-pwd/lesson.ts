@@ -25,11 +25,11 @@ export const lsCdPwdLesson: ShellLesson = {
       id: "hidden",
       tag: "command",
       title: "Names starting with a dot are hidden",
-      body: "Plain `ls` skips names that start with a dot. `ls -a` shows them all: your shell's settings in `.bashrc` and `.profile`, plus `.` for this folder and `..` for the one above.",
+      body: "Plain `ls` skips names that start with a dot. `ls -a` shows them all: your shell's settings in `.bashrc` and `.profile`, `.ssh` with the key you logged in with, plus `.` for this folder and `..` for the one above.",
       commands: "ls\nls -a",
       hl: [2],
-      expect: { stdout: ".  ..  .bashrc  .profile  shop\n" },
-      summary: "ls prints shop; ls -a prints ., .., .bashrc, .profile and shop.",
+      expect: { stdout: ".  ..  .bashrc  .profile  .ssh  shop\n" },
+      summary: "ls prints shop; ls -a prints ., .., .bashrc, .profile, .ssh and shop.",
     },
     {
       id: "long",
@@ -46,7 +46,7 @@ export const lsCdPwdLesson: ShellLesson = {
       title: "ls -la: the details and the hidden files",
       body: "Options combine: `-la` is `-l` and `-a` together. Now `.env`, the shop's private settings, shows up, and so do `.` and `..` with their own details.",
       commands: "ls -la ~/shop",
-      expect: { contains: ["-rw-r--r-- 1 dev dev  137 Oct 28 14:05 .env", "drwxr-x--- 3 dev dev 4096 Oct 20 09:30 .."] },
+      expect: { contains: ["-rw-r--r-- 1 dev dev  137 Oct 28 14:05 .env", "drwxr-x--- 4 dev dev 4096 Oct 20 09:30 .."] },
       summary: "ls -la ~/shop prints total 24, then ., .., .env (137 bytes), README.md, data and scripts, each with mode, owner, group, size and date.",
     },
     {

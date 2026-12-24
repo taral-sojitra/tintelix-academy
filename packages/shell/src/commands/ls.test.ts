@@ -53,7 +53,7 @@ describe("ls", () => {
   });
 
   it("puts files first, then each folder under a header", () => {
-    expect(createShell().run("ls /etc/hostname ~/shop /etc/ssh").stdout).toBe("/etc/hostname\n\n/etc/ssh:\n\n/home/dev/shop:\nREADME.md  data  scripts\n");
+    expect(createShell().run("ls /etc/hostname ~/shop /etc/cron.hourly").stdout).toBe("/etc/hostname\n\n/etc/cron.hourly:\n\n/home/dev/shop:\nREADME.md  data  scripts\n");
   });
 
   it("quotes awkward names in a terminal only, as GNU does (Review Focus 3)", () => {

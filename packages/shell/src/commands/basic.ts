@@ -205,9 +205,11 @@ const whoami: Command = {
 const hostname: Command = {
   name: "hostname",
   summary: "prints the machine's name",
-  spec: {},
-  run(ctx) {
-    ctx.out(`${ctx.shell.host}\n`);
+  spec: { flags: { I: "print the machine's network addresses instead (not 127.0.0.1)" } },
+  run(ctx, flags) {
+    // hostname -I lists every address but loopback, each followed by a space.
+    if (flags.has("I")) ctx.out(`${ctx.shell.machine === "laptop" ? "192.168.1.23" : "10.0.1.25"} \n`);
+    else ctx.out(`${ctx.shell.host}\n`);
     return 0;
   },
 };

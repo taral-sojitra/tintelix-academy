@@ -98,8 +98,8 @@ export const ShellLesson = z
     minutes: z.number().int().positive(),
     level: z.union([z.literal(1), z.literal(2), z.literal(3)]),
     buildsOn: z.array(z.string()),
-    /** Where and as whom each step and task starts: /home/dev as dev unless said. */
-    start: z.object({ cwd: z.string().min(1).optional(), user: z.string().min(1).optional() }).optional(),
+    /** Where and as whom each step and task starts: /home/dev as dev on the server unless said; the SSH lesson starts on the laptop. */
+    start: z.object({ cwd: z.string().min(1).optional(), user: z.string().min(1).optional(), machine: z.enum(["server", "laptop"]).optional() }).optional(),
     walk: z.array(ShellStep),
     syntax: z.object({ code: z.string().min(1), notes: z.array(z.string()) }),
     mistake: z.string().min(1),

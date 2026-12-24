@@ -3,7 +3,7 @@ import { COMMANDS, type Command, type CommandContext } from "./commands";
 import { ERROR_TEXT } from "./commands/basic";
 import { byName, FileSystem, type Denial, type Who } from "./fs";
 import { fnmatch, hasGlob, unescape } from "./glob";
-import { seedMachine } from "./machine";
+import { SERVER_PUBLIC, seedMachine, type Machine } from "./machine";
 import { cpuTime, FIRST_PID, seedProcs, type Proc } from "./procs";
 import { defaultAction, signalName } from "./signals";
 import { Systemd } from "./systemd";
@@ -90,12 +90,12 @@ const SECURE_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bi
 
 export class Shell {
   host: string;
-  env: Map<string, string>;
+  env!: Map<string, string>;
   /** $?: the last command's exit status. */
   status = 0;
   now = NOW;
   /** The processes running, by PID. */
-  procs: Map<number, Proc> = seedProcs(NOW);
+  procs!: Map<number, Proc>;
   /** The PID the next process gets. */
   nextPid = FIRST_PID;
   /** systemd: the units, their states and the journal. */
@@ -121,33 +121,53 @@ export class Shell {
     readonly fs: FileSystem,
     public user: string,
     public cwd: string,
+    readonly machine: Machine = "server",
   ) {
     this.host = (fs.lstat("/etc/hostname")?.content ?? "localhost").trim();
+    this.procs = seedProcs(NOW, machine);
+    this.loginUser = user;
+    this.seedLogin();
+  }
+
+  /** The user a login on this machine starts as. */
+  private readonly loginUser: string;
+  /** The PID of the learner's own bash ($$), and of the process that started it ($PPID). */
+  get shellPid(): number {
+    return this.machine === "laptop" ? 2214 : 1467;
+  }
+
+  /**
+   * The variables a fresh login starts with, before ~/.profile runs. On the server, what sshd and PAM give a login on a
+   * 24.04 cloud server; on the laptop, what a desktop terminal gives.
+   */
+  private seedLogin(): void {
+    const user = this.user;
     const uid = this.who().uid;
-    // What sshd and PAM give a login on a 24.04 cloud server, before ~/.profile runs (createShell sources it).
-    this.env = new Map([
+    const ssh = this.machine === "server";
+    const vars: [string, string][] = [
       ["SHELL", "/bin/bash"],
-      ["PWD", cwd],
+      ["PWD", this.cwd],
       ["LOGNAME", user],
-      ["XDG_SESSION_TYPE", "tty"],
-      ["MOTD_SHOWN", "pam"],
+      ["XDG_SESSION_TYPE", ssh ? "tty" : "wayland"],
+      ...(ssh ? ([["MOTD_SHOWN", "pam"]] as [string, string][]) : []),
       ["HOME", this.home()],
       ["LANG", "C.UTF-8"],
-      ["SSH_CONNECTION", "203.0.113.50 51822 10.0.1.25 22"],
+      ...(ssh ? ([["SSH_CONNECTION", "203.0.113.50 51822 10.0.1.25 22"]] as [string, string][]) : []),
       ["LESSCLOSE", "/usr/bin/lesspipe %s %s"],
       ["XDG_SESSION_CLASS", "user"],
       ["TERM", "xterm-256color"],
       ["LESSOPEN", "| /usr/bin/lesspipe %s"],
       ["USER", user],
       ["SHLVL", "1"],
-      ["XDG_SESSION_ID", "3"],
+      ["XDG_SESSION_ID", ssh ? "3" : "2"],
       ["XDG_RUNTIME_DIR", `/run/user/${uid}`],
-      ["SSH_CLIENT", "203.0.113.50 51822 22"],
+      ...(ssh ? ([["SSH_CLIENT", "203.0.113.50 51822 22"]] as [string, string][]) : []),
       ["XDG_DATA_DIRS", "/usr/local/share:/usr/share:/var/lib/snapd/desktop"],
       ["PATH", LOGIN_PATH],
       ["DBUS_SESSION_BUS_ADDRESS", `unix:path=/run/user/${uid}/bus`],
-      ["SSH_TTY", "/dev/pts/0"],
-    ]);
+      ...(ssh ? ([["SSH_TTY", "/dev/pts/0"]] as [string, string][]) : []),
+    ];
+    this.env = new Map(vars);
     this.exported = new Set([...this.env.keys(), "OLDPWD"]);
     // Variables bash sets for itself, which programs don't see unless exported.
     for (const [k, v] of [
@@ -161,9 +181,84 @@ export class Shell {
       ["PS1", "\\u@\\h:\\w\\$ "],
       ["PS2", "> "],
       ["PS4", "+ "],
-      ["PPID", "1466"],
+      ["PPID", ssh ? "1466" : "1980"],
     ] as const)
       this.env.set(k, v);
+  }
+
+  /** Runs ~/.profile as a login does, quietly: PATH gains ~/bin and ~/.bashrc's aliases are set. */
+  sourceProfile(): void {
+    const profile = `${this.home()}/.profile`;
+    const read = this.fs.read(profile, this.who());
+    if (!read.ok) return;
+    const quiet: CommandContext = { shell: this, stdin: null, out: () => {}, err: () => {}, note: () => {}, tty: false, mark: () => {}, page: () => {} };
+    this.sourceText(read.content, profile, [], quiet);
+    this.status = 0;
+  }
+
+  /** A fresh login on this machine, as ssh gives: new variables, home folder and options; the files stay as they are. */
+  login(): void {
+    this.sessions = [];
+    this.callers = [];
+    this.user = this.loginUser;
+    this.cwd = this.home();
+    this.seedLogin();
+    this.env.set("PWD", this.cwd);
+    this.readonly = new Set();
+    this.positional = [];
+    this.functions = new Map();
+    this.aliases = new Map();
+    this.hash = new Map();
+    this.options = { errexit: false, xtrace: false, nounset: false, pipefail: false };
+    this.locals = [];
+    this.pending = null;
+    this.awaiting = null;
+    this.status = 0;
+    this.sourceProfile();
+  }
+
+  /** Moves this machine's clock up to another's, so two machines agree on the time (their events run as it passes). */
+  syncClock(other: Shell): void {
+    if (other.now > this.now) this.advance(other.now - this.now);
+  }
+
+  /** The machines this one has reached, kept so their files stay between connections. */
+  private network: { server?: Shell } = {};
+  /** The ssh session this terminal has open on another machine; lines typed go there until it closes. */
+  remote: { shell: Shell; host: string } | null = null;
+  /** Set on a machine while another one's ssh session is logged in to it: exit at its prompt closes the session. */
+  sshSession = false;
+
+  /** The machine the learner is typing into: this one, or the one an ssh session is open on. */
+  active(): Shell {
+    return this.remote ? this.remote.shell.active() : this;
+  }
+
+  /** The address a name has here: /etc/hosts first, then the names the internet's DNS knows, or a dotted quad. */
+  resolveHost(name: string): string | null {
+    const n = name.toLowerCase().replace(/^\[|\]$/g, "");
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(n)) return n;
+    const hosts = this.fs.lstat("/etc/hosts")?.content ?? "";
+    for (const line of hosts.split("\n")) {
+      const [addr, ...names] = line.replace(/#.*/, "").trim().split(/\s+/);
+      if (addr && names.some((h) => h.toLowerCase() === n)) return addr;
+    }
+    const dns: Record<string, string> = { "api.tintelix.app": SERVER_PUBLIC, "tintelix.app": SERVER_PUBLIC, "one.one.one.one": "1.1.1.1" };
+    return dns[n] ?? null;
+  }
+
+  /** The addresses this machine answers on. */
+  ownAddresses(): string[] {
+    return this.machine === "server" ? ["127.0.0.1", "127.0.1.1", "10.0.1.25", SERVER_PUBLIC] : ["127.0.0.1", "127.0.1.1", "192.168.1.23"];
+  }
+
+  /** The machine a name reaches from here and the address it resolved to; null for a name or address nothing answers on. */
+  reach(name: string): { shell: Shell; address: string } | null {
+    const address = this.resolveHost(name);
+    if (!address) return null;
+    if (this.ownAddresses().includes(address) || address.startsWith("127.")) return { shell: this, address };
+    if (address === SERVER_PUBLIC) return { shell: (this.network.server ??= createShell()), address };
+    return null;
   }
 
   who(): Who {
@@ -1012,23 +1107,18 @@ export class Shell {
 }
 
 /** A fresh shop server, logged in as dev in /home/dev unless told otherwise. */
-export function createShell(options: { user?: string; cwd?: string } = {}): Shell {
+export function createShell(options: { user?: string; cwd?: string; machine?: Machine } = {}): Shell {
   const fs = FileSystem.empty(Date.UTC(2026, 8, 15, 8) / 1000);
-  seedMachine(fs);
+  const machine = options.machine ?? "server";
+  seedMachine(fs, machine);
   const user = options.user ?? "dev";
-  const shell = new Shell(fs, user, options.cwd ?? "/");
+  const shell = new Shell(fs, user, options.cwd ?? "/", machine);
   shell.systemd = new Systemd(shell);
   startCron(shell);
   shell.cwd = options.cwd ?? shell.home();
   shell.env.set("PWD", shell.cwd);
   // A login runs ~/.profile, which runs ~/.bashrc: PATH gains ~/bin, and the aliases are set.
-  const profile = `${shell.home()}/.profile`;
-  const read = fs.read(profile, shell.who());
-  if (read.ok) {
-    const quiet: CommandContext = { shell, stdin: null, out: () => {}, err: () => {}, note: () => {}, tty: false, mark: () => {}, page: () => {} };
-    shell.sourceText(read.content, profile, [], quiet);
-    shell.status = 0;
-  }
+  shell.sourceProfile();
   return shell;
 }
 

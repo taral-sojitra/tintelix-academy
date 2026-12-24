@@ -3,6 +3,7 @@
  * journal they write to. Times and wording follow systemd 255 (Ubuntu 24.04).
  */
 import { cpuTime, type Proc } from "./procs";
+import { LAPTOP_FINGERPRINT } from "./machine";
 import { signalName } from "./signals";
 import type { Shell } from "./shell";
 
@@ -108,16 +109,18 @@ export class Systemd {
       const templates = of(name).map((p) => ({ ...p }));
       return { name, docs: [], type: "simple", restart: "no", restartSec: 0.1, install: "wants", active: "active", since: templates[0]?.start ?? boot, main: templates[0]?.pid, restarts: 0, tasks: 1, memory: "1.0M", peak: "1.2M", hello: [], templates, ...o };
     };
-    for (const u of [
+    const all = [
       unit("systemd-journald.service", { description: "Journal Service", path: "/usr/lib/systemd/system/systemd-journald.service", docs: ["man:systemd-journald.service(8)", "man:journald.conf(5)"], type: "notify", restart: "always", restartSec: 0, install: "static", exec: "/usr/lib/systemd/systemd-journald", memory: "15.5M", peak: "16.0M" }),
       unit("cron.service", { description: "Regular background program processing daemon", path: "/usr/lib/systemd/system/cron.service", docs: ["man:cron(8)"], restart: "on-failure", exec: "/usr/sbin/cron -f -P $EXTRA_OPTS", memory: "2.6M", peak: "3.4M", hello: ["(CRON) INFO (pidfile fd = 3)", "(CRON) INFO (Running @reboot jobs)"] }),
       unit("nginx.service", { description: "A high performance web server and a reverse proxy server", path: "/usr/lib/systemd/system/nginx.service", docs: ["man:nginx(8)"], type: "forking", exec: "/usr/sbin/nginx -g daemon on; master_process on;", tasks: 3, memory: "6.4M", peak: "7.1M" }),
       unit("ssh.service", { description: "OpenBSD Secure Shell server", path: "/usr/lib/systemd/system/ssh.service", docs: ["man:sshd(8)", "man:sshd_config(5)"], type: "notify", restart: "on-failure", exec: "/usr/sbin/sshd -D $SSHD_OPTS", memory: "7.8M", peak: "8.4M", hello: ["Server listening on 0.0.0.0 port 22.", "Server listening on :: port 22."] }),
       unit("postgresql@16-main.service", { description: "PostgreSQL Cluster 16-main", path: "/usr/lib/systemd/system/postgresql@.service", docs: ["man:pg_ctlcluster(8)"], type: "forking", install: "runtime", exec: "/usr/bin/pg_ctlcluster --skip-systemctl-redirect 16-main start", tasks: 6, memory: "37.4M", peak: "41.0M" }),
       unit("shop-api.service", { description: "Tintelix shop API", path: "/etc/systemd/system/shop-api.service", restart: "on-failure", restartSec: 2, exec: "/usr/bin/node /srv/shop-api/server.js", tasks: 11, memory: "60.0M", peak: "64.2M", hello: ["shop-api listening on 127.0.0.1:3000"] }),
-    ])
-      this.units.set(u.name, u);
-    this.seedJournal(boot);
+    ];
+    // The laptop runs none of the server's services: only the journal.
+    for (const u of sh.machine === "laptop" ? all.filter((u) => u.name === "systemd-journald.service") : all) this.units.set(u.name, u);
+    if (sh.machine === "laptop") this.journal.push({ t: boot + 1, ident: "systemd", pid: 1, unit: "systemd-journald.service", msg: "Started systemd-journald.service - Journal Service.", prio: 6 });
+    else this.seedJournal(boot);
     sh.onExit((p, sig) => this.exited(p, sig));
   }
 
@@ -146,7 +149,7 @@ export class Systemd {
       [9, 1325],
     ] as const)
       this.cronRun(at(h, 17, 0), pid, "root", 0, "cd / && run-parts --report /etc/cron.hourly", false);
-    app(at(9, 55, 12), "ssh.service", "sshd", 1402, "Accepted publickey for dev from 203.0.113.50 port 51822 ssh2: ED25519 SHA256:q1D9Xl3o8mWkz2A7fVtYcRb6eNpLhGsJ0uKiOyT4Q5E");
+    app(at(9, 55, 12), "ssh.service", "sshd", 1402, `Accepted publickey for dev from 203.0.113.50 port 51822 ssh2: ED25519 ${LAPTOP_FINGERPRINT}`);
     app(at(9, 55, 12), "ssh.service", "sshd", 1402, "pam_unix(sshd:session): session opened for user dev(uid=1000) by (uid=0)");
   }
 

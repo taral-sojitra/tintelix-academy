@@ -46,7 +46,7 @@ export function cpuTime(p: Proc, now: number): number {
 }
 
 /** The seeded table, keyed by PID; `now` is the machine's clock at the seed (10:00:00), `boot` 06:12:00. */
-export function seedProcs(now: number): Map<number, Proc> {
+export function seedProcs(now: number, machine: "server" | "laptop" = "server"): Map<number, Proc> {
   const boot = now - 13680;
   const at = (h: number, m: number, s: number) => now - ((10 - h) * 3600 - m * 60 - s);
   const p = (pid: number, ppid: number, user: string, args: string, comm: string, o: Partial<Proc> = {}): Proc => ({
@@ -70,6 +70,17 @@ export function seedProcs(now: number): Map<number, Proc> {
     ...o,
   });
   const pg = (pid: number, title: string, cpu: number, rss: number) => p(pid, 640, "postgres", `postgres: 16/main: ${title}`, "postgres", { flags: "s", start: boot + 4, cpu, vsz: 221016, rss, shr: rss - 1536, reaction: "daemon", unit: "postgresql@16-main.service" });
+  if (machine === "laptop") {
+    // dev's laptop, booted this morning: the desktop's terminal and the bash the learner types into.
+    const laptop = [
+      p(1, 0, "root", "/sbin/init splash", "systemd", { flags: "s", start: boot, cpu: 3.12, vsz: 23580, rss: 14208, shr: 9856, reaction: "init" }),
+      p(2, 0, "root", "[kthreadd]", "kthreadd", { reaction: "kernel" }),
+      p(312, 1, "root", "/usr/lib/systemd/systemd-journald", "systemd-journal", { flags: "s", start: boot + 1, cpu: 0.58, vsz: 50456, rss: 16384, shr: 15104, unit: "systemd-journald.service" }),
+      p(1980, 1, "dev", "/usr/libexec/gnome-terminal-server", "gnome-terminal-", { flags: "sl", start: at(9, 12, 40), cpu: 4.2, vsz: 612344, rss: 52480, shr: 39168 }),
+      p(2214, 1980, "dev", "bash", "bash", { tty: "pts/0", flags: "s", start: at(9, 12, 41), cpu: 0.02, vsz: 8800, rss: 5376, shr: 3584, reaction: "shell" }),
+    ];
+    return new Map(laptop.map((x) => [x.pid, x]));
+  }
   const list = [
     p(1, 0, "root", "/sbin/init", "systemd", { flags: "s", cpu: 2.84, vsz: 22436, rss: 13184, shr: 9344, reaction: "init" }),
     p(2, 0, "root", "[kthreadd]", "kthreadd", { reaction: "kernel" }),

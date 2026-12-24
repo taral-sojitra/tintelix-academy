@@ -43,7 +43,7 @@ export function snapshot(ctx: CommandContext, self: string): Proc[] {
   const sh = ctx.shell;
   const procs = [...sh.procs.values()];
   const now = sh.now;
-  const shellPid = 1467;
+  const shellPid = ctx.shell.shellPid;
   const extra = (ctx.pipeline ?? [{ pid: ctx.pid ?? sh.nextPid, argv: [self] }]).map(({ pid, argv }): Proc => {
     const me = pid === (ctx.pid ?? sh.nextPid);
     const name = argv[0] ?? self;
