@@ -1,0 +1,59 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen } from "@testing-library/react";
+import { createShell, type RunResult } from "@tintelix/shell";
+import { useState } from "react";
+import { Terminal } from "./Terminal";
+
+function Harness({ entries, onSubmit, onClear }: { entries: RunResult[]; onSubmit: (l: string) => void; onClear?: () => void }) {
+  const [value, setValue] = useState("");
+  return <Terminal entries={entries} prompt="dev@shop-server:~$ " value={value} onChange={setValue} onSubmit={onSubmit} onClear={onClear ?? (() => {})} label="Command" />;
+}
+
+const input = () => screen.getByRole("textbox", { name: "Command" }) as HTMLInputElement;
+
+describe("Terminal", () => {
+  it("submits the typed line on Enter and empties the prompt", () => {
+    const onSubmit = vi.fn();
+    render(<Harness entries={[]} onSubmit={onSubmit} />);
+    fireEvent.change(input(), { target: { value: "pwd" } });
+    fireEvent.keyDown(input(), { key: "Enter" });
+    expect(onSubmit).toHaveBeenCalledWith("pwd");
+    expect(input().value).toBe("");
+  });
+
+  it("walks back through earlier lines with the arrow keys", () => {
+    const sh = createShell();
+    render(<Harness entries={[sh.run("pwd"), sh.run("ls /")]} onSubmit={() => {}} />);
+    fireEvent.keyDown(input(), { key: "ArrowUp" });
+    expect(input().value).toBe("ls /");
+    fireEvent.keyDown(input(), { key: "ArrowUp" });
+    expect(input().value).toBe("pwd");
+    fireEvent.keyDown(input(), { key: "ArrowDown" });
+    fireEvent.keyDown(input(), { key: "ArrowDown" });
+    expect(input().value).toBe("");
+  });
+
+  it("clears with Ctrl+L and empties the line with Ctrl+C", () => {
+    const onClear = vi.fn();
+    render(<Harness entries={[]} onSubmit={() => {}} onClear={onClear} />);
+    fireEvent.keyDown(input(), { key: "l", ctrlKey: true });
+    expect(onClear).toHaveBeenCalled();
+    fireEvent.change(input(), { target: { value: "ls -la" } });
+    fireEvent.keyDown(input(), { key: "c", ctrlKey: true });
+    expect(input().value).toBe("");
+  });
+
+  it("runs a pasted block line by line, dropping \\r (Review Focus 4)", () => {
+    const onSubmit = vi.fn();
+    render(<Harness entries={[]} onSubmit={onSubmit} />);
+    fireEvent.paste(input(), { clipboardData: { getData: () => "pwd\r\nls" } });
+    expect(onSubmit.mock.calls).toEqual([["pwd"], ["ls"]]);
+  });
+
+  it("shows each past line with its prompt, errors and notes styled apart", () => {
+    const { container } = render(<Harness entries={[createShell().run("cat /etc/shadow")]} onSubmit={() => {}} />);
+    expect(container.querySelector(".term-log li")!.textContent).toContain("dev@shop-server:~$ cat /etc/shadow");
+    expect(container.querySelector(".t-err")!.textContent).toBe("cat: /etc/shadow: Permission denied\n");
+    expect(container.querySelector(".t-note")!.textContent).toContain("reading it needs root or group shadow");
+  });
+});

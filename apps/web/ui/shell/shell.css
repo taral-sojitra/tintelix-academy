@@ -1,0 +1,71 @@
+/* Linux lessons: the terminal, the file view and the breakdown card. Layout and walkthrough frame come from sql.css. */
+.term {
+  --term-bg: #0f1722;
+  --term-ink: #e6edf3;
+  --term-muted: #8b98a8;
+  --term-prompt: #7ee787;
+  --term-err: #ff9b8e;
+  --term-note: #9fb4cf;
+  background: var(--term-bg);
+  color: var(--term-ink);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font: 400 12.5px/1.55 var(--mono);
+  overflow-x: auto;
+  min-height: 140px;
+  max-height: 420px;
+  overflow-y: auto;
+  cursor: text;
+}
+.term-ro { cursor: auto; min-height: 0; }
+.term-log { margin: 0; padding: 0; list-style: none; }
+.term-log li { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 80ch; }
+.term .t-prompt { color: var(--term-prompt); white-space: pre; }
+.term .t-line { color: var(--term-ink); }
+.term .t-out { color: var(--term-ink); white-space: pre; }
+.term .t-err { color: var(--term-err); }
+.term .t-note { color: var(--term-note); font-style: italic; }
+.term .t-note::before { content: "note: "; font-style: normal; color: var(--term-muted); }
+.term-input { display: flex; align-items: baseline; min-width: 80ch; }
+.term-input input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--term-ink);
+  font: inherit;
+  caret-color: var(--term-prompt);
+  padding: 0;
+}
+.term:focus-within { box-shadow: 0 0 0 2px var(--primary); }
+.walk-cmd code span { white-space: pre; }
+
+.fv { width: 100%; border-collapse: collapse; font: 400 12px/1.6 var(--mono); }
+.fv thead th { text-align: left; font: 600 11px/1.4 var(--sans); color: var(--muted); padding: 2px 8px 6px; border-bottom: 1px solid var(--border); }
+.fv th[scope="row"] { font-weight: 400; text-align: left; white-space: nowrap; }
+.fv td, .fv th[scope="row"] { padding: 1px 8px; white-space: nowrap; color: var(--ink-2); }
+.fv .fv-num { text-align: right; }
+.fv-icon { display: inline-block; width: 1.2em; color: var(--muted); }
+.fv-dir .fv-name { color: var(--primary-ink); font-weight: 600; }
+.fv-link .fv-name { color: var(--ink); }
+.fv-target { color: var(--muted); }
+.fv-here { background: var(--primary-soft); }
+.fv-new { background: var(--green-soft); }
+.fv-changed { background: var(--amber-soft); }
+.fv-tag { margin-left: 8px; padding: 0 6px; border-radius: 999px; font: 600 10.5px/1.6 var(--sans); background: var(--surface-2); border: 1px solid var(--border); color: var(--ink-2); }
+.fv-tag.t-here { background: var(--primary); color: #fff; border-color: transparent; }
+.fv-tag.t-new { background: var(--green-ink); color: #fff; border-color: transparent; }
+.fv-tag.t-changed { background: var(--amber-ink); color: #fff; border-color: transparent; }
+.fv-more td { color: var(--muted); font-style: italic; }
+.shell-files { overflow-x: auto; }
+
+.bd { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
+.bd-part { display: grid; gap: 2px; align-content: start; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); max-width: 260px; }
+.bd-label { font: 600 10.5px/1.3 var(--sans); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.bd-part code { font: 600 13px/1.4 var(--mono); color: var(--ink); }
+.bd-note { font-size: 12px; line-height: 1.4; color: var(--ink-2); }
+.bd-part.r-command { border-color: var(--primary); }
+.bd-part.r-option { border-color: var(--amber-ink); }
+.bd-part.r-operator, .bd-part.r-redirect { border-style: dashed; }
+.bd-part.r-unknown { border-color: var(--red-ink); }
