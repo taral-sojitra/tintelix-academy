@@ -143,4 +143,14 @@ describe("the environment", () => {
     const r = createShell().run("nano notes.txt");
     expect([r.stderr, notes(r)]).toEqual(["bash: nano: command not found\n", "nano is a text editor, and this practice shell has none. Write a file with cat > notes.txt <<'EOF' (then the lines, then EOF), or add a line with echo 'text' >> notes.txt.\n"]);
   });
+
+  it("explains name = value, and lists only the commands this machine has (PR 6)", () => {
+    const sh = createShell();
+    const r = sh.run("name = Ada");
+    expect([r.stderr, r.exit, notes(r)]).toEqual(["bash: name: command not found\n", 127, "To set a variable, leave out the spaces: name=Ada. With spaces, bash runs name as a command, with = and Ada as its arguments.\n"]);
+    expect(notes(sh.run("htop"))).not.toMatch(/ jq | tree /);
+    sh.run("sudo apt install -y tree");
+    expect(notes(sh.run("htop"))).toMatch(/ tree /);
+  });
+
 });

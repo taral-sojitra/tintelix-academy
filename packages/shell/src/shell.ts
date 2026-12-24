@@ -204,8 +204,9 @@ export class Shell {
     return COMMANDS.get(name);
   }
 
+  /** The commands this machine has now: builtins, and programs in the system's folders (jq once it's installed). */
   commandNames(): string[] {
-    return [...COMMANDS.keys()].filter((n) => /^[a-z]/.test(n)).sort();
+    return [...COMMANDS.keys()].filter((n) => /^[a-z]/.test(n) && (COMMANDS.get(n)!.builtin || this.findPrograms(n, LOGIN_PATH).length > 0)).sort();
   }
 
   /** Every executable file called `name` in the folders of PATH (or of `path`), in order. */
@@ -892,7 +893,14 @@ export class Shell {
       }
       if (!path) {
         ctx.err(`${this.errName()}: ${name}: ${this.dash() ? "not found" : "command not found"}\n`);
-        ctx.note(EDITORS.has(name) ? `${name} is a text editor, and this practice shell has none. Write a file with cat > notes.txt <<'EOF' (then the lines, then EOF), or add a line with echo 'text' >> notes.txt.` : `This practice shell has: ${this.commandNames().join(" ")}`);
+        const assign = argv[1]?.startsWith("=") && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name);
+        ctx.note(
+          assign
+            ? `To set a variable, leave out the spaces: ${name}=${argv[1]!.slice(1) || argv[2] || "value"}. With spaces, bash runs ${name} as a command, with ${argv.slice(1).join(" and ")} as its arguments.`
+            : EDITORS.has(name)
+              ? `${name} is a text editor, and this practice shell has none. Write a file with cat > notes.txt <<'EOF' (then the lines, then EOF), or add a line with echo 'text' >> notes.txt.`
+              : `This practice shell has: ${this.commandNames().join(" ")}`,
+        );
         return 127;
       }
       cmd = COMMANDS.get(basename(path));
