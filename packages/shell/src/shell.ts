@@ -1,7 +1,8 @@
 import { firstOperand, labelArgs, parseArgs, type Part } from "./args";
 import { COMMANDS, type Command, type CommandContext } from "./commands";
 import { ERROR_TEXT } from "./commands/basic";
-import { FileSystem, type Denial, type Who } from "./fs";
+import { byName, FileSystem, type Denial, type Who } from "./fs";
+import { escapeGlob, fnmatch, hasGlob, unescape } from "./glob";
 import { seedMachine } from "./machine";
 import { parseLine, type Redirect, type Simple, type Word } from "./parse";
 import { accounts, explainDenial } from "./users";
@@ -246,21 +247,48 @@ export class Shell {
     return { line, prompt, chunks, stdout: text("out"), stderr: text("err"), exit: this.status, cwd: this.cwd, clear, ...(pager ? { pager } : {}) };
   }
 
-  /** Expands a word: ~ to home, variables to their values. Unquoted variables split on blanks; an empty one vanishes. */
+  /**
+   * Expands a word: ~ to home, variables to their values, then an unquoted pattern to the paths it matches. Unquoted
+   * variables split on blanks; an empty one vanishes.
+   */
   private expand(word: Word): string[] {
     let s = "";
+    let pattern = "";
     let split = false;
     for (const p of word.parts) {
-      if (p.kind === "tilde") s += this.home();
-      else if (p.kind === "text") s += p.text;
-      else {
-        s += p.name === "?" ? String(this.status) : (this.env.get(p.name) ?? "");
-        if (!p.quoted) split = true;
-      }
+      const text = p.kind === "tilde" ? this.home() : p.kind === "text" ? p.text : p.name === "?" ? String(this.status) : (this.env.get(p.name) ?? "");
+      s += text;
+      pattern += p.kind !== "tilde" && !p.quoted ? text : escapeGlob(text);
+      if (p.kind === "var" && !p.quoted) split = true;
     }
-    if (!split) return [s];
+    if (!split) return hasGlob(pattern) ? this.glob(pattern) : [s];
     if (word.parts.every((p) => p.kind === "var" && !p.quoted)) return s.split(/[ \t\n]+/).filter(Boolean);
     return [s];
+  }
+
+  /** Bash's pathname expansion: each folder on the way listed and matched, the results sorted; no match leaves it typed. */
+  private glob(pattern: string): string[] {
+    const who = this.who();
+    const absolute = pattern.startsWith("/");
+    const segments = pattern.split("/").filter((seg, i) => seg || i === 0);
+    let found: string[] = [absolute ? "/" : ""];
+    for (const [i, seg] of segments.entries()) {
+      if (i === 0 && absolute) continue;
+      const next: string[] = [];
+      for (const base of found) {
+        const join = (name: string) => (base === "" ? name : base.endsWith("/") ? `${base}${name}` : `${base}/${name}`);
+        if (!hasGlob(seg)) {
+          const path = join(unescape(seg));
+          if (this.fs.lookup(this.resolve(path), who, false).ok) next.push(path);
+          continue;
+        }
+        const listed = this.fs.list(this.resolve(base || "."), who);
+        if (!listed.ok) continue;
+        for (const [name] of listed.entries) if (fnmatch(seg, name, { period: true, pathname: true })) next.push(join(name));
+      }
+      found = next;
+    }
+    return found.length ? found.sort(byName) : [unescape(pattern)];
   }
 
   private runSimple(simple: Simple, stdin: string | null, last: boolean, say: (s: Chunk["stream"], t: string) => void): { status: number; piped: string | null } {
