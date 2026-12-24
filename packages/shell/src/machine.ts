@@ -176,6 +176,8 @@ export function seedMachine(fs: FileSystem): void {
   put("/var/log/shop/access.log", file(log.text, 0o640, log.last, WWW));
   put("/var/log/shop/error.log", file(ERRORS, 0o640, at(2026, 11, 1, 9, 47, 3), WWW));
   put("/var/www", dir(0o755));
+  put("/var/www/html", dir(0o755, at(2026, 9, 15, 8, 0)));
+  put("/var/www/html/index.html", file("<!doctype html>\n<title>Tintelix Shop</title>\n<p>The shop's new site is on its way.</p>\n", 0o644, at(2026, 9, 15, 8, 0)));
 
   put("/home", dir(0o755));
   put("/home/dev", dir(0o750, at(2026, 10, 20, 9, 30), DEV));
