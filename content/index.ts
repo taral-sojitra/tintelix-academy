@@ -34,6 +34,7 @@ import { pipesLesson } from "./linux/pipes/lesson";
 import { processesLesson } from "./linux/processes/lesson";
 import { signalsLesson } from "./linux/signals/lesson";
 import { systemdLesson } from "./linux/systemd/lesson";
+import { cronLesson } from "./linux/cron/lesson";
 import { osiLesson } from "./networks/osi-model/lesson";
 import { tcpIpLesson } from "./networks/tcp-ip-model/lesson";
 import { ipLesson } from "./networks/ip-addressing/lesson";
@@ -187,7 +188,7 @@ export function getApiLesson(slug: string): ApiLesson | undefined {
 }
 
 /** Every written Linux lesson (task lessons in the practice shell). */
-export const linuxLessons: ShellLesson[] = [fileSystemLesson, lsCdPwdLesson, mkdirTouchLesson, cpMvRmLesson, readingFilesLesson, usersGroupsLesson, chmodLesson, chownLesson, grepLesson, findLesson, pipesLesson, processesLesson, signalsLesson, systemdLesson];
+export const linuxLessons: ShellLesson[] = [fileSystemLesson, lsCdPwdLesson, mkdirTouchLesson, cpMvRmLesson, readingFilesLesson, usersGroupsLesson, chmodLesson, chownLesson, grepLesson, findLesson, pipesLesson, processesLesson, signalsLesson, systemdLesson, cronLesson];
 
 export function getLinuxLesson(slug: string): ShellLesson | undefined {
   return linuxLessons.find((l) => l.slug === slug);

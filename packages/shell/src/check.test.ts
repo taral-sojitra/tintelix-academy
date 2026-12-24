@@ -57,6 +57,16 @@ describe("checkShellTask", () => {
     expect(after(t, "echo '30 3 * * * /home/dev/shop/scripts/backup.sh' | crontab -").ok).toBe(false);
   });
 
+  it("compares a crontab by when and what cron runs, so names, lists and ~ count", () => {
+    const weekdays = task({ check: "files", paths: ["/var/spool/cron/crontabs/dev"], solution: "echo '0 9 * * 1-5 /home/dev/shop/scripts/backup.sh' | crontab -" });
+    expect(after(weekdays, "echo '0 09 * * mon-fri /home/dev/shop/scripts/backup.sh' | crontab -")).toEqual({ ok: true });
+    expect(after(weekdays, "echo '0 9 * * 1,2,3,4,5 ~/shop/scripts/backup.sh' | crontab -")).toEqual({ ok: true });
+    expect(after(weekdays, "echo '0 9 * * 1-6 /home/dev/shop/scripts/backup.sh' | crontab -").ok).toBe(false);
+    expect(after(weekdays, "echo '0 9 * * 1-5 /home/dev/shop/scripts/other.sh' | crontab -").ok).toBe(false);
+    const sunday = task({ check: "files", paths: ["/var/spool/cron/crontabs/dev"], solution: "echo '0 3 * * 0 date' | crontab -" });
+    expect(after(sunday, "echo '0 3 * * 7 date' | crontab -")).toEqual({ ok: true });
+  });
+
   it("quotes the error when the command failed and printed nothing", () => {
     expect(after(task({}), "ls /log")).toEqual({ ok: false, kind: "error", message: "It printed: ls: cannot access '/log': No such file or directory" });
   });

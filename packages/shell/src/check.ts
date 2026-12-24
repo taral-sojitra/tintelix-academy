@@ -1,4 +1,5 @@
 import type { ShellLesson, ShellTask } from "@tintelix/schema";
+import { parseCronLine } from "./cron";
 import { lsDate } from "./format";
 import type { Node } from "./fs";
 import { createShell, type RunResult, type Shell } from "./shell";
@@ -7,6 +8,29 @@ import { accounts } from "./users";
 export type ShellFeedback = { ok: true } | { ok: false; kind: "error" | "output" | "files" | "folder" | "processes"; message: string; want?: string; got?: string };
 
 const KIND = { file: "file", dir: "folder", link: "link" } as const;
+const CRONTABS = "/var/spool/cron/crontabs/";
+
+/**
+ * A crontab by what cron does with it: when each job fires and what it runs. Spacing, comments, names
+ * (mon-fri), lists (1,2,3) and ranges for the same times, Sunday as 0 or 7, and ~/ for the owner's home all count alike.
+ */
+function crontabMeaning(n: Node, home: string | undefined): string {
+  return (n.content ?? "")
+    .split("\n")
+    .map((raw) => {
+      const line = parseCronLine(raw, false);
+      if (line.kind === "blank") return "";
+      if (line.kind === "env") return `${line.name}=${line.value}`;
+      if (line.kind === "error") return raw.trim().replace(/\s+/g, " ");
+      const command = line.command.replace(/(^|\s)~\//g, (_, sp: string) => `${sp}${home ?? "~"}/`);
+      if (!line.schedule) return `@reboot ${command}`;
+      const { sets, domStar, dowStar } = line.schedule;
+      const when = sets.map((set, i) => [...set].filter((v) => i !== 4 || v !== 7).sort((a, b) => a - b).join(",")).join(" ");
+      return `${when} ${domStar} ${dowStar} ${command}`;
+    })
+    .filter(Boolean)
+    .join("\n");
+}
 const CLASSES = [
   [6, "owner"],
   [3, "group"],
@@ -53,9 +77,7 @@ function compare(mine: Shell, theirs: Shell, abs: string, shown: string, fresh: 
   if (got.uid !== want.uid) return fail(`${shown} belongs to ${ga.name(got.uid)}; it should belong to ${wa.name(want.uid)}.`);
   if (got.gid !== want.gid) return fail(`${shown} is in group ${ga.group(got.gid)}; it should be in group ${wa.group(want.gid)}.`);
   if (got.kind === "link" && got.target !== want.target) return fail(`${shown} points to ${got.target}; it should point to ${want.target}.`);
-  // A crontab counts by its lines: spacing and comments don't change what cron runs.
-  const crontab = (n: Node) => (n.content ?? "").split("\n").map((l) => l.trim().replace(/\s+/g, " ")).filter((l) => l && !l.startsWith("#")).join("\n");
-  const same = abs.startsWith("/var/spool/cron/crontabs/") ? crontab(got) === crontab(want) : (got.content ?? "") === (want.content ?? "");
+  const same = abs.startsWith(CRONTABS) ? crontabMeaning(got, ga.home(abs.slice(CRONTABS.length))) === crontabMeaning(want, wa.home(abs.slice(CRONTABS.length))) : (got.content ?? "") === (want.content ?? "");
   if (got.kind === "file" && !same) return fail(`${shown} has different contents.`, { want: want.content ?? "", got: got.content ?? "" });
   // A file's time counts only as touched or not: both machines' clocks may have moved on by different amounts.
   if (got.kind === "file" && got.mtime !== want.mtime) {
