@@ -641,6 +641,7 @@ export class Shell {
   run(raw: string): RunResult {
     this.settle();
     const line = raw.replace(/\r/g, "");
+    let shown = line;
     const prompt = this.prompt();
     const chunks: Chunk[] = [];
     const say = this.say;
@@ -653,9 +654,12 @@ export class Shell {
     this.interp.steps = 0;
     try {
       if (this.awaiting) {
-        // The line answers the program that asked (apt's [Y/n]), not the shell.
+        // The line answers the program that asked (apt's [Y/n]), not the shell. It may ask again (ssh-keygen's
+        // passphrase twice), so the answer counts as a whole line; a secret answer isn't shown in the transcript.
         const asked = this.awaiting;
         this.awaiting = null;
+        if (asked.secret) shown = "";
+        this.wholeLine = true;
         this.status = asked.answer(line);
       } else {
         const text = this.pending === null ? line : `${this.pending}\n${line}`;
@@ -693,13 +697,13 @@ export class Shell {
     this.pagerRequested = null;
     const waiting = this.waiting();
     const text = (...s: Chunk["stream"][]) => chunks.filter((c) => s.includes(c.stream)).map((c) => c.text).join("");
-    return { line, prompt, chunks, stdout: text("out", "match"), stderr: text("err"), exit: this.status, cwd: this.cwd, clear, ...(pager ? { pager } : {}), ...(waiting ? { waiting } : {}) };
+    return { line: shown, prompt, chunks, stdout: text("out", "match"), stderr: text("err"), exit: this.status, cwd: this.cwd, clear, ...(pager ? { pager } : {}), ...(waiting ? { waiting } : {}) };
   }
 
   /** What was typed so far of a command that needs more lines (an open quote, an if without fi, a heredoc). */
   private pending: string | null = null;
   /** A program waiting for the next line typed as its answer (apt's Do you want to continue? [Y/n]). */
-  private awaiting: { prompt: string; answer: (line: string) => number } | null = null;
+  private awaiting: { prompt: string; answer: (line: string) => number; secret?: boolean } | null = null;
 
   /** Whether the line being run is one simple command: only then can a program wait for an answer to its question. */
   wholeLine = false;
@@ -710,8 +714,8 @@ export class Shell {
   }
 
   /** Has the next line answer a program instead of going to the shell; the program prints its own question. */
-  ask(prompt: string, answer: (line: string) => number): void {
-    this.awaiting = { prompt, answer };
+  ask(prompt: string, answer: (line: string) => number, opts: { secret?: boolean } = {}): void {
+    this.awaiting = { prompt, answer, ...(opts.secret ? { secret: true } : {}) };
   }
 
   /** Ctrl+C at the prompt: drops what was typed of an unfinished command, or stops the program that asked. */
