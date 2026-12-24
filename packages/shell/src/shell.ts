@@ -799,6 +799,17 @@ export class Shell {
     }
   }
 
+  /** Runs `body` as another user, as a program sudo started keeps running as root after sudo itself returns. */
+  asUser<T>(user: string, body: () => T): T {
+    const before = this.user;
+    this.user = user;
+    try {
+      return body();
+    } finally {
+      this.user = before;
+    }
+  }
+
   /** Whether a name is a builtin of this shell, not a program in PATH. */
   isBuiltin(name: string): boolean {
     return !!COMMANDS.get(name)?.builtin;
