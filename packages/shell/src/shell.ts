@@ -58,6 +58,12 @@ export class Shell {
   /** $?: the last command's exit status. */
   status = 0;
   now = NOW;
+  /** Things that happen at a time: a service restarting after RestartSec, a job finishing. */
+  private events: { at: number; fire: () => void }[] = [];
+  /** Called for each whole minute the clock passes: cron. */
+  private minuteHooks: ((minute: number) => void)[] = [];
+  /** The last whole minute the hooks have seen. */
+  private minuteDone = Math.floor(NOW / 60) * 60;
   /** Set by clear; read once by the line that ran it. */
   clearRequested = false;
   /** Set by less in a terminal; read once by the line that ran it. */
@@ -220,12 +226,49 @@ export class Shell {
     return { login: s.login };
   }
 
+  /** Arranges for something to happen when the clock reaches `at`. */
+  schedule(at: number, fire: () => void): void {
+    this.events.push({ at, fire });
+  }
+
+  /** Calls `hook` with each whole minute (epoch seconds) the clock moves past. */
+  onMinute(hook: (minute: number) => void): void {
+    this.minuteHooks.push(hook);
+  }
+
+  /** Moves the clock forward, firing events and minute hooks in time order as it passes them. */
+  advance(seconds: number): void {
+    const end = this.now + seconds;
+    for (;;) {
+      const event = this.events.reduce<{ at: number; fire: () => void } | null>((a, e) => (!a || e.at < a.at ? e : a), null);
+      const minute = this.minuteHooks.length ? this.minuteDone + 60 : Infinity;
+      const next = Math.min(event?.at ?? Infinity, minute);
+      if (next > end) break;
+      this.now = Math.max(this.now, next);
+      if (event && event.at === next) {
+        this.events.splice(this.events.indexOf(event), 1);
+        event.fire();
+      } else {
+        this.minuteDone = next;
+        for (const hook of this.minuteHooks) hook(next);
+      }
+    }
+    this.now = end;
+    if (!this.minuteHooks.length) this.minuteDone = Math.floor(end / 60) * 60;
+  }
+
   /** Runs a pasted block line by line, dropping Windows' \r. */
   runAll(text: string): RunResult[] {
     return text.split("\n").map((l) => this.run(l));
   }
 
   run(raw: string): RunResult {
+    // What falls due within a few seconds happens while the learner types: the line then starts a second later.
+    const soon = this.events.filter((e) => e.at <= this.now + 5);
+    if (soon.length) {
+      this.advance(Math.max(0, Math.max(...soon.map((e) => e.at)) - this.now));
+      this.advance(1);
+    }
     const line = raw.replace(/\r/g, "");
     const prompt = this.prompt();
     const chunks: Chunk[] = [];
