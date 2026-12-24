@@ -29,6 +29,25 @@ describe("grep", () => {
     expect(sh.run(`grep -h ERROR ${ERR} ${ACC}`).stdout).toBe(lines(ERRORS[0]!, ERRORS[2]!, ERRORS[3]!));
   });
 
+  it("names only the files -r found inside a folder, not a single file it was given (final review)", () => {
+    const sh = createShell();
+    expect(sh.run("grep -ri database ~/shop/.env").stdout).toBe("DATABASE_URL=postgres://shop:plum-river-42@localhost:5432/shop\n");
+    expect(sh.run(`grep -rc payment ${ERR}`).stdout).toBe("3\n");
+    expect(sh.run(`grep -rH WARN ${ERR}`).stdout).toBe(`${ERR}:${ERRORS[1]}\n`);
+    expect(sh.run("grep -r PAYMENT ~/shop/.env ~/shop/README.md").stdout).toBe("/home/dev/shop/.env:PAYMENT_API_KEY=pay_live_4f8a1c9e2b7d6a3f\n");
+    expect(sh.run("grep -r shop-api ~/shop").stdout).toBe("/home/dev/shop/README.md:The shop's API runs on this server as the shop-api service.\n");
+  });
+
+  it("refuses [:class:] outside brackets, as GNU does (final review)", () => {
+    const sh = createShell();
+    const msg = "grep: character class syntax is [[:space:]], not [:space:]\n";
+    expect(outcome(sh.run(`grep '[:digit:]' ${ERR}`))).toEqual(["", msg, 2]);
+    expect(sh.run(`grep -E '[^:upper:]' ${ERR}`).stderr).toBe(msg);
+    expect(sh.run(`grep -c '[[:digit:]]' ${ERR}`).stdout).toBe("4\n");
+    expect(sh.run(`grep -c '[:a]' ${ERR}`).exit).toBe(0);
+    expect(sh.run(`grep -c '[::]' ${ERR}`).exit).toBe(0);
+  });
+
   it("reads -E, -w, -o, -F and several -e patterns as GNU does", () => {
     const sh = createShell();
     expect(sh.run(`grep -E 'POST|500' ${ACC} | head -n 1`).stdout).toContain('"POST /v1/payments HTTP/1.1" 500 151');

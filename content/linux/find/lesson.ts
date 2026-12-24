@@ -55,7 +55,7 @@ export const findLesson: ShellLesson = {
       expect: { exit: 0, stdout: "" },
       predict: {
         ask: "What will find print?",
-        options: ["Nothing", ".env, README.md and backup.sh", "Every file"],
+        options: ["Nothing", ".env, README.md, products.csv and backup.sh", "Every file"],
         answer: 0,
         why: "find rounds each size up to whole kilobytes before it compares, so a 137-byte file counts as 1k, and 1 isn't less than 1. To catch small files, count in bytes: -size -1024c.",
       },
@@ -65,7 +65,7 @@ export const findLesson: ShellLesson = {
       id: "by-age",
       tag: "command",
       title: "-mtime keeps files by age",
-      body: "`-mtime` counts whole days since a file last changed: `-1` means less than a day ago, `+7` more than seven days. Last night's exports were written at 02:00, eight hours ago.",
+      body: "`-mtime` counts the whole days since a file last changed, dropping any part of a day: `-1` means less than a day ago, and `+7` more than seven whole days, so eight or more. Last night's exports were written at 02:00, eight hours ago.",
       commands: "find ~/shop -type f -mtime -1",
       expect: { stdout: "/home/dev/shop/data/customers.csv\n/home/dev/shop/data/orders.csv\n/home/dev/shop/data/products.csv\n" },
       summary: "find prints the three exports in /home/dev/shop/data.",
@@ -134,7 +134,7 @@ export const findLesson: ShellLesson = {
   ],
   cheatsheet: [
     { heading: "Find by", text: ["`-name '*.csv'` name · `-iname` any case · `-type f` files · `-type d` folders · `-user dev` owner."] },
-    { heading: "Size and age", text: ["`-size +1k` over 1 KiB, rounded up · `-mtime -1` changed in the last day · `-mtime +7` over a week ago."] },
+    { heading: "Size and age", text: ["`-size +1k` over 1 KiB, rounded up · `-mtime -1` changed in the last day · `-mtime +7` eight or more whole days ago."] },
     { heading: "Act", text: ["`-maxdepth 1` don't go deeper · `-exec cmd {} +` run a command on them all · `-delete` remove them."] },
   ],
 };

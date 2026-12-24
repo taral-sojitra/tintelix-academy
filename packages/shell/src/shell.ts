@@ -439,6 +439,10 @@ export function createShell(options: { user?: string; cwd?: string } = {}): Shel
 }
 
 /** A command line split into labelled parts for the breakdown card, from the same specs that run it. */
+const GLOB_NOTE = "the shell replaces this with the names that match before the command starts; quote it to pass it on as typed";
+/** Whether bash would expand the word as a pattern: a *, ? or [ outside quotes and backslashes. */
+const isGlob = (w: Word) => hasGlob(w.parts.map((p) => (p.kind === "text" && !p.quoted ? p.text : "")).join(""));
+
 export function explainLine(shell: Shell, line: string): Part[] {
   const parsed = parseLine(line.replace(/\r/g, ""));
   if (!parsed.ok) return [{ text: line, role: "unknown", label: "error", note: parsed.message }];
@@ -461,7 +465,11 @@ export function explainLine(shell: Shell, line: string): Part[] {
     item.pipeline.forEach((simple, k) => {
       if (k > 0) parts.push({ text: "|", role: "operator", label: OPERATOR["|"][0], note: OPERATOR["|"][1] });
       const [first, ...rest] = simple.words.map((w) => w.raw);
+      const from = parts.length;
       if (first !== undefined) parts.push(...label(first, rest));
+      // The command never sees an unquoted pattern, only the names it expands to, so its own note for the word would mislead.
+      const globs = new Set(simple.words.slice(1).filter(isGlob).map((w) => w.raw));
+      for (let j = from; j < parts.length; j++) if (parts[j]!.role === "operand" && globs.has(parts[j]!.text)) parts[j] = { ...parts[j]!, note: GLOB_NOTE };
       for (const r of simple.redirects) {
         parts.push({ text: r.op, role: "redirect", label: "redirect", note: REDIRECT[r.op][0] });
         if (r.target) parts.push({ text: r.target.raw, role: "operand", label: "file", note: REDIRECT[r.op][1] });

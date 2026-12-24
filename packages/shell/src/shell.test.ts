@@ -109,6 +109,15 @@ describe("commands", () => {
 });
 
 describe("explainLine", () => {
+  it("says an unquoted glob is replaced by the shell before the command sees it (final review)", () => {
+    const glob = "the shell replaces this with the names that match before the command starts; quote it to pass it on as typed";
+    const find = explainLine(createShell({ cwd: "/home/dev/shop/data" }), "find . -name *.csv");
+    expect(find.find((p) => p.text === "*.csv")).toMatchObject({ note: glob });
+    expect(explainLine(createShell(), "ls shop/data/*.csv").find((p) => p.text === "shop/data/*.csv")).toMatchObject({ note: glob });
+    expect(explainLine(createShell(), "find . -name '*.csv'").find((p) => p.text === "'*.csv'")!.note).not.toBe(glob);
+    expect(explainLine(createShell(), "ls \\*.csv").find((p) => p.text === "\\*.csv")!.note).not.toBe(glob);
+  });
+
   it("labels the command, its operands, redirects and operators", () => {
     const parts = explainLine(createShell(), "cat /etc/hostname > copy.txt && echo done");
     expect(parts.map((p) => [p.text, p.role, p.label])).toEqual([

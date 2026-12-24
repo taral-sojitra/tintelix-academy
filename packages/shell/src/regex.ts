@@ -38,6 +38,9 @@ function bracket(p: string, i: number): [string, number] {
     out += "^";
     j++;
   }
+  // GNU's dfa refuses [:digit:] written without the outer brackets, which would match the letters d, i, g, t and :.
+  const inside = /^:[^\]]*\]/.exec(p.slice(j))?.[0].slice(0, -1);
+  if (inside && inside.length > 2 && inside.endsWith(":") && /[^:]/.test(inside)) throw new Bad("character class syntax is [[:space:]], not [:space:]");
   let first = true;
   while (j < p.length && (p[j] !== "]" || first)) {
     first = false;

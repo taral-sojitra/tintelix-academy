@@ -99,15 +99,16 @@ const grep: Command = {
     // grep -r with no file searches the working folder, naming files without ./ in front.
     const implicitDot = recursive && !files.length;
     if (implicitDot) files = ["."];
-    const named = !flags.has("h") && (flags.has("H") || files.length > 1 || recursive);
+    // GNU names a file when there are several, or when -r found it inside a folder: one file given on its own isn't named.
+    const named = (top: boolean) => !flags.has("h") && (flags.has("H") || files.length > 1 || (recursive && !top));
     let selectedAny = false;
     let trouble = false;
     let done = false;
     const color = values.get("color-when") !== "never";
 
-    const search = (name: string, text: string) => {
+    const search = (name: string, text: string, top: boolean) => {
       let count = 0;
-      const prefix = named ? `${name}:` : "";
+      const prefix = named(top) ? `${name}:` : "";
       for (const [n, line] of linesOf(text).entries()) {
         re.lastIndex = 0;
         if (re.test(line) === flags.has("v")) continue;
@@ -170,11 +171,11 @@ const grep: Command = {
         trouble = true;
         return;
       }
-      search(shown, read.content);
+      search(shown, read.content, top);
     };
 
-    if (!files.length) search("(standard input)", stdinOf(ctx));
-    else for (const f of files) visit(implicitDot ? "" : f, true);
+    if (!files.length) search("(standard input)", stdinOf(ctx), true);
+    else for (const f of files) visit(implicitDot ? "" : f, !implicitDot);
     if (selectedAny && (flags.has("q") || !trouble)) return 0;
     return trouble ? 2 : 1;
   },
