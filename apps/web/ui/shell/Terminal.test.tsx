@@ -2,7 +2,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { createShell, type RunResult } from "@tintelix/shell";
 import { useState } from "react";
-import { Terminal } from "./Terminal";
+import { Terminal, Transcript } from "./Terminal";
 
 function Harness({ entries, onSubmit, onClear }: { entries: RunResult[]; onSubmit: (l: string) => void; onClear?: () => void }) {
   const [value, setValue] = useState("");
@@ -69,5 +69,74 @@ describe("Terminal", () => {
     rerender(<Terminal entries={[sh.run("pwd"), sh.run("ls")]} prompt="$ " value="" onChange={() => {}} onSubmit={() => {}} onClear={() => {}} label="Command" />);
     expect(intoView).not.toHaveBeenCalled();
     expect(box.scrollTop).toBe(640);
+  });
+
+  describe("the pager less opens", () => {
+    const LOG = "/var/log/shop/access.log";
+    const setup = () => {
+      const sh = createShell();
+      const logLines = sh.run(`cat ${LOG}`).stdout.split("\n");
+      const less = sh.run(`less ${LOG}`);
+      return { sh, logLines, less };
+    };
+    const screenText = (c: HTMLElement) => c.querySelector(".term-pager pre")!.textContent!;
+    const status = (c: HTMLElement) => c.querySelector(".term-pager .t-status")!.textContent!;
+    const key = (k: string) => fireEvent.keyDown(input(), { key: k });
+
+    it("opens on a new less line, a page at a time, and q closes it", () => {
+      const { logLines, less } = setup();
+      const { container, rerender } = render(<Harness entries={[]} onSubmit={() => {}} />);
+      rerender(<Harness entries={[less]} onSubmit={() => {}} />);
+      expect(screenText(container).split("\n")[0]).toBe(logLines[0]);
+      expect(screenText(container).split("\n")).toHaveLength(22);
+      expect(status(container)).toBe(LOG);
+      key(" ");
+      expect(screenText(container).split("\n")[0]).toBe(logLines[22]);
+      expect(status(container)).toBe(":");
+      key("b");
+      expect(screenText(container).split("\n")[0]).toBe(logLines[0]);
+      key("j");
+      expect(screenText(container).split("\n")[0]).toBe(logLines[1]);
+      key("G");
+      expect(status(container)).toBe("(END)");
+      expect(screenText(container).split("\n").at(-1)).toBe(logLines[47]);
+      key("g");
+      expect(screenText(container).split("\n")[0]).toBe(logLines[0]);
+      key("q");
+      expect(container.querySelector(".term-pager")).toBeNull();
+      expect(container.querySelector(".term-input")).not.toBeNull();
+    });
+
+    it("keeps typed keys out of the prompt while it's open", () => {
+      const { less } = setup();
+      const onSubmit = vi.fn();
+      const { rerender } = render(<Harness entries={[]} onSubmit={onSubmit} />);
+      rerender(<Harness entries={[less]} onSubmit={onSubmit} />);
+      fireEvent.change(input(), { target: { value: "x" } });
+      expect(input().value).toBe("");
+      key("Enter");
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it("closes for a newer line, and never reopens when the terminal comes back (Review Focus 4)", () => {
+      const { sh, less } = setup();
+      const { container, rerender, unmount } = render(<Harness entries={[]} onSubmit={() => {}} />);
+      rerender(<Harness entries={[less]} onSubmit={() => {}} />);
+      rerender(<Harness entries={[less, sh.run("pwd")]} onSubmit={() => {}} />);
+      expect(container.querySelector(".term-pager")).toBeNull();
+      unmount();
+      const again = render(<Harness entries={[less]} onSubmit={() => {}} />);
+      expect(again.container.querySelector(".term-pager")).toBeNull();
+      fireEvent.change(input(), { target: { value: "ls" } });
+      expect(input().value).toBe("ls");
+    });
+
+    it("shows the first page in a read-only transcript, as a snapshot", () => {
+      const { logLines, less } = setup();
+      const { container } = render(<Transcript entries={[less]} snapshots />);
+      expect(screenText(container).split("\n")[0]).toBe(logLines[0]);
+      expect(status(container)).toBe(LOG);
+      expect(render(<Transcript entries={[less]} />).container.querySelector(".term-pager")).toBeNull();
+    });
   });
 });

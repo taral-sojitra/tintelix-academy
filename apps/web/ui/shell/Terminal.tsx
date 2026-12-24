@@ -3,8 +3,33 @@
 import { useEffect, useRef, useState } from "react";
 import type { RunResult } from "@tintelix/shell";
 
-/** Past command lines: each prompt and line, then what it printed, errors and notes styled apart. */
-export function Transcript({ entries }: { entries: RunResult[] }) {
+/** Lines less shows at once: a 24-row terminal less its status line and a spare. */
+export const PAGE = 22;
+const pageLines = (text: string) => {
+  const lines = text.split("\n");
+  if (lines.at(-1) === "") lines.pop();
+  return lines;
+};
+
+/** One screen of less: the lines from `top`, and its status line (the file's name, ":" or "(END)"). */
+function PagerScreen({ name, lines, top }: { name: string; lines: string[]; top: number }) {
+  const status = top + PAGE >= lines.length ? "(END)" : top === 0 ? name : ":";
+  return (
+    <div className="term-pager" role="region" aria-label={`less: ${name}, lines ${top + 1} to ${Math.min(lines.length, top + PAGE)} of ${lines.length}`}>
+      <pre>{lines.slice(top, top + PAGE).join("\n")}</pre>
+      <div className="t-status-line">
+        <span className="t-status">{status}</span>
+        <span className="t-hint">Space: next page · b: back · q: quit</span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Past command lines: each prompt and line, then what it printed, errors and notes styled apart. With `snapshots`
+ * (the walkthrough), a line that opened less also shows less's first screen.
+ */
+export function Transcript({ entries, snapshots }: { entries: RunResult[]; snapshots?: boolean }) {
   return (
     <ol className="term-log" aria-label="Terminal output">
       {entries.map((e, i) => (
@@ -17,6 +42,7 @@ export function Transcript({ entries }: { entries: RunResult[] }) {
               {c.text}
             </span>
           ))}
+          {snapshots && e.pager && <PagerScreen name={e.pager.name} lines={pageLines(e.pager.text)} top={0} />}
         </li>
       ))}
     </ol>
@@ -25,7 +51,8 @@ export function Transcript({ entries }: { entries: RunResult[] }) {
 
 /**
  * The practice terminal: the transcript and a real text input at the prompt. Enter runs the line; the arrow keys walk
- * through earlier lines; Ctrl+L clears and Ctrl+C empties the line; a pasted block runs line by line.
+ * through earlier lines; Ctrl+L clears and Ctrl+C empties the line; a pasted block runs line by line. A new line that
+ * opened less takes over the screen until q, as less's own screen does.
  */
 export function Terminal({
   entries,
@@ -51,6 +78,15 @@ export function Terminal({
   const seen = useRef(entries.length);
   const [back, setBack] = useState(-1);
   const history = entries.map((e) => e.line).filter((l) => l.trim());
+  // less opens only for a line added while this terminal is up, never for one it finds when it mounts.
+  const [count, setCount] = useState(entries.length);
+  const [paging, setPaging] = useState<{ index: number; top: number } | null>(null);
+  if (entries.length !== count) {
+    setCount(entries.length);
+    setPaging(entries.length > count && entries.at(-1)?.pager ? { index: entries.length - 1, top: 0 } : null);
+  }
+  const pager = paging ? entries[paging.index]?.pager : undefined;
+  const lines = pager ? pageLines(pager.text) : [];
 
   // New output scrolls the terminal's own box to its end; the page itself never moves, on load or after.
   useEffect(() => {
@@ -64,7 +100,22 @@ export function Terminal({
     onChange("");
   };
 
+  const onPagerKey = (e: React.KeyboardEvent<HTMLInputElement>, top: number) => {
+    e.preventDefault();
+    const max = Math.max(0, lines.length - PAGE);
+    const to = (t: number) => setPaging((p) => p && { ...p, top: Math.max(0, Math.min(max, t)) });
+    const k = e.key;
+    if (k === " " || k === "f" || k === "PageDown") to(top + PAGE);
+    else if (k === "b" || k === "PageUp") to(top - PAGE);
+    else if (k === "Enter" || k === "j" || k === "ArrowDown") to(top + 1);
+    else if (k === "k" || k === "ArrowUp") to(top - 1);
+    else if (k === "g" || k === "Home") to(0);
+    else if (k === "G" || k === "End") to(max);
+    else if (k === "q" || k === "Q" || k === "Escape") setPaging(null);
+  };
+
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (pager && paging) return onPagerKey(e, paging.top);
     if (e.key === "Enter") {
       e.preventDefault();
       submit(value);
@@ -85,6 +136,7 @@ export function Terminal({
   };
 
   const onPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    if (pager) return e.preventDefault();
     const text = e.clipboardData.getData("text").replace(/\r/g, "");
     if (!text.includes("\n")) return;
     e.preventDefault();
@@ -95,8 +147,8 @@ export function Terminal({
   return (
     // Clicking anywhere in the terminal puts the cursor at the prompt, as a real one does.
     <div className="term" ref={box} onClick={() => (window.getSelection?.()?.toString() ? undefined : input.current?.focus())}>
-      <Transcript entries={entries} />
-      <label className="term-input">
+      {pager && paging ? <PagerScreen name={pager.name} lines={lines} top={paging.top} /> : <Transcript entries={entries} />}
+      <label className={`term-input${pager ? " term-input-paging" : ""}`}>
         <span className="t-prompt" aria-hidden="true">
           {prompt}
         </span>
@@ -105,7 +157,8 @@ export function Terminal({
           aria-label={label}
           value={value}
           disabled={disabled}
-          onChange={(e) => onChange(e.target.value)}
+          readOnly={!!pager}
+          onChange={(e) => !pager && onChange(e.target.value)}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
           spellCheck={false}

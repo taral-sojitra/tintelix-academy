@@ -39,6 +39,12 @@
   padding: 0;
 }
 .term:focus-within { box-shadow: 0 0 0 2px var(--primary); }
+.term-pager pre { margin: 0; font: inherit; white-space: pre; min-width: 80ch; }
+.term-pager .t-status-line { display: flex; gap: 16px; align-items: baseline; }
+.term-pager .t-status { background: var(--term-ink); color: var(--term-bg); padding: 0 2px; }
+.term-pager .t-hint { color: var(--term-muted); font-style: italic; }
+.term-log .term-pager { margin: 2px 0 4px; }
+.term-input-paging { height: 0; overflow: hidden; opacity: 0; }
 .walk-cmd code span { white-space: pre; }
 
 .fv { width: 100%; border-collapse: collapse; font: 400 12px/1.6 var(--mono); }
