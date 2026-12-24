@@ -196,11 +196,13 @@ export class Shell {
     this.status = 0;
   }
 
-  /** A fresh login on this machine, as ssh gives: new variables, home folder and options; the files stay as they are. */
-  login(): void {
+  /** A fresh login on this machine as `user` (dev unless said), as ssh gives: new variables, home folder and options; the files stay as they are. */
+  login(user: string = this.loginUser): void {
     this.sessions = [];
     this.callers = [];
-    this.user = this.loginUser;
+    // A connection is a new line of work: its commands get the whole 10,000-command budget again.
+    this.interp.steps = 0;
+    this.user = user;
     this.cwd = this.home();
     this.seedLogin();
     this.env.set("PWD", this.cwd);

@@ -11,8 +11,8 @@ import { accounts } from "../users";
 import { ERROR_TEXT } from "./basic";
 import type { Command, CommandContext } from "./types";
 
-/** A path as a tool shows one it was given: as typed, with ~ already expanded by the shell. */
-const abs = (sh: Shell, path: string) => sh.resolve(path.replace(/^~(?=\/|$)/, sh.home()));
+/** The absolute, tidied path of a file a tool was given: ./deploy and ~/.ssh//deploy are both /home/dev/.ssh/deploy. */
+const abs = (sh: Shell, path: string) => sh.fs.normalize(sh.cwd, path.replace(/^~(?=\/|$)/, sh.home()));
 
 /** ssh-keygen -l's line for a public key blob and comment. */
 const listLine = (blob: Uint8Array, comment: string) => `256 ${fingerprint(blob)} ${comment} (ED25519)\n`;
@@ -200,9 +200,9 @@ export function remoteContext(ctx: CommandContext, server: Shell, tty: boolean):
 }
 
 /** Runs `bash -c command` on the server after a fresh login, as sshd does for ssh host command. */
-export function runRemote(ctx: CommandContext, server: Shell, command: string, tty = false): number {
+export function runRemote(ctx: CommandContext, server: Shell, command: string, tty = false, user?: string): number {
   const sh = ctx.shell;
-  server.login();
+  server.login(user);
   const status = server.runProgram(["bash", "-c", command], remoteContext(ctx, server, tty)) ?? 127;
   sh.syncClock(server);
   return status;
@@ -231,13 +231,13 @@ const ssh: Command = {
     const command = operands.slice(1).join(" ");
     if (!command && ctx.stdin === null) wholeLineOnly(ctx);
     return connect(ctx, t, (server) => {
-      if (command) return runRemote(ctx, server, command, flags.has("t"));
+      if (command) return runRemote(ctx, server, command, flags.has("t"), t.user);
       if (ctx.stdin !== null) {
         // Commands piped in run there one after another, with no terminal.
         ctx.err("Pseudo-terminal will not be allocated because stdin is not a terminal.\n");
-        return runRemote(ctx, server, ctx.stdin);
+        return runRemote(ctx, server, ctx.stdin, false, t.user);
       }
-      server.login();
+      server.login(t.user);
       server.sshSession = true;
       ctx.out(motd(server));
       sh.remote = { shell: server, host: t.hostName };
@@ -381,7 +381,7 @@ const scp: Command = {
       t,
       (server) => {
         connected = true;
-        server.login();
+        server.login(t.user);
         const here = (path: string): Side => ({ shell: sh, who: sh.who(), path: sh.resolve(path), shown: path });
         const there = (path: string): Side => ({ shell: server, who: server.who(), path: remotePath(server, path), shown: path || "." });
         let result = 0;

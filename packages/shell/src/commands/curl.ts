@@ -197,8 +197,13 @@ const curl: Command = {
         }
       }
     }
+    // -w is written whatever happened: %{http_code} is 000 when nothing answered.
+    const writeOutAfter = (r: Extract<Reply, { kind: "http" }> | null, size: number) => {
+      if (values.has("w")) ctx.out(writeOut(values.get("w")!, r, size));
+    };
     if (reply.kind === "error") {
       if (showErrors) ctx.err(`curl: (${reply.code}) ${reply.message}\n`);
+      writeOutAfter(null, 0);
       return reply.code;
     }
     const statusLine = reply.version === "2" ? `HTTP/2 ${reply.status} ` : `HTTP/1.1 ${reply.status} ${STATUS_TEXT[reply.status] ?? ""}`;
@@ -206,6 +211,7 @@ const curl: Command = {
     if (verbose) ctx.err(`${head.split("\n").slice(0, -1).map((l) => `< ${l}\n`).join("")}`);
     if (flags.has("f") && reply.status >= 400) {
       if (showErrors) ctx.err(`curl: (22) The requested URL returned error: ${reply.status}\n`);
+      writeOutAfter(reply, 0);
       return 22;
     }
     const shown = (flags.has("i") || flags.has("I") ? head : "") + (flags.has("I") ? "" : reply.body);
@@ -227,7 +233,7 @@ const curl: Command = {
         return 23;
       }
     } else ctx.out(shown);
-    if (values.has("w")) ctx.out(writeOut(values.get("w")!, reply, size));
+    writeOutAfter(reply, size);
     if (verbose) ctx.err(`* Connection #0 to host ${url.hostname} left intact\n`);
     return 0;
   },

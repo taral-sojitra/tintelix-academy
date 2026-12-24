@@ -299,3 +299,36 @@ describe("ssh-copy-id", () => {
     expect(notes(denied)).toContain("Password login is off");
   });
 });
+
+describe("ssh after the final review", () => {
+  it("gives each connection a fresh 10,000-command budget", () => {
+    const sh = laptop();
+    expect(sh.run("ssh shop-server 'while true; do :; done'").exit).toBe(130);
+    expect(outcome(sh.run("ssh shop-server hostname"))).toEqual(["shop-server\n", "", 0]);
+    sh.run("ssh shop-server");
+    expect(sh.prompt()).toBe("dev@shop-server:~$ ");
+  });
+
+  it("logs in as the user asked for, when that user's authorized_keys holds the key", () => {
+    const sh = laptop();
+    sh.run("ssh shop-server 'sudo mkdir -p /root/.ssh && sudo cp ~/.ssh/authorized_keys /root/.ssh/'");
+    expect(sh.run("ssh root@shop-server whoami").stdout).toBe("root\n");
+    sh.run("ssh root@shop-server");
+    expect(sh.prompt()).toBe("root@shop-server:~# ");
+    expect(sh.run("pwd").stdout).toBe("/root\n");
+    sh.run("exit");
+    expect(sh.prompt()).toBe("dev@laptop:~$ ");
+    expect(sh.run("ssh shop-server whoami").stdout).toBe("dev\n");
+  });
+
+  it("makes the same key however its path is spelled (Review Focus 4)", () => {
+    const a = laptop();
+    a.run("ssh-keygen -q -t ed25519 -f ~/.ssh/deploy -N ''");
+    const b = laptop();
+    b.run("cd ~/.ssh && ssh-keygen -q -t ed25519 -f ./deploy -N ''");
+    const c = laptop();
+    c.run("ssh-keygen -q -t ed25519 -f ~/.ssh//deploy -N ''");
+    const want = a.run("cat ~/.ssh/deploy.pub").stdout;
+    expect([b.run("cat ~/.ssh/deploy.pub").stdout, c.run("cat ~/.ssh/deploy.pub").stdout]).toEqual([want, want]);
+  });
+});

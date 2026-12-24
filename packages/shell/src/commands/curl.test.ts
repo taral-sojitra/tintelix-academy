@@ -87,3 +87,12 @@ describe("curl", () => {
     expect(outcome(createShell({ machine: "laptop" }).run("curl http://localhost:3000/"))).toEqual(["", "curl: (7) Failed to connect to localhost port 3000 after 0 ms: Couldn't connect to server\n", 7]);
   });
 });
+
+describe("curl -w after the final review", () => {
+  it("still writes -w out when the request fails or -f trips, as curl does", () => {
+    const sh = createShell();
+    expect(outcome(sh.run("curl -sf -o /dev/null -w '%{http_code}\\n' http://localhost/v1/products/999"))).toEqual(["404\n", "", 22]);
+    sh.run("sudo systemctl stop shop-api");
+    expect(outcome(sh.run("curl -s -o /dev/null -w '%{http_code}\\n' http://localhost:3000/v1/products"))).toEqual(["000\n", "", 7]);
+  });
+});
