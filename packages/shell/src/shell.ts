@@ -161,10 +161,13 @@ export class Shell {
       } else path = this.findPrograms(name, SECURE_PATH)[0];
       if (!path) {
         ctx.err(`sudo: ${name}: command not found\n`);
+        // sudo 1.9 adds advice for cd alone, the builtin people try most.
+        if (name === "cd") ctx.err('sudo: "cd" is a shell built-in command, it cannot be run directly.\nsudo: the -s option may be used to run a privileged shell.\nsudo: the -D option may be used to run a command in a specific directory.\n');
         return 1;
       }
+      // echo and pwd are bash builtins and programs in /usr/bin too: sudo finds and runs the programs.
       const cmd = COMMANDS.get(basename(path));
-      if (!cmd || cmd.builtin) {
+      if (!cmd) {
         ctx.err(`sudo: ${name}: this practice shell can't run it\n`);
         return 1;
       }

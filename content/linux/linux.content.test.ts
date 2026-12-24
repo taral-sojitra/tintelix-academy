@@ -38,6 +38,12 @@ describe("the Linux subject", () => {
     expect(linuxLessons.map((l) => l.slug)).toEqual(["file-system", "ls-cd-pwd", "mkdir-touch", "cp-mv-rm", "reading-files", "users-groups", "chmod", "chown"]);
   });
 
+  it("doesn't claim other users can read ~/shop/.env, which /home/dev keeps them out of", () => {
+    expect(createShell().run("sudo -u www-data cat /home/dev/shop/.env").exit).toBe(1);
+    const step = getLinuxLesson("chmod")!.walk.find((s) => s.id === "read-mode")!;
+    expect(step.body).not.toMatch(/may read it/);
+  });
+
   it("builds on earlier Linux lessons, or on lessons that exist in other subjects", () => {
     const order = lessonSummaries("linux").map((l) => l.id);
     const elsewhere = new Set([...lessonSummaries("networks"), ...lessonSummaries("apis")].map((l) => l.id));
@@ -87,6 +93,13 @@ describe.each(linuxLessons.map((l) => [l.slug, l] as const))("lesson %s", (_slug
     const sh = createShell(lesson.start ?? {});
     sh.run(task.starter);
     expect(checkShellTask(task, sh, sh.run(task.solution), lesson.start)).toEqual({ ok: true });
+  });
+
+  it("doesn't count a files task solved just because a root shell is open", () => {
+    for (const task of lesson.tasks.filter((t) => t.check === "files")) {
+      const sh = createShell(lesson.start ?? {});
+      expect(checkShellTask(task, sh, sh.run("sudo -i"), lesson.start).ok, task.id).toBe(false);
+    }
   });
 
   it("accepts an output task's answer written with a relative path from the folder it reads", () => {

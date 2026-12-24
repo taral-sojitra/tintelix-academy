@@ -77,4 +77,12 @@ describe("checkShellTask", () => {
     sh.fs.lstat("/home/dev/shop/data")!.mode = 0o5755;
     expect(checkShellTask(t, sh, sh.run("pwd"), undefined, ref)).toEqual({ ok: false, kind: "files", message: "~/shop/data still has the setuid bit." });
   });
+
+  it("reads ~ and relative task paths as the lesson's starting user, even with a root shell open (final review)", () => {
+    const t = task({ check: "files", paths: ["~/shop/README.md"], solution: "sudo chown www-data:www-data ~/shop/README.md" });
+    const sh = createShell();
+    expect(checkShellTask(t, sh, sh.run("sudo -i"))).toEqual({ ok: false, kind: "files", message: "~/shop/README.md belongs to dev; it should belong to www-data." });
+    expect(checkShellTask(t, sh, sh.run("chown www-data:www-data ~/shop/README.md")).ok).toBe(false);
+    expect(checkShellTask(t, sh, sh.run("chown www-data:www-data /home/dev/shop/README.md"))).toEqual({ ok: true });
+  });
 });

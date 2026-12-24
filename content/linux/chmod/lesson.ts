@@ -22,8 +22,8 @@ export const chmodLesson: ShellLesson = {
     {
       id: "read-mode",
       tag: "command",
-      title: "Anyone can read the shop's passwords",
-      body: "`.env` holds the database password and the payment key. Its last three switches are `r--`: every user on this server, www-data and postgres included, may read it.",
+      title: "The switches let anyone read the passwords",
+      body: "`.env` holds the database password and the payment key, yet its last three switches are `r--`: read for others. Only the locked home folder above it, `drwxr-x---`, keeps www-data and postgres out today; the file itself should say no.",
       commands: "ls -l ~/shop/.env",
       expect: { stdout: "-rw-r--r-- 1 dev dev 137 Oct 28 14:05 /home/dev/shop/.env\n" },
       summary: "ls -l ~/shop/.env prints -rw-r--r-- 1 dev dev 137 Oct 28 14:05 /home/dev/shop/.env.",

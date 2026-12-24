@@ -28,10 +28,16 @@ describe("sudo", () => {
     const hosts = sh.run("cat /etc/hosts").stdout;
     expect(outcome(sh.run('sudo echo "127.0.0.1 shop.local" >> /etc/hosts'))).toEqual(["", "bash: /etc/hosts: Permission denied\n", 1]);
     expect(sh.run("cat /etc/hosts").stdout).toBe(hosts);
-    expect(outcome(sh.run("sudo cd /root"))).toEqual(["", "sudo: cd: command not found\n", 1]);
+    expect(outcome(sh.run("sudo cd /root"))).toEqual(["", 'sudo: cd: command not found\nsudo: "cd" is a shell built-in command, it cannot be run directly.\nsudo: the -s option may be used to run a privileged shell.\nsudo: the -D option may be used to run a command in a specific directory.\n', 1]);
     expect(sh.run("sudo nosuch").stderr).toBe("sudo: nosuch: command not found\n");
     expect(sh.run("sudo cat /nope").stderr).toBe("cat: /nope: No such file or directory\n");
     expect(sh.run("whoami").stdout).toBe("dev\n");
+  });
+
+  it("runs echo and pwd from /usr/bin, as the real sudo does (final review)", () => {
+    const sh = createShell();
+    expect(outcome(sh.run("sudo echo hello"))).toEqual(["hello\n", "", 0]);
+    expect(sh.run("sudo pwd").stdout).toBe("/home/dev\n");
   });
 
   it("refuses an unknown user, and prints its usage with nothing to run", () => {

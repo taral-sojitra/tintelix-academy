@@ -78,7 +78,10 @@ export function checkShellTask(task: ShellTask, shell: Shell, last: RunResult | 
     solved = createShell(start ?? {});
     theirs = solved.run(task.solution);
   }
-  const home = shell.home();
+  // ~ and relative task paths mean the lesson's starting user and folder, not wherever a root shell has taken the learner.
+  let base: Shell | undefined;
+  const fresh = () => (base ??= createShell(start ?? {}));
+  const home = fresh().home();
   if (task.check === "output") {
     theirs ??= createShell(start ?? {}).run(task.solution);
     if (last.stdout === theirs.stdout) return { ok: true };
@@ -92,10 +95,8 @@ export function checkShellTask(task: ShellTask, shell: Shell, last: RunResult | 
     };
     return real(shell) === real(solved) ? { ok: true } : { ok: false, kind: "folder", message: `You're in ${tilde(shell.cwd, home)}. This task ends in another folder.` };
   }
-  let base: Shell | undefined;
-  const fresh = () => (base ??= createShell(start ?? {}));
   for (const p of task.paths ?? []) {
-    const abs = shell.fs.normalize(shell.cwd, p === "~" ? home : p.startsWith("~/") ? `${home}${p.slice(1)}` : p);
+    const abs = shell.fs.normalize(fresh().cwd, p === "~" ? home : p.startsWith("~/") ? `${home}${p.slice(1)}` : p);
     const diff = compare(shell, solved, abs, p, fresh);
     if (diff) return diff;
   }
