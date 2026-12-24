@@ -148,6 +148,23 @@ export function labelArgs(name: string, summary: string, spec: OptionSpec, words
   return parts;
 }
 
+/** Where the first operand is among a command's words: after its options and their values (sudo -u www-data cat f → 2). */
+export function firstOperand(spec: OptionSpec, words: string[]): number {
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i]!;
+    if (w === "--") return i + 1;
+    if (w === "-" || !w.startsWith("-")) return i;
+    if (w.startsWith("--")) {
+      const letter = spec.long?.[w.slice(2)];
+      if (letter && spec.values?.[letter] && !w.includes("=")) i++;
+      continue;
+    }
+    const r = read(spec, w, false);
+    if (r.kind === "flags" && r.valued && r.joined === undefined) i++;
+  }
+  return words.length;
+}
+
 /** What a path word means, said plainly. */
 export function pathNote(word: string, ctx: NoteContext): string {
   if (word === "/") return "the root: the top of the tree";

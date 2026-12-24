@@ -32,6 +32,23 @@ export function missing(ctx: CommandContext, name: string, what = "missing opera
   return 1;
 }
 
+const exit: Command = {
+  name: "exit",
+  summary: "leaves the shell you're in: a root shell from sudo -i goes back to you",
+  builtin: true,
+  usage: "exit [n]",
+  spec: { permute: false, operand: { label: "status" } },
+  run(ctx) {
+    const left = ctx.shell.leaveShell();
+    if (!left) {
+      ctx.note("exit would close this terminal and log you out; the practice terminal stays open.");
+      return 0;
+    }
+    if (left.login) ctx.err("logout\n");
+    return 0;
+  },
+};
+
 const pwd: Command = {
   name: "pwd",
   summary: "prints the folder you're in",
@@ -201,4 +218,4 @@ const clear: Command = {
   },
 };
 
-export const BASIC: Command[] = [pwd, cd, echo, cat, whoami, hostname, which, help, clear];
+export const BASIC: Command[] = [pwd, cd, echo, cat, whoami, hostname, which, help, clear, exit];

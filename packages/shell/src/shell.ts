@@ -1,4 +1,4 @@
-import { labelArgs, parseArgs, type Part } from "./args";
+import { firstOperand, labelArgs, parseArgs, type Part } from "./args";
 import { COMMANDS, type Command, type CommandContext } from "./commands";
 import { ERROR_TEXT } from "./commands/basic";
 import { FileSystem, type Denial, type Who } from "./fs";
@@ -47,6 +47,8 @@ const REDIRECT: Record<Redirect["op"], [string, string]> = {
 };
 
 const basename = (p: string) => p.slice(p.lastIndexOf("/") + 1);
+/** sudo's PATH on Ubuntu (secure_path in /etc/sudoers). */
+const SECURE_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin";
 
 export class Shell {
   host: string;
@@ -58,6 +60,12 @@ export class Shell {
   clearRequested = false;
   /** Set by less in a terminal; read once by the line that ran it. */
   pagerRequested: { name: string; text: string } | null = null;
+  /** Shells opened inside this one by sudo -i, sudo -s or su: who, where and with what to return to on exit. */
+  sessions: { user: string; cwd: string; env: [string, string | undefined][]; login: boolean }[] = [];
+  /** The users outside the commands sudo is running right now, outermost first. */
+  private callers: string[] = [];
+  /** Whether this shell has said why sudo didn't ask for a password. */
+  sudoNoted = false;
 
   constructor(
     readonly fs: FileSystem,
@@ -123,18 +131,75 @@ export class Shell {
     return [...COMMANDS.keys()].sort();
   }
 
-  /** Every executable file called `name` in the folders of PATH, in order. */
-  findPrograms(name: string): string[] {
+  /** Every executable file called `name` in the folders of PATH (or of `path`), in order. */
+  findPrograms(name: string, path = this.env.get("PATH") ?? ""): string[] {
     if (name.includes("/")) return [];
     const who = this.who();
     const out: string[] = [];
-    for (const dir of (this.env.get("PATH") ?? "").split(":")) {
+    for (const dir of path.split(":")) {
       if (!dir) continue;
       const path = `${dir.replace(/\/$/, "")}/${name}`;
       const found = this.fs.lookup(path, who);
       if (found.ok && found.node.kind === "file" && this.fs.can(found.node, who, "exec") && !out.includes(path)) out.push(path);
     }
     return out;
+  }
+
+  /** Runs a command's words as another user, as sudo does: programs from secure_path only, never a builtin. */
+  runAs(user: string, argv: string[], ctx: CommandContext): number {
+    const before = this.user;
+    const depth = this.sessions.length;
+    this.callers.push(before);
+    this.user = user;
+    try {
+      const name = argv[0]!;
+      const who = this.who();
+      let path: string | undefined;
+      if (name.includes("/")) {
+        const found = this.fs.lookup(this.resolve(name), who);
+        if (found.ok && found.node.kind === "file" && this.fs.can(found.node, who, "exec")) path = found.real;
+      } else path = this.findPrograms(name, SECURE_PATH)[0];
+      if (!path) {
+        ctx.err(`sudo: ${name}: command not found\n`);
+        return 1;
+      }
+      const cmd = COMMANDS.get(basename(path));
+      if (!cmd || cmd.builtin) {
+        ctx.err(`sudo: ${name}: this practice shell can't run it\n`);
+        return 1;
+      }
+      return this.invoke(cmd, argv.slice(1), ctx);
+    } finally {
+      this.callers.pop();
+      // A su or sudo -i run this way opened a shell as its user: that user stays until exit.
+      if (this.sessions.length === depth) this.user = before;
+    }
+  }
+
+  /** Opens a shell as another user (sudo -i, sudo -s, su); a login shell starts in their home. */
+  enterShell(user: string, login: boolean): void {
+    const saved = ["HOME", "USER", "LOGNAME"].map((k) => [k, this.env.get(k)] as [string, string | undefined]);
+    this.sessions.push({ user: this.callers[0] ?? this.user, cwd: this.cwd, env: saved, login });
+    this.user = user;
+    this.env.set("HOME", this.home());
+    this.env.set("USER", user);
+    this.env.set("LOGNAME", user);
+    if (login) {
+      this.cwd = this.home();
+      this.env.set("PWD", this.cwd);
+    }
+  }
+
+  /** Leaves the shell exit was typed in, back to the one that opened it; null in the first shell. */
+  leaveShell(): { login: boolean } | null {
+    const s = this.sessions.pop();
+    if (!s) return null;
+    this.user = s.user;
+    this.cwd = s.cwd;
+    this.env.set("PWD", s.cwd);
+    for (const [k, v] of s.env) if (v === undefined) this.env.delete(k);
+    else this.env.set(k, v);
+    return { login: s.login };
   }
 
   /** Runs a pasted block line by line, dropping Windows' \r. */
@@ -290,8 +355,13 @@ export class Shell {
         return 126;
       }
     }
-    const old = cmd.obsolete?.(argv.slice(1));
-    const words = old ? old.words : argv.slice(1);
+    return this.invoke(cmd, argv.slice(1), ctx);
+  }
+
+  /** Parses a found command's words with its spec and runs it, or prints the option error bash or the tool would. */
+  private invoke(cmd: Command, args: string[], ctx: CommandContext): number {
+    const old = cmd.obsolete?.(args);
+    const words = old ? old.words : args;
     const parsed = parseArgs(cmd.name, cmd.spec, words);
     if (!parsed.ok) {
       if (cmd.builtin) {
@@ -323,18 +393,24 @@ export function explainLine(shell: Shell, line: string): Part[] {
   if (!parsed.ok) return [{ text: line, role: "unknown", label: "error", note: parsed.message }];
   const ctx = { cwd: shell.cwd, home: shell.home() };
   const parts: Part[] = [];
+  // A command's words, labelled by its own spec; for sudo, the command it runs is labelled by that command's spec.
+  const label = (first: string, rest: string[]): Part[] => {
+    const cmd = COMMANDS.get(basename(first));
+    if (!cmd) return [{ text: first, role: "unknown", label: "command", note: "not a command in this practice shell" }, ...rest.map((w) => ({ text: w, role: "operand" as const, label: "argument", note: "" }))];
+    const old = cmd.obsolete?.(rest);
+    if (old) {
+      const [head, ...after] = labelArgs(first, cmd.summary, cmd.spec, rest.slice(1), ctx);
+      return [head!, { text: rest[0]!, role: "option", label: "option", note: old.note }, ...after];
+    }
+    const at = cmd.wraps ? firstOperand(cmd.spec, rest) : rest.length;
+    if (at < rest.length) return [...labelArgs(first, cmd.summary, cmd.spec, rest.slice(0, at), ctx), ...label(rest[at]!, rest.slice(at + 1))];
+    return labelArgs(first, cmd.summary, cmd.spec, rest, ctx);
+  };
   parsed.items.forEach((item, i) => {
     item.pipeline.forEach((simple, k) => {
       if (k > 0) parts.push({ text: "|", role: "operator", label: OPERATOR["|"][0], note: OPERATOR["|"][1] });
       const [first, ...rest] = simple.words.map((w) => w.raw);
-      if (first !== undefined) {
-        const cmd = COMMANDS.get(basename(first));
-        const old = cmd?.obsolete?.(rest);
-        if (cmd && old) {
-          const [head, ...after] = labelArgs(first, cmd.summary, cmd.spec, rest.slice(1), ctx);
-          parts.push(head!, { text: rest[0]!, role: "option", label: "option", note: old.note }, ...after);
-        } else parts.push(...(cmd ? labelArgs(first, cmd.summary, cmd.spec, rest, ctx) : [{ text: first, role: "unknown" as const, label: "command", note: "not a command in this practice shell" }, ...rest.map((w) => ({ text: w, role: "operand" as const, label: "argument", note: "" }))]));
-      }
+      if (first !== undefined) parts.push(...label(first, rest));
       for (const r of simple.redirects) {
         parts.push({ text: r.op, role: "redirect", label: "redirect", note: REDIRECT[r.op][0] });
         if (r.target) parts.push({ text: r.target.raw, role: "operand", label: "file", note: REDIRECT[r.op][1] });
