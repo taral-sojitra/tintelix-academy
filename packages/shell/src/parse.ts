@@ -92,7 +92,11 @@ const CLOSERS = new Set(["then", "elif", "else", "fi", "do", "done", "}", "esac"
 
 /** Input ended inside something open: an unclosed quote names the quote, everything else is an unexpected end. */
 class Incomplete extends Error {
-  constructor(readonly quote?: string) {
+  constructor(
+    readonly quote?: string,
+    /** The line an unclosed quote opened on, which bash names. */
+    readonly at?: number,
+  ) {
     super(quote ?? "eof");
   }
 }
@@ -381,7 +385,7 @@ class Lexer {
       const d = t[this.i]!;
       if (d === "'") {
         const close = t.indexOf("'", this.i + 1);
-        if (close < 0) throw new Incomplete("'");
+        if (close < 0) throw new Incomplete("'", line);
         push(parts, t.slice(this.i + 1, close), true);
         if (close === this.i + 1 && !parts.length) parts.push({ kind: "text", text: "", quoted: true });
         this.line += (t.slice(this.i, close).match(/\n/g) ?? []).length;
@@ -390,7 +394,7 @@ class Lexer {
         this.i++;
         const before = parts.length;
         while (t[this.i] !== '"') {
-          if (this.i >= t.length) throw new Incomplete('"');
+          if (this.i >= t.length) throw new Incomplete('"', line);
           const e = t[this.i]!;
           if (e === "\\" && /["\\$`\n]/.test(t[this.i + 1] ?? "")) {
             if (t[this.i + 1] !== "\n") push(parts, t[this.i + 1]!, true);
@@ -827,7 +831,7 @@ export function parseScript(text: string, final = false): ParseResult & { warnin
     const lines = text.split("\n");
     if (e instanceof Incomplete) {
       const message = e.quote ? `unexpected EOF while looking for matching \`${e.quote}'` : "syntax error: unexpected end of file";
-      return { ok: false, message, incomplete: !final, line: e.quote ? Math.min(lx.line, lines.length) : lines.length + (text.endsWith("\n") ? 0 : 1) };
+      return { ok: false, message, incomplete: !final, line: e.quote ? (e.at ?? Math.min(lx.line, lines.length)) : lines.length + (text.endsWith("\n") ? 0 : 1) };
     }
     if (e instanceof SyntaxErr) {
       if (e.token === "&") return { ok: false, message: "this practice shell can't run commands in the background (&)", incomplete: false, line: e.line };

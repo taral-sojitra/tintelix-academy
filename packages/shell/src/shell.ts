@@ -33,6 +33,8 @@ export interface RunResult {
   exit: number;
   cwd: string;
   clear: boolean;
+  /** The line didn't finish a command (more: the prompt is now > ), or a program asked a question (answer). */
+  waiting?: "more" | "answer";
   /** A pager less opened: the terminal pages through it until q. */
   pager?: { name: string; text: string };
 }
@@ -191,6 +193,8 @@ export class Shell {
 
   /** bash's prompt, \u@\h:\w\$ : the working folder with ~ for home, and # for root. */
   prompt(): string {
+    if (this.awaiting) return this.awaiting.prompt;
+    if (this.pending !== null) return this.env.get("PS2") ?? "> ";
     const home = this.home();
     const where = this.cwd === home ? "~" : this.cwd.startsWith(`${home}/`) ? `~${this.cwd.slice(home.length)}` : this.cwd;
     return `${this.user}@${this.host}:${where}${this.who().uid === 0 ? "#" : "$"} `;
@@ -505,7 +509,23 @@ export class Shell {
       else chunks.push({ stream, text });
     };
     try {
-      this.runLine(line);
+      if (this.awaiting) {
+        // The line answers the program that asked (apt's [Y/n]), not the shell.
+        const asked = this.awaiting;
+        this.awaiting = null;
+        this.status = asked.answer(line);
+      } else {
+        const text = this.pending === null ? line : `${this.pending}\n${line}`;
+        const parsed = parseScript(text);
+        if (!parsed.ok && parsed.incomplete) this.pending = text;
+        else {
+          this.pending = null;
+          if (!parsed.ok) {
+            this.say("err", `bash: ${parsed.message}\n`);
+            this.status = 2;
+          } else this.runItems(parsed.items, TERM_IO());
+        }
+      }
     } finally {
       this.say = say;
     }
@@ -513,8 +533,29 @@ export class Shell {
     const pager = this.pagerRequested;
     this.clearRequested = false;
     this.pagerRequested = null;
+    const waiting = this.awaiting ? "answer" : this.pending !== null ? "more" : undefined;
     const text = (...s: Chunk["stream"][]) => chunks.filter((c) => s.includes(c.stream)).map((c) => c.text).join("");
-    return { line, prompt, chunks, stdout: text("out", "match"), stderr: text("err"), exit: this.status, cwd: this.cwd, clear, ...(pager ? { pager } : {}) };
+    return { line, prompt, chunks, stdout: text("out", "match"), stderr: text("err"), exit: this.status, cwd: this.cwd, clear, ...(pager ? { pager } : {}), ...(waiting ? { waiting } : {}) };
+  }
+
+  /** What was typed so far of a command that needs more lines (an open quote, an if without fi, a heredoc). */
+  private pending: string | null = null;
+  /** A program waiting for the next line typed as its answer (apt's Do you want to continue? [Y/n]). */
+  private awaiting: { prompt: string; answer: (line: string) => number } | null = null;
+
+  /** Has the next line answer a program instead of going to the shell; the program prints its own question. */
+  ask(prompt: string, answer: (line: string) => number): void {
+    this.awaiting = { prompt, answer };
+  }
+
+  /** Ctrl+C at the prompt: drops what was typed of an unfinished command, or stops the program that asked. */
+  cancelInput(): RunResult {
+    const prompt = this.prompt();
+    const had = this.pending !== null || this.awaiting !== null;
+    this.pending = null;
+    this.awaiting = null;
+    if (had) this.status = 130;
+    return { line: "^C", prompt, chunks: [], stdout: "", stderr: "", exit: this.status, cwd: this.cwd, clear: false };
   }
 
   /** Where the terminal's output goes while a line runs: run() collects it into chunks. */
@@ -552,6 +593,13 @@ export class Shell {
   setLine(line: number): void {
     const m = this.modes.at(-1)!;
     if (m.kind !== "bash") m.line = m.base + line - 1;
+  }
+
+  /** The line of the script that the command about to run was read from. */
+  setBase(line: number): void {
+    const m = this.modes.at(-1)!;
+    m.base = line;
+    m.line = line;
   }
 
   // ---- variables and the state a subshell copies -------------------------------------------------------------------
@@ -784,8 +832,11 @@ export class Shell {
   /** Which shell a script's #! line asks for: bash, sh, or null for another language or no #! line. */
   private scriptShell(path: string): "bash" | "sh" | null {
     const found = this.fs.lookup(path, this.who());
-    const first = found.ok && found.node.kind === "file" && found.node.content?.startsWith("#!") ? found.node.content.split("\n")[0]!.trim() : null;
-    if (!first || !/^#!\s*(\/usr)?\/bin\/(env\s+)?(bash|sh|dash)\b/.test(first)) return null;
+    if (!found.ok || found.node.kind !== "file") return null;
+    // A text file with no #! line runs as a bash script: the kernel won't run it, so bash reads it itself.
+    if (!found.node.content?.startsWith("#!")) return found.node.content !== undefined && !found.node.content.startsWith("\u007fELF") ? "bash" : null;
+    const first = found.node.content.split("\n")[0]!.trim();
+    if (!/^#!\s*(\/usr)?\/bin\/(env\s+)?(bash|sh|dash)\b/.test(first)) return null;
     return /(^|\/|\s)(sh|dash)$/.test(first) ? "sh" : "bash";
   }
 

@@ -90,10 +90,12 @@ describe("commands", () => {
     expect(notes(nested)).toMatch(/would start another shell/);
   });
 
-  it("reports a broken line as bash does, and runs nothing", () => {
+  it("asks for more at > when a quote is open, as bash does (PR 6)", () => {
     const sh = createShell();
     const r = sh.run('echo "hi');
-    expect([r.stderr, r.exit, sh.status]).toEqual(["bash: unexpected EOF while looking for matching `\"'\n", 2, 2]);
+    expect([r.stdout, r.stderr, r.waiting, sh.prompt()]).toEqual(["", "", "more", "> "]);
+    const done = sh.run('there"');
+    expect([done.prompt, done.stdout, done.waiting, sh.prompt()]).toEqual(["> ", "hi\nthere\n", undefined, "dev@shop-server:~$ "]);
   });
 
   it("treats a blank line as nothing at all (Review Focus 1)", () => {
