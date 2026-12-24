@@ -34,8 +34,8 @@ describe("the Linux subject", () => {
     expect(all.filter((l) => l.available).map((l) => l.id)).toEqual(linuxLessons.map((l) => l.id));
   });
 
-  it("has written the lessons up to Shell environment so far", () => {
-    expect(linuxLessons.map((l) => l.slug)).toEqual(["file-system", "ls-cd-pwd", "mkdir-touch", "cp-mv-rm", "reading-files", "users-groups", "chmod", "chown", "grep", "find", "pipes", "processes", "signals", "systemd", "cron", "environment", "bash-scripting", "packages"]);
+  it("has written the lessons up to SSH so far", () => {
+    expect(linuxLessons.map((l) => l.slug)).toEqual(["file-system", "ls-cd-pwd", "mkdir-touch", "cp-mv-rm", "reading-files", "users-groups", "chmod", "chown", "grep", "find", "pipes", "processes", "signals", "systemd", "cron", "environment", "bash-scripting", "packages", "ssh"]);
   });
 
   it("doesn't claim other users can read ~/shop/.env, which /home/dev keeps them out of", () => {
@@ -141,7 +141,8 @@ describe.each(linuxLessons.map((l) => [l.slug, l] as const))("lesson %s", (_slug
   });
 
   it("accepts an output task's answer written with a relative path from the folder it reads", () => {
-    for (const task of lesson.tasks.filter((t) => t.check === "output" && t.solution.includes("~/shop/data"))) {
+    // A command ssh runs reads the server's files from the server's home, wherever the laptop's shell is.
+    for (const task of lesson.tasks.filter((t) => t.check === "output" && t.solution.includes("~/shop/data") && !t.solution.startsWith("ssh "))) {
       const sh = createShell(lesson.start ?? {});
       sh.run("cd ~/shop/data");
       const relative = task.solution.replace(/~\/shop\/data\/?/g, "").trimEnd();
