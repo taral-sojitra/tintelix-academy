@@ -209,7 +209,9 @@ export class Shell {
     } else path = this.findPrograms(name)[0];
     const found = path ? COMMANDS.get(basename(path)) : undefined;
     const cmd = found?.program ?? found;
-    return cmd ? this.invoke(cmd, argv.slice(1), ctx) : null;
+    if (cmd) return this.invoke(cmd, argv.slice(1), ctx);
+    const script = path ? this.scriptShell(path) : null;
+    return script ? runScript(this, name, path!, argv.slice(1), ctx, script === "sh") : null;
   }
 
   /** Opens a shell as another user (sudo -i, sudo -s, su); a login shell starts in their home. */
@@ -586,6 +588,14 @@ export class Shell {
     return fail(this.dash() ? 2 : 1);
   }
 
+  /** Which shell a script's #! line asks for: bash, sh, or null for another language or no #! line. */
+  private scriptShell(path: string): "bash" | "sh" | null {
+    const found = this.fs.lookup(path, this.who());
+    const first = found.ok && found.node.kind === "file" && found.node.content?.startsWith("#!") ? found.node.content.split("\n")[0]!.trim() : null;
+    if (!first || !/^#!\s*(\/usr)?\/bin\/(env\s+)?(bash|sh|dash)\b/.test(first)) return null;
+    return /(^|\/|\s)(sh|dash)$/.test(first) ? "sh" : "bash";
+  }
+
   /** Finds the command (a builtin, a path, or a program in PATH), parses its options and runs it. */
   private exec(argv: string[], ctx: CommandContext): number {
     const name = argv[0]!;
@@ -619,11 +629,12 @@ export class Shell {
       cmd = COMMANDS.get(basename(path));
       if (cmd?.program) cmd = cmd.program;
       if (!cmd || cmd.builtin) {
-        const found = this.fs.lookup(path, who);
-        const first = found.ok && found.node.kind === "file" && found.node.content?.startsWith("#!") ? found.node.content.split("\n")[0]! : null;
         // A script's #! line names its interpreter: bash and sh scripts run here, line by line.
-        if (first && /^#!\s*(\/usr)?\/bin\/(env\s+)?(bash|sh|dash)\b/.test(first)) return runScript(this, name, path, argv.slice(1), ctx, /(^|\/|\s)(sh|dash)$/.test(first.trim()));
+        const script = this.scriptShell(path);
+        if (script) return runScript(this, name, path, argv.slice(1), ctx, script === "sh");
         ctx.err(`${this.errName()}: ${name}: cannot execute: this practice shell can't run it\n`);
+        const found = this.fs.lookup(path, who);
+        const first = found.ok && found.node.content?.startsWith("#!") ? found.node.content.split("\n")[0] : null;
         if (first) ctx.note(`This practice shell runs bash and sh scripts; this one's first line, ${first}, asks for another language.`);
         return 126;
       }

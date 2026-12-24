@@ -19,7 +19,7 @@ const file = (content: string, mode = 0o644, mtime = INSTALLED, who = ROOT): Nod
 const link = (target: string): Node => ({ kind: "link", mode: 0o777, ...ROOT, mtime: INSTALLED, target });
 
 /** The programs in /usr/bin, with the sizes Ubuntu 24.04's files have. Builtins (cd, echo's twin, help) live in bash. */
-export const PROGRAMS: Record<string, number> = { bash: 1446024, cat: 39368, chgrp: 59912, chmod: 55816, chown: 59912, clear: 14568, cp: 141848, cut: 39432, dash: 129784, date: 109064, echo: 35208, find: 204264, getent: 39648, grep: 186824, groups: 35336, head: 43528, hostname: 22760, id: 39432, journalctl: 80800, kill: 22912, less: 194952, ls: 138208, mkdir: 76296, mv: 137752, pgrep: 35296, ps: 146424, pwd: 35208, rm: 59912, rmdir: 47528, sleep: 35336, sort: 105272, su: 55680, sudo: 282032, systemctl: 1501304, tail: 64032, tee: 39432, top: 134864, touch: 96776, tr: 47624, uniq: 39432, wc: 55824, which: 1073, whoami: 35208 };
+export const PROGRAMS: Record<string, number> = { bash: 1446024, cat: 39368, chgrp: 59912, chmod: 55816, chown: 59912, clear: 14568, cp: 141848, cut: 39432, dash: 129784, date: 109064, echo: 35208, find: 204264, getent: 39648, grep: 186824, groups: 35336, gzip: 93424, head: 43528, hostname: 22760, id: 39432, journalctl: 80800, kill: 22912, less: 194952, ls: 138208, mkdir: 76296, mv: 137752, pgrep: 35296, ps: 146424, pwd: 35208, rm: 59912, rmdir: 47528, "run-parts": 27464, sleep: 35336, sort: 105272, su: 55680, sudo: 282032, systemctl: 1501304, tail: 64032, tee: 39432, top: 134864, touch: 96776, tr: 47624, uniq: 39432, wc: 55824, which: 1073, whoami: 35208 };
 
 const SETUID = new Set(["su", "sudo"]);
 const EXPORT_PY = `#!/usr/bin/env python3
@@ -256,7 +256,10 @@ export function seedMachine(fs: FileSystem): void {
   put("/etc", dir(0o755, at(2026, 10, 20, 9, 30)));
   put("/etc/bash.bashrc", file("# System-wide .bashrc file for interactive bash shells.\nPS1='\\u@\\h:\\w\\$ '\n"));
   put("/etc/crontab", file("# /etc/crontab: system-wide crontab\nSHELL=/bin/sh\n17 *  * * *  root  cd / && run-parts --report /etc/cron.hourly\n"));
-  put("/etc/cron.d", dir(0o755));
+  put("/etc/cron.d", dir(0o755, at(2026, 10, 28, 14, 20)));
+  put("/etc/cron.d/shop-backup", file("# The shop's nightly database backup\n0 2 * * * root /home/dev/shop/scripts/backup.sh\n", 0o644, at(2026, 10, 28, 14, 20)));
+  put("/etc/cron.hourly", dir(0o755));
+  put("/etc/cron.hourly/.placeholder", file("# DO NOT EDIT OR REMOVE\n# This file is a simple placeholder to keep dpkg from removing this directory\n"));
   put("/etc/environment", file('PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"\n'));
   put("/etc/fstab", file("# <file system> <mount point> <type> <options> <dump> <pass>\nLABEL=cloudimg-rootfs  /  ext4  discard,errors=remount-ro  0 1\n"));
   put("/etc/group", file(lines(GROUP), 0o644, at(2026, 10, 2, 11, 20)));
@@ -293,6 +296,9 @@ export function seedMachine(fs: FileSystem): void {
   for (const [name, size] of Object.entries(PROGRAMS)) put(`/usr/bin/${name}`, { ...file(`\u007fELF ${name}`, SETUID.has(name) ? 0o4755 : 0o755, at(2024, 4, 8, 15, 4)), size });
   put("/usr/bin/pkill", { ...link("pgrep"), mtime: at(2024, 4, 8, 15, 4) });
   put("/usr/bin/sh", { ...link("dash"), mtime: at(2024, 4, 8, 15, 4) });
+  put("/usr/share/postgresql-common", dir(0o755, at(2026, 9, 15, 8, 0)));
+  put("/usr/share/postgresql-common/pg_wrapper", { ...file("#!/usr/bin/perl\n# pg_wrapper: run the PostgreSQL client tools for the right cluster\n", 0o755, at(2024, 3, 11, 9, 0)), size: 14596 });
+  put("/usr/bin/pg_dump", { ...link("../share/postgresql-common/pg_wrapper"), mtime: at(2026, 9, 15, 8, 0) });
 
   put("/var", dir(0o755));
   put("/var/backups", dir(0o755, at(2026, 11, 1, 2, 0)));
