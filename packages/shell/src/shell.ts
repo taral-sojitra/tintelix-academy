@@ -1,7 +1,8 @@
 import { firstOperand, labelArgs, parseArgs, type Part } from "./args";
 import { COMMANDS, type Command, type CommandContext } from "./commands";
 import { ERROR_TEXT } from "./commands/basic";
-import { FileSystem, type Denial, type Who } from "./fs";
+import { byName, FileSystem, type Denial, type Who } from "./fs";
+import { escapeGlob, fnmatch, hasGlob, unescape } from "./glob";
 import { seedMachine } from "./machine";
 import { parseLine, type Redirect, type Simple, type Word } from "./parse";
 import { accounts, explainDenial } from "./users";
@@ -10,7 +11,8 @@ import { accounts, explainDenial } from "./users";
 export const NOW = 1793527200;
 
 export interface Chunk {
-  stream: "out" | "err" | "note";
+  /** match: standard output that grep marks as a match in the terminal; it counts as out everywhere else. */
+  stream: "out" | "match" | "err" | "note";
   text: string;
 }
 
@@ -179,6 +181,19 @@ export class Shell {
     }
   }
 
+  /** Runs a program found in PATH, as find -exec does: no builtins. Null when there's no such program. */
+  runProgram(argv: string[], ctx: CommandContext): number | null {
+    const name = argv[0]!;
+    const who = this.who();
+    let path: string | undefined;
+    if (name.includes("/")) {
+      const found = this.fs.lookup(this.resolve(name), who);
+      if (found.ok && found.node.kind === "file" && this.fs.can(found.node, who, "exec")) path = found.real;
+    } else path = this.findPrograms(name)[0];
+    const cmd = path ? COMMANDS.get(basename(path)) : undefined;
+    return cmd ? this.invoke(cmd, argv.slice(1), ctx) : null;
+  }
+
   /** Opens a shell as another user (sudo -i, sudo -s, su); a login shell starts in their home. */
   enterShell(user: string, login: boolean): void {
     const saved = ["HOME", "USER", "LOGNAME"].map((k) => [k, this.env.get(k)] as [string, string | undefined]);
@@ -242,31 +257,59 @@ export class Shell {
     const pager = this.pagerRequested;
     this.clearRequested = false;
     this.pagerRequested = null;
-    const text = (s: Chunk["stream"]) => chunks.filter((c) => c.stream === s).map((c) => c.text).join("");
-    return { line, prompt, chunks, stdout: text("out"), stderr: text("err"), exit: this.status, cwd: this.cwd, clear, ...(pager ? { pager } : {}) };
+    const text = (...s: Chunk["stream"][]) => chunks.filter((c) => s.includes(c.stream)).map((c) => c.text).join("");
+    return { line, prompt, chunks, stdout: text("out", "match"), stderr: text("err"), exit: this.status, cwd: this.cwd, clear, ...(pager ? { pager } : {}) };
   }
 
-  /** Expands a word: ~ to home, variables to their values. Unquoted variables split on blanks; an empty one vanishes. */
+  /**
+   * Expands a word: ~ to home, variables to their values, then an unquoted pattern to the paths it matches. Unquoted
+   * variables split on blanks; an empty one vanishes.
+   */
   private expand(word: Word): string[] {
     let s = "";
+    let pattern = "";
     let split = false;
     for (const p of word.parts) {
-      if (p.kind === "tilde") s += this.home();
-      else if (p.kind === "text") s += p.text;
-      else {
-        s += p.name === "?" ? String(this.status) : (this.env.get(p.name) ?? "");
-        if (!p.quoted) split = true;
-      }
+      const text = p.kind === "tilde" ? this.home() : p.kind === "text" ? p.text : p.name === "?" ? String(this.status) : (this.env.get(p.name) ?? "");
+      s += text;
+      pattern += p.kind !== "tilde" && !p.quoted ? text : escapeGlob(text);
+      if (p.kind === "var" && !p.quoted) split = true;
     }
-    if (!split) return [s];
+    if (!split) return hasGlob(pattern) ? this.glob(pattern) : [s];
     if (word.parts.every((p) => p.kind === "var" && !p.quoted)) return s.split(/[ \t\n]+/).filter(Boolean);
     return [s];
+  }
+
+  /** Bash's pathname expansion: each folder on the way listed and matched, the results sorted; no match leaves it typed. */
+  private glob(pattern: string): string[] {
+    const who = this.who();
+    const absolute = pattern.startsWith("/");
+    const segments = pattern.split("/").filter((seg, i) => seg || i === 0);
+    let found: string[] = [absolute ? "/" : ""];
+    for (const [i, seg] of segments.entries()) {
+      if (i === 0 && absolute) continue;
+      const next: string[] = [];
+      for (const base of found) {
+        const join = (name: string) => (base === "" ? name : base.endsWith("/") ? `${base}${name}` : `${base}/${name}`);
+        if (!hasGlob(seg)) {
+          const path = join(unescape(seg));
+          if (this.fs.lookup(this.resolve(path), who, false).ok) next.push(path);
+          continue;
+        }
+        const listed = this.fs.list(this.resolve(base || "."), who);
+        if (!listed.ok) continue;
+        for (const [name] of listed.entries) if (fnmatch(seg, name, { period: true, pathname: true })) next.push(join(name));
+      }
+      found = next;
+    }
+    return found.length ? found.sort(byName) : [unescape(pattern)];
   }
 
   private runSimple(simple: Simple, stdin: string | null, last: boolean, say: (s: Chunk["stream"], t: string) => void): { status: number; piped: string | null } {
     const argv = simple.words.flatMap((w) => this.expand(w));
     const who = this.who();
     let input = stdin;
+    let fromFile = false;
     let out: Sink = last ? { kind: "term" } : { kind: "pipe" };
     let err: Sink = { kind: "term" };
     const fail = (status: number) => ({ status, piped: last ? null : "" });
@@ -283,6 +326,7 @@ export class Shell {
         const read = this.fs.read(path, who);
         if (!read.ok) return this.redirectFailed(shown, read.error, say, fail);
         input = read.content;
+        fromFile = true;
         continue;
       }
       const opened = this.fs.write(path, "", who, this.now, { umask: this.umask(), append: r.op.endsWith(">>") });
@@ -303,9 +347,12 @@ export class Shell {
     const ctx: CommandContext = {
       shell: this,
       stdin: input,
+      stdinFile: fromFile,
       out: (t) => emit(out, "out", t),
+      mark: (t) => (out.kind === "term" ? say("match", t) : emit(out, "out", t)),
       err: (t) => emit(err, "err", t),
-      note: (t) => say("note", t.endsWith("\n") ? t : `${t}\n`),
+      // A note explains an error, so it shows only where the errors do.
+      note: (t) => err.kind === "term" && say("note", t.endsWith("\n") ? t : `${t}\n`),
       tty: out.kind === "term",
       page: (name, text) => {
         this.pagerRequested = { name, text };
@@ -392,6 +439,10 @@ export function createShell(options: { user?: string; cwd?: string } = {}): Shel
 }
 
 /** A command line split into labelled parts for the breakdown card, from the same specs that run it. */
+const GLOB_NOTE = "the shell replaces this with the names that match before the command starts; quote it to pass it on as typed";
+/** Whether bash would expand the word as a pattern: a *, ? or [ outside quotes and backslashes. */
+const isGlob = (w: Word) => hasGlob(w.parts.map((p) => (p.kind === "text" && !p.quoted ? p.text : "")).join(""));
+
 export function explainLine(shell: Shell, line: string): Part[] {
   const parsed = parseLine(line.replace(/\r/g, ""));
   if (!parsed.ok) return [{ text: line, role: "unknown", label: "error", note: parsed.message }];
@@ -414,7 +465,11 @@ export function explainLine(shell: Shell, line: string): Part[] {
     item.pipeline.forEach((simple, k) => {
       if (k > 0) parts.push({ text: "|", role: "operator", label: OPERATOR["|"][0], note: OPERATOR["|"][1] });
       const [first, ...rest] = simple.words.map((w) => w.raw);
+      const from = parts.length;
       if (first !== undefined) parts.push(...label(first, rest));
+      // The command never sees an unquoted pattern, only the names it expands to, so its own note for the word would mislead.
+      const globs = new Set(simple.words.slice(1).filter(isGlob).map((w) => w.raw));
+      for (let j = from; j < parts.length; j++) if (parts[j]!.role === "operand" && globs.has(parts[j]!.text)) parts[j] = { ...parts[j]!, note: GLOB_NOTE };
       for (const r of simple.redirects) {
         parts.push({ text: r.op, role: "redirect", label: "redirect", note: REDIRECT[r.op][0] });
         if (r.target) parts.push({ text: r.target.raw, role: "operand", label: "file", note: REDIRECT[r.op][1] });

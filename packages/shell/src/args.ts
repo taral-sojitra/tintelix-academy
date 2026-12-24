@@ -14,12 +14,18 @@ export interface OptionSpec {
   flags?: Record<string, string>;
   /** Option letters that take a value (head's -n 5), and what the value is. */
   values?: Record<string, string>;
+  /** Value letters that may repeat, their values joined by newlines (grep -e a -e b is the patterns a and b). */
+  repeat?: string[];
   /** The value letter that -NUM stands for: head -5 is head -n 5. */
   number?: string;
   /** Long option names and the letter each stands for. */
   long?: Record<string, string>;
   /** split: an operand shown as several labelled parts (chmod's mode as who, operation, permissions); index counts operands from 0. */
-  operand?: { label: string; note?: (word: string, ctx: NoteContext) => string; split?: (word: string, index: number) => Part[] | null };
+  operand?: { label: string; note?: (word: string, ctx: NoteContext, index: number) => string; split?: (word: string, index: number) => Part[] | null };
+  /** Every word is an operand, read by the command itself (find's expression). */
+  raw?: boolean;
+  /** Labels for every word, when the command reads them itself (find). */
+  labels?: (words: string[], ctx: NoteContext) => Part[];
   /** Words that start with a dash but are operands: chmod -w file. */
   dashOperand?: RegExp;
   /** GNU tools take options after operands too; bash builtins stop at the first operand. Default true. */
@@ -70,8 +76,10 @@ export type Parsed = { ok: true; flags: Set<string>; operands: string[]; values:
 
 /** The flags, values and operands a command runs with, or GNU's message for an option it doesn't have. */
 export function parseArgs(name: string, spec: OptionSpec, words: string[]): Parsed {
+  if (spec.raw) return { ok: true, flags: new Set(), operands: words, values: new Map() };
   const flags = new Set<string>();
   const values = new Map<string, string>();
+  const set = (letter: string, value: string) => values.set(letter, spec.repeat?.includes(letter) && values.has(letter) ? `${values.get(letter)}\n${value}` : value);
   const operands: string[] = [];
   let ended = false;
   for (let i = 0; i < words.length; i++) {
@@ -92,8 +100,8 @@ export function parseArgs(name: string, spec: OptionSpec, words: string[]): Pars
         return { ok: false, message: `${name}: unrecognized option '--${r.name}'` };
       }
       if (!spec.values?.[r.letter]) flags.add(r.letter);
-      else if (r.value !== undefined) values.set(r.letter, r.value);
-      else if (i + 1 < words.length) values.set(r.letter, words[++i]!);
+      else if (r.value !== undefined) set(r.letter, r.value);
+      else if (i + 1 < words.length) set(r.letter, words[++i]!);
       else return { ok: false, message: `${name}: option '--${r.name}' requires an argument` };
     } else if (r.unknown.length) {
       if (spec.literalUnknown) {
@@ -105,8 +113,8 @@ export function parseArgs(name: string, spec: OptionSpec, words: string[]): Pars
     } else {
       r.letters.filter((c) => c !== r.valued).forEach((c) => flags.add(c));
       if (r.valued) {
-        if (r.joined !== undefined) values.set(r.valued, r.joined);
-        else if (i + 1 < words.length) values.set(r.valued, words[++i]!);
+        if (r.joined !== undefined) set(r.valued, r.joined);
+        else if (i + 1 < words.length) set(r.valued, words[++i]!);
         else return { ok: false, message: `${name}: option requires an argument -- '${r.valued}'` };
       }
     }
@@ -117,6 +125,7 @@ export function parseArgs(name: string, spec: OptionSpec, words: string[]): Pars
 /** The command and each of its words, labelled with what they do here. */
 export function labelArgs(name: string, summary: string, spec: OptionSpec, words: string[], ctx: NoteContext): Part[] {
   const parts: Part[] = [{ text: name, role: "command", label: "command", note: summary }];
+  if (spec.labels) return [...parts, ...spec.labels(words, ctx)];
   let ended = false;
   let operandIndex = 0;
   // The next word is an option's value: label it as one.
@@ -145,9 +154,10 @@ export function labelArgs(name: string, summary: string, spec: OptionSpec, words
       parts.push({ text: word, role: "option", label: r.letters.length > 1 ? "options" : "option", note });
       if (r.valued && r.joined === undefined) i = valueNext(i, r.valued, `-${r.valued}`);
     } else {
-      const split = spec.operand?.split?.(word, operandIndex++);
+      const index = operandIndex++;
+      const split = spec.operand?.split?.(word, index);
       if (split) parts.push(...split);
-      else parts.push({ text: word, role: "operand", label: spec.operand?.label ?? "argument", note: spec.operand?.note?.(word, ctx) ?? "" });
+      else parts.push({ text: word, role: "operand", label: spec.operand?.label ?? "argument", note: spec.operand?.note?.(word, ctx, index) ?? "" });
       if (spec.permute === false) ended = true;
     }
   }

@@ -18,6 +18,8 @@ export interface Node {
   size?: number;
   children?: Map<string, Node>;
   target?: string;
+  /** A device node: /dev/null swallows what's written and reads empty. */
+  device?: "null";
 }
 
 /** Who is asking: a user id and every group the user is in, primary first. */
@@ -163,6 +165,7 @@ export class FileSystem {
       const n = found.node;
       if (n.kind === "dir") return fail("EISDIR", abs);
       if (!this.can(n, who, "write")) return fail("EACCES", abs, { path: found.real, need: "write", node: n });
+      if (n.device) return { ok: true };
       n.content = opts.append ? (n.content ?? "") + text : text;
       delete n.size;
       n.mtime = now;
@@ -363,7 +366,7 @@ export class FileSystem {
 /** A node's type and mode as ls -l writes them: drwxr-xr-x, -rw-r-----, lrwxrwxrwx, drwxrwxrwt. */
 export function modeString(node: Node): string {
   const m = node.mode;
-  const type = node.kind === "dir" ? "d" : node.kind === "link" ? "l" : "-";
+  const type = node.device ? "c" : node.kind === "dir" ? "d" : node.kind === "link" ? "l" : "-";
   const triad = (shift: number, special: boolean, letter: string) => {
     const r = m & (4 << shift) ? "r" : "-";
     const w = m & (2 << shift) ? "w" : "-";

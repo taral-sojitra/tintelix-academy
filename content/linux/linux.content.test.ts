@@ -34,14 +34,32 @@ describe("the Linux subject", () => {
     expect(all.filter((l) => l.available).map((l) => l.id)).toEqual(linuxLessons.map((l) => l.id));
   });
 
-  it("has written the lessons up to Permissions and users so far", () => {
-    expect(linuxLessons.map((l) => l.slug)).toEqual(["file-system", "ls-cd-pwd", "mkdir-touch", "cp-mv-rm", "reading-files", "users-groups", "chmod", "chown"]);
+  it("has written the lessons up to Finding and combining so far", () => {
+    expect(linuxLessons.map((l) => l.slug)).toEqual(["file-system", "ls-cd-pwd", "mkdir-touch", "cp-mv-rm", "reading-files", "users-groups", "chmod", "chown", "grep", "find", "pipes"]);
   });
 
   it("doesn't claim other users can read ~/shop/.env, which /home/dev keeps them out of", () => {
     expect(createShell().run("sudo -u www-data cat /home/dev/shop/.env").exit).toBe(1);
     const step = getLinuxLesson("chmod")!.walk.find((s) => s.id === "read-mode")!;
     expect(step.body).not.toMatch(/may read it/);
+  });
+
+  it("accepts lesson 9's answers with -r added, as GNU grep prints them for one file (final review)", () => {
+    const lesson = getLinuxLesson("grep")!;
+    for (const task of lesson.tasks) {
+      const sh = createShell();
+      const withR = task.solution.replace(/^grep -/, "grep -r").replace(/^grep (?!-)/, "grep -r ");
+      expect(checkShellTask(task, sh, sh.run(withR)), `${task.id}: ${withR}`).toEqual({ ok: true });
+    }
+  });
+
+  it("describes find's -size and -mtime rounding the way find counts (final review)", () => {
+    const find = getLinuxLesson("find")!;
+    const small = createShell().run("find ~/shop -type f -size -1024c").stdout.trim().split("\n").map((p) => p.split("/").pop()!);
+    const option = find.walk.find((s) => s.id === "rounding")!.predict!.options[1]!;
+    for (const name of small) expect(option, `the files under 1 KiB include ${name}`).toContain(name);
+    expect(find.walk.find((s) => s.id === "by-age")!.body).toMatch(/`\+7`[^.]*eight/);
+    expect(JSON.stringify(find.cheatsheet)).not.toMatch(/over a week/);
   });
 
   it("builds on earlier Linux lessons, or on lessons that exist in other subjects", () => {
@@ -107,6 +125,15 @@ describe.each(linuxLessons.map((l) => [l.slug, l] as const))("lesson %s", (_slug
       const sh = createShell(lesson.start ?? {});
       sh.run("cd ~/shop/data");
       const relative = task.solution.replace(/~\/shop\/data\/?/g, "").trimEnd();
+      expect(checkShellTask(task, sh, sh.run(relative), lesson.start), `${task.id}: ${relative}`).toEqual({ ok: true });
+    }
+  });
+
+  it("accepts an output task's answer that spells ~/ paths from the home folder", () => {
+    for (const task of lesson.tasks.filter((t) => t.check === "output" && t.solution.includes("~/"))) {
+      const sh = createShell(lesson.start ?? {});
+      sh.run("cd ~");
+      const relative = task.solution.replace(/~\//g, "");
       expect(checkShellTask(task, sh, sh.run(relative), lesson.start), `${task.id}: ${relative}`).toEqual({ ok: true });
     }
   });

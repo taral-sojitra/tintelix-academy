@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from "@testing-library/react";
 import { createShell, type RunResult } from "@tintelix/shell";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { useState } from "react";
 import { Terminal, Transcript } from "./Terminal";
 
@@ -10,6 +12,18 @@ function Harness({ entries, onSubmit, onClear }: { entries: RunResult[]; onSubmi
 }
 
 const input = () => screen.getByRole("textbox", { name: "Command" }) as HTMLInputElement;
+
+describe("Transcript", () => {
+  it("marks grep's matches without changing the text it printed (Review Focus 5)", () => {
+    const sh = createShell();
+    const entry = sh.run("grep -n Earbuds shop/data/products.csv");
+    const { container } = render(<Transcript entries={[entry]} />);
+    expect([...container.querySelectorAll("mark.t-match")].map((m) => m.textContent)).toEqual(["Earbuds"]);
+    const printed = [...container.querySelectorAll("li > :not(.t-prompt):not(.t-line)")].map((n) => n.textContent).join("");
+    expect(printed).toBe(entry.stdout);
+    expect(readFileSync(join(__dirname, "shell.css"), "utf8")).toMatch(/\.term \.t-match\s*\{[^}]*font-weight/);
+  });
+});
 
 describe("Terminal", () => {
   it("submits the typed line on Enter and empties the prompt", () => {
