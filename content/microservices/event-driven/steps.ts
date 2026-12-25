@@ -8,7 +8,7 @@ export const eventDrivenSteps: Step[] = [
     short: "Calls",
     text: [
       "When an order is placed, Orders calls **Payments**, **Stock**, **Email** and **Loyalty** itself. It knows all **{syncKnows}** of them: their addresses, their APIs and the order to call them in.",
-      "Then marketing wants a fraud check on every order. Someone has to change Orders, test it and redeploy it, and the same again for the next service and the one after. Orders has become the place every new idea has to pass through.",
+      "Then marketing wants product suggestions after every order, from a new Recommendations service. Someone has to change Orders, test it and redeploy it, and the same again for the next service and the one after. Orders has become the place every new idea has to pass through.",
     ],
     note: { kind: "watch", text: "A service that knows everyone else becomes the bottleneck for every change." },
     sim: { mode: "steady", speed: 1 },
@@ -23,9 +23,10 @@ export const eventDrivenSteps: Step[] = [
     text: [
       "Orders publishes one event, **OrderPlaced**, to an event bus and stops there. Payments, Stock, Email and Loyalty each **subscribe** and react on their own. Orders now knows **{eventKnows}** of them.",
       "When Recommendations wants to suggest a next purchase, it subscribes too, and Orders doesn't change at all: **{subscribers}** subscribers. An event says what happened (OrderPlaced), not what to do (SendEmail); each subscriber decides that for itself.",
+      "With Payments and Stock reacting on their own, Orders answers the shopper \"order received\" and keeps the order **pending** until the confirmation email arrives. Lesson 4 kept those two as calls so the page itself could say confirmed: this is the other side of that trade.",
     ],
     note: { kind: "idea", text: "A command asks one service to do something; an event tells anyone listening that something happened." },
-    changed: [{ kind: "add", label: "Event bus", value: "OrderPlaced, subscribed to by 5 services" }],
+    changed: [{ kind: "add", label: "Event bus", value: "OrderPlaced, subscribed to by {subscribers} services" }],
     scene: { add: ["bus", "recs"] },
     sim: { mode: "steady", speed: 1 },
     model: { mode: 1 },
@@ -63,7 +64,7 @@ export const eventDrivenSteps: Step[] = [
     title: "The same event, twice",
     short: "Duplicates",
     text: [
-      "Brokers deliver **at least once**. If Email sends a receipt and then crashes before recording that it read the event, the broker hands the event over again after the restart. At **{dupPct}** of events, that's **{dupActed}** duplicate receipts a day.",
+      "Brokers deliver **at least once**. If Email sends a receipt and then crashes before it acknowledges the event, the broker hands the event over again after the restart. At **{dupPct}** of events, that's **{dupActed}** duplicate receipts a day.",
       "Redelivery is what makes delivery reliable, so duplicates can't be switched off. Kafka's exactly-once mode covers writes back into Kafka, not an email sent to the outside world, so every reader has to cope.",
     ],
     note: { kind: "turn", text: "Drag the share down: duplicates get rarer, but at this volume they never stop." },
@@ -78,8 +79,8 @@ export const eventDrivenSteps: Step[] = [
     title: "Remember what you've handled",
     short: "Idempotent",
     text: [
-      "Every event carries a unique **eventId**. Email keeps a table of the ids it has handled and skips any it has seen. **{dupPerDay}** duplicates a day still arrive, and **{dupActed}** are acted on.",
-      "An **idempotent** reader gives the same result however many times it sees an event. Some actions already are, like setting a status to paid; others, like sending an email or charging a card, need the id check.",
+      "Every event carries a unique **eventId**. Email records each id it has handled and skips any it has seen. It also passes the id to the email provider as an **idempotency key**, so a resend after a crash, before the id was recorded, is dropped there. **{dupPerDay}** duplicates a day still arrive, and **{dupActed}** are acted on.",
+      "An **idempotent** reader gives the same result however many times it sees an event. Some actions already are, like setting a status to paid; others, like sending an email or charging a card, need the id passed on to whoever does the work (idempotency keys, API lesson 17).",
     ],
     sim: { mode: "steady", speed: 1 },
     model: { mode: 5 },

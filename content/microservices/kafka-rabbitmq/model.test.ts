@@ -9,10 +9,18 @@ describe("Kafka and RabbitMQ model", () => {
     expect([run().rabbitStored, run({ mode: 0 }).rabbitQueues, run({ mode: 1 }).rabbitQueues]).toEqual([0, 2, 3]);
   });
 
-  it("Kafka keeps 7 days of 40 orders a minute: 403,200 messages, head at offset 403,199, Loyalty 120 behind", () => {
+  it("Kafka keeps 7 days of 40 orders a minute: 403,200 messages; after 90 days the head is offset 5,183,999, Loyalty 120 behind", () => {
     const d = run();
-    expect([d.storedMsgs, d.headOffset, d.loyaltyLag, d.loyaltyOffset]).toEqual([403_200, 403_199, 120, 403_079]);
+    expect([d.storedMsgs, d.headOffset, d.loyaltyLag, d.loyaltyOffset]).toEqual([403_200, 5_183_999, 120, 5_183_879]);
     expect(show({}, "storedMsgs")).toBe("403,200");
+  });
+
+  it("offsets only grow: retention moves the oldest kept offset, never the head", () => {
+    expect([run().oldestOffset, run().headOffset]).toEqual([4_780_800, 5_183_999]);
+    expect([run({ retentionDays: 30 }).oldestOffset, run({ retentionDays: 30 }).headOffset]).toEqual([3_456_000, 5_183_999]);
+    expect(run({ retentionDays: 1 }).oldestOffset).toBe(5_126_400);
+    const all = run({ retentionDays: 365 });
+    expect([all.oldestOffset, all.storedMsgs]).toEqual([0, 5_184_000]);
   });
 
   it("a new reader replays all of it in 81 minutes at 5,000 a minute", () => {

@@ -114,7 +114,7 @@ export const eventDrivenScene: SceneSpec = {
         tiles: [
           { id: "a", label: "Duplicates acted on", icon: "checkCircle", hue: "green", value: "{dupActed}", note: "a day", mood: "good" },
           { id: "b", label: "Still delivered twice", icon: "replay", hue: "amber", value: "{dupPerDay}", note: "a day, now skipped" },
-          { id: "c", label: "Remembered", icon: "list", hue: "violet", value: "eventId", note: "in a processed table" },
+          { id: "c", label: "Remembered", icon: "list", hue: "violet", value: "eventId", note: "recorded, and sent on as a key" },
         ],
       },
     ],

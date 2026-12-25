@@ -9,10 +9,10 @@ describe("event-driven model", () => {
     expect([run().syncKnows, run().eventKnows, run().subscribers, run().chainEvents]).toEqual([4, 0, 5, 3]);
   });
 
-  it("a thin event is 54 bytes and makes 5 subscribers call back 200 times a minute; a fat one is 134 bytes and needs no calls back", () => {
+  it("a thin event is 54 bytes and makes 5 subscribers call back 200 times a minute; a fat one, carrying the customer too, is 151 bytes and needs no calls back", () => {
     expect(THIN_EVENT).toBe('{"type":"OrderPlaced","eventId":"9f3c","orderId":7001}');
-    expect(FAT_EVENT).toBe('{"type":"OrderPlaced","eventId":"9f3c","orderId":7001,"items":[{"sku":"TSH-RED-M","qty":2}],"total":2450,"address":"12 MG Road, Pune"}');
-    expect([run().thinBytes, run().fatBytes, run().callbackRate]).toEqual([54, 134, 200]);
+    expect(FAT_EVENT).toBe('{"type":"OrderPlaced","eventId":"9f3c","orderId":7001,"customerId":501,"items":[{"sku":"TSH-RED-M","qty":2}],"total":2450,"address":"12 MG Road, Pune"}');
+    expect([run().thinBytes, run().fatBytes, run().callbackRate]).toEqual([54, 151, 200]);
   });
 
   it("1% of 57,600 daily events delivered twice is 576 duplicate receipts; idempotent readers act on none", () => {

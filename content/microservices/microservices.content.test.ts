@@ -158,8 +158,10 @@ describe("the Microservices lessons after the PR 2 review", () => {
         for (const c of s.controls ?? []) {
           for (const v of [l.controls[c]!.min, l.controls[c]!.max]) {
             const d = l.model.run({ ...l.model.defaults, ...s.model, [c]: v });
-            const text = fillOutputs([...s.text, s.note?.text ?? "", l.controls[c]!.readout ?? ""].join(" "), d).replaceAll("**", "");
-            expect(text, `${l.id}/${s.id} at ${c} = ${v}`).not.toMatch(/\b1 (minutes|items|instances|seconds|calls|services|changes|orders|teams|messages)\b/);
+            const tiles = (l.scene.board?.modes?.[Number(s.model?.mode ?? 0)]?.tiles ?? []).flatMap((t) => [t.value, t.note ?? ""]);
+            const changed = (s.changed ?? []).map((x) => x.value ?? "");
+            const text = fillOutputs([...s.text, s.note?.text ?? "", l.controls[c]!.readout ?? "", ...tiles, ...changed].join(" | "), d).replaceAll("**", "");
+            expect(text, `${l.id}/${s.id} at ${c} = ${v}`).not.toMatch(/\b1 (minutes|items|instances|seconds|calls|services|changes|orders|teams|messages|days|partitions|consumers)\b/);
           }
         }
       }
@@ -199,6 +201,7 @@ describe("the event-driven lesson (lesson 10)", () => {
   const chain = board.modes![2]!.flows.map((f) => String(f.flow));
 
   it("plays the chain in causal order: each service publishes only after the event it reacts to reaches it", () => {
+    expect(board.modes![2]!.sequence).toBe(true);
     expect(chain).toEqual(["pub", "e_pay", "c_paid", "e_st", "c_res", "e_em"]);
     const at = (id: string) => chain.indexOf(id);
     expect(at("e_pay")).toBeLessThan(at("c_paid"));
@@ -213,5 +216,48 @@ describe("the event-driven lesson (lesson 10)", () => {
     const thin = board.modes![3]!.flows.map((f) => String(f.flow)).filter((f) => f.startsWith("cb_"));
     const out = lesson.model.run({ ...lesson.model.defaults, mode: 3 }) as Record<string, number>;
     expect(thin).toHaveLength(out.subscribers!);
+  });
+});
+
+describe("the Microservices lessons after the PR 3 review", () => {
+  const lesson = (slug: string) => lessons.find((l) => l.home === "microservices" && l.slug === slug)!;
+  const words = (slug: string, step: string) => lesson(slug).steps.find((s) => s.id === step)!.text.join(" ");
+  const tiles = (slug: string, mode: number) => lesson(slug).scene.board!.modes![mode]!.tiles!.map((t) => `${t.label} ${t.value} ${t.note ?? ""}`).join(" | ");
+
+  it("doesn't promise idempotency a crash would break: the duplicate comes from a missing ack, and the id goes on to the provider as a key", () => {
+    expect(words("event-driven", "duplicates")).toMatch(/before it acknowledges/);
+    expect(words("event-driven", "duplicates")).not.toMatch(/before recording/);
+    expect(words("event-driven", "idempotent")).toMatch(/idempotency key/);
+    expect(words("event-driven", "idempotent")).toMatch(/API lesson 17/);
+  });
+
+  it("squares lesson 10 with lesson 4: Payments and Stock reacting means the order stays pending", () => {
+    expect(words("event-driven", "events")).toMatch(/pending/);
+    expect(words("event-driven", "events")).toMatch(/[Ll]esson 4/);
+  });
+
+  it("opens lesson 10 with the reader that step 2 then adds, not a fraud check", () => {
+    expect(words("event-driven", "calls")).not.toMatch(/fraud/i);
+    expect(words("event-driven", "calls")).toMatch(/Recommendations/);
+  });
+
+  it("types no counted number into lesson 10's changed lines", () => {
+    expect(lesson("event-driven").steps.flatMap((s) => (s.changed ?? []).map((c) => c.value ?? "")).join(" ")).not.toMatch(/\d/);
+  });
+
+  it("tells lesson 9's offsets right: replay starts at the oldest kept offset, not 0", () => {
+    expect(words("kafka-rabbitmq", "kafka")).toMatch(/\{oldestOffset\}/);
+    expect(words("kafka-rabbitmq", "replay")).toMatch(/\{oldestOffset\}/);
+    expect(tiles("kafka-rabbitmq", 3)).not.toMatch(/offset 0/);
+    expect(JSON.stringify(lesson("kafka-rabbitmq").scene.board!.flows)).not.toMatch(/offset 0/);
+  });
+
+  it("says Loyalty was down and has just restarted, the group can read up to its rate, and 5,000 a minute is Analytics' pace, not Kafka's", () => {
+    expect(words("kafka-rabbitmq", "kafka")).toMatch(/was down for \{loyaltyDownMin\} min and has just restarted/);
+    expect(tiles("kafka-rabbitmq", 2)).toMatch(/down \{loyaltyDownMin\} min/);
+    expect(words("kafka-rabbitmq", "partitions")).toMatch(/can read up to \*\*\{groupRate\}\*\*/);
+    expect(tiles("kafka-rabbitmq", 4)).toMatch(/Group can read/);
+    expect(words("kafka-rabbitmq", "replay")).toMatch(/Analytics processes \{readRate\}/);
+    for (const c of Object.values(lesson("kafka-rabbitmq").controls)) expect(c.readout ?? "").not.toMatch(/(?<!up to )\*\*\{groupRate\}\*\*/);
   });
 });

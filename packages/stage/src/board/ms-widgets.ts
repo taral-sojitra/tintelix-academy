@@ -118,11 +118,11 @@ const LOG: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   }),
   (d) => ({
     rows: [["queue email", `waiting ${ms(d, "rabbitStored")} · deleted on ack`], ["queue loyalty", `waiting ${ms(d, "rabbitStored")} · deleted on ack`], ["queue analytics", "new · starts empty"]],
-    cap: `${ms(d, "storedMsgs")} orders from the last ${ms(d, "retentionDays")} days were deleted on ack`,
+    cap: "every earlier order was deleted on ack",
   }),
   (d) => ({
     rows: [
-      ["topic orders", `${ms(d, "storedMsgs")} messages kept for ${ms(d, "retentionDays")} days`],
+      ["topic orders", `${ms(d, "storedMsgs")} messages, ${ms(d, "retentionDays")}-day retention`],
       ["Email", `offset ${ms(d, "headOffset")} · up to date`],
       ["Loyalty", `offset ${ms(d, "loyaltyOffset")} · ${ms(d, "loyaltyLag")} behind`],
     ],
@@ -130,11 +130,11 @@ const LOG: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   }),
   (d) => ({
     rows: [
-      ["topic orders", `${ms(d, "storedMsgs")} messages kept for ${ms(d, "retentionDays")} days`],
-      ["Analytics", `offset 0 → ${ms(d, "headOffset")} · replaying`],
+      ["topic orders", `${ms(d, "storedMsgs")} messages, ${ms(d, "retentionDays")}-day retention`],
+      ["Analytics", `offset ${ms(d, "oldestOffset")} → ${ms(d, "headOffset")} · replaying`],
       ["Email", `offset ${ms(d, "headOffset")} · up to date`],
     ],
-    cap: `${ms(d, "storedMsgs")} messages in ${ms(d, "replaySec")} at ${ms(d, "readRate")} a minute`,
+    cap: `${ms(d, "storedMsgs")} messages in about ${ms(d, "replaySec")} at Analytics' ${ms(d, "readRate")} a minute`,
   }),
 ];
 /** The partitions view draws at most this many lanes. */
@@ -142,14 +142,14 @@ const LANES_MAX = 12;
 
 /** The events up close in each `eventStage`: up to three [label, text] rows and a caption. */
 const EVENTS: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
-  (d) => ({ rows: [["Orders calls", "Payments, Stock, Email, Loyalty"], ["to add Fraud", "change Orders, test, redeploy"]], cap: `Orders knows ${ms(d, "syncKnows")} services` }),
+  (d) => ({ rows: [["Orders calls", "Payments, Stock, Email, Loyalty"], ["a new reader", "change Orders, test, redeploy"]], cap: `Orders knows ${ms(d, "syncKnows")} services` }),
   (d) => ({
     rows: [["published", "OrderPlaced"], ["subscribers", "Payments, Stock, Email, Loyalty, Recommendations"]],
     cap: `Orders knows ${ms(d, "eventKnows")} of them; Recommendations joined without a change to Orders`,
   }),
   () => ({ rows: [["1", "OrderPlaced → Payments"], ["2", "PaymentTaken → Stock"], ["3", "StockReserved → Email"]], cap: "no one runs the whole flow: each service reacts to the last event" }),
   (d) => ({
-    rows: [["thin", "type, eventId, orderId"], ["fat", "type, eventId, orderId, items, total, address"]],
+    rows: [["thin", "type, eventId, orderId"], ["fat", "type, eventId, orderId, customerId, items, total, address"]],
     cap: `thin: ${ms(d, "thinBytes")} bytes, then ${ms(d, "callbackRate")} calls back to Orders a minute; fat: ${ms(d, "fatBytes")} bytes, no calls back`,
   }),
   (d) => ({ rows: [["event 9f3c", "OrderPlaced 7001, delivered twice"], ["Email", "sent the receipt twice"]], cap: `${ms(d, "dupPerDay")} duplicates a day at ${ms(d, "dupPct")} redelivery` }),
@@ -298,7 +298,7 @@ export const MS_CUSTOM: Record<string, Custom> = {
       });
       idle.hidden = idleCount <= 0;
       setText(idle, idleCount === 1 ? `c${consumers} idle` : `c${consumers - idleCount + 1}–c${consumers} idle`);
-      setText(root.querySelector(".tx-ms-log-cap")!, `${ms(d, "activeConsumers")} of ${ms(d, "consumers")} consumers busy; order kept within each partition`);
+      setText(root.querySelector(".tx-ms-log-cap")!, `consumers busy: ${ms(d, "activeConsumers")} of ${ms(d, "consumers")}; order kept within each partition`);
     },
   },
   /** Lesson 10's events up close: who Orders calls, who subscribes, the chain, thin and fat, duplicates. */

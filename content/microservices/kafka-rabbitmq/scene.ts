@@ -36,7 +36,7 @@ export const kafkaRabbitScene: SceneSpec = {
       k_em: { from: "kafka", path: [{ wire: "b_em", dir: 1, at: "email" }], color: "violet", back: "green" },
       k_lo: { from: "kafka", path: [{ wire: "b_lo", dir: 1, at: "loyalty" }], color: "violet", back: "green" },
       k_an: { from: "kafka", path: [{ wire: "b_an", dir: 1, at: "analytics" }], color: "violet", back: "green" },
-      k_replay: { from: "kafka", path: [{ wire: "b_an", dir: 1, at: "analytics" }], color: "amber", back: "green", small: true, float: { at: "analytics", text: "from offset 0", color: "amber", chance: 0.2 } },
+      k_replay: { from: "kafka", path: [{ wire: "b_an", dir: 1, at: "analytics" }], color: "amber", back: "green", small: true, float: { at: "analytics", text: "from the oldest kept", color: "amber", chance: 0.2 } },
     },
     modes: [
       {
@@ -61,8 +61,8 @@ export const kafkaRabbitScene: SceneSpec = {
         flows: [{ flow: "kpub", weight: 1 }, { flow: "k_em", weight: 1 }, { flow: "k_lo", weight: 1.5 }],
         rate: 3,
         tiles: [
-          { id: "a", label: "Kept", icon: "db", hue: "violet", value: "{storedMsgs}", note: "{retentionDays} days of orders" },
-          { id: "b", label: "Loyalty is behind by", icon: "hourglass", hue: "amber", value: "{loyaltyLag}", note: "restarted {loyaltyDownMin} min ago" },
+          { id: "a", label: "Kept", icon: "db", hue: "violet", value: "{storedMsgs}", note: "{retentionDays}-day retention" },
+          { id: "b", label: "Loyalty is behind by", icon: "hourglass", hue: "amber", value: "{loyaltyLag}", note: "down {loyaltyDownMin} min, just restarted" },
           { id: "c", label: "Reading", icon: "checkCircle", hue: "green", value: "Deletes nothing", note: "each reader has an offset" },
         ],
       },
@@ -70,8 +70,8 @@ export const kafkaRabbitScene: SceneSpec = {
         flows: [{ flow: "kpub", weight: 1 }, { flow: "k_em", weight: 1 }, { flow: "k_lo", weight: 1 }, { flow: "k_replay", weight: 5 }],
         rate: 4,
         tiles: [
-          { id: "a", label: "Replaying", icon: "replay", hue: "amber", value: "{storedMsgs}", note: "from offset 0" },
-          { id: "b", label: "Takes", icon: "timer", hue: "cyan", value: "{replaySec}", note: "at {readRate} a minute" },
+          { id: "a", label: "Replaying", icon: "replay", hue: "amber", value: "{storedMsgs}", note: "from the oldest kept offset" },
+          { id: "b", label: "Takes", icon: "timer", hue: "cyan", value: "{replaySec}", note: "at Analytics' {readRate} a minute" },
           { id: "c", label: "Email and Loyalty", icon: "checkCircle", hue: "green", value: "Unaffected", note: "their own offsets" },
         ],
       },
@@ -79,9 +79,9 @@ export const kafkaRabbitScene: SceneSpec = {
         flows: one(["kpub", "k_em", "k_lo", "k_an"]),
         rate: 3,
         tiles: [
-          { id: "a", label: "Consumers busy", icon: "server", hue: "cyan", value: "{activeConsumers} of {consumers}", note: "{partitions} partitions" },
+          { id: "a", label: "Consumers busy", icon: "server", hue: "cyan", value: "{activeConsumers} of {consumers}", note: "partitions: {partitions}" },
           { id: "b", label: "Idle consumers", icon: "pause", hue: "amber", value: "{idleConsumers}", note: "one per partition at most", moodIf: { output: "idleConsumers", above: 0.5, mood: "bad" } },
-          { id: "c", label: "Group reads", icon: "activity", hue: "violet", value: "{groupRate}", note: "messages a minute" },
+          { id: "c", label: "Group can read", icon: "activity", hue: "violet", value: "{groupRate}", note: "messages a minute at most" },
         ],
       },
     ],

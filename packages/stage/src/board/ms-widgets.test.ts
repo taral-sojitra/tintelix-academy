@@ -230,7 +230,7 @@ describe("addresses widget", () => {
 });
 
 const log: BoardWidget = { kind: "custom", name: "log" };
-const lOut = (logStage: number, extra: Record<string, number> = {}) => ({ logStage, rabbitStored: 0, storedMsgs: 403_200, retentionDays: 7, headOffset: 403_199, loyaltyOffset: 403_079, loyaltyLag: 120, replaySec: 4838.4, readRate: 5000, partitions: 6, consumers: 3, activeConsumers: 3, idleConsumers: 0, ...extra });
+const lOut = (logStage: number, extra: Record<string, number> = {}) => ({ logStage, rabbitStored: 0, storedMsgs: 403_200, retentionDays: 7, headOffset: 5_183_999, oldestOffset: 4_780_800, loyaltyOffset: 5_183_879, loyaltyLag: 120, replaySec: 4838.4, readRate: 5000, partitions: 6, consumers: 3, activeConsumers: 3, idleConsumers: 0, ...extra });
 const lRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-log-row")].filter((r) => !r.hidden && !r.closest("[hidden]")).map((r) => `${r.querySelector("em")!.textContent} · ${r.querySelector("span")!.textContent}`);
 const lLanes = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-log-lanes i")].filter((c) => !c.hidden && !c.closest("[hidden]")).map((c) => c.textContent);
 const lIdle = (root: HTMLElement) => root.querySelector<HTMLElement>(".tx-ms-log-idle")!;
@@ -246,19 +246,20 @@ describe("log widget", () => {
   it("gives a new reader an empty queue", () => {
     const root = mount(log, lOut(1));
     expect(lRows(root)[2]).toBe("queue analytics · new · starts empty");
-    expect(lCap(root)).toBe("403,200 orders from the last 7 days were deleted on ack");
+    expect(lCap(root)).toBe("every earlier order was deleted on ack");
   });
 
   it("shows Kafka's log with each reader at its own offset", () => {
     const root = mount(log, lOut(2));
-    expect(lRows(root)).toEqual(["topic orders · 403,200 messages kept for 7 days", "Email · offset 403,199 · up to date", "Loyalty · offset 403,079 · 120 behind"]);
+    expect(lRows(root)).toEqual(["topic orders · 403,200 messages, 7-day retention", "Email · offset 5,183,999 · up to date", "Loyalty · offset 5,183,879 · 120 behind"]);
+    expect(lRows(mount(log, lOut(2, { retentionDays: 1, storedMsgs: 57_600 })))[0]).toBe("topic orders · 57,600 messages, 1-day retention");
     expect(lCap(root)).toBe("reading doesn't delete: each reader keeps its own offset");
   });
 
-  it("replays from offset 0 for a new reader", () => {
+  it("replays from the oldest kept offset for a new reader, at Analytics' own pace", () => {
     const root = mount(log, lOut(3));
-    expect(lRows(root)[1]).toBe("Analytics · offset 0 → 403,199 · replaying");
-    expect(lCap(root)).toBe("403,200 messages in 81 min at 5,000 a minute");
+    expect(lRows(root)[1]).toBe("Analytics · offset 4,780,800 → 5,183,999 · replaying");
+    expect(lCap(root)).toBe("403,200 messages in about 81 min at Analytics' 5,000 a minute");
   });
 
   it("assigns partitions to consumers, never more lanes than partitions", () => {
@@ -266,12 +267,12 @@ describe("log widget", () => {
     expect(lRows(root)).toEqual([]);
     expect(lLanes(root)).toEqual(["p0 · c1", "p1 · c2", "p2 · c3", "p3 · c1", "p4 · c2", "p5 · c3"]);
     expect(lIdle(root).hidden).toBe(true);
-    expect(lCap(root)).toBe("3 of 3 consumers busy; order kept within each partition");
+    expect(lCap(root)).toBe("consumers busy: 3 of 3; order kept within each partition");
     const crowded = mount(log, lOut(4, { consumers: 12, activeConsumers: 6, idleConsumers: 6 }));
     expect(lLanes(crowded)).toEqual(["p0 · c1", "p1 · c2", "p2 · c3", "p3 · c4", "p4 · c5", "p5 · c6"]);
     expect(lIdle(crowded).hidden).toBe(false);
     expect(lIdle(crowded).textContent).toBe("c7–c12 idle");
-    expect(lCap(crowded)).toBe("6 of 12 consumers busy; order kept within each partition");
+    expect(lCap(crowded)).toBe("consumers busy: 6 of 12; order kept within each partition");
     const one = mount(log, lOut(4, { partitions: 1, consumers: 2, activeConsumers: 1, idleConsumers: 1 }));
     expect(lLanes(one)).toEqual(["p0 · c1"]);
     expect(lIdle(one).textContent).toBe("c2 idle");
@@ -279,14 +280,14 @@ describe("log widget", () => {
 });
 
 const events: BoardWidget = { kind: "custom", name: "events" };
-const eOut = (eventStage: number) => ({ eventStage, syncKnows: 4, eventKnows: 0, thinBytes: 54, fatBytes: 134, callbackRate: 200, dupPerDay: 576, dupPct: 1, dupActed: eventStage === 5 ? 0 : 576 });
+const eOut = (eventStage: number) => ({ eventStage, syncKnows: 4, eventKnows: 0, thinBytes: 54, fatBytes: 151, callbackRate: 200, dupPerDay: 576, dupPct: 1, dupActed: eventStage === 5 ? 0 : 576 });
 const eRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-evt-row")].filter((r) => !r.hidden).map((r) => `${r.querySelector("em")!.textContent} · ${r.querySelector("span")!.textContent}`);
 const eCap = (root: HTMLElement) => root.querySelector(".tx-ms-evt-cap")!.textContent;
 
 describe("events widget", () => {
   it("shows Orders calling each service itself", () => {
     const root = mount(events, eOut(0));
-    expect(eRows(root)).toEqual(["Orders calls · Payments, Stock, Email, Loyalty", "to add Fraud · change Orders, test, redeploy"]);
+    expect(eRows(root)).toEqual(["Orders calls · Payments, Stock, Email, Loyalty", "a new reader · change Orders, test, redeploy"]);
     expect(eCap(root)).toBe("Orders knows 4 services");
   });
 
@@ -302,8 +303,8 @@ describe("events widget", () => {
 
   it("compares a thin event with a fat one", () => {
     const root = mount(events, eOut(3));
-    expect(eRows(root)).toEqual(["thin · type, eventId, orderId", "fat · type, eventId, orderId, items, total, address"]);
-    expect(eCap(root)).toBe("thin: 54 bytes, then 200 calls back to Orders a minute; fat: 134 bytes, no calls back");
+    expect(eRows(root)).toEqual(["thin · type, eventId, orderId", "fat · type, eventId, orderId, customerId, items, total, address"]);
+    expect(eCap(root)).toBe("thin: 54 bytes, then 200 calls back to Orders a minute; fat: 151 bytes, no calls back");
   });
 
   it("shows a duplicate delivery acted on twice, then skipped", () => {

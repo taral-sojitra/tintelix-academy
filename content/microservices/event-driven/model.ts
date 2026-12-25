@@ -6,7 +6,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 /** OrderPlaced with only its ids: readers call Orders back for the rest. */
 export const THIN_EVENT = JSON.stringify({ type: "OrderPlaced", eventId: "9f3c", orderId: 7001 });
 /** OrderPlaced carrying what readers need, so nobody calls back. */
-export const FAT_EVENT = JSON.stringify({ type: "OrderPlaced", eventId: "9f3c", orderId: 7001, items: [{ sku: "TSH-RED-M", qty: 2 }], total: 2450, address: "12 MG Road, Pune" });
+export const FAT_EVENT = JSON.stringify({ type: "OrderPlaced", eventId: "9f3c", orderId: 7001, customerId: 501, items: [{ sku: "TSH-RED-M", qty: 2 }], total: 2450, address: "12 MG Road, Pune" });
 const bytes = (s: string) => new TextEncoder().encode(s).length;
 
 /** Services Orders calls itself before the change: Payments, Stock, Email, Loyalty. */
