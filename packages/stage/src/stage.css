@@ -1094,3 +1094,11 @@
 .tx-ms-ctx-card p { margin: 0; font: 500 11px/1.4 var(--mono); color: var(--node-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tx-ms-ctx-card.one { background: color-mix(in srgb, var(--amber) 20%, transparent); }
 .tx-ms-ctx-card.one p { white-space: normal; }
+.tx-ms-sch { margin-top: 6px; display: grid; gap: 4px; }
+.tx-ms-sch p { margin: 0; }
+.tx-ms-sch-head { font: 600 11.5px/1.5 var(--mono); color: var(--node-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-ms-sch-row { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 8px; padding: 2px 8px; border-radius: 5px; font: 500 11.5px/1.5 var(--mono); background: color-mix(in srgb, var(--cyan) 12%, transparent); }
+.tx-ms-sch-row em { font-style: normal; color: var(--node-sub); }
+.tx-ms-sch-row span { color: var(--node-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-ms-sch-row.bad { background: var(--red-soft); }
+.tx-ms-sch-row.bad span { color: var(--red-ink); }

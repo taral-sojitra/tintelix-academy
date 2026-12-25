@@ -96,6 +96,27 @@ describe("board scene", () => {
     expect(run(["users", "app", "cache", "db"])).toBeGreaterThan(0);
   });
 
+  it("a flow that starts at a hidden node is skipped, and its wire isn't drawn", () => {
+    const scene0 = spec({
+      flows: { fromCache: { from: "cache", path: [{ wire: "a_c", dir: -1, at: "app" }], color: "violet" } },
+      modes: [{ flows: [{ flow: "fromCache", weight: 1 }], tiles: [] }],
+    });
+    const wiresWith = (visible: string[]) => {
+      const { scene, sim } = setup({}, { visible, scene: scene0 });
+      let passes = 0;
+      for (let k = 0; k < 100; k++) {
+        scene.update(0.1, { step, stepIndex: 0, stepTime: 0, simTime: 0, inputs: { mode: 0, load: 50 }, overridden: false, visible: new Set(visible), model, playing: true, reducedMotion: false }, sim);
+        sim.step(0.1);
+        for (const e of sim.drain()) if (e.kind === "pass") passes++;
+      }
+      return { wires: scene.wireStyles().map((w) => w.wire), passes };
+    };
+    expect(wiresWith(["users", "app", "db"])).toEqual({ wires: [], passes: 0 });
+    const shown = wiresWith(["users", "app", "cache", "db"]);
+    expect(shown.wires).toEqual(["a_c"]);
+    expect(shown.passes).toBeGreaterThan(0);
+  });
+
   it("states and subs follow the model", () => {
     const hot = setup({ load: 120 });
     hot.advance(0.2);

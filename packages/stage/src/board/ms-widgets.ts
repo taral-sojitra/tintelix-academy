@@ -26,6 +26,38 @@ const CONTEXTS: [string, string[]][] = [
   ["Payments", ["price", "GST rate"]],
 ];
 
+/**
+ * The database lesson's close-up in each `schemaStage`: the table's heading, then two lines as [who, what,
+ * broken?]; numbers come from the outputs.
+ */
+const SCHEMA: ((d: Outputs) => { head: string; rows: [string, string, boolean][]; cap: string })[] = [
+  () => ({
+    head: "orders (id, address, total) · shared",
+    rows: [["Orders", "INSERT INTO orders (id, address, total) …", false], ["Shipping", "SELECT address FROM orders WHERE id = 7001", false]],
+    cap: "both services read and write the same table",
+  }),
+  (d) => ({
+    head: "orders (id, delivery_address, total) · shared",
+    rows: [["Orders", "ALTER TABLE orders RENAME address TO delivery_address", false], ["Shipping", 'ERROR: column "address" does not exist', true]],
+    cap: `${formatOutput("failedShipments", num(d, "failedShipments", 0))} orders can't ship until the fix (${formatOutput("fixMin", num(d, "fixMin", 0))} min)`,
+  }),
+  () => ({
+    head: "orders (id, delivery_address, total) · Orders only",
+    rows: [["Shipping", "GET /orders/7001", false], ["Orders", '{ "id": 7001, "address": "12 MG Road, Pune" }', false]],
+    cap: "the table changed; the API's answer didn't",
+  }),
+  (d) => ({
+    head: "shipments (order_id, address) · Shipping's copy",
+    rows: [["Orders", 'publishes AddressChanged { "orderId": 7001, … }', false], ["Shipping", `updates its copy ${formatOutput("eventLagMs", num(d, "eventLagMs", 0))} later`, false]],
+    cap: `for ${formatOutput("eventLagMs", num(d, "eventLagMs", 0))} the two copies differ`,
+  }),
+  (d) => ({
+    head: "support screen · order 7001 and its delivery",
+    rows: [["Orders", `GET /orders/7001 · ${formatOutput("ordersMs", num(d, "ordersMs", 0))}`, false], ["Shipping", `GET /shipments?order=7001 · ${formatOutput("shippingMs", num(d, "shippingMs", 0))}`, false]],
+    cap: `${formatOutput("ordersMs", num(d, "ordersMs", 0))} and ${formatOutput("shippingMs", num(d, "shippingMs", 0))} at once: ${formatOutput("composeMs", num(d, "composeMs", 0))}`,
+  }),
+];
+
 /** Custom widgets for the Microservices lessons, merged into the board's CUSTOM registry. */
 export const MS_CUSTOM: Record<string, Custom> = {
   /**
@@ -69,6 +101,23 @@ export const MS_CUSTOM: Record<string, Custom> = {
         setText(card.querySelector("b")!, name);
         setText(card.querySelector("p")!, fields.join(" · "));
       });
+    },
+  },
+  /** A close-up of the data: the shared table, the rename that breaks Shipping, the API, the event, the two calls. */
+  schema: {
+    html: (key) =>
+      `<div class="tx-ms-sch" data-w="${key}"><p class="tx-ms-sch-head"></p>${'<p class="tx-ms-sch-row"><em></em><span></span></p>'.repeat(2)}<p class="tx-calc-s tx-ms-sch-cap"></p></div>`,
+    paint(root, d) {
+      const stage = Math.min(SCHEMA.length - 1, Math.max(0, Math.round(num(d, "schemaStage", 0))));
+      const view = SCHEMA[stage]!(d);
+      setText(root.querySelector(".tx-ms-sch-head")!, view.head);
+      root.querySelectorAll<HTMLElement>(".tx-ms-sch-row").forEach((row, i) => {
+        const [who, what, bad] = view.rows[i]!;
+        row.classList.toggle("bad", bad);
+        setText(row.querySelector("em")!, who);
+        setText(row.querySelector("span")!, what);
+      });
+      setText(root.querySelector(".tx-ms-sch-cap")!, view.cap);
     },
   },
 };

@@ -75,3 +75,46 @@ describe("changes widget spread", () => {
     expect(columns(50).size).toBeGreaterThan(5);
   });
 });
+
+const schema: BoardWidget = { kind: "custom", name: "schema" };
+const schOut = (schemaStage: number) => ({ schemaStage, fixMin: 45, failedShipments: schemaStage === 1 ? 900 : 0, eventLagMs: 300, ordersMs: 20, shippingMs: 30, composeMs: 30 });
+const schHead = (root: HTMLElement) => root.querySelector(".tx-ms-sch-head")!.textContent;
+const schRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-sch-row")].map((r) => [r.querySelector("em")!.textContent, r.querySelector("span")!.textContent, r.classList.contains("bad") ? "bad" : "ok"]);
+const schCap = (root: HTMLElement) => root.querySelector(".tx-ms-sch-cap")!.textContent;
+
+describe("schema widget", () => {
+  it("shows both services using the shared orders table and its address column", () => {
+    const root = mount(schema, schOut(0));
+    expect(schHead(root)).toBe("orders (id, address, total) · shared");
+    expect(schRows(root)).toEqual([
+      ["Orders", "INSERT INTO orders (id, address, total) …", "ok"],
+      ["Shipping", "SELECT address FROM orders WHERE id = 7001", "ok"],
+    ]);
+  });
+
+  it("breaks Shipping's query when Orders renames the column", () => {
+    const root = mount(schema, schOut(1));
+    expect(schHead(root)).toBe("orders (id, delivery_address, total) · shared");
+    expect(schRows(root)[1]).toEqual(["Shipping", 'ERROR: column "address" does not exist', "bad"]);
+    expect(schCap(root)).toBe("900 orders can't ship until the fix (45 min)");
+  });
+
+  it("keeps Orders' API answer the same once the table is private", () => {
+    const root = mount(schema, schOut(2));
+    expect(schHead(root)).toBe("orders (id, delivery_address, total) · Orders only");
+    expect(schRows(root).map((r) => r[1])).toEqual(["GET /orders/7001", '{ "id": 7001, "address": "12 MG Road, Pune" }']);
+    expect(schCap(root)).toBe("the table changed; the API's answer didn't");
+  });
+
+  it("updates Shipping's own copy from an AddressChanged event, a little later", () => {
+    const root = mount(schema, schOut(3));
+    expect(schRows(root).map((r) => r[1])).toEqual(['publishes AddressChanged { "orderId": 7001, … }', "updates its copy 300 ms later"]);
+    expect(schCap(root)).toBe("for 300 ms the two copies differ");
+  });
+
+  it("answers the support screen by asking both services at once", () => {
+    const root = mount(schema, schOut(4));
+    expect(schRows(root).map((r) => r[1])).toEqual(["GET /orders/7001 · 20 ms", "GET /shipments?order=7001 · 30 ms"]);
+    expect(schCap(root)).toBe("20 ms and 30 ms at once: 30 ms");
+  });
+});

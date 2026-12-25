@@ -1,0 +1,93 @@
+import type { Step } from "@tintelix/schema";
+
+export const dbPerServiceSteps: Step[] = [
+  {
+    id: "shared",
+    tag: "problem",
+    title: "One database, two owners",
+    short: "Shared database",
+    text: [
+      "After the split, Orders and Shipping still share the old database. It's convenient: Shipping reads the **orders** table directly to print a label, and a report that needs both joins two tables in **{joinMs}**.",
+      "But now two teams depend on the shape of one table. Orders can't change its own table without asking Shipping first, and a heavy query from one service slows the other down.",
+    ],
+    note: { kind: "watch", text: "A shared table is a contract nobody wrote down: every column in it is part of the deal." },
+    sim: { mode: "steady", speed: 1 },
+    model: { mode: 0 },
+    live: "LIVE · shared database",
+  },
+  {
+    id: "rename",
+    tag: "problem",
+    title: "A rename breaks someone else",
+    short: "The rename",
+    text: [
+      "The Orders team renames **address** to **delivery_address**, tests Orders and deploys. Shipping's next query fails: the column it reads no longer exists.",
+      "Orders keeps taking **{ordersPerHour}** orders an hour, and none of them can ship. By the time someone notices, finds the cause and rolls back, **{fixMin}** minutes have gone: **{failedShipments}** orders stuck.",
+    ],
+    note: { kind: "turn", text: "Drag the time to fix: the stuck orders pile up minute by minute." },
+    controls: ["fixMin", "ordersPerHour"],
+    sim: { mode: "steady", speed: 1 },
+    model: { mode: 1 },
+    live: "LIVE · the rename",
+  },
+  {
+    id: "own-data",
+    tag: "solution",
+    title: "Each service owns its data",
+    short: "Own data",
+    text: [
+      "Give each service its own database, which no other service may touch. Shipping now asks for an order through Orders' API: **GET /orders/7001**.",
+      "Orders can rename any column it likes; as long as the API answers the same way, Shipping never knows. Orders stuck: **{failedShipments}**. The rule is private tables, not always a separate server: one schema and login per service on a shared database server is a common start.",
+    ],
+    note: { kind: "idea", text: "The API is the contract now: written down and versioned, instead of every column of a table." },
+    changed: [
+      { kind: "add", label: "Databases", value: "one for Orders, one for Shipping" },
+      { kind: "del", label: "Shared database" },
+    ],
+    scene: { add: ["ordersDb", "shipDb"], remove: ["shared"] },
+    sim: { mode: "steady", speed: 1 },
+    model: { mode: 2 },
+    live: "LIVE · each owns its data",
+  },
+  {
+    id: "events",
+    tag: "technique",
+    title: "Keep a copy, kept fresh by events",
+    short: "Copies by event",
+    text: [
+      "Asking Orders for every label ties Shipping to Orders: if Orders is down, no labels. So Shipping keeps its own copy of what it needs, the delivery address, and Orders publishes an event, **AddressChanged**, whenever an address changes.",
+      "The copy isn't instant. It lags by **{eventLagMs}**, and in that window the two services disagree. That's **eventual consistency**: fine for an address, not for money moving between two services, which needs a saga (lesson 11).",
+    ],
+    note: { kind: "tip", text: "Copy only the fields you need, and treat the owner's data as the truth when the two disagree." },
+    controls: ["eventLagMs"],
+    sim: { mode: "steady", speed: 1 },
+    model: { mode: 3 },
+    live: "LIVE · copies kept by events",
+  },
+  {
+    id: "queries",
+    tag: "technique",
+    title: "No more joins across services",
+    short: "Queries",
+    text: [
+      "The support team's screen needs an order and its delivery together. In the shared database that was one join, **{joinMs}**. Now the screen asks both services at the same time and waits for the slower one: **{composeMs}**. Asked one after the other, it would take **{composeSerialMs}**.",
+      "This is **API composition**. For screens that need many services or heavy filtering, teams build a read model fed by events instead (CQRS, lesson 12).",
+    ],
+    scene: { add: ["support"] },
+    sim: { mode: "steady", speed: 1 },
+    model: { mode: 4 },
+    live: "LIVE · queries across services",
+  },
+  {
+    id: "recap",
+    tag: "recap",
+    title: "Hands off my tables",
+    short: "Recap",
+    text: [
+      "Each service owns its data, and nobody else reads its tables. Others ask through its API, or keep a copy updated by events and accept a short lag. Joins across services become API composition or a read model; changes across services become sagas.",
+    ],
+    sim: { mode: "steady", speed: 1 },
+    model: { mode: 2 },
+    live: "RECAP",
+  },
+];
