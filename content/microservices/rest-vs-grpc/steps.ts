@@ -7,11 +7,11 @@ export const restGrpcSteps: Step[] = [
     title: "JSON over HTTP/1.1, call after call",
     short: "REST inside",
     text: [
-      "Inside the shop, Orders asks Stock to reserve items **{callsPerSec}** times a second as a REST call: a text request line, text headers and a JSON body of **{jsonBytes}** bytes, parsed back into an object at the other end.",
+      "Inside the shop, Orders asks Stock to reserve items **{callRate}** times a second as a REST call: a text request line, text headers and a JSON body of **{jsonBytes}** bytes, parsed back into an object at the other end.",
       "HTTP/1.1 carries one call at a time on each connection, and each call takes {callMs}, so Orders keeps **{h1Conns}** connections open just to keep up. And the only description of the call is whatever document someone wrote.",
     ],
     note: { kind: "watch", text: "REST and JSON are easy to read and to call from anywhere, which matters at the edge. Between your own services, other things matter more." },
-    controls: ["callsPerSec"],
+    controls: ["callRate"],
     sim: { mode: "steady", speed: 1 },
     model: { mode: 0 },
     live: "LIVE · REST over HTTP/1.1",

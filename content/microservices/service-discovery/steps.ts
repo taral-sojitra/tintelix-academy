@@ -1,0 +1,92 @@
+import type { Step } from "@tintelix/schema";
+
+export const discoverySteps: Step[] = [
+  {
+    id: "hard-coded",
+    tag: "problem",
+    title: "An address written in a file",
+    short: "Hard-coded",
+    text: [
+      "Orders' config file says Payments is at 10.0.2.15, .16 and .17. This morning's deploy replaced all three instances, and the new ones came up with new addresses, as instances do whenever they're replaced, moved or scaled.",
+      "Every call from Orders now goes to an address where nothing is listening: **{hardFailPct}** fail. Someone has to notice, edit the file and redeploy Orders: **{fixMin}** minutes and **{hardFailed}** failed payment calls.",
+    ],
+    note: { kind: "watch", text: "In the cloud an address lasts only as long as the instance behind it. Anything written down goes stale." },
+    sim: { mode: "steady", speed: 1 },
+    model: { mode: 0 },
+    live: "LIVE · hard-coded addresses",
+  },
+  {
+    id: "registry",
+    tag: "solution",
+    title: "Ask a registry where they are",
+    short: "Registry",
+    text: [
+      "A **service registry** keeps the live list. Each Payments instance registers itself when it starts (name, address and port), sends a heartbeat every few seconds and deregisters when it stops cleanly.",
+      "Orders asks the registry for Payments' instances, caches the list for **{cacheSec}** and spreads its calls across them: **{instances}** instances listed, **{hardFailPct}** of calls failing. Consul, etcd, ZooKeeper and Eureka are registries; Kubernetes has one built in.",
+    ],
+    changed: [
+      { kind: "add", label: "Service registry", value: "instances register themselves" },
+      { kind: "del", label: "Addresses in Orders' config" },
+    ],
+    scene: { add: ["registry"], remove: ["old"] },
+    sim: { mode: "steady", speed: 1 },
+    model: { mode: 1 },
+    live: "LIVE · a registry",
+  },
+  {
+    id: "crash",
+    tag: "problem",
+    title: "A crashed instance stays listed",
+    short: "A crash",
+    text: [
+      "Payments 3 crashes. A crash sends no goodbye, so the registry only drops it after missing heartbeats for **{ttlSec}**, and Orders' cached list can be another **{cacheSec}** older.",
+      "For up to **{windowSec}**, **{deadSharePct}** of calls still go to the dead instance: **{crashFailed}** failed calls. A retry on another instance (lesson 14) hides most of them from the shopper.",
+    ],
+    note: { kind: "turn", text: "Drag the heartbeat timeout down: the registry notices sooner, but a slow network can now get a healthy instance dropped." },
+    controls: ["ttlSec"],
+    sim: { mode: "steady", speed: 1 },
+    model: { mode: 2 },
+    live: "LIVE · a crash",
+  },
+  {
+    id: "tuning",
+    tag: "technique",
+    title: "Fresher lists cost lookups",
+    short: "Tuning",
+    text: [
+      "Shorten Orders' cache and the dead instance disappears sooner: **{crashFailed}** failed calls with a {cacheSec} cache. But every one of the **{callers}** Orders instances asks the registry that much more often: **{lookupRate}** lookups a second.",
+      "Registries let callers watch for changes instead of asking again and again, so a list updates as soon as an instance goes. Health checks (System Design lesson 8) let the registry probe instances itself instead of waiting for heartbeats.",
+    ],
+    controls: ["cacheSec"],
+    sim: { mode: "steady", speed: 1 },
+    model: { mode: 3 },
+    live: "LIVE · tuning",
+  },
+  {
+    id: "server-side",
+    tag: "technique",
+    title: "Or let the platform look it up",
+    short: "Server-side",
+    text: [
+      "So far Orders did the looking up itself: **client-side discovery**. With **server-side discovery**, Orders calls one stable name, payments.shop.svc.cluster.local in Kubernetes, and the platform keeps the list and sends each new connection to a healthy instance.",
+      "Orders' code gets simpler and works the same in any language. The cost is one more part in the path, and kube-proxy balances connections, not calls (lesson 5). Kubernetes Services work this way (lesson 16).",
+    ],
+    changed: [{ kind: "add", label: "One stable name", value: "payments.shop.svc.cluster.local" }],
+    scene: { add: ["svc"], remove: ["registry"] },
+    sim: { mode: "steady", speed: 1 },
+    model: { mode: 4 },
+    live: "LIVE · server-side",
+  },
+  {
+    id: "recap",
+    tag: "recap",
+    title: "Where is Payments right now?",
+    short: "Recap",
+    text: [
+      "Instances come and go with new addresses, so nobody writes addresses down. Each instance registers itself and sends heartbeats; callers look the list up and cache it, or call one stable name and let the platform do it. A crashed instance lingers for the heartbeat timeout plus the cache, so keep both short and retry elsewhere.",
+    ],
+    sim: { mode: "steady", speed: 1 },
+    model: { mode: 4 },
+    live: "RECAP",
+  },
+];

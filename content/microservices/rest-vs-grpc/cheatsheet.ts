@@ -3,7 +3,7 @@ import type { Lesson } from "@tintelix/schema";
 export const restGrpcCheatsheet: Lesson["cheatsheet"] = [
   {
     heading: "REST and JSON",
-    text: ["Text, readable, callable from any browser or tool. The example call is {jsonBytes} bytes of JSON, and HTTP/1.1 needs {h1Conns} connections for {callsPerSec} calls a second. Best at the edge."],
+    text: ["Text, readable, callable from any browser or tool. The example call is {jsonBytes} bytes of JSON, and HTTP/1.1 needs {h1Conns} connections for {callRate} calls a second. Best at the edge."],
   },
   {
     heading: "gRPC",

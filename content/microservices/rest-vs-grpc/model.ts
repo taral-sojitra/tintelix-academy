@@ -35,7 +35,7 @@ function turnShares(connections: number): number[] {
 }
 
 /**
- * REST vs gRPC between services. Orders reserves stock `callsPerSec` times a second. HTTP/1.1 carries one call at
+ * REST vs gRPC between services. Orders reserves stock `callRate` times a second. HTTP/1.1 carries one call at
  * a time per connection, so it keeps as many open as there are calls in flight; HTTP/2 carries them all as streams
  * on one. A layer 4 balancer hands out connections, not calls, so gRPC's single connection per Orders instance
  * (`ordersInstances` of them) lands on one Stock instance. A deadline passed down the chain lets a slow Stock
@@ -43,13 +43,13 @@ function turnShares(connections: number): number[] {
  * 3 one connection, 4 balance each call.
  */
 export const restGrpcModel: Model = {
-  defaults: { callsPerSec: 500, slowMs: 800, ordersInstances: 1, mode: 0 },
+  defaults: { callRate: 500, slowMs: 800, ordersInstances: 1, mode: 0 },
   run(i) {
-    const callsPerSec = clamp(fin(i.callsPerSec, 500), 1, 100_000);
+    const callRate = clamp(fin(i.callRate, 500), 1, 100_000);
     const slowMs = clamp(fin(i.slowMs, 800), 1, 60_000);
     const ordersInstances = clamp(Math.round(fin(i.ordersInstances, 1)), 1, 50);
     const mode = clamp(Math.round(fin(i.mode, 0)), 0, 4);
-    const inFlight = Math.max(1, Math.ceil((callsPerSec * CALL_MS) / 1000));
+    const inFlight = Math.max(1, Math.ceil((callRate * CALL_MS) / 1000));
     const h2Conns = Math.ceil(inFlight / STREAMS);
     const perCall = mode === 4;
     const shares = perCall ? Array(STOCK_INSTANCES).fill(100 / STOCK_INSTANCES) : turnShares(mode === 0 ? ordersInstances * inFlight : ordersInstances);
@@ -58,7 +58,7 @@ export const restGrpcModel: Model = {
       mode,
       wireStage: mode,
       perCall: perCall ? 1 : 0,
-      callsPerSec,
+      callRate,
       ordersInstances,
       jsonBytes: JSON_BYTES,
       protoBytes: PROTO_BYTES,

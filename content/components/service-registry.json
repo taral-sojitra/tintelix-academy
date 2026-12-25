@@ -1,0 +1,11 @@
+{
+  "id": "service-registry",
+  "name": "Service registry",
+  "icon": "list",
+  "category": "traffic",
+  "oneLine": "Keeps a live list of every service instance and its address, so callers look them up instead of writing addresses down.",
+  "useWhen": ["Instances start and stop often, with new addresses each time.", "Callers need to find the healthy instances of another service."],
+  "watchOut": ["A crashed instance stays listed until its heartbeats are missed.", "Callers that cache the list keep calling instances that are gone."],
+  "numbers": [{ "label": "Eureka heartbeat", "value": "every 30 s" }, { "label": "Eureka drops an instance", "value": "after 90 s without one" }],
+  "tools": ["Consul", "etcd", "Kubernetes Services and DNS", "Eureka", "ZooKeeper"]
+}

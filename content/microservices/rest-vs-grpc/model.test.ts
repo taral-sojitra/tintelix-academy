@@ -15,8 +15,9 @@ describe("REST vs gRPC model", () => {
 
   it("500 calls a second at 40 ms keep 20 HTTP/1.1 connections busy, but fit on one HTTP/2 connection", () => {
     expect([run().callMs, run().inFlight, run().h1Conns, run().h2Conns]).toEqual([40, 20, 20, 1]);
-    expect([run({ callsPerSec: 2000 }).h1Conns, run({ callsPerSec: 2000 }).h2Conns]).toEqual([80, 1]);
-    expect(run({ callsPerSec: 100 }).h1Conns).toBe(4);
+    expect([run({ callRate: 2000 }).h1Conns, run({ callRate: 2000 }).h2Conns]).toEqual([80, 1]);
+    expect(run({ callRate: 100 }).h1Conns).toBe(4);
+    expect(show({}, "callRate")).toBe("500");
   });
 
   it("with 20 HTTP/1.1 connections handed out in turn, the three Stock instances share 35%, 35% and 30%", () => {
@@ -49,7 +50,7 @@ describe("REST vs gRPC model", () => {
   });
 
   it("keeps out-of-range and missing inputs inside sensible bounds", () => {
-    expect(run({ callsPerSec: -5 }).h1Conns).toBeGreaterThanOrEqual(1);
+    expect(run({ callRate: -5 }).h1Conns).toBeGreaterThanOrEqual(1);
     expect(run({ ordersInstances: 0, mode: 3 }).busiestPct).toBe(100);
     expect(run({ ordersInstances: Number.NaN, mode: 3 }).idleInstances).toBe(2);
     expect(run({ slowMs: Number.NaN }).restWastedMs).toBe(550);

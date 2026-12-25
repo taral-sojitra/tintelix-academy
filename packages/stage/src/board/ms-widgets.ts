@@ -88,6 +88,28 @@ const WIRE: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   }),
 ];
 
+/** Payments' instances: [name, address]; the old addresses a config file still lists. */
+const PAYMENTS: [string, string][] = [["Payments 1", "10.0.2.31:8080"], ["Payments 2", "10.0.2.32:8080"], ["Payments 3", "10.0.2.33:8080"]];
+const OLD_PAYMENTS = ["10.0.2.15:8080", "10.0.2.16:8080", "10.0.2.17:8080"];
+
+/** Where Orders finds Payments in each `registryStage`: up to three [who, what, broken?] rows and a caption. */
+const ADDRESSES: ((d: Outputs) => { rows: [string, string, boolean][]; cap: string })[] = [
+  () => ({
+    rows: [["config", `payments = ${OLD_PAYMENTS.join(", ")}`, true], ["running", PAYMENTS.map(([, a]) => a).join(", "), false]],
+    cap: "the file still lists the old addresses",
+  }),
+  (d) => ({ rows: PAYMENTS.map(([n, a]): [string, string, boolean] => [n, `${a} · healthy`, false]), cap: `Orders caches this list for ${formatOutput("cacheSec", num(d, "cacheSec", 0))}` }),
+  (d) => ({
+    rows: PAYMENTS.map(([n, a], i): [string, string, boolean] => (i === 2 ? [n, `${a} · crashed, no heartbeat`, true] : [n, `${a} · healthy`, false])),
+    cap: `dropped after ${formatOutput("ttlSec", num(d, "ttlSec", 0))}; Orders' copy can be ${formatOutput("cacheSec", num(d, "cacheSec", 0))} older`,
+  }),
+  (d) => ADDRESSES[2]!(d),
+  () => ({
+    rows: [["Orders asks", "payments.shop.svc.cluster.local", false], ["DNS answers", "10.96.0.20, one stable address", false], ["kube-proxy", "each new connection to a healthy instance", false]],
+    cap: "the platform keeps the list; Orders knows one name",
+  }),
+];
+
 /** Custom widgets for the Microservices lessons, merged into the board's CUSTOM registry. */
 export const MS_CUSTOM: Record<string, Custom> = {
   /**
@@ -177,6 +199,22 @@ export const MS_CUSTOM: Record<string, Custom> = {
         setText(row.querySelector("span")!, text);
       });
       setText(root.querySelector(".tx-ms-wire-cap")!, view.cap);
+    },
+  },
+  /** Orders' address book for Payments: a config file, the registry's list, a crashed instance, one stable name. */
+  addresses: {
+    html: (key) => `<div class="tx-ms-adr" data-w="${key}">${'<p class="tx-ms-adr-row"><em></em><span></span></p>'.repeat(3)}<p class="tx-calc-s tx-ms-adr-cap"></p></div>`,
+    paint(root, d) {
+      const view = ADDRESSES[Math.min(ADDRESSES.length - 1, Math.max(0, Math.round(num(d, "registryStage", 0))))]!(d);
+      root.querySelectorAll<HTMLElement>(".tx-ms-adr-row").forEach((row, i) => {
+        const r = view.rows[i];
+        row.hidden = !r;
+        if (!r) return;
+        row.classList.toggle("bad", r[2]);
+        setText(row.querySelector("em")!, r[0]);
+        setText(row.querySelector("span")!, r[1]);
+      });
+      setText(root.querySelector(".tx-ms-adr-cap")!, view.cap);
     },
   },
   /** A close-up of the data: the shared table, the rename that breaks Shipping, the API, the event, the two calls. */

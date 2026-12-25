@@ -1121,3 +1121,12 @@
 .tx-ms-wire-row em { font-style: normal; color: var(--node-sub); }
 .tx-ms-wire-row span { color: var(--node-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tx-ms-wire-cap { margin-top: 3px !important; }
+.tx-ms-adr { margin-top: 6px; display: grid; gap: 3px; }
+.tx-ms-adr p { margin: 0; }
+.tx-ms-adr-row { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; padding: 2px 8px; border-radius: 5px; font: 500 11.5px/1.5 var(--mono); background: color-mix(in srgb, var(--green) 14%, transparent); }
+.tx-ms-adr-row[hidden] { display: none; }
+.tx-ms-adr-row em { font-style: normal; color: var(--node-sub); }
+.tx-ms-adr-row span { color: var(--node-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-ms-adr-row.bad { background: var(--red-soft); }
+.tx-ms-adr-row.bad span { color: var(--red-ink); }
+.tx-ms-adr-cap { margin-top: 3px !important; }

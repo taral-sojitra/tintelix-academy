@@ -53,7 +53,7 @@ describe("the Microservices lessons", () => {
   const written = lessons.filter((l) => l.home === "microservices");
 
   it("are written for the open entries", () => {
-    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async", "ms-rest-vs-grpc"]));
+    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async", "ms-rest-vs-grpc", "ms-service-discovery"]));
   });
 
   it("run a flow through visible boxes at every step, unless the step stands still", () => {
@@ -119,5 +119,14 @@ describe("the Microservices lessons after the final review", () => {
     const ship = board.flows.c_ship!;
     expect(["cyan", "green"]).not.toContain(ship.color);
     expect(board.legend).toContainEqual([ship.color, "after checkout"]);
+  });
+});
+
+describe("the Microservices lessons' numbers", () => {
+  it("never name a rate …PerSec, which the formatter would show as a duration (500 a second as '8 min')", () => {
+    for (const l of lessons.filter((x) => x.home === "microservices")) {
+      const names = Object.keys(l.model.run(l.model.defaults));
+      expect(names.filter((n) => /PerSec$/.test(n)), l.id).toEqual([]);
+    }
   });
 });

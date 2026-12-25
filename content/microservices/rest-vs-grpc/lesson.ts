@@ -16,7 +16,7 @@ export const restVsGrpcLesson: Lesson = {
   scene: restGrpcScene,
   model: restGrpcModel,
   controls: {
-    callsPerSec: {
+    callRate: {
       label: "Calls a second",
       min: 100,
       max: 2000,

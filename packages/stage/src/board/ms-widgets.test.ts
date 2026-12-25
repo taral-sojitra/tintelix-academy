@@ -191,3 +191,40 @@ describe("wire widget", () => {
     expect(wCap(even)).toBe("each call balanced on its own: 33% each");
   });
 });
+
+const addresses: BoardWidget = { kind: "custom", name: "addresses" };
+const aOut = (registryStage: number) => ({ registryStage, ttlSec: 15, cacheSec: 30 });
+const aRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-adr-row")].filter((r) => !r.hidden).map((r) => [r.querySelector("em")!.textContent, r.querySelector("span")!.textContent, r.classList.contains("bad") ? "bad" : "ok"]);
+const aCap = (root: HTMLElement) => root.querySelector(".tx-ms-adr-cap")!.textContent;
+
+describe("addresses widget", () => {
+  it("shows the config file still listing the old addresses", () => {
+    const root = mount(addresses, aOut(0));
+    expect(aRows(root)).toEqual([
+      ["config", "payments = 10.0.2.15:8080, 10.0.2.16:8080, 10.0.2.17:8080", "bad"],
+      ["running", "10.0.2.31:8080, 10.0.2.32:8080, 10.0.2.33:8080", "ok"],
+    ]);
+    expect(aCap(root)).toBe("the file still lists the old addresses");
+  });
+
+  it("lists the instances that registered themselves", () => {
+    const root = mount(addresses, aOut(1));
+    expect(aRows(root)).toEqual([
+      ["Payments 1", "10.0.2.31:8080 · healthy", "ok"],
+      ["Payments 2", "10.0.2.32:8080 · healthy", "ok"],
+      ["Payments 3", "10.0.2.33:8080 · healthy", "ok"],
+    ]);
+    expect(aCap(root)).toBe("Orders caches this list for 30 s");
+  });
+
+  it("keeps a crashed instance until its heartbeats are missed", () => {
+    const root = mount(addresses, aOut(2));
+    expect(aRows(root)[2]).toEqual(["Payments 3", "10.0.2.33:8080 · crashed, no heartbeat", "bad"]);
+    expect(aCap(root)).toBe("dropped after 15 s; Orders' copy can be 30 s older");
+  });
+
+  it("gives Orders one stable name when the platform does the looking up", () => {
+    const root = mount(addresses, aOut(4));
+    expect(aRows(root).map((r) => r[1])).toEqual(["payments.shop.svc.cluster.local", "10.96.0.20, one stable address", "each new connection to a healthy instance"]);
+  });
+});
