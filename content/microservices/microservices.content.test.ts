@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_TITLE } from "@tintelix/schema";
-import { getSubject, lessonSummaries, subjects } from "../index";
+import { getSubject, lessons, lessonSummaries, subjects } from "../index";
 
 const SHARED: [string, number][] = [
   ["monolith-vs-microservices", 1],
@@ -44,6 +44,34 @@ describe("the Microservices subject", () => {
     for (const l of lessonSummaries("microservices")) {
       expect(l.title, l.id).toBeTruthy();
       expect(l.title!.length, l.id).toBeLessThanOrEqual(MAX_TITLE);
+    }
+  });
+});
+
+describe("the Microservices lessons", () => {
+  const written = lessons.filter((l) => l.home === "microservices");
+
+  it("are written for the open entries", () => {
+    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries"]));
+  });
+
+  it("run a flow through visible boxes at every step, unless the step stands still", () => {
+    for (const lesson of written) {
+      const board = lesson.scene.board!;
+      const visible = new Set(Object.entries(lesson.scene.nodes).filter(([, n]) => !n.hidden).map(([id]) => id));
+      for (const step of lesson.steps) {
+        for (const id of step.scene?.add ?? []) visible.add(id);
+        for (const id of step.scene?.remove ?? []) visible.delete(id);
+        if (step.sim?.mode === "none") continue;
+        const d = lesson.model.run({ ...lesson.model.defaults, ...step.model });
+        const mode = board.modes[Math.min(board.modes.length - 1, Math.max(0, Math.round(d.mode ?? 0)))]!;
+        const running = mode.flows.filter(({ flow, weight }) => {
+          const f = board.flows[flow]!;
+          const w = typeof weight === "number" ? weight : (d[weight] ?? 0);
+          return w > 0 && [f.from ?? "users", ...f.path.map((h) => h.at)].every((n) => visible.has(n));
+        });
+        expect(running.length, `${lesson.id}/${step.id}`).toBeGreaterThan(0);
+      }
     }
   });
 });

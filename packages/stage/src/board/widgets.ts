@@ -2,6 +2,7 @@ import { testCond, type BoardWidget, type Outputs } from "@tintelix/schema";
 import { fillOutputs } from "@tintelix/schema/format";
 import { esc } from "../render/dom";
 import { toBase62 } from "./base62";
+import { MS_CUSTOM } from "./ms-widgets";
 import { NET_CUSTOM } from "./net-widgets";
 
 export type Custom = { html(key: string): string; paint(root: HTMLElement, d: Outputs, clock: number): void };
@@ -702,6 +703,7 @@ export const CUSTOM: Record<string, Custom> = {
     },
   },
   ...NET_CUSTOM,
+  ...MS_CUSTOM,
 };
 
 /** The markup for one widget; its root carries data-w="<key>". */
