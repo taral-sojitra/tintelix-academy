@@ -277,3 +277,41 @@ describe("log widget", () => {
     expect(lIdle(one).textContent).toBe("c2 idle");
   });
 });
+
+const events: BoardWidget = { kind: "custom", name: "events" };
+const eOut = (eventStage: number) => ({ eventStage, syncKnows: 4, eventKnows: 0, thinBytes: 54, fatBytes: 134, callbackRate: 200, dupPerDay: 576, dupPct: 1, dupActed: eventStage === 5 ? 0 : 576 });
+const eRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-evt-row")].filter((r) => !r.hidden).map((r) => `${r.querySelector("em")!.textContent} · ${r.querySelector("span")!.textContent}`);
+const eCap = (root: HTMLElement) => root.querySelector(".tx-ms-evt-cap")!.textContent;
+
+describe("events widget", () => {
+  it("shows Orders calling each service itself", () => {
+    const root = mount(events, eOut(0));
+    expect(eRows(root)).toEqual(["Orders calls · Payments, Stock, Email, Loyalty", "to add Fraud · change Orders, test, redeploy"]);
+    expect(eCap(root)).toBe("Orders knows 4 services");
+  });
+
+  it("shows one event and its subscribers, Recommendations among them", () => {
+    const root = mount(events, eOut(1));
+    expect(eRows(root)).toEqual(["published · OrderPlaced", "subscribers · Payments, Stock, Email, Loyalty, Recommendations"]);
+    expect(eCap(root)).toBe("Orders knows 0 of them; Recommendations joined without a change to Orders");
+  });
+
+  it("lists the chain of events in order", () => {
+    expect(eRows(mount(events, eOut(2)))).toEqual(["1 · OrderPlaced → Payments", "2 · PaymentTaken → Stock", "3 · StockReserved → Email"]);
+  });
+
+  it("compares a thin event with a fat one", () => {
+    const root = mount(events, eOut(3));
+    expect(eRows(root)).toEqual(["thin · type, eventId, orderId", "fat · type, eventId, orderId, items, total, address"]);
+    expect(eCap(root)).toBe("thin: 54 bytes, then 200 calls back to Orders a minute; fat: 134 bytes, no calls back");
+  });
+
+  it("shows a duplicate delivery acted on twice, then skipped", () => {
+    const twice = mount(events, eOut(4));
+    expect(eRows(twice)).toEqual(["event 9f3c · OrderPlaced 7001, delivered twice", "Email · sent the receipt twice"]);
+    expect(eCap(twice)).toBe("576 duplicates a day at 1% redelivery");
+    const once = mount(events, eOut(5));
+    expect(eRows(once)[1]).toBe("Email · seen 9f3c already · skipped");
+    expect(eCap(once)).toBe("duplicates acted on: 0");
+  });
+});

@@ -53,7 +53,7 @@ describe("the Microservices lessons", () => {
   const written = lessons.filter((l) => l.home === "microservices");
 
   it("are written for the open entries", () => {
-    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async", "ms-rest-vs-grpc", "ms-service-discovery", "ms-kafka-rabbitmq"]));
+    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async", "ms-rest-vs-grpc", "ms-service-discovery", "ms-kafka-rabbitmq", "ms-event-driven"]));
   });
 
   it("run a flow through visible boxes at every step, unless the step stands still", () => {
@@ -190,5 +190,28 @@ describe("the Microservices lessons after the PR 2 review", () => {
   it("states lesson 7's failures as a worst case and watches as removing only the cache's delay", () => {
     expect(words("service-discovery", "crash")).toMatch(/up to \*\*\{crashFailed\}\*\*/);
     expect(words("service-discovery", "tuning")).toMatch(/as soon as the registry drops it/);
+  });
+});
+
+describe("the event-driven lesson (lesson 10)", () => {
+  const lesson = lessons.find((l) => l.id === "ms-event-driven")!;
+  const board = lesson.scene.board!;
+  const chain = board.modes![2]!.flows.map((f) => String(f.flow));
+
+  it("plays the chain in causal order: each service publishes only after the event it reacts to reaches it", () => {
+    expect(chain).toEqual(["pub", "e_pay", "c_paid", "e_st", "c_res", "e_em"]);
+    const at = (id: string) => chain.indexOf(id);
+    expect(at("e_pay")).toBeLessThan(at("c_paid"));
+    expect(at("c_paid")).toBeLessThan(at("e_st"));
+    expect(at("e_st")).toBeLessThan(at("c_res"));
+    expect(at("c_res")).toBeLessThan(at("e_em"));
+    expect(board.flows!.c_paid!.from).toBe("payments");
+    expect(board.flows!.c_res!.from).toBe("stock");
+  });
+
+  it("has every subscriber call back for a thin event, matching the count in the copy", () => {
+    const thin = board.modes![3]!.flows.map((f) => String(f.flow)).filter((f) => f.startsWith("cb_"));
+    const out = lesson.model.run({ ...lesson.model.defaults, mode: 3 }) as Record<string, number>;
+    expect(thin).toHaveLength(out.subscribers!);
   });
 });

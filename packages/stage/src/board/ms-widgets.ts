@@ -140,6 +140,22 @@ const LOG: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
 /** The partitions view draws at most this many lanes. */
 const LANES_MAX = 12;
 
+/** The events up close in each `eventStage`: up to three [label, text] rows and a caption. */
+const EVENTS: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
+  (d) => ({ rows: [["Orders calls", "Payments, Stock, Email, Loyalty"], ["to add Fraud", "change Orders, test, redeploy"]], cap: `Orders knows ${ms(d, "syncKnows")} services` }),
+  (d) => ({
+    rows: [["published", "OrderPlaced"], ["subscribers", "Payments, Stock, Email, Loyalty, Recommendations"]],
+    cap: `Orders knows ${ms(d, "eventKnows")} of them; Recommendations joined without a change to Orders`,
+  }),
+  () => ({ rows: [["1", "OrderPlaced → Payments"], ["2", "PaymentTaken → Stock"], ["3", "StockReserved → Email"]], cap: "no one runs the whole flow: each service reacts to the last event" }),
+  (d) => ({
+    rows: [["thin", "type, eventId, orderId"], ["fat", "type, eventId, orderId, items, total, address"]],
+    cap: `thin: ${ms(d, "thinBytes")} bytes, then ${ms(d, "callbackRate")} calls back to Orders a minute; fat: ${ms(d, "fatBytes")} bytes, no calls back`,
+  }),
+  (d) => ({ rows: [["event 9f3c", "OrderPlaced 7001, delivered twice"], ["Email", "sent the receipt twice"]], cap: `${ms(d, "dupPerDay")} duplicates a day at ${ms(d, "dupPct")} redelivery` }),
+  (d) => ({ rows: [["event 9f3c", "OrderPlaced 7001, delivered twice"], ["Email", "seen 9f3c already · skipped"]], cap: `duplicates acted on: ${ms(d, "dupActed")}` }),
+];
+
 /** Custom widgets for the Microservices lessons, merged into the board's CUSTOM registry. */
 export const MS_CUSTOM: Record<string, Custom> = {
   /**
@@ -283,6 +299,21 @@ export const MS_CUSTOM: Record<string, Custom> = {
       idle.hidden = idleCount <= 0;
       setText(idle, idleCount === 1 ? `c${consumers} idle` : `c${consumers - idleCount + 1}–c${consumers} idle`);
       setText(root.querySelector(".tx-ms-log-cap")!, `${ms(d, "activeConsumers")} of ${ms(d, "consumers")} consumers busy; order kept within each partition`);
+    },
+  },
+  /** Lesson 10's events up close: who Orders calls, who subscribes, the chain, thin and fat, duplicates. */
+  events: {
+    html: (key) => `<div class="tx-ms-evt" data-w="${key}">${'<p class="tx-ms-evt-row"><em></em><span></span></p>'.repeat(3)}<p class="tx-calc-s tx-ms-evt-cap"></p></div>`,
+    paint(root, d) {
+      const view = EVENTS[Math.min(EVENTS.length - 1, Math.max(0, Math.round(num(d, "eventStage", 0))))]!(d);
+      root.querySelectorAll<HTMLElement>(".tx-ms-evt-row").forEach((row, i) => {
+        const r = view.rows[i];
+        row.hidden = !r;
+        if (!r) return;
+        setText(row.querySelector("em")!, r[0]);
+        setText(row.querySelector("span")!, r[1]);
+      });
+      setText(root.querySelector(".tx-ms-evt-cap")!, view.cap);
     },
   },
   /** A close-up of the data: the shared table, the rename that breaks Shipping, the API, the event, the two calls. */

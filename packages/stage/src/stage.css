@@ -1141,3 +1141,10 @@
 .tx-ms-log-lanes i { font: 600 11px/26px var(--mono); font-style: normal; text-align: center; border-radius: 4px; color: var(--node-ink); background: color-mix(in srgb, var(--cyan) 18%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tx-ms-log-idle { font: 600 11px/1.5 var(--mono); color: var(--red-ink); }
 .tx-ms-log .tx-ms-log-cap { margin-top: 3px; }
+.tx-ms-evt { margin-top: 6px; display: grid; gap: 3px; }
+.tx-ms-evt p { margin: 0; }
+.tx-ms-evt-row { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; padding: 2px 8px; border-radius: 5px; font: 500 11.5px/1.5 var(--mono); background: color-mix(in srgb, var(--violet) 12%, transparent); }
+.tx-ms-evt-row[hidden] { display: none; }
+.tx-ms-evt-row em { font-style: normal; color: var(--node-sub); }
+.tx-ms-evt-row span { color: var(--node-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-ms-evt .tx-ms-evt-cap { margin-top: 3px; }
