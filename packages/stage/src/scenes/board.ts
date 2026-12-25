@@ -15,7 +15,7 @@ const PING_DECAY = 5;
 /**
  * A case study's design board, driven entirely by `scene.board`: the model's `mode` output picks which
  * flows run and which tiles show, widgets inside nodes follow the model, and requests skip any flow
- * whose boxes aren't on the board yet.
+ * whose boxes, its start box included, aren't on the board yet.
  */
 export function createBoardScene(o: { fx: Effects; rand: () => number; scene: SceneSpec }): SceneRuntime {
   const { fx, rand } = o;
@@ -35,7 +35,7 @@ export function createBoardScene(o: { fx: Effects; rand: () => number; scene: Sc
   const text = (el: Element | null | undefined, t: string) => {
     if (el && el.textContent !== t) el.textContent = t;
   };
-  const shown = (f: BoardFlow, visible: ReadonlySet<string>) => f.path.every((h) => visible.has(h.at)) && (!f.fail || visible.has(f.fail.at));
+  const shown = (f: BoardFlow, visible: ReadonlySet<string>) => (!f.from || visible.has(f.from)) && f.path.every((h) => visible.has(h.at)) && (!f.fail || visible.has(f.fail.at));
   const weightOf = (w: number | string, d: Outputs) => (typeof w === "number" ? w : (d[w] ?? 0));
 
   /** The flows running now: this mode's, minus any through a box that isn't showing. */

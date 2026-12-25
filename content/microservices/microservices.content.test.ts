@@ -1,0 +1,123 @@
+import { describe, expect, it } from "vitest";
+import { MAX_TITLE } from "@tintelix/schema";
+import { fillOutputs } from "@tintelix/schema/format";
+import { getSubject, lessons, lessonSummaries, subjects } from "../index";
+
+const SHARED: [string, number][] = [
+  ["monolith-vs-microservices", 1],
+  ["api-gateway", 6],
+  ["load-balancing", 8],
+  ["retries-and-circuit-breakers", 14],
+];
+
+describe("the Microservices subject", () => {
+  it("lists 19 lessons in the HLD's six modules", () => {
+    expect(getSubject("microservices")!.modules.map((m) => m.title)).toEqual(["Foundations", "Communication", "Events", "Resilience", "Deploying", "Observability"]);
+    expect(lessonSummaries("microservices")).toHaveLength(19);
+  });
+
+  it("links its own lessons under /microservices and the shared ones to System Design", () => {
+    const all = lessonSummaries("microservices");
+    expect(all[1]).toMatchObject({ id: "ms-service-boundaries", href: "/microservices/service-boundaries", home: "microservices" });
+    for (const [slug, order] of SHARED) {
+      expect(all.find((l) => l.slug === slug), slug).toMatchObject({ id: slug, order, href: `/system-design/${slug}`, home: "system-design", available: true });
+    }
+  });
+
+  it("only builds on lessons that come earlier, or on another subject's lessons", () => {
+    const order = lessonSummaries("microservices").map((l) => l.id);
+    const everywhere = new Set(subjects.flatMap((s) => lessonSummaries(s.id).map((l) => l.id)));
+    for (const stub of getSubject("microservices")!.modules.flatMap((m) => m.lessons)) {
+      for (const b of stub.buildsOn) {
+        if (b.startsWith("ms-")) expect(order.indexOf(b), `${stub.id} builds on ${b}`).toBeLessThan(order.indexOf(stub.id));
+        else expect(everywhere.has(b), `${stub.id} builds on ${b}`).toBe(true);
+      }
+    }
+  });
+
+  it("counts each shared lesson once, in System Design", () => {
+    const own = subjects.flatMap((s) => lessonSummaries(s.id).filter((l) => l.home === s.id).map((l) => l.id));
+    expect(new Set(own).size).toBe(own.length);
+    for (const [slug] of SHARED) expect(own.filter((id) => id === slug), slug).toHaveLength(1);
+  });
+
+  it("gives every entry a hook title of at most 40 characters", () => {
+    for (const l of lessonSummaries("microservices")) {
+      expect(l.title, l.id).toBeTruthy();
+      expect(l.title!.length, l.id).toBeLessThanOrEqual(MAX_TITLE);
+    }
+  });
+});
+
+describe("the Microservices lessons", () => {
+  const written = lessons.filter((l) => l.home === "microservices");
+
+  it("are written for the open entries", () => {
+    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service"]));
+  });
+
+  it("run a flow through visible boxes at every step, unless the step stands still", () => {
+    for (const lesson of written) {
+      const board = lesson.scene.board!;
+      const visible = new Set(Object.entries(lesson.scene.nodes).filter(([, n]) => !n.hidden).map(([id]) => id));
+      for (const step of lesson.steps) {
+        for (const id of step.scene?.add ?? []) visible.add(id);
+        for (const id of step.scene?.remove ?? []) visible.delete(id);
+        if (step.sim?.mode === "none") continue;
+        const d = lesson.model.run({ ...lesson.model.defaults, ...step.model });
+        const mode = board.modes[Math.min(board.modes.length - 1, Math.max(0, Math.round(d.mode ?? 0)))]!;
+        const running = mode.flows.filter(({ flow, weight }) => {
+          const f = board.flows[flow]!;
+          const w = typeof weight === "number" ? weight : (d[weight] ?? 0);
+          return w > 0 && [f.from ?? "users", ...f.path.map((h) => h.at)].every((n) => visible.has(n));
+        });
+        expect(running.length, `${lesson.id}/${step.id}`).toBeGreaterThan(0);
+      }
+    }
+  });
+});
+
+describe("the Microservices lessons after the final review", () => {
+  const lesson = (slug: string) => lessons.find((l) => l.id === `ms-${slug}`)!;
+  const stepText = (slug: string, id: string) => lesson(slug).steps.find((s) => s.id === id)!.text.join(" ");
+  const sheet = (slug: string) => lesson(slug).cheatsheet.flatMap((c) => c.text).join(" ");
+
+  it("teaches that a saga is eventually consistent too, not the cure for it", () => {
+    const text = stepText("database-per-service", "events");
+    expect(text).not.toMatch(/not for money/);
+    expect(text).toMatch(/also eventually consistent/);
+  });
+
+  it("gives price to Orders, not Payments, and says why Catalog isn't drawn", () => {
+    const text = stepText("service-boundaries", "contexts");
+    expect(text).toMatch(/Orders says a price and a GST rate/);
+    expect(text).not.toMatch(/Payments says a price/);
+    expect(text).toMatch(/Catalog/);
+  });
+
+  it("defines a bounded context as a boundary for one model, not a part of the business", () => {
+    for (const text of [stepText("service-boundaries", "contexts"), sheet("service-boundaries")]) {
+      expect(text).not.toMatch(/a part of the business where/);
+      expect(text).toMatch(/boundary inside which/);
+    }
+  });
+
+  it("explains the per-item lookups as function calls turned into network calls", () => {
+    expect(stepText("service-boundaries", "by-layer")).toMatch(/function call/);
+  });
+
+  it("never says '1 items' with one item in the cart", () => {
+    const l = lesson("service-boundaries");
+    const d = l.model.run({ ...l.model.defaults, cartItems: 1, mode: 0 });
+    const texts = [...l.scene.board!.modes[0]!.tiles.flatMap((t) => [t.value, t.note]), ...l.steps[0]!.text, l.controls.cartItems!.readout ?? ""].map((t) => fillOutputs(t, d));
+    for (const t of texts) expect(t).not.toMatch(/\b1 items\b/);
+    expect(l.controls.cartItems!.unit).not.toBe("items");
+  });
+
+  it("draws the shipping hand-off in its own colour, listed as after checkout, apart from the 2 checkout calls", () => {
+    const board = lesson("service-boundaries").scene.board!;
+    const ship = board.flows.c_ship!;
+    expect(["cyan", "green"]).not.toContain(ship.color);
+    expect(board.legend).toContainEqual([ship.color, "after checkout"]);
+  });
+});

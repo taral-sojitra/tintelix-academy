@@ -1,0 +1,123 @@
+import type { Outputs } from "@tintelix/schema";
+import { formatOutput } from "@tintelix/schema/format";
+import type { Custom } from "./widgets";
+
+const num = (d: Outputs, name: string, fallback: number) => (Number.isFinite(d[name]) ? d[name]! : fallback);
+const setText = (el: Element, text: string) => {
+  if (el.textContent !== text) el.textContent = text;
+};
+const plain = (v: number) => formatOutput("n", v);
+
+/** The changes grid holds at most this many cells: a busy week for one shop. */
+const CHG_MAX = 40;
+
+/** `count` of the cells 0 to n − 1, scattered through the grid: steps of a stride that shares no factor with n. */
+function scatter(n: number, count: number): Set<number> {
+  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+  const stride = [7, 11, 13, 3, 1].find((s) => gcd(s, n) === 1)!;
+  return new Set(Array.from({ length: count }, (_, k) => (3 + k * stride) % n));
+}
+
+/** "Product" as each context sees it; together, the one shared model's fields. */
+const CONTEXTS: [string, string[]][] = [
+  ["Catalog", ["name", "photos", "description"]],
+  ["Stock", ["SKU", "count"]],
+  ["Shipping", ["weight", "size"]],
+  ["Orders", ["price", "GST rate"]],
+];
+
+/**
+ * The database lesson's close-up in each `schemaStage`: the table's heading, then two lines as [who, what,
+ * broken?]; numbers come from the outputs.
+ */
+const SCHEMA: ((d: Outputs) => { head: string; rows: [string, string, boolean][]; cap: string })[] = [
+  () => ({
+    head: "orders (id, address, total) · shared",
+    rows: [["Orders", "INSERT INTO orders (id, address, total) …", false], ["Shipping", "SELECT address FROM orders WHERE id = 7001", false]],
+    cap: "Orders writes it, Shipping reads it: one table, two teams",
+  }),
+  (d) => ({
+    head: "orders (id, delivery_address, total) · shared",
+    rows: [["Orders", "ALTER TABLE orders RENAME address TO delivery_address", false], ["Shipping", 'ERROR: column "address" does not exist', true]],
+    cap: `${formatOutput("failedShipments", num(d, "failedShipments", 0))} orders can't ship until the fix (${formatOutput("fixMin", num(d, "fixMin", 0))} min)`,
+  }),
+  () => ({
+    head: "orders (id, delivery_address, total) · Orders only",
+    rows: [["Shipping", "GET /orders/7001", false], ["Orders", '{ "id": 7001, "address": "12 MG Road, Pune" }', false]],
+    cap: "the table changed; the API's answer didn't",
+  }),
+  (d) => ({
+    head: "shipments (order_id, address) · Shipping's copy",
+    rows: [["Orders", 'publishes AddressChanged { "orderId": 7001, … }', false], ["Shipping", `updates its copy ${formatOutput("eventLagMs", num(d, "eventLagMs", 0))} later`, false]],
+    cap: `for ${formatOutput("eventLagMs", num(d, "eventLagMs", 0))} the two copies differ`,
+  }),
+  (d) => ({
+    head: "support screen · order 7001 and its delivery",
+    rows: [["Orders", `GET /orders/7001 · ${formatOutput("ordersMs", num(d, "ordersMs", 0))}`, false], ["Shipping", `GET /shipments?order=7001 · ${formatOutput("shippingMs", num(d, "shippingMs", 0))}`, false]],
+    cap: `${formatOutput("ordersMs", num(d, "ordersMs", 0))} and ${formatOutput("shippingMs", num(d, "shippingMs", 0))} at once: ${formatOutput("composeMs", num(d, "composeMs", 0))}`,
+  }),
+];
+
+/** Custom widgets for the Microservices lessons, merged into the board's CUSTOM registry. */
+export const MS_CUSTOM: Record<string, Custom> = {
+  /**
+   * The week's `changesPerWeek` changes, each showing how many services it touches: all 3 layers when
+   * `split` is 0; split by capability, `crossPct` of them reach a second service, spread through the week.
+   */
+  changes: {
+    html: (key) => `<div class="tx-ms-chg" data-w="${key}"><div class="tx-ms-chg-grid">${"<i></i>".repeat(CHG_MAX)}</div><p class="tx-calc-s tx-ms-chg-cap"></p></div>`,
+    paint(root, d) {
+      const n = Math.min(CHG_MAX, Math.max(1, Math.round(num(d, "changesPerWeek", 20))));
+      const byLayer = Math.round(num(d, "split", 0)) === 0;
+      const cross = Math.min(n, Math.max(0, Math.round((n * Math.min(100, Math.max(0, num(d, "crossPct", 0)))) / 100)));
+      const crossing = scatter(n, cross);
+      root.querySelectorAll<HTMLElement>(".tx-ms-chg-grid i").forEach((cell, i) => {
+        cell.hidden = i >= n;
+        const crosses = crossing.has(i);
+        const touched = byLayer ? 3 : crosses ? 2 : 1;
+        cell.className = `t${touched}`;
+        setText(cell, String(touched));
+      });
+      setText(
+        root.querySelector(".tx-ms-chg-cap")!,
+        byLayer ? `${plain(n)} changes, each through all 3 layers: ${plain(3 * n)} deploys` : `${plain(cross)} of ${plain(n)} changes cross two areas: ${plain(n + cross)} deploys`,
+      );
+    },
+  },
+  /** "Product": one model shared by four teams (`contextStage` 0), or one per bounded context (1). */
+  contexts: {
+    html: (key) =>
+      `<div class="tx-ms-ctx" data-w="${key}"><div class="tx-ms-ctx-card one"><b></b><p></p></div><div class="tx-ms-ctx-four">${CONTEXTS.map(() => `<div class="tx-ms-ctx-card"><b></b><p></p></div>`).join("")}</div></div>`,
+    paint(root, d) {
+      const split = Math.round(num(d, "contextStage", 0)) >= 1;
+      const one = root.querySelector<HTMLElement>(".tx-ms-ctx-card.one")!;
+      const four = root.querySelector<HTMLElement>(".tx-ms-ctx-four")!;
+      one.hidden = split;
+      four.hidden = !split;
+      setText(one.querySelector("b")!, `Product · ${CONTEXTS.length} teams`);
+      setText(one.querySelector("p")!, CONTEXTS.flatMap(([, f]) => f).join(" · "));
+      four.querySelectorAll<HTMLElement>(".tx-ms-ctx-card").forEach((card, i) => {
+        const [name, fields] = CONTEXTS[i]!;
+        setText(card.querySelector("b")!, name);
+        setText(card.querySelector("p")!, fields.join(" · "));
+      });
+    },
+  },
+  /** A close-up of the data: the shared table, the rename that breaks Shipping, the API, the event, the two calls. */
+  schema: {
+    html: (key) =>
+      `<div class="tx-ms-sch" data-w="${key}"><p class="tx-ms-sch-head"></p>${'<p class="tx-ms-sch-row"><em></em><span></span></p>'.repeat(2)}<p class="tx-calc-s tx-ms-sch-cap"></p></div>`,
+    paint(root, d) {
+      const stage = Math.min(SCHEMA.length - 1, Math.max(0, Math.round(num(d, "schemaStage", 0))));
+      const view = SCHEMA[stage]!(d);
+      setText(root.querySelector(".tx-ms-sch-head")!, view.head);
+      root.querySelectorAll<HTMLElement>(".tx-ms-sch-row").forEach((row, i) => {
+        const [who, what, bad] = view.rows[i]!;
+        row.classList.toggle("bad", bad);
+        setText(row.querySelector("em")!, who);
+        setText(row.querySelector("span")!, what);
+      });
+      setText(root.querySelector(".tx-ms-sch-cap")!, view.cap);
+    },
+  },
+};
