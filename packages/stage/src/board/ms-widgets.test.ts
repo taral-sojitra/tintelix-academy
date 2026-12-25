@@ -119,3 +119,112 @@ describe("schema widget", () => {
     expect(schCap(root)).toBe("20 ms and 30 ms at once: 30 ms");
   });
 });
+
+const chain: BoardWidget = { kind: "custom", name: "chain" };
+const chOut = (emailMs: number, async = 0) => ({ ordersMs: 20, paymentMs: 120, stockMs: 40, emailMs, publishMs: 2, timeoutMs: 2000, checkoutMs: async ? 182 : 180 + emailMs, async });
+const segs = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-chn-key span")].map((s) => s.textContent);
+const segWidth = (root: HTMLElement, i: number) => parseFloat(root.querySelectorAll<HTMLElement>(".tx-ms-chn-track span")[i]!.style.width);
+const limit = (root: HTMLElement) => root.querySelector<HTMLElement>(".tx-ms-chn-limit")!;
+const chCap = (root: HTMLElement) => root.querySelector(".tx-ms-chn-cap")!.textContent;
+
+describe("chain widget", () => {
+  it("lays out one checkout as four waits, under the gateway's limit", () => {
+    const root = mount(chain, chOut(300));
+    expect(segs(root)).toEqual(["Orders 20 ms", "Payments 120 ms", "Stock 40 ms", "Email 300 ms"]);
+    expect(chCap(root)).toBe("480 ms for one checkout");
+    expect(limit(root).hidden).toBe(false);
+  });
+
+  it("runs past the limit when Email slows to 2.5 seconds", () => {
+    const root = mount(chain, chOut(2500));
+    expect(chCap(root)).toBe("2680 ms needed; the gateway gives up at 2000 ms");
+    expect(segWidth(root, 3)).toBeGreaterThan(segWidth(root, 1));
+    expect([0, 1, 2, 3].reduce((a, i) => a + segWidth(root, i), 0)).toBeLessThanOrEqual(100.01);
+  });
+
+  it("ends with a 2 ms publish once email reads an event", () => {
+    const root = mount(chain, chOut(5000, 1));
+    expect(segs(root)[3]).toBe("publish 2 ms");
+    expect(limit(root).hidden).toBe(true);
+    expect(chCap(root)).toBe("182 ms for one checkout; email reads it later");
+  });
+});
+
+const wire: BoardWidget = { kind: "custom", name: "wire" };
+const wOut = (wireStage: number, extra: Record<string, number> = {}) => ({ wireStage, jsonBytes: 47, protoBytes: 16, deadlineMs: 300, stockBudgetMs: 250, restWastedMs: 550, share1Pct: 100, share2Pct: 0, share3Pct: 0, idleInstances: 2, busiestPct: 100, ...extra });
+const wRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-wire-row")].map((r) => [r.querySelector("em")!.textContent, r.querySelector("span")!.textContent]);
+const wCap = (root: HTMLElement) => root.querySelector(".tx-ms-wire-cap")!.textContent;
+
+describe("wire widget", () => {
+  it("shows the REST call as text: request line, header, JSON body", () => {
+    const root = mount(wire, wOut(0));
+    expect(wRows(root)).toEqual([
+      ["request", "POST /stock/reservations HTTP/1.1"],
+      ["header", "Content-Type: application/json"],
+      ["body", '{"orderId":7001,"sku":"TSH-RED-M","quantity":2}'],
+    ]);
+    expect(wCap(root)).toBe("47 bytes of JSON; headers sent as text with every call");
+  });
+
+  it("shows the gRPC call as its framed protobuf bytes", () => {
+    const root = mount(wire, wOut(1));
+    expect(wRows(root)).toEqual([
+      ["request", ":path /stock.v1.Stock/Reserve"],
+      ["header", "content-type: application/grpc"],
+      ["body", "00 00 00 00 10 08 d9 36 12 09 54 53 48 2d 52 45 44 2d 4d 18 02"],
+    ]);
+    expect(wCap(root)).toBe("16 bytes, plus 5 bytes of framing; repeated headers shrink to a few bytes");
+  });
+
+  it("passes the deadline down the chain as grpc-timeout", () => {
+    const root = mount(wire, wOut(2));
+    expect(wRows(root).map((r) => r[1])).toEqual(["to Orders · grpc-timeout: 300m", "to Stock · grpc-timeout: 250m", "stops at 250 ms if not done"]);
+    expect(wCap(root)).toBe("with REST, Stock would work on for 550 ms after the gateway gave up");
+  });
+
+  it("shows each Stock instance's share of calls", () => {
+    const root = mount(wire, wOut(3));
+    expect(wRows(root)).toEqual([["Stock 1", "100% of calls"], ["Stock 2", "0% of calls"], ["Stock 3", "0% of calls"]]);
+    expect(wCap(root)).toBe("one connection per Orders instance: 2 of 3 instances idle");
+    const even = mount(wire, wOut(4, { share1Pct: 100 / 3, share2Pct: 100 / 3, share3Pct: 100 / 3, idleInstances: 0, busiestPct: 100 / 3 }));
+    expect(wRows(even).map((r) => r[1])).toEqual(["33% of calls", "33% of calls", "33% of calls"]);
+    expect(wCap(even)).toBe("each call balanced on its own: 33% each");
+  });
+});
+
+const addresses: BoardWidget = { kind: "custom", name: "addresses" };
+const aOut = (registryStage: number) => ({ registryStage, ttlSec: 15, cacheSec: 30 });
+const aRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-adr-row")].filter((r) => !r.hidden).map((r) => [r.querySelector("em")!.textContent, r.querySelector("span")!.textContent, r.classList.contains("bad") ? "bad" : "ok"]);
+const aCap = (root: HTMLElement) => root.querySelector(".tx-ms-adr-cap")!.textContent;
+
+describe("addresses widget", () => {
+  it("shows the config file still listing the old addresses", () => {
+    const root = mount(addresses, aOut(0));
+    expect(aRows(root)).toEqual([
+      ["config", "payments = 10.0.2.15:8080, 10.0.2.16:8080, 10.0.2.17:8080", "bad"],
+      ["running", "10.0.2.31:8080, 10.0.2.32:8080, 10.0.2.33:8080", "ok"],
+    ]);
+    expect(aCap(root)).toBe("the file still lists the old addresses");
+  });
+
+  it("lists the instances that registered themselves", () => {
+    const root = mount(addresses, aOut(1));
+    expect(aRows(root)).toEqual([
+      ["Payments 1", "10.0.2.31:8080 · healthy", "ok"],
+      ["Payments 2", "10.0.2.32:8080 · healthy", "ok"],
+      ["Payments 3", "10.0.2.33:8080 · healthy", "ok"],
+    ]);
+    expect(aCap(root)).toBe("Orders caches this list for 30 s");
+  });
+
+  it("keeps a crashed instance until its heartbeats are missed", () => {
+    const root = mount(addresses, aOut(2));
+    expect(aRows(root)[2]).toEqual(["Payments 3", "10.0.2.33:8080 · crashed, no heartbeat", "bad"]);
+    expect(aCap(root)).toBe("dropped after 15 s; Orders' copy can be 30 s older");
+  });
+
+  it("gives Orders one stable name when the platform does the looking up", () => {
+    const root = mount(addresses, aOut(4));
+    expect(aRows(root).map((r) => r[1])).toEqual(["payments.shop.svc.cluster.local", "10.96.0.20, one stable address", "each new connection to a healthy instance"]);
+  });
+});

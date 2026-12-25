@@ -7,6 +7,7 @@ const setText = (el: Element, text: string) => {
   if (el.textContent !== text) el.textContent = text;
 };
 const plain = (v: number) => formatOutput("n", v);
+const ms = (d: Outputs, name: string) => formatOutput(name, num(d, name, 0));
 
 /** The changes grid holds at most this many cells: a busy week for one shop. */
 const CHG_MAX = 40;
@@ -58,6 +59,57 @@ const SCHEMA: ((d: Outputs) => { head: string; rows: [string, string, boolean][]
   }),
 ];
 
+/** The REST vs gRPC lesson's reserve call: its JSON body and its gRPC frame (the lesson's model test checks both). */
+const RESERVE_JSON = '{"orderId":7001,"sku":"TSH-RED-M","quantity":2}';
+const RESERVE_FRAME = "00 00 00 00 10 08 d9 36 12 09 54 53 48 2d 52 45 44 2d 4d 18 02";
+const whole = (d: Outputs, name: string) => String(Math.round(num(d, name, 0)));
+
+/** What one call carries in each `wireStage`: three [label, text] rows and a caption. */
+const WIRE: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
+  (d) => ({
+    rows: [["request", "POST /stock/reservations HTTP/1.1"], ["header", "Content-Type: application/json"], ["body", RESERVE_JSON]],
+    cap: `${formatOutput("jsonBytes", num(d, "jsonBytes", 0))} bytes of JSON; headers sent as text with every call`,
+  }),
+  (d) => ({
+    rows: [["request", ":path /stock.v1.Stock/Reserve"], ["header", "content-type: application/grpc"], ["body", RESERVE_FRAME]],
+    cap: `${formatOutput("protoBytes", num(d, "protoBytes", 0))} bytes, plus 5 bytes of framing; repeated headers shrink to a few bytes`,
+  }),
+  (d) => ({
+    rows: [["gateway", `to Orders · grpc-timeout: ${whole(d, "deadlineMs")}m`], ["Orders", `to Stock · grpc-timeout: ${whole(d, "stockBudgetMs")}m`], ["Stock", `stops at ${ms(d, "stockBudgetMs")} if not done`]],
+    cap: `with REST, Stock would work on for ${ms(d, "restWastedMs")} after the gateway gave up`,
+  }),
+  (d) => ({
+    rows: [1, 2, 3].map((n): [string, string] => [`Stock ${n}`, `${ms(d, `share${n}Pct`)} of calls`]),
+    cap: `one connection per Orders instance: ${formatOutput("idleInstances", num(d, "idleInstances", 0))} of 3 instances idle`,
+  }),
+  (d) => ({
+    rows: [1, 2, 3].map((n): [string, string] => [`Stock ${n}`, `${ms(d, `share${n}Pct`)} of calls`]),
+    cap: `each call balanced on its own: ${ms(d, "busiestPct")} each`,
+  }),
+];
+
+/** Payments' instances: [name, address]; the old addresses a config file still lists. */
+const PAYMENTS: [string, string][] = [["Payments 1", "10.0.2.31:8080"], ["Payments 2", "10.0.2.32:8080"], ["Payments 3", "10.0.2.33:8080"]];
+const OLD_PAYMENTS = ["10.0.2.15:8080", "10.0.2.16:8080", "10.0.2.17:8080"];
+
+/** Where Orders finds Payments in each `registryStage`: up to three [who, what, broken?] rows and a caption. */
+const ADDRESSES: ((d: Outputs) => { rows: [string, string, boolean][]; cap: string })[] = [
+  () => ({
+    rows: [["config", `payments = ${OLD_PAYMENTS.join(", ")}`, true], ["running", PAYMENTS.map(([, a]) => a).join(", "), false]],
+    cap: "the file still lists the old addresses",
+  }),
+  (d) => ({ rows: PAYMENTS.map(([n, a]): [string, string, boolean] => [n, `${a} · healthy`, false]), cap: `Orders caches this list for ${formatOutput("cacheSec", num(d, "cacheSec", 0))}` }),
+  (d) => ({
+    rows: PAYMENTS.map(([n, a], i): [string, string, boolean] => (i === 2 ? [n, `${a} · crashed, no heartbeat`, true] : [n, `${a} · healthy`, false])),
+    cap: `dropped after ${formatOutput("ttlSec", num(d, "ttlSec", 0))}; Orders' copy can be ${formatOutput("cacheSec", num(d, "cacheSec", 0))} older`,
+  }),
+  (d) => ADDRESSES[2]!(d),
+  () => ({
+    rows: [["Orders asks", "payments.shop.svc.cluster.local", false], ["DNS answers", "10.96.0.20, one stable address", false], ["kube-proxy", "each new connection to a healthy instance", false]],
+    cap: "the platform keeps the list; Orders knows one name",
+  }),
+];
+
 /** Custom widgets for the Microservices lessons, merged into the board's CUSTOM registry. */
 export const MS_CUSTOM: Record<string, Custom> = {
   /**
@@ -101,6 +153,68 @@ export const MS_CUSTOM: Record<string, Custom> = {
         setText(card.querySelector("b")!, name);
         setText(card.querySelector("p")!, fields.join(" · "));
       });
+    },
+  },
+  /**
+   * One checkout as a time line: Orders' own work, then each call it waits for, Email last (`async` 0) or a
+   * quick publish (1); a marker at the gateway's timeout while the checkout waits on Email.
+   */
+  chain: {
+    html: (key) =>
+      `<div class="tx-ms-chn" data-w="${key}"><div class="tx-ms-chn-track">${"<span></span>".repeat(4)}<i class="tx-ms-chn-limit"></i></div><p class="tx-ms-chn-key">${"<span></span>".repeat(4)}</p><p class="tx-calc-s tx-ms-chn-cap"></p></div>`,
+    paint(root, d) {
+      const async = Math.round(num(d, "async", 0)) === 1;
+      const parts: [string, string][] = [["Orders", "ordersMs"], ["Payments", "paymentMs"], ["Stock", "stockMs"], async ? ["publish", "publishMs"] : ["Email", "emailMs"]];
+      const total = num(d, "checkoutMs", 0);
+      const timeout = num(d, "timeoutMs", 0);
+      const scale = Math.max(total, timeout * 1.15, 1);
+      const track = root.querySelector<HTMLElement>(".tx-ms-chn-track")!;
+      track.classList.toggle("over", !async && total > timeout);
+      track.querySelectorAll<HTMLElement>("span").forEach((seg, i) => {
+        seg.style.width = `${((num(d, parts[i]![1], 0) / scale) * 100).toFixed(2)}%`;
+        seg.className = `p${i}`;
+      });
+      root.querySelectorAll<HTMLElement>(".tx-ms-chn-key span").forEach((key, i) => {
+        const [name, out] = parts[i]!;
+        key.className = `p${i}`;
+        setText(key, `${name} ${ms(d, out)}`);
+      });
+      const limit = root.querySelector<HTMLElement>(".tx-ms-chn-limit")!;
+      limit.hidden = async;
+      limit.style.left = `${((timeout / scale) * 100).toFixed(2)}%`;
+      setText(
+        root.querySelector(".tx-ms-chn-cap")!,
+        async ? `${ms(d, "checkoutMs")} for one checkout; email reads it later` : total > timeout ? `${ms(d, "checkoutMs")} needed; the gateway gives up at ${ms(d, "timeoutMs")}` : `${ms(d, "checkoutMs")} for one checkout`,
+      );
+    },
+  },
+  /** What one Orders → Stock call carries: the REST text, the gRPC bytes, the deadline header, the balancing. */
+  wire: {
+    html: (key) => `<div class="tx-ms-wire" data-w="${key}">${'<p class="tx-ms-wire-row"><em></em><span></span></p>'.repeat(3)}<p class="tx-calc-s tx-ms-wire-cap"></p></div>`,
+    paint(root, d) {
+      const view = WIRE[Math.min(WIRE.length - 1, Math.max(0, Math.round(num(d, "wireStage", 0))))]!(d);
+      root.querySelectorAll<HTMLElement>(".tx-ms-wire-row").forEach((row, i) => {
+        const [label, text] = view.rows[i]!;
+        setText(row.querySelector("em")!, label);
+        setText(row.querySelector("span")!, text);
+      });
+      setText(root.querySelector(".tx-ms-wire-cap")!, view.cap);
+    },
+  },
+  /** Orders' address book for Payments: a config file, the registry's list, a crashed instance, one stable name. */
+  addresses: {
+    html: (key) => `<div class="tx-ms-adr" data-w="${key}">${'<p class="tx-ms-adr-row"><em></em><span></span></p>'.repeat(3)}<p class="tx-calc-s tx-ms-adr-cap"></p></div>`,
+    paint(root, d) {
+      const view = ADDRESSES[Math.min(ADDRESSES.length - 1, Math.max(0, Math.round(num(d, "registryStage", 0))))]!(d);
+      root.querySelectorAll<HTMLElement>(".tx-ms-adr-row").forEach((row, i) => {
+        const r = view.rows[i];
+        row.hidden = !r;
+        if (!r) return;
+        row.classList.toggle("bad", r[2]);
+        setText(row.querySelector("em")!, r[0]);
+        setText(row.querySelector("span")!, r[1]);
+      });
+      setText(root.querySelector(".tx-ms-adr-cap")!, view.cap);
     },
   },
   /** A close-up of the data: the shared table, the rename that breaks Shipping, the API, the event, the two calls. */
