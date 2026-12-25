@@ -1868,6 +1868,74 @@ async def net_bandwidth_flow(page):
     return "Bandwidth lesson: 100 MB takes 2 min on a 100 Mbit/s plan from London; 0.1% loss at 80 ms allows 5.6 Mbit/s, 45 at 10 ms"
 
 
+# Written Microservices lessons, in order; four more are System Design's own and open from the start.
+MS_LESSONS = ["service-boundaries", "database-per-service"]
+
+
+async def ms_subject(page):
+    await page.goto(BASE + "/microservices", wait_until="load")
+    await expect(page.get_by_text(f"19 lessons in 6 modules · {len(MS_LESSONS) + 4} open now")).to_be_visible()
+    for slug in ["monolith-vs-microservices", "api-gateway", "load-balancing", "retries-and-circuit-breakers"]:
+        await expect(page.locator(f"main a[href='/system-design/{slug}']").first).to_be_visible()
+    for slug in MS_LESSONS:
+        await expect(page.locator(f"main a[href='/microservices/{slug}']").first).to_be_visible()
+    await page.goto(BASE + "/", wait_until="load")
+    await expect(page.locator(".s-microservices footer")).to_contain_text(f"{len(MS_LESSONS) + 4} of 19 open")
+    return f"Microservices lists 19 lessons in 6 modules, {len(MS_LESSONS) + 4} open, four of them linking to System Design; Home's card says {len(MS_LESSONS) + 4} of 19 open"
+
+
+async def ms_module1(page):
+    await page.goto(BASE + "/microservices/service-boundaries", wait_until="load")
+    await expect(page.get_by_role("heading", level=1)).to_have_text("Where to draw the lines")
+    await page.wait_for_selector(STAGE_READY, timeout=10000)
+    for tile, value in [("a", "3"), ("b", "60"), ("c", "9")]:
+        await expect(page.locator(f"[data-tile='{tile}'] .tx-v")).to_have_text(value)
+    await expect(page.locator("[data-node='week'] .tx-ms-chg-cap")).to_have_text("20 changes, each through all 3 layers: 60 deploys")
+    items = page.locator("section.try", has=page.locator("#ctl-cartItems"))
+    await set_range(page, "#ctl-cartItems", 10)
+    await expect(items.locator(".try-readout")).to_contain_text("23")
+    await page.locator("body").click(position={"x": 5, "y": 5})
+    await page.keyboard.press("ArrowRight")
+    await expect(page.locator(".narr h2")).to_have_text("Cut along what the business does")
+    await expect(page.locator("[data-tile='a'] .tx-v")).to_have_text("1.1", timeout=8000)
+    await expect(page.locator("[data-tile='b'] .tx-v")).to_have_text("22")
+    await expect(page.locator("[data-node='orders']")).to_be_visible()
+    for _ in range(2):
+        await page.keyboard.press("ArrowRight")
+    await expect(page.locator(".narr h2")).to_have_text("Lines in the wrong place")
+    await expect(page.locator("[data-tile='a'] .tx-v")).to_have_text("10", timeout=8000)
+    await set_range(page, "#ctl-crossPct", 80)
+    await expect(page.locator("[data-tile='a'] .tx-v")).to_have_text("16", timeout=8000)
+    await expect(page.locator("[data-node='week'] .tx-ms-chg-cap")).to_have_text("16 of 20 changes cross two areas: 36 deploys")
+    res = await page.goto(BASE + "/microservices/service-boundaries/cheatsheet", wait_until="load")
+    assert res and res.status == 200, "boundaries cheatsheet"
+    await expect(page.get_by_text("60 deploys for 20 changes, against 22 split by capability")).to_be_visible()
+    assert "{" not in await page.locator("main").inner_text(), "boundaries cheatsheet shows a raw placeholder"
+
+    await page.goto(BASE + "/microservices/database-per-service", wait_until="load")
+    await expect(page.get_by_role("heading", level=1)).to_have_text("Hands off my tables")
+    await page.wait_for_selector(STAGE_READY, timeout=10000)
+    await expect(page.locator("[data-tile='c'] .tx-v")).to_have_text("8 ms")
+    await page.locator("body").click(position={"x": 5, "y": 5})
+    await page.keyboard.press("ArrowRight")
+    await expect(page.locator(".narr h2")).to_have_text("A rename breaks someone else")
+    await expect(page.locator("[data-tile='a'] .tx-v")).to_have_text("900", timeout=8000)
+    await set_range(page, "#ctl-fixMin", 10)
+    await expect(page.locator("[data-tile='a'] .tx-v")).to_have_text("200", timeout=8000)
+    await expect(page.locator("[data-node='data'] .tx-ms-sch-cap")).to_have_text("200 orders can't ship until the fix (10 min)")
+    await page.locator("body").click(position={"x": 5, "y": 5})
+    for _ in range(3):
+        await page.keyboard.press("ArrowRight")
+    await expect(page.locator(".narr h2")).to_have_text("No more joins across services")
+    await expect(page.locator("[data-tile='b'] .tx-v")).to_have_text("30 ms", timeout=8000)
+    await expect(page.locator("[data-node='support']")).to_be_visible()
+    res = await page.goto(BASE + "/microservices/database-per-service/cheatsheet", wait_until="load")
+    assert res and res.status == 200, "database cheatsheet"
+    await expect(page.get_by_text("one column rename left 900 orders stuck over 45 minutes")).to_be_visible()
+    assert "{" not in await page.locator("main").inner_text(), "database cheatsheet shows a raw placeholder"
+    return "Microservices lessons 2-3: split by layer, 60 deploys and 9 calls; by capability, 1.1 services a change and 22 deploys; at 80% crossing, 16 two-team changes; a rename strands 900 orders, 200 with a 10-minute fix; asking both services takes 30 ms"
+
+
 SQL_READY = ".sql-clauses, .sql-stage.empty .sql-stage-msg"
 # Every written SQL lesson: slug, hook title, and what the stage says for the first task's starter.
 SQL_LESSONS = [
@@ -3710,7 +3778,7 @@ async def main() -> None:
     failed = 0
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
-        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow]:
+        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow]:
             ctx = await browser.new_context(viewport={"width": 1440, "height": 900})
             page = await ctx.new_page()
             errors: list[str] = []

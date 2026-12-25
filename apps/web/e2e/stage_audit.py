@@ -30,7 +30,7 @@ async def lessons(browser):
         await page.goto(f"{BASE}/{subject}", wait_until="load")
         hrefs = await page.eval_on_selector_all("main a[href]", "els => els.map(e => e.getAttribute('href'))")
         for h in hrefs:
-            m = re.fullmatch(r"/((?:system-design|networks)/[a-z0-9-]+)", h or "")
+            m = re.fullmatch(r"/((?:system-design|networks|microservices)/[a-z0-9-]+)", h or "")
             if m and m.group(1) not in paths:
                 paths.append(m.group(1))
     await page.close()
