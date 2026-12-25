@@ -119,3 +119,33 @@ describe("schema widget", () => {
     expect(schCap(root)).toBe("20 ms and 30 ms at once: 30 ms");
   });
 });
+
+const chain: BoardWidget = { kind: "custom", name: "chain" };
+const chOut = (emailMs: number, async = 0) => ({ ordersMs: 20, paymentMs: 120, stockMs: 40, emailMs, publishMs: 2, timeoutMs: 2000, checkoutMs: async ? 182 : 180 + emailMs, async });
+const segs = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-chn-key span")].map((s) => s.textContent);
+const segWidth = (root: HTMLElement, i: number) => parseFloat(root.querySelectorAll<HTMLElement>(".tx-ms-chn-track span")[i]!.style.width);
+const limit = (root: HTMLElement) => root.querySelector<HTMLElement>(".tx-ms-chn-limit")!;
+const chCap = (root: HTMLElement) => root.querySelector(".tx-ms-chn-cap")!.textContent;
+
+describe("chain widget", () => {
+  it("lays out one checkout as four waits, under the gateway's limit", () => {
+    const root = mount(chain, chOut(300));
+    expect(segs(root)).toEqual(["Orders 20 ms", "Payments 120 ms", "Stock 40 ms", "Email 300 ms"]);
+    expect(chCap(root)).toBe("480 ms for one checkout");
+    expect(limit(root).hidden).toBe(false);
+  });
+
+  it("runs past the limit when Email slows to 2.5 seconds", () => {
+    const root = mount(chain, chOut(2500));
+    expect(chCap(root)).toBe("2680 ms needed; the gateway gives up at 2000 ms");
+    expect(segWidth(root, 3)).toBeGreaterThan(segWidth(root, 1));
+    expect([0, 1, 2, 3].reduce((a, i) => a + segWidth(root, i), 0)).toBeLessThanOrEqual(100.01);
+  });
+
+  it("ends with a 2 ms publish once email reads an event", () => {
+    const root = mount(chain, chOut(5000, 1));
+    expect(segs(root)[3]).toBe("publish 2 ms");
+    expect(limit(root).hidden).toBe(true);
+    expect(chCap(root)).toBe("182 ms for one checkout; email reads it later");
+  });
+});

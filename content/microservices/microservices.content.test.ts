@@ -53,7 +53,7 @@ describe("the Microservices lessons", () => {
   const written = lessons.filter((l) => l.home === "microservices");
 
   it("are written for the open entries", () => {
-    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service"]));
+    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async"]));
   });
 
   it("run a flow through visible boxes at every step, unless the step stands still", () => {

@@ -58,6 +58,8 @@ const SCHEMA: ((d: Outputs) => { head: string; rows: [string, string, boolean][]
   }),
 ];
 
+const ms = (d: Outputs, name: string) => formatOutput(name, num(d, name, 0));
+
 /** Custom widgets for the Microservices lessons, merged into the board's CUSTOM registry. */
 export const MS_CUSTOM: Record<string, Custom> = {
   /**
@@ -101,6 +103,39 @@ export const MS_CUSTOM: Record<string, Custom> = {
         setText(card.querySelector("b")!, name);
         setText(card.querySelector("p")!, fields.join(" · "));
       });
+    },
+  },
+  /**
+   * One checkout as a time line: Orders' own work, then each call it waits for, Email last (`async` 0) or a
+   * quick publish (1); a marker at the gateway's timeout while the checkout waits on Email.
+   */
+  chain: {
+    html: (key) =>
+      `<div class="tx-ms-chn" data-w="${key}"><div class="tx-ms-chn-track">${"<span></span>".repeat(4)}<i class="tx-ms-chn-limit"></i></div><p class="tx-ms-chn-key">${"<span></span>".repeat(4)}</p><p class="tx-calc-s tx-ms-chn-cap"></p></div>`,
+    paint(root, d) {
+      const async = Math.round(num(d, "async", 0)) === 1;
+      const parts: [string, string][] = [["Orders", "ordersMs"], ["Payments", "paymentMs"], ["Stock", "stockMs"], async ? ["publish", "publishMs"] : ["Email", "emailMs"]];
+      const total = num(d, "checkoutMs", 0);
+      const timeout = num(d, "timeoutMs", 0);
+      const scale = Math.max(total, timeout * 1.15, 1);
+      const track = root.querySelector<HTMLElement>(".tx-ms-chn-track")!;
+      track.classList.toggle("over", !async && total > timeout);
+      track.querySelectorAll<HTMLElement>("span").forEach((seg, i) => {
+        seg.style.width = `${((num(d, parts[i]![1], 0) / scale) * 100).toFixed(2)}%`;
+        seg.className = `p${i}`;
+      });
+      root.querySelectorAll<HTMLElement>(".tx-ms-chn-key span").forEach((key, i) => {
+        const [name, out] = parts[i]!;
+        key.className = `p${i}`;
+        setText(key, `${name} ${ms(d, out)}`);
+      });
+      const limit = root.querySelector<HTMLElement>(".tx-ms-chn-limit")!;
+      limit.hidden = async;
+      limit.style.left = `${((timeout / scale) * 100).toFixed(2)}%`;
+      setText(
+        root.querySelector(".tx-ms-chn-cap")!,
+        async ? `${ms(d, "checkoutMs")} for one checkout; email reads it later` : total > timeout ? `${ms(d, "checkoutMs")} needed; the gateway gives up at ${ms(d, "timeoutMs")}` : `${ms(d, "checkoutMs")} for one checkout`,
+      );
     },
   },
   /** A close-up of the data: the shared table, the rename that breaks Shipping, the API, the event, the two calls. */
