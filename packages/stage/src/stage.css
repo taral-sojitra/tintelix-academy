@@ -1115,3 +1115,9 @@
 .tx-ms-chn-limit { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--red-ink); border-radius: 1px; }
 .tx-ms-chn-limit[hidden] { display: none; }
 .tx-ms-chn-cap { margin: 5px 0 0; }
+.tx-ms-wire { margin-top: 6px; display: grid; gap: 3px; }
+.tx-ms-wire p { margin: 0; }
+.tx-ms-wire-row { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 8px; padding: 2px 8px; border-radius: 5px; font: 500 11.5px/1.5 var(--mono); background: color-mix(in srgb, var(--violet) 12%, transparent); }
+.tx-ms-wire-row em { font-style: normal; color: var(--node-sub); }
+.tx-ms-wire-row span { color: var(--node-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-ms-wire-cap { margin-top: 3px !important; }

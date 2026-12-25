@@ -149,3 +149,45 @@ describe("chain widget", () => {
     expect(chCap(root)).toBe("182 ms for one checkout; email reads it later");
   });
 });
+
+const wire: BoardWidget = { kind: "custom", name: "wire" };
+const wOut = (wireStage: number, extra: Record<string, number> = {}) => ({ wireStage, jsonBytes: 47, protoBytes: 16, deadlineMs: 300, stockBudgetMs: 250, restWastedMs: 550, share1Pct: 100, share2Pct: 0, share3Pct: 0, idleInstances: 2, busiestPct: 100, ...extra });
+const wRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-wire-row")].map((r) => [r.querySelector("em")!.textContent, r.querySelector("span")!.textContent]);
+const wCap = (root: HTMLElement) => root.querySelector(".tx-ms-wire-cap")!.textContent;
+
+describe("wire widget", () => {
+  it("shows the REST call as text: request line, header, JSON body", () => {
+    const root = mount(wire, wOut(0));
+    expect(wRows(root)).toEqual([
+      ["request", "POST /stock/reservations HTTP/1.1"],
+      ["header", "Content-Type: application/json"],
+      ["body", '{"orderId":7001,"sku":"TSH-RED-M","quantity":2}'],
+    ]);
+    expect(wCap(root)).toBe("47 bytes of JSON; headers sent as text with every call");
+  });
+
+  it("shows the gRPC call as its framed protobuf bytes", () => {
+    const root = mount(wire, wOut(1));
+    expect(wRows(root)).toEqual([
+      ["request", ":path /stock.v1.Stock/Reserve"],
+      ["header", "content-type: application/grpc"],
+      ["body", "00 00 00 00 10 08 d9 36 12 09 54 53 48 2d 52 45 44 2d 4d 18 02"],
+    ]);
+    expect(wCap(root)).toBe("16 bytes, plus 5 bytes of framing; repeated headers shrink to a few bytes");
+  });
+
+  it("passes the deadline down the chain as grpc-timeout", () => {
+    const root = mount(wire, wOut(2));
+    expect(wRows(root).map((r) => r[1])).toEqual(["to Orders · grpc-timeout: 300m", "to Stock · grpc-timeout: 250m", "stops at 250 ms if not done"]);
+    expect(wCap(root)).toBe("with REST, Stock would work on for 550 ms after the gateway gave up");
+  });
+
+  it("shows each Stock instance's share of calls", () => {
+    const root = mount(wire, wOut(3));
+    expect(wRows(root)).toEqual([["Stock 1", "100% of calls"], ["Stock 2", "0% of calls"], ["Stock 3", "0% of calls"]]);
+    expect(wCap(root)).toBe("one connection per Orders instance: 2 of 3 instances idle");
+    const even = mount(wire, wOut(4, { share1Pct: 100 / 3, share2Pct: 100 / 3, share3Pct: 100 / 3, idleInstances: 0, busiestPct: 100 / 3 }));
+    expect(wRows(even).map((r) => r[1])).toEqual(["33% of calls", "33% of calls", "33% of calls"]);
+    expect(wCap(even)).toBe("each call balanced on its own: 33% each");
+  });
+});

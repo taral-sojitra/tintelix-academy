@@ -7,6 +7,7 @@ const setText = (el: Element, text: string) => {
   if (el.textContent !== text) el.textContent = text;
 };
 const plain = (v: number) => formatOutput("n", v);
+const ms = (d: Outputs, name: string) => formatOutput(name, num(d, name, 0));
 
 /** The changes grid holds at most this many cells: a busy week for one shop. */
 const CHG_MAX = 40;
@@ -58,7 +59,34 @@ const SCHEMA: ((d: Outputs) => { head: string; rows: [string, string, boolean][]
   }),
 ];
 
-const ms = (d: Outputs, name: string) => formatOutput(name, num(d, name, 0));
+/** The REST vs gRPC lesson's reserve call: its JSON body and its gRPC frame (the lesson's model test checks both). */
+const RESERVE_JSON = '{"orderId":7001,"sku":"TSH-RED-M","quantity":2}';
+const RESERVE_FRAME = "00 00 00 00 10 08 d9 36 12 09 54 53 48 2d 52 45 44 2d 4d 18 02";
+const whole = (d: Outputs, name: string) => String(Math.round(num(d, name, 0)));
+
+/** What one call carries in each `wireStage`: three [label, text] rows and a caption. */
+const WIRE: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
+  (d) => ({
+    rows: [["request", "POST /stock/reservations HTTP/1.1"], ["header", "Content-Type: application/json"], ["body", RESERVE_JSON]],
+    cap: `${formatOutput("jsonBytes", num(d, "jsonBytes", 0))} bytes of JSON; headers sent as text with every call`,
+  }),
+  (d) => ({
+    rows: [["request", ":path /stock.v1.Stock/Reserve"], ["header", "content-type: application/grpc"], ["body", RESERVE_FRAME]],
+    cap: `${formatOutput("protoBytes", num(d, "protoBytes", 0))} bytes, plus 5 bytes of framing; repeated headers shrink to a few bytes`,
+  }),
+  (d) => ({
+    rows: [["gateway", `to Orders · grpc-timeout: ${whole(d, "deadlineMs")}m`], ["Orders", `to Stock · grpc-timeout: ${whole(d, "stockBudgetMs")}m`], ["Stock", `stops at ${ms(d, "stockBudgetMs")} if not done`]],
+    cap: `with REST, Stock would work on for ${ms(d, "restWastedMs")} after the gateway gave up`,
+  }),
+  (d) => ({
+    rows: [1, 2, 3].map((n): [string, string] => [`Stock ${n}`, `${ms(d, `share${n}Pct`)} of calls`]),
+    cap: `one connection per Orders instance: ${formatOutput("idleInstances", num(d, "idleInstances", 0))} of 3 instances idle`,
+  }),
+  (d) => ({
+    rows: [1, 2, 3].map((n): [string, string] => [`Stock ${n}`, `${ms(d, `share${n}Pct`)} of calls`]),
+    cap: `each call balanced on its own: ${ms(d, "busiestPct")} each`,
+  }),
+];
 
 /** Custom widgets for the Microservices lessons, merged into the board's CUSTOM registry. */
 export const MS_CUSTOM: Record<string, Custom> = {
@@ -136,6 +164,19 @@ export const MS_CUSTOM: Record<string, Custom> = {
         root.querySelector(".tx-ms-chn-cap")!,
         async ? `${ms(d, "checkoutMs")} for one checkout; email reads it later` : total > timeout ? `${ms(d, "checkoutMs")} needed; the gateway gives up at ${ms(d, "timeoutMs")}` : `${ms(d, "checkoutMs")} for one checkout`,
       );
+    },
+  },
+  /** What one Orders → Stock call carries: the REST text, the gRPC bytes, the deadline header, the balancing. */
+  wire: {
+    html: (key) => `<div class="tx-ms-wire" data-w="${key}">${'<p class="tx-ms-wire-row"><em></em><span></span></p>'.repeat(3)}<p class="tx-calc-s tx-ms-wire-cap"></p></div>`,
+    paint(root, d) {
+      const view = WIRE[Math.min(WIRE.length - 1, Math.max(0, Math.round(num(d, "wireStage", 0))))]!(d);
+      root.querySelectorAll<HTMLElement>(".tx-ms-wire-row").forEach((row, i) => {
+        const [label, text] = view.rows[i]!;
+        setText(row.querySelector("em")!, label);
+        setText(row.querySelector("span")!, text);
+      });
+      setText(root.querySelector(".tx-ms-wire-cap")!, view.cap);
     },
   },
   /** A close-up of the data: the shared table, the rename that breaks Shipping, the API, the event, the two calls. */
