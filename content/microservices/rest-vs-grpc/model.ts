@@ -39,7 +39,8 @@ function turnShares(connections: number): number[] {
  * a time per connection, so it keeps as many open as there are calls in flight; HTTP/2 carries them all as streams
  * on one. A layer 4 balancer hands out connections, not calls, so gRPC's single connection per Orders instance
  * (`ordersInstances` of them) lands on one Stock instance. A deadline passed down the chain lets a slow Stock
- * (`slowMs`) stop when nobody is waiting any more. Modes: 0 REST over HTTP/1.1, 1 gRPC over HTTP/2, 2 deadlines,
+ * (`slowMs`) stop when nobody is waiting any more; with REST, Stock never hears that the callers gave up and
+ * works until it's done. Modes: 0 REST over HTTP/1.1, 1 gRPC over HTTP/2, 2 deadlines,
  * 3 one connection, 4 balance each call.
  */
 export const restGrpcModel: Model = {
@@ -71,8 +72,9 @@ export const restGrpcModel: Model = {
       restTimeoutMs: REST_TIMEOUT_MS,
       slowMs,
       stockBudgetMs,
-      restWastedMs: Math.max(0, Math.min(slowMs, REST_TIMEOUT_MS) - stockBudgetMs),
+      restWastedMs: Math.max(0, slowMs - stockBudgetMs),
       grpcWastedMs: 0,
+      deadlinePct: mode === 2 && slowMs > stockBudgetMs ? 100 : 0,
       share1Pct: shares[0]!,
       share2Pct: shares[1]!,
       share3Pct: shares[2]!,

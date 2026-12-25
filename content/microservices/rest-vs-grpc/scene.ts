@@ -34,11 +34,11 @@ export const restGrpcScene: SceneSpec = {
   board: {
     legend: [["cyan", "reserve call"], ["green", "reply"]],
     flows: {
-      req: { from: "gateway", path: [{ wire: "g_o", dir: 1, at: "orders" }], color: "cyan", back: "green" },
+      req: { from: "gateway", path: [{ wire: "g_o", dir: 1, at: "orders" }], color: "cyan", back: "green", fail: { at: "orders", share: "deadlinePct" } },
       c1: { from: "orders", path: [{ wire: "o_lb", dir: 1, at: "lb" }, { wire: "lb_s1", dir: 1, at: "stock1" }], color: "cyan", back: "green" },
       c2: { from: "orders", path: [{ wire: "o_lb", dir: 1, at: "lb" }, { wire: "lb_s2", dir: 1, at: "stock2" }], color: "cyan", back: "green" },
       c3: { from: "orders", path: [{ wire: "o_lb", dir: 1, at: "lb" }, { wire: "lb_s3", dir: 1, at: "stock3" }], color: "cyan", back: "green" },
-      d1: { from: "orders", path: [{ wire: "o_lb", dir: 1, at: "lb" }, { wire: "lb_s1", dir: 1, at: "stock1" }], color: "cyan", back: "green", float: { at: "stock1", text: "{stockBudgetMs} left", color: "amber", chance: 0.6 } },
+      d1: { from: "orders", path: [{ wire: "o_lb", dir: 1, at: "lb" }, { wire: "lb_s1", dir: 1, at: "stock1" }], color: "cyan", back: "green", fail: { at: "stock1", share: "deadlinePct" }, float: { at: "lb", text: "{stockBudgetMs} left", color: "amber", chance: 0.6 } },
     },
     modes: [
       {
@@ -47,7 +47,7 @@ export const restGrpcScene: SceneSpec = {
         tiles: [
           { id: "a", label: "Bytes a call", icon: "list", hue: "amber", value: "{jsonBytes}", note: "of JSON, plus text headers" },
           { id: "b", label: "Connections open", icon: "shuffle", hue: "violet", value: "{h1Conns}", note: "one call at a time each" },
-          { id: "c", label: "Contract", icon: "sheet", hue: "cyan", value: "A doc", note: "if someone wrote it" },
+          { id: "c", label: "Contract", icon: "sheet", hue: "cyan", value: "Optional", note: "OpenAPI, if kept up" },
         ],
       },
       {

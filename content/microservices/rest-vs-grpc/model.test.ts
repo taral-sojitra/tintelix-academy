@@ -41,7 +41,8 @@ describe("REST vs gRPC model", () => {
     const d = run({ mode: 2 });
     expect([d.deadlineMs, d.stockBudgetMs, d.restWastedMs, d.grpcWastedMs]).toEqual([300, 250, 550, 0]);
     expect(run({ slowMs: 200 }).restWastedMs).toBe(0);
-    expect(run({ slowMs: 2000 }).restWastedMs).toBe(750);
+    expect(run({ slowMs: 2000 }).restWastedMs).toBe(1750);
+    expect([run({ mode: 2 }).deadlinePct, run({ mode: 1 }).deadlinePct, run({ mode: 2, slowMs: 200 }).deadlinePct]).toEqual([100, 0, 0]);
   });
 
   it("tells the widget and the balancer what to show in each mode", () => {

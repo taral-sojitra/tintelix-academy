@@ -40,7 +40,7 @@ export const discoverySteps: Step[] = [
     short: "A crash",
     text: [
       "Payments 3 crashes. A crash sends no goodbye, so the registry only drops it after missing heartbeats for **{ttlSec}**, and Orders' cached list can be another **{cacheSec}** older.",
-      "For up to **{windowSec}**, **{deadSharePct}** of calls still go to the dead instance: **{crashFailed}** failed calls. A retry on another instance (lesson 14) hides most of them from the shopper.",
+      "For up to **{windowSec}**, **{deadSharePct}** of calls still go to the dead instance: up to **{crashFailed}** failed calls. A retry on another instance (lesson 14) hides most of them from the shopper.",
     ],
     note: { kind: "turn", text: "Drag the heartbeat timeout down: the registry notices sooner, but a slow network can now get a healthy instance dropped." },
     controls: ["ttlSec"],
@@ -54,8 +54,8 @@ export const discoverySteps: Step[] = [
     title: "Fresher lists cost lookups",
     short: "Tuning",
     text: [
-      "Shorten Orders' cache and the dead instance disappears sooner: **{crashFailed}** failed calls with a {cacheSec} cache. But every one of the **{callers}** Orders instances asks the registry that much more often: **{lookupRate}** lookups a second.",
-      "Registries let callers watch for changes instead of asking again and again, so a list updates as soon as an instance goes. Health checks (System Design lesson 8) let the registry probe instances itself instead of waiting for heartbeats.",
+      "Shorten Orders' cache and the dead instance disappears sooner: up to **{crashFailed}** failed calls with a {cacheSec} cache. But each of the **{callers}** Orders instances asks the registry once per cache period: **{lookupRate}** lookups a second, more the shorter the cache.",
+      "Registries let callers watch for changes instead of asking again and again, so a caller's list updates as soon as the registry drops it. Health checks (System Design lesson 8) let the registry probe instances itself instead of waiting for heartbeats.",
     ],
     controls: ["cacheSec"],
     sim: { mode: "steady", speed: 1 },

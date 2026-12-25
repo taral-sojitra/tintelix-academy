@@ -47,6 +47,7 @@ export const syncAsyncModel: Model = {
       asyncMs,
       checkoutMs: sync ? syncMs : asyncMs,
       timeoutPct: sync && syncMs > TIMEOUT_MS ? 100 : 0,
+      answerPct: sync && syncMs > TIMEOUT_MS ? 0 : 100,
       syncServices: 4,
       asyncServices: 3,
       syncAvail: 100 * Math.pow(SVC_AVAIL / 100, 4),

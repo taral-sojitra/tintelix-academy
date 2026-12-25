@@ -1,6 +1,8 @@
 import type { SceneSpec } from "@tintelix/schema";
 
-const SYNC = ["s_check", "s_pay", "s_stock"];
+const ASK = ["s_in", "s_pay", "s_stock"];
+const REPLY = [{ flow: "s_answer", weight: "answerPct" }, { flow: "s_error", weight: "timeoutPct" }];
+const one = (flows: string[]) => flows.map((flow) => ({ flow, weight: 1 }));
 
 /**
  * Sync vs async: Orders calls Payments, Stock and Email in turn (steps 1–2), then publishes an event to a broker
@@ -32,9 +34,11 @@ export const syncAsyncScene: SceneSpec = {
     br_an: { from: [720, 278], to: [790, 267] },
   },
   board: {
-    legend: [["cyan", "call and wait"], ["green", "answer"], ["violet", "event"]],
+    legend: [["cyan", "call and wait"], ["green", "answer"], ["violet", "event"], ["red", "error"]],
     flows: {
-      s_check: { from: "users", path: [{ wire: "u_o", dir: 1, at: "orders" }], color: "cyan", back: "green", fail: { at: "orders", share: "timeoutPct" } },
+      s_in: { from: "users", path: [{ wire: "u_o", dir: 1, at: "orders" }], color: "cyan" },
+      s_answer: { from: "orders", path: [{ wire: "u_o", dir: -1, at: "users" }], color: "green", float: { at: "users", text: "order confirmed", color: "green", chance: 0.4 } },
+      s_error: { from: "orders", path: [{ wire: "u_o", dir: -1, at: "users" }], color: "red", float: { at: "users", text: "timed out", color: "red", chance: 0.6 } },
       s_pay: { from: "orders", path: [{ wire: "o_pay", dir: 1, at: "payments" }], color: "cyan", back: "green", float: { at: "payments", text: "charge", color: "cyan", chance: 0.5 } },
       s_stock: { from: "orders", path: [{ wire: "o_st", dir: 1, at: "stock" }], color: "cyan", back: "green", float: { at: "stock", text: "reserve", color: "cyan", chance: 0.5 } },
       s_email: { from: "orders", path: [{ wire: "o_em", dir: 1, at: "email" }], color: "cyan", back: "green", float: { at: "email", text: "{emailMs}", color: "amber", chance: 0.6 } },
@@ -45,7 +49,7 @@ export const syncAsyncScene: SceneSpec = {
     },
     modes: [
       {
-        flows: [...SYNC, "s_email"].map((flow) => ({ flow, weight: 1 })),
+        flows: [...one([...ASK, "s_email"]), ...REPLY],
         sequence: true,
         rate: 1.5,
         tiles: [
@@ -55,7 +59,7 @@ export const syncAsyncScene: SceneSpec = {
         ],
       },
       {
-        flows: [...SYNC, "s_email"].map((flow) => ({ flow, weight: 1 })),
+        flows: [...one([...ASK, "s_email"]), ...REPLY],
         sequence: true,
         rate: 1.5,
         tiles: [
@@ -65,17 +69,17 @@ export const syncAsyncScene: SceneSpec = {
         ],
       },
       {
-        flows: [...SYNC, "a_pub", "a_email"].map((flow) => ({ flow, weight: 1 })),
+        flows: one([...ASK, "a_pub", "s_answer", "a_email"]),
         sequence: true,
         rate: 1.5,
         tiles: [
           { id: "a", label: "Checkout takes", icon: "timer", hue: "green", value: "{checkoutMs}", note: "Email out of the way", mood: "good" },
-          { id: "b", label: "Must all be up", icon: "server", hue: "violet", value: "{asyncServices} services", note: "together {asyncAvail} of the time" },
+          { id: "b", label: "Must all be up", icon: "server", hue: "violet", value: "{asyncServices} services", note: "{asyncAvail}, plus the broker" },
           { id: "c", label: "Email", icon: "list", hue: "cyan", value: "Reads events", note: "at its own pace" },
         ],
       },
       {
-        flows: [...SYNC, "a_pub"].map((flow) => ({ flow, weight: 1 })),
+        flows: one([...ASK, "a_pub", "s_answer"]),
         sequence: true,
         rate: 1.5,
         tiles: [
@@ -85,7 +89,7 @@ export const syncAsyncScene: SceneSpec = {
         ],
       },
       {
-        flows: [...SYNC, "a_pub", "a_email", "a_loy", "a_an"].map((flow) => ({ flow, weight: 1 })),
+        flows: one([...ASK, "a_pub", "s_answer", "a_email", "a_loy", "a_an"]),
         sequence: true,
         rate: 2,
         tiles: [

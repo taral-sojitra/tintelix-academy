@@ -74,7 +74,7 @@ export const discoveryScene: SceneSpec = {
         rate: 3,
         tiles: [
           { id: "a", label: "Calls to a dead instance", icon: "alert", hue: "amber", value: "{deadSharePct}", note: "for up to {windowSec}", mood: "bad" },
-          { id: "b", label: "Failed calls", icon: "activity", hue: "violet", value: "{crashFailed}", note: "timeout {ttlSec} + cache {cacheSec}" },
+          { id: "b", label: "Failed calls", icon: "activity", hue: "violet", value: "{crashFailed}", note: "at most: timeout {ttlSec} + cache {cacheSec}" },
           { id: "c", label: "Instances alive", icon: "server", hue: "cyan", value: "{alive} of {instances}", note: "Payments 3 crashed" },
         ],
       },
@@ -82,7 +82,7 @@ export const discoveryScene: SceneSpec = {
         flows: [{ flow: "reg1", weight: 0.3 }, { flow: "reg2", weight: 0.3 }, { flow: "lookup", weight: 0.4 }, ...CALLS],
         rate: 3,
         tiles: [
-          { id: "a", label: "Failed calls", icon: "activity", hue: "amber", value: "{crashFailed}", note: "stale for up to {windowSec}" },
+          { id: "a", label: "Failed calls", icon: "activity", hue: "amber", value: "{crashFailed}", note: "at most, over {windowSec}" },
           { id: "b", label: "Lookups a second", icon: "shuffle", hue: "violet", value: "{lookupRate}", note: "from {callers} Orders instances" },
           { id: "c", label: "Orders' cache", icon: "timer", hue: "cyan", value: "{cacheSec}", note: "how old its list can be" },
         ],

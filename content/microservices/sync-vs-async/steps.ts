@@ -22,7 +22,7 @@ export const syncAsyncSteps: Step[] = [
     short: "Slow email",
     text: [
       "The email provider has a bad afternoon and takes **{emailMs}** to accept each receipt. Checkout now takes **{checkoutMs}**, and the API gateway gives up after **{timeoutMs}**: **{timeoutPct}** of checkouts end in an error.",
-      "Nothing is wrong with payments or stock. A receipt, which nobody needs this second, is breaking the shop's most important page, and the card was already charged by the time the shopper saw the error.",
+      "Nothing is wrong with payments or stock. A receipt, which nobody needs this second, now decides whether the shop's most important page works, and when checkout times out, the card has already been charged.",
     ],
     note: { kind: "turn", text: "Drag Email's time down: checkouts work again once the whole chain fits inside the gateway's limit." },
     controls: ["emailMs"],
@@ -37,7 +37,7 @@ export const syncAsyncSteps: Step[] = [
     short: "Publish an event",
     text: [
       "Orders still waits for Payments and Stock, because it needs their answers to confirm the order. For the receipt, it **publishes an event**, OrderPlaced, to a message broker and carries on. Email reads the event whenever it's ready.",
-      "Checkout takes **{checkoutMs}** whatever Email is doing, and only **{asyncServices}** services have to be up: together, **{asyncAvail}** of the time. That's **asynchronous** communication: the sender doesn't wait for the receiver.",
+      "Checkout takes **{checkoutMs}** whatever Email is doing, and only **{asyncServices}** services have to be up (**{asyncAvail}** of the time together), plus the broker, which runs as a replicated cluster so it's rarely the weak link. That's **asynchronous** communication: the sender doesn't wait for the receiver.",
     ],
     note: { kind: "idea", text: "The broker holds each message until Email takes it, so the two never have to be up at the same moment." },
     changed: [{ kind: "add", label: "Message broker", value: "OrderPlaced events" }],
@@ -52,8 +52,8 @@ export const syncAsyncSteps: Step[] = [
     title: "Email down, orders still flowing",
     short: "Email down",
     text: [
-      "Now Email goes down completely for **{downMin}** minutes. Checkout doesn't notice. The broker keeps the OrderPlaced events: **{backlog}** are waiting by the time Email is back.",
-      "Email works through them and catches up in **{catchUpMin}** minutes. Receipts arrive late, but nothing is lost. With the old chain, those same **{syncFailed}** checkouts would have failed.",
+      "Now Email goes down completely for **{downMin}** min. Checkout doesn't notice. The broker keeps the OrderPlaced events: **{backlog}** are waiting by the time Email is back.",
+      "Email works through them and catches up **{catchUpMin}** min after it's back. Receipts arrive late, but nothing is lost. With the old chain, those same **{syncFailed}** checkouts would have failed.",
     ],
     note: { kind: "tip", text: "Late is the price: everything downstream is a little behind, and a reader must cope with seeing the same message twice." },
     controls: ["downMin"],

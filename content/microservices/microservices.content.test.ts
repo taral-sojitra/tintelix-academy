@@ -130,3 +130,65 @@ describe("the Microservices lessons' numbers", () => {
     }
   });
 });
+
+describe("the Microservices lessons after the PR 2 review", () => {
+  const lesson = (slug: string) => lessons.find((l) => l.id === `ms-${slug}`)!;
+  const step = (slug: string, id: string) => lesson(slug).steps.find((s) => s.id === id)!;
+  const words = (slug: string, id: string) => [...step(slug, id).text, step(slug, id).note?.text ?? ""].join(" ");
+  const order = (slug: string, mode: number) => lesson(slug).scene.board!.modes[mode]!.flows.map((f) => f.flow);
+
+  it("answers the shopper only after the calls it waited for (lesson 4)", () => {
+    const board = lesson("sync-vs-async").scene.board!;
+    expect(board.flows.s_in!.back).toBeUndefined();
+    for (const mode of [0, 1]) {
+      const o = order("sync-vs-async", mode);
+      expect(o[0], `mode ${mode}`).toBe("s_in");
+      for (const reply of ["s_answer", "s_error"]) expect(o.indexOf(reply), `mode ${mode} ${reply}`).toBeGreaterThan(o.indexOf("s_email"));
+    }
+    for (const mode of [2, 3, 4]) {
+      const o = order("sync-vs-async", mode);
+      expect(o.indexOf("s_answer"), `mode ${mode}`).toBeGreaterThan(o.indexOf("a_pub"));
+      if (o.includes("a_email")) expect(o.indexOf("s_answer"), `mode ${mode}`).toBeLessThan(o.indexOf("a_email"));
+    }
+  });
+
+  it("never says '1 minutes' or similar at a slider's ends", () => {
+    for (const l of lessons.filter((x) => x.home === "microservices")) {
+      for (const s of l.steps) {
+        for (const c of s.controls ?? []) {
+          for (const v of [l.controls[c]!.min, l.controls[c]!.max]) {
+            const d = l.model.run({ ...l.model.defaults, ...s.model, [c]: v });
+            const text = fillOutputs([...s.text, s.note?.text ?? "", l.controls[c]!.readout ?? ""].join(" "), d).replaceAll("**", "");
+            expect(text, `${l.id}/${s.id} at ${c} = ${v}`).not.toMatch(/\b1 (minutes|items|instances|seconds|calls|services|changes|orders|teams|messages)\b/);
+          }
+        }
+      }
+    }
+  });
+
+  it("keeps each step's claims true across its sliders", () => {
+    expect(words("sync-vs-async", "slow-email")).not.toMatch(/is breaking the shop/);
+    const rg = lesson("rest-vs-grpc");
+    expect(rg.controls.slowMs!.min).toBeGreaterThan(rg.model.run(rg.model.defaults).stockBudgetMs!);
+    expect(words("rest-vs-grpc", "sticky")).not.toMatch(/by luck|get none at all/);
+    expect(words("service-discovery", "tuning")).not.toMatch(/that much more often/);
+  });
+
+  it("shows the missed deadline as a failure (lesson 5)", () => {
+    const board = lesson("rest-vs-grpc").scene.board!;
+    expect(board.flows.req!.fail).toEqual({ at: "orders", share: "deadlinePct" });
+    expect(board.flows.d1!.fail).toEqual({ at: "stock1", share: "deadlinePct" });
+  });
+
+  it("teaches REST's contract as optional (OpenAPI), the broker as part of async, and why browsers need a gateway", () => {
+    expect(words("rest-vs-grpc", "rest")).toMatch(/OpenAPI/);
+    expect(words("rest-vs-grpc", "rest")).not.toMatch(/only description/);
+    expect(words("sync-vs-async", "publish")).toMatch(/plus the broker/);
+    expect(words("rest-vs-grpc", "recap")).toMatch(/trailers/);
+  });
+
+  it("states lesson 7's failures as a worst case and watches as removing only the cache's delay", () => {
+    expect(words("service-discovery", "crash")).toMatch(/up to \*\*\{crashFailed\}\*\*/);
+    expect(words("service-discovery", "tuning")).toMatch(/as soon as the registry drops it/);
+  });
+});

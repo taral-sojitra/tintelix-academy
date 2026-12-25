@@ -12,7 +12,8 @@ describe("sync vs async model", () => {
 
   it("a 2.5-second email pushes checkout to 2,680 ms, past the gateway's 2,000 ms: every checkout times out", () => {
     const d = run({ mode: 1, emailMs: 2500 });
-    expect([d.syncMs, d.timeoutMs, d.timeoutPct]).toEqual([2680, 2000, 100]);
+    expect([d.syncMs, d.timeoutMs, d.timeoutPct, d.answerPct]).toEqual([2680, 2000, 100, 0]);
+    expect(run().answerPct).toBe(100);
   });
 
   it("times out only once the chain passes 2,000 ms", () => {

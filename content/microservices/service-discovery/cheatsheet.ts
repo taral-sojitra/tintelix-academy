@@ -11,6 +11,6 @@ export const discoveryCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "The stale window",
-    text: ["A crashed instance gets calls for up to heartbeat timeout + cache: {windowSec} and {crashFailed} failed calls in the example. Shorter means more lookups; watching for changes and retrying elsewhere help."],
+    text: ["A crashed instance gets calls for up to heartbeat timeout + cache: {windowSec} and up to {crashFailed} failed calls in the example. Shorter means more lookups; watching for changes and retrying elsewhere help."],
   },
 ];

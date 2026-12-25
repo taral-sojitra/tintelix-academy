@@ -8,7 +8,7 @@ export const restGrpcSteps: Step[] = [
     short: "REST inside",
     text: [
       "Inside the shop, Orders asks Stock to reserve items **{callRate}** times a second as a REST call: a text request line, text headers and a JSON body of **{jsonBytes}** bytes, parsed back into an object at the other end.",
-      "HTTP/1.1 carries one call at a time on each connection, and each call takes {callMs}, so Orders keeps **{h1Conns}** connections open just to keep up. And the only description of the call is whatever document someone wrote.",
+      "HTTP/1.1 carries one call at a time on each connection, and each call takes {callMs}, so Orders keeps **{h1Conns}** connections open just to keep up. And any contract is optional: an OpenAPI file (API lesson 12) describes the call only if someone writes it and keeps it up.",
     ],
     note: { kind: "watch", text: "REST and JSON are easy to read and to call from anywhere, which matters at the edge. Between your own services, other things matter more." },
     controls: ["callRate"],
@@ -22,7 +22,7 @@ export const restGrpcSteps: Step[] = [
     title: "Protocol Buffers over HTTP/2",
     short: "gRPC",
     text: [
-      "**gRPC** sends the same request as Protocol Buffers: field numbers and values, **{protoBytes}** bytes instead of {jsonBytes}, plus a 5-byte frame. Both sides are generated from one .proto file, so a renamed or missing field is caught when the code is built, not in production (API lesson 19).",
+      "**gRPC** sends the same request as Protocol Buffers: field numbers and values, **{protoBytes}** bytes instead of {jsonBytes}, plus a 5-byte frame. Its contract isn't optional: both sides are generated from one .proto file, so a renamed or missing field is caught when the code is built, not in production (API lesson 19).",
       "It runs over **HTTP/2**, which carries many calls at once as separate streams on one connection: all **{inFlight}** calls in flight share **{h2Conns}** connection. Repeated headers are compressed to a few bytes, and one call can stream many replies.",
     ],
     note: { kind: "idea", text: "Smaller messages help a little; one connection for every call and a contract both sides compile against help a lot more." },
@@ -37,7 +37,7 @@ export const restGrpcSteps: Step[] = [
     short: "Deadlines",
     text: [
       "The gateway gives each request **{deadlineMs}**. Orders spends {ordersWorkMs} of it, then calls Stock, which is having a slow moment and needs **{slowMs}**.",
-      "With REST, each hop sets its own timeout, here {restTimeoutMs} on Orders' call, so after the gateway has given up, Stock works on for **{restWastedMs}** for nobody. gRPC passes the deadline down in a header, **grpc-timeout**: Stock knows it has **{stockBudgetMs}**, stops when that runs out and wastes **{grpcWastedMs}**.",
+      "With REST, each hop sets its own timeout, here {restTimeoutMs} on Orders' call, and Stock hears about neither, so after the gateway has given up, Stock works on for **{restWastedMs}** for nobody. gRPC passes the deadline down in a header, **grpc-timeout**: Stock knows it has **{stockBudgetMs}**, stops when that runs out and wastes **{grpcWastedMs}**.",
     ],
     note: { kind: "tip", text: "Each service passes on whatever time is left, so the whole chain gives up together instead of hop by hop." },
     controls: ["slowMs"],
@@ -52,9 +52,9 @@ export const restGrpcSteps: Step[] = [
     short: "Sticky",
     text: [
       "Look back at the last two steps: every call went to Stock 1. This load balancer works at layer 4: it picks an instance when a connection opens, then leaves it there. HTTP/1.1's {h1Conns} connections spread the load; gRPC opens one connection per Orders instance and keeps it open.",
-      "With Orders instances at **{ordersInstances}**, the busiest Stock instance takes **{busiestPct}** of the calls, and **{idleInstances}** of the {stockInstances} instances get none at all.",
+      "With Orders instances at **{ordersInstances}**, the busiest Stock instance takes **{busiestPct}** of the calls. Stock instances with no calls at all: **{idleInstances}** of {stockInstances}.",
     ],
-    note: { kind: "turn", text: "Add Orders instances: the calls spread out, but unevenly, by luck of which connection lands where." },
+    note: { kind: "turn", text: "Add Orders instances: each new connection lands on the next Stock instance, so the spread follows how many connections there are, not how busy each instance is, and a new Stock instance gets nothing until connections reopen." },
     controls: ["ordersInstances"],
     sim: { mode: "steady", speed: 1 },
     model: { mode: 3 },
@@ -79,7 +79,7 @@ export const restGrpcSteps: Step[] = [
     title: "Which wire between services?",
     short: "Recap",
     text: [
-      "REST and JSON suit the edge: browsers, partners and anyone with curl can call them, and a browser can't make raw gRPC calls (gRPC-Web or a gateway translates). Between your own services, gRPC brings small binary messages, one connection for many calls, deadlines passed down the chain and code generated from one contract. Balance it per call, not per connection.",
+      "REST and JSON suit the edge: browsers, partners and anyone with curl can call them, and a browser can't make raw gRPC calls: it gives a page no access to HTTP/2 trailers, where gRPC puts each call's status, so gRPC-Web or a gateway translates. Between your own services, gRPC brings small binary messages, one connection for many calls, deadlines passed down the chain and code generated from one contract. Balance it per call, not per connection.",
     ],
     sim: { mode: "steady", speed: 1 },
     model: { mode: 4 },

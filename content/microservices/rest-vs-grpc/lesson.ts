@@ -26,7 +26,7 @@ export const restVsGrpcLesson: Lesson = {
     },
     slowMs: {
       label: "Stock takes",
-      min: 100,
+      min: 300,
       max: 2000,
       step: 50,
       unit: "ms",
