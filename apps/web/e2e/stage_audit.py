@@ -1,4 +1,4 @@
-"""Stage layout check: walks every open System Design and Networks diagram lesson, step by step, at desktop and phone
+"""Stage layout check: walks every open System Design, Networks and Microservices diagram lesson, step by step, at desktop and phone
 sizes, and fails if anything overlaps: dots or floating labels over boxes, text sticking out of
 its box, boxes behind the chart or other overlays, cut-off tile text, or a page that scrolls sideways.
 
@@ -19,7 +19,7 @@ SAMPLES, EVERY_MS, WORKERS = 8, 400, 4
 CHROME = "/usr/bin/google-chrome" if os.path.exists("/usr/bin/google-chrome") else None
 
 
-SUBJECTS = ["system-design", "networks"]
+SUBJECTS = ["system-design", "networks", "microservices"]
 
 
 async def lessons(browser):
