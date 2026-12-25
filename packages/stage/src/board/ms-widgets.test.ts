@@ -228,3 +228,52 @@ describe("addresses widget", () => {
     expect(aRows(root).map((r) => r[1])).toEqual(["payments.shop.svc.cluster.local", "10.96.0.20, one stable address", "each new connection to a healthy instance"]);
   });
 });
+
+const log: BoardWidget = { kind: "custom", name: "log" };
+const lOut = (logStage: number, extra: Record<string, number> = {}) => ({ logStage, rabbitStored: 0, storedMsgs: 403_200, retentionDays: 7, headOffset: 403_199, loyaltyOffset: 403_079, loyaltyLag: 120, replaySec: 4838.4, readRate: 5000, partitions: 6, consumers: 3, activeConsumers: 3, idleConsumers: 0, ...extra });
+const lRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-log-row")].filter((r) => !r.hidden && !r.closest("[hidden]")).map((r) => `${r.querySelector("em")!.textContent} · ${r.querySelector("span")!.textContent}`);
+const lLanes = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-log-lanes i")].filter((c) => !c.hidden && !c.closest("[hidden]")).map((c) => c.textContent);
+const lIdle = (root: HTMLElement) => root.querySelector<HTMLElement>(".tx-ms-log-idle")!;
+const lCap = (root: HTMLElement) => root.querySelector(".tx-ms-log-cap")!.textContent;
+
+describe("log widget", () => {
+  it("shows RabbitMQ routing a copy into each reader's queue and deleting it on ack", () => {
+    const root = mount(log, lOut(0));
+    expect(lRows(root)).toEqual(["exchange · orders · key order.placed", "queue email · waiting 0 · deleted on ack", "queue loyalty · waiting 0 · deleted on ack"]);
+    expect(lCap(root)).toBe("a message lives until its reader acknowledges it");
+  });
+
+  it("gives a new reader an empty queue", () => {
+    const root = mount(log, lOut(1));
+    expect(lRows(root)[2]).toBe("queue analytics · new · starts empty");
+    expect(lCap(root)).toBe("403,200 orders from the last 7 days were deleted on ack");
+  });
+
+  it("shows Kafka's log with each reader at its own offset", () => {
+    const root = mount(log, lOut(2));
+    expect(lRows(root)).toEqual(["topic orders · 403,200 messages kept for 7 days", "Email · offset 403,199 · up to date", "Loyalty · offset 403,079 · 120 behind"]);
+    expect(lCap(root)).toBe("reading doesn't delete: each reader keeps its own offset");
+  });
+
+  it("replays from offset 0 for a new reader", () => {
+    const root = mount(log, lOut(3));
+    expect(lRows(root)[1]).toBe("Analytics · offset 0 → 403,199 · replaying");
+    expect(lCap(root)).toBe("403,200 messages in 81 min at 5,000 a minute");
+  });
+
+  it("assigns partitions to consumers, never more lanes than partitions", () => {
+    const root = mount(log, lOut(4));
+    expect(lRows(root)).toEqual([]);
+    expect(lLanes(root)).toEqual(["p0 · c1", "p1 · c2", "p2 · c3", "p3 · c1", "p4 · c2", "p5 · c3"]);
+    expect(lIdle(root).hidden).toBe(true);
+    expect(lCap(root)).toBe("3 of 3 consumers busy; order kept within each partition");
+    const crowded = mount(log, lOut(4, { consumers: 12, activeConsumers: 6, idleConsumers: 6 }));
+    expect(lLanes(crowded)).toEqual(["p0 · c1", "p1 · c2", "p2 · c3", "p3 · c4", "p4 · c5", "p5 · c6"]);
+    expect(lIdle(crowded).hidden).toBe(false);
+    expect(lIdle(crowded).textContent).toBe("c7–c12 idle");
+    expect(lCap(crowded)).toBe("6 of 12 consumers busy; order kept within each partition");
+    const one = mount(log, lOut(4, { partitions: 1, consumers: 2, activeConsumers: 1, idleConsumers: 1 }));
+    expect(lLanes(one)).toEqual(["p0 · c1"]);
+    expect(lIdle(one).textContent).toBe("c2 idle");
+  });
+});

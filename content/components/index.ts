@@ -4,7 +4,8 @@ import cache from "./cache.json";
 import cdn from "./cdn.json";
 import database from "./database.json";
 import loadBalancer from "./load-balancer.json";
+import messageBroker from "./message-broker.json";
 import serviceRegistry from "./service-registry.json";
 import users from "./users.json";
 
-export const components = [users, loadBalancer, appServer, cache, cdn, database, serviceRegistry] as Component[];
+export const components = [users, loadBalancer, appServer, cache, cdn, database, serviceRegistry, messageBroker] as Component[];

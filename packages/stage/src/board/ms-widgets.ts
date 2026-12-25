@@ -110,6 +110,36 @@ const ADDRESSES: ((d: Outputs) => { rows: [string, string, boolean][]; cap: stri
   }),
 ];
 
+/** Inside the broker in each `logStage` 0–3: up to three [label, text] rows and a caption (stage 4 draws lanes). */
+const LOG: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
+  (d) => ({
+    rows: [["exchange", "orders · key order.placed"], ["queue email", `waiting ${ms(d, "rabbitStored")} · deleted on ack`], ["queue loyalty", `waiting ${ms(d, "rabbitStored")} · deleted on ack`]],
+    cap: "a message lives until its reader acknowledges it",
+  }),
+  (d) => ({
+    rows: [["queue email", `waiting ${ms(d, "rabbitStored")} · deleted on ack`], ["queue loyalty", `waiting ${ms(d, "rabbitStored")} · deleted on ack`], ["queue analytics", "new · starts empty"]],
+    cap: `${ms(d, "storedMsgs")} orders from the last ${ms(d, "retentionDays")} days were deleted on ack`,
+  }),
+  (d) => ({
+    rows: [
+      ["topic orders", `${ms(d, "storedMsgs")} messages kept for ${ms(d, "retentionDays")} days`],
+      ["Email", `offset ${ms(d, "headOffset")} · up to date`],
+      ["Loyalty", `offset ${ms(d, "loyaltyOffset")} · ${ms(d, "loyaltyLag")} behind`],
+    ],
+    cap: "reading doesn't delete: each reader keeps its own offset",
+  }),
+  (d) => ({
+    rows: [
+      ["topic orders", `${ms(d, "storedMsgs")} messages kept for ${ms(d, "retentionDays")} days`],
+      ["Analytics", `offset 0 → ${ms(d, "headOffset")} · replaying`],
+      ["Email", `offset ${ms(d, "headOffset")} · up to date`],
+    ],
+    cap: `${ms(d, "storedMsgs")} messages in ${ms(d, "replaySec")} at ${ms(d, "readRate")} a minute`,
+  }),
+];
+/** The partitions view draws at most this many lanes. */
+const LANES_MAX = 12;
+
 /** Custom widgets for the Microservices lessons, merged into the board's CUSTOM registry. */
 export const MS_CUSTOM: Record<string, Custom> = {
   /**
@@ -215,6 +245,44 @@ export const MS_CUSTOM: Record<string, Custom> = {
         setText(row.querySelector("span")!, r[1]);
       });
       setText(root.querySelector(".tx-ms-adr-cap")!, view.cap);
+    },
+  },
+  /**
+   * Inside the broker: RabbitMQ's queues (stages 0–1), Kafka's log and each reader's offset (2–3), then the
+   * topic's partitions shared out to a consumer group's busy consumers, with the idle ones named (4).
+   */
+  log: {
+    html: (key) =>
+      `<div class="tx-ms-log" data-w="${key}"><div class="tx-ms-log-rows">${'<p class="tx-ms-log-row"><em></em><span></span></p>'.repeat(3)}</div><div class="tx-ms-log-lanes">${"<i></i>".repeat(LANES_MAX)}</div><p class="tx-ms-log-idle"></p><p class="tx-calc-s tx-ms-log-cap"></p></div>`,
+    paint(root, d) {
+      const stage = Math.min(4, Math.max(0, Math.round(num(d, "logStage", 0))));
+      const rows = root.querySelector<HTMLElement>(".tx-ms-log-rows")!;
+      const lanes = root.querySelector<HTMLElement>(".tx-ms-log-lanes")!;
+      const idle = root.querySelector<HTMLElement>(".tx-ms-log-idle")!;
+      rows.hidden = stage === 4;
+      lanes.hidden = stage !== 4;
+      if (stage < 4) {
+        idle.hidden = true;
+        const view = LOG[stage]!(d);
+        rows.querySelectorAll<HTMLElement>(".tx-ms-log-row").forEach((row, i) => {
+          const [label, text] = view.rows[i]!;
+          setText(row.querySelector("em")!, label);
+          setText(row.querySelector("span")!, text);
+        });
+        setText(root.querySelector(".tx-ms-log-cap")!, view.cap);
+        return;
+      }
+      const partitions = Math.min(LANES_MAX, Math.max(1, Math.round(num(d, "partitions", 1))));
+      const active = Math.max(1, Math.round(num(d, "activeConsumers", 1)));
+      const consumers = Math.round(num(d, "consumers", 1));
+      const idleCount = Math.round(num(d, "idleConsumers", 0));
+      lanes.querySelectorAll<HTMLElement>("i").forEach((lane, i) => {
+        lane.hidden = i >= partitions;
+        setText(lane, `p${i} · c${(i % active) + 1}`);
+      });
+      idle.hidden = idleCount <= 0;
+      setText(idle, idleCount === 1 ? `c${consumers} idle` : `c${consumers - idleCount + 1}–c${consumers} idle`);
+      setText(root.querySelector(".tx-ms-log-cap")!, `${ms(d, "activeConsumers")} of ${ms(d, "consumers")} consumers busy; order kept within each partition`);
     },
   },
   /** A close-up of the data: the shared table, the rename that breaks Shipping, the API, the event, the two calls. */

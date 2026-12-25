@@ -1130,3 +1130,14 @@
 .tx-ms-adr-row.bad { background: var(--red-soft); }
 .tx-ms-adr-row.bad span { color: var(--red-ink); }
 .tx-ms-adr-cap { margin-top: 3px !important; }
+.tx-ms-log { margin-top: 6px; display: grid; gap: 3px; }
+.tx-ms-log p { margin: 0; }
+.tx-ms-log-rows { display: grid; gap: 3px; }
+.tx-ms-log-rows[hidden], .tx-ms-log-lanes[hidden], .tx-ms-log-idle[hidden], .tx-ms-log-lanes i[hidden] { display: none; }
+.tx-ms-log-row { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px; padding: 2px 8px; border-radius: 5px; font: 500 11.5px/1.5 var(--mono); background: color-mix(in srgb, var(--violet) 12%, transparent); }
+.tx-ms-log-row em { font-style: normal; color: var(--node-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-ms-log-row span { color: var(--node-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-ms-log-lanes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; }
+.tx-ms-log-lanes i { font: 600 11px/26px var(--mono); font-style: normal; text-align: center; border-radius: 4px; color: var(--node-ink); background: color-mix(in srgb, var(--cyan) 18%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-ms-log-idle { font: 600 11px/1.5 var(--mono); color: var(--red-ink); }
+.tx-ms-log .tx-ms-log-cap { margin-top: 3px; }
