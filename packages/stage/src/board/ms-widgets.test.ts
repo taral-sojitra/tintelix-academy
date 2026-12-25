@@ -62,7 +62,7 @@ describe("contexts widget", () => {
       ["Catalog", "name · photos · description"],
       ["Stock", "SKU · count"],
       ["Shipping", "weight · size"],
-      ["Payments", "price · GST rate"],
+      ["Orders", "price · GST rate"],
     ]);
   });
 });
@@ -90,6 +90,7 @@ describe("schema widget", () => {
       ["Orders", "INSERT INTO orders (id, address, total) …", "ok"],
       ["Shipping", "SELECT address FROM orders WHERE id = 7001", "ok"],
     ]);
+    expect(schCap(root)).toBe("Orders writes it, Shipping reads it: one table, two teams");
   });
 
   it("breaks Shipping's query when Orders renames the column", () => {

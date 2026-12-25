@@ -30,7 +30,7 @@ export const dbPerServiceModel: Model = {
       ordersPerHour,
       fixMin,
       eventLagMs,
-      failedShipments: broken ? (ordersPerHour * fixMin) / 60 : 0,
+      failedShipments: broken ? Math.round((ordersPerHour * fixMin) / 60) : 0,
       failPct: broken ? 100 : 0,
       joinMs: JOIN_MS,
       ordersMs: ORDERS_MS,

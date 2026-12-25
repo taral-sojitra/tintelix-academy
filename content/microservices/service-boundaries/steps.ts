@@ -11,7 +11,7 @@ export const boundariesSteps: Step[] = [
     short: "By layer",
     text: [
       "The shop is splitting into services, and the first idea is to cut where the code is already layered: a **Storefront** service for pages, a **Business logic** service for rules, a **Data access** service for queries.",
-      "Then the team adds gift wrapping. It needs a checkbox on the page, a price rule and a new column, so it touches all **{layerServices}** services: three deploys, three teams agreeing on a date. This week's **{changesPerWeek}** changes are all like that: **{layerDeploys}** deploys. A checkout of {cartItems} items also makes **{layerCalls}** network calls, because the rules ask the data layer for every price and every stock count.",
+      "Then the team adds gift wrapping. It needs a checkbox on the page, a price rule and a new column, so it touches all **{layerServices}** services: three deploys, three teams agreeing on a date. This week's **{changesPerWeek}** changes are all like that: **{layerDeploys}** deploys. A checkout with {cartItems} in the cart also makes **{layerCalls}** network calls, because the rules still ask the data layer for every price and every stock count, the way they did when it was a function call; now each one crosses the network.",
     ],
     note: { kind: "watch", text: "Code that changes together belongs in one service. Cutting it apart only adds network hops between the pieces." },
     controls: ["cartItems"],
@@ -44,8 +44,8 @@ export const boundariesSteps: Step[] = [
     title: "One word, four meanings",
     short: "Bounded contexts",
     text: [
-      "Ask four teams what a **Product** is. Catalog says a name, photos and a description. Stock says a SKU and a count. Shipping says a weight and a size. Payments says a price and a GST rate. One shared Product class holds all **{sharedFields}** fields, and **{contexts}** teams edit it.",
-      "Domain-driven design calls each of these a **bounded context**: a part of the business where a word keeps one meaning. Inside one, a Product needs at most **{contextFields}** fields. Draw service lines around contexts and each team keeps its own model; they share only an id, such as the SKU.",
+      "Ask four teams what a **Product** is. Catalog, the team behind the product pages, says a name, photos and a description. Stock says a SKU and a count. Shipping says a weight and a size. Orders says a price and a GST rate. Payments never needs a product at all: it charges the total Orders works out. One shared Product class holds all **{sharedFields}** fields, and **{contexts}** teams edit it.",
+      "Domain-driven design calls each of these a **bounded context**: a boundary inside which a word, and the model behind it, keeps one meaning. Inside one, a Product needs at most **{contextFields}** fields. Draw service lines around contexts and each team keeps its own model; they share only an id, such as the SKU. Catalog is a service too, serving the product pages; it plays no part in checkout, so it isn't drawn here.",
     ],
     note: { kind: "tip", text: "Listen for one word that means different things in different meetings. That's usually where a line goes." },
     scene: { focus: ["product"] },
@@ -88,7 +88,7 @@ export const boundariesSteps: Step[] = [
     title: "Where to draw the lines",
     short: "Recap",
     text: [
-      "Split by what the business does, not by technical layer. Find the lines in the words: a bounded context is where a word keeps one meaning. Good lines keep most changes inside one service; when two services keep changing together, move the code or merge them.",
+      "Split by what the business does, not by technical layer. Find the lines in the words: a bounded context is the boundary inside which a word keeps one meaning. Good lines keep most changes inside one service; when two services keep changing together, move the code or merge them.",
     ],
     sim: { mode: "steady", speed: 1 },
     model: { mode: 1 },

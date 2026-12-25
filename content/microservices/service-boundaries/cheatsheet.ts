@@ -7,7 +7,7 @@ export const boundariesCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "Bounded contexts",
-    text: ["From domain-driven design: a part of the business where a word keeps one meaning. One shared Product has {sharedFields} fields; each context needs at most {contextFields}. Contexts share ids, such as a SKU, not models."],
+    text: ["From domain-driven design: a boundary inside which a word, and the model behind it, keeps one meaning. One shared Product has {sharedFields} fields; each context needs at most {contextFields}. Contexts share ids, such as a SKU, not models."],
   },
   {
     heading: "Signs the lines are wrong",

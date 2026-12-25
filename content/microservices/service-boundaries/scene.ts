@@ -32,14 +32,14 @@ export const boundariesScene: SceneSpec = {
     or_sh: { from: [480, 162], to: [640, 230] },
   },
   board: {
-    legend: [["cyan", "checkout"], ["green", "reply"], ["amber", "extra call"]],
+    legend: [["cyan", "checkout"], ["green", "reply"], ["amber", "extra call"], ["violet", "after checkout"]],
     flows: {
       l_check: { from: "users", path: [{ wire: "u_ui", dir: 1, at: "ui" }, { wire: "ui_lg", dir: 1, at: "logic" }], color: "cyan", back: "green" },
       l_lookup: { from: "logic", path: [{ wire: "lg_db", dir: 1, at: "data" }], color: "amber", back: "amber", small: true, float: { at: "data", text: "price? stock?", color: "amber", chance: 0.15 } },
       c_check: { from: "users", path: [{ wire: "u_or", dir: 1, at: "orders" }], color: "cyan", back: "green" },
       c_stock: { from: "orders", path: [{ wire: "or_st", dir: 1, at: "stock" }], color: "cyan", back: "green", float: { at: "stock", text: "reserve {cartItems} items", color: "cyan", chance: 0.6 } },
       c_pay: { from: "orders", path: [{ wire: "or_pay", dir: 1, at: "payments" }], color: "cyan", back: "green", float: { at: "payments", text: "charge", color: "cyan", chance: 0.6 } },
-      c_ship: { from: "orders", path: [{ wire: "or_sh", dir: 1, at: "shipping" }], color: "green", float: { at: "shipping", text: "ship it", color: "green", chance: 0.6 } },
+      c_ship: { from: "orders", path: [{ wire: "or_sh", dir: 1, at: "shipping" }], color: "violet", float: { at: "shipping", text: "ship it", color: "violet", chance: 0.6 } },
       c_chat: { from: "orders", path: [{ wire: "or_pay", dir: 1, at: "payments" }], color: "amber", back: "amber", small: true, float: { at: "payments", text: "which discount?", color: "amber", chance: 0.25 } },
     },
     modes: [
@@ -49,7 +49,7 @@ export const boundariesScene: SceneSpec = {
         tiles: [
           { id: "a", label: "Services per change", icon: "stack", hue: "amber", value: "{layerServices}", note: "every change crosses all three", mood: "bad" },
           { id: "b", label: "Deploys a week", icon: "replay", hue: "violet", value: "{layerDeploys}", note: "{changesPerWeek} changes × 3" },
-          { id: "c", label: "Calls per checkout", icon: "shuffle", hue: "cyan", value: "{layerCalls}", note: "{cartItems} items, two lookups each" },
+          { id: "c", label: "Calls per checkout", icon: "shuffle", hue: "cyan", value: "{layerCalls}", note: "{cartItems} in the cart, two lookups each" },
         ],
       },
       {

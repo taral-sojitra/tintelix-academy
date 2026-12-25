@@ -23,7 +23,7 @@ const CONTEXTS: [string, string[]][] = [
   ["Catalog", ["name", "photos", "description"]],
   ["Stock", ["SKU", "count"]],
   ["Shipping", ["weight", "size"]],
-  ["Payments", ["price", "GST rate"]],
+  ["Orders", ["price", "GST rate"]],
 ];
 
 /**
@@ -34,7 +34,7 @@ const SCHEMA: ((d: Outputs) => { head: string; rows: [string, string, boolean][]
   () => ({
     head: "orders (id, address, total) · shared",
     rows: [["Orders", "INSERT INTO orders (id, address, total) …", false], ["Shipping", "SELECT address FROM orders WHERE id = 7001", false]],
-    cap: "both services read and write the same table",
+    cap: "Orders writes it, Shipping reads it: one table, two teams",
   }),
   (d) => ({
     head: "orders (id, delivery_address, total) · shared",

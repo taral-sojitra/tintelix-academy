@@ -56,7 +56,7 @@ export const dbPerServiceSteps: Step[] = [
     short: "Copies by event",
     text: [
       "Asking Orders for every label ties Shipping to Orders: if Orders is down, no labels. So Shipping keeps its own copy of what it needs, the delivery address, and Orders publishes an event, **AddressChanged**, whenever an address changes.",
-      "The copy isn't instant. It lags by **{eventLagMs}**, and in that window the two services disagree. That's **eventual consistency**: fine for an address, not for money moving between two services, which needs a saga (lesson 11).",
+      "The copy isn't instant. It lags by **{eventLagMs}**, and in that window the two services disagree. That's **eventual consistency**, and it's fine for an address. A change that must happen in two services, like moving money, can't use one transaction across their databases either: it becomes a saga (lesson 11), which is also eventually consistent but undoes its finished steps when a later one fails.",
     ],
     note: { kind: "tip", text: "Copy only the fields you need, and treat the owner's data as the truth when the two disagree." },
     controls: ["eventLagMs"],

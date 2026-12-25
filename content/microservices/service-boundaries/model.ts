@@ -7,7 +7,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 const LAYERS = 3;
 /** Split by capability, a checkout in Orders asks Stock once for the whole cart and Payments once. */
 const CAP_CALLS = 2;
-/** "Product" in each context: Catalog 3 fields, Stock 2, Shipping 2, Payments 2 (the contexts widget lists them). */
+/** "Product" in each context: Catalog 3 fields, Stock 2, Shipping 2, Orders 2 (the contexts widget lists them). */
 const CONTEXT_FIELDS = [3, 2, 2, 2];
 
 /**

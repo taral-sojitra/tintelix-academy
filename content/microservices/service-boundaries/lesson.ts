@@ -21,7 +21,6 @@ export const serviceBoundariesLesson: Lesson = {
       min: 1,
       max: 10,
       step: 1,
-      unit: "items",
       readout: "Split by layer, a checkout makes **{layerCalls}** network calls; split by capability, **{capCalls}**.",
     },
     crossPct: {

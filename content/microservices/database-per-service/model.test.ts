@@ -35,6 +35,11 @@ describe("database per service model", () => {
     expect([0, 1, 2, 3, 4].map((mode) => run({ mode }).schemaStage)).toEqual([0, 1, 2, 3, 4]);
   });
 
+  it("counts whole orders: 100 an hour for 5 minutes leaves 8 stuck, 1,300 for 5 leaves 108", () => {
+    expect(run({ mode: 1, ordersPerHour: 100, fixMin: 5 }).failedShipments).toBe(8);
+    expect(run({ mode: 1, ordersPerHour: 1300, fixMin: 5 }).failedShipments).toBe(108);
+  });
+
   it("keeps out-of-range and missing inputs inside sensible bounds", () => {
     expect(run({ mode: 1, fixMin: -10 }).failedShipments).toBe(0);
     expect(run({ mode: 1, ordersPerHour: Number.NaN }).failedShipments).toBe(900);
