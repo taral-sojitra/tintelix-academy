@@ -603,3 +603,53 @@ describe("the Microservices lessons after the PR 6 review", () => {
     expect(JSON.stringify(lesson("distributed-tracing").scene.board!.modes[2]!.tiles)).toMatch(/into two traces/);
   });
 });
+
+describe("the Microservices lessons after the cleanup", () => {
+  const ms = lessons.filter((l) => l.home === "microservices");
+  const lesson = (slug: string) => ms.find((l) => l.slug === slug)!;
+  const step = (slug: string, id: string) => lesson(slug).steps.find((s) => s.id === id)!;
+  const words = (slug: string, id: string) => step(slug, id).text.join(" ");
+  const tiles = (slug: string, mode: number) => JSON.stringify(lesson(slug).scene.board!.modes[mode]!.tiles);
+  const run = (slug: string, i: Record<string, number> = {}) => lesson(slug).model.run({ ...lesson(slug).model.defaults, ...i });
+
+  it("lesson 2: the wrong-lines step ties the extra calls to the split rules, not to every checkout", () => {
+    expect(words("service-boundaries", "wrong-lines")).not.toMatch(/every checkout asks Payments/);
+    expect(words("service-boundaries", "wrong-lines")).toMatch(/checkouts that touch a split rule/);
+  });
+
+  it("lesson 4 quotes its counts from the model, not typed numbers", () => {
+    expect(tiles("sync-vs-async", 3)).toMatch(/"value":"\{asyncLost\}"/);
+    expect(tiles("sync-vs-async", 4)).toMatch(/"value":"\{waitServices\} services".*"value":"\{laterServices\} services"/);
+    const d = run("sync-vs-async");
+    expect([d.asyncLost, d.waitServices, d.laterServices]).toEqual([0, 2, 3]);
+  });
+
+  it("lesson 5 quotes gRPC's frame header from the model", () => {
+    expect(words("rest-vs-grpc", "grpc")).toMatch(/plus a \{frameBytes\}-byte frame/);
+    expect(run("rest-vs-grpc").frameBytes).toBe(5);
+  });
+
+  it("lesson 10's duplicate animation follows the slider", () => {
+    const b = lesson("event-driven").scene.board!;
+    expect(b.modes[4]!.flows.find((f) => f.flow === "e_dup")!.weight).toBe("dupWeight");
+    expect([run("event-driven", { dupPct: 0.1 }).dupWeight, run("event-driven", { dupPct: 5 }).dupWeight]).toEqual([0.01, 0.5]);
+  });
+
+  it("lesson 9 names Analytics' group, keeps routing apart from retries, and mentions RabbitMQ Streams", () => {
+    expect(words("kafka-rabbitmq", "partitions")).toMatch(/Analytics' group/);
+    expect(words("kafka-rabbitmq", "rabbit")).not.toMatch(/to everyone, which suits/);
+    expect(words("kafka-rabbitmq", "rabbit")).toMatch(/redelivers it/);
+    expect(words("kafka-rabbitmq", "recap")).toMatch(/RabbitMQ Streams/);
+  });
+
+  it("the service registry's 90 s is Eureka's default lease, checked every 60 s", async () => {
+    const { components } = await import("../components");
+    const reg = components.find((c) => c.id === "service-registry")!;
+    expect(JSON.stringify(reg.numbers)).toMatch(/90 s by default, checked every 60 s/);
+  });
+
+  it("lesson 11's model returns only what the lesson shows", () => {
+    const d = run("saga");
+    for (const k of ["refundsPerMin", "sagaSteps", "undoSteps", "ordersPerDay"]) expect(d, k).not.toHaveProperty(k);
+  });
+});

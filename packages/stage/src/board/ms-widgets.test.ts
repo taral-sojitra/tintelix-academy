@@ -153,7 +153,7 @@ describe("chain widget", () => {
 });
 
 const wire: BoardWidget = { kind: "custom", name: "wire" };
-const wOut = (wireStage: number, extra: Record<string, number> = {}) => ({ wireStage, jsonBytes: 47, protoBytes: 16, deadlineMs: 300, stockBudgetMs: 250, restWastedMs: 550, share1Pct: 100, share2Pct: 0, share3Pct: 0, idleInstances: 2, busiestPct: 100, ...extra });
+const wOut = (wireStage: number, extra: Record<string, number> = {}) => ({ wireStage, jsonBytes: 47, protoBytes: 16, frameBytes: 5, stockInstances: 3, deadlineMs: 300, stockBudgetMs: 250, restWastedMs: 550, share1Pct: 100, share2Pct: 0, share3Pct: 0, idleInstances: 2, busiestPct: 100, ...extra });
 const wRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-wire-row")].map((r) => [r.querySelector("em")!.textContent, r.querySelector("span")!.textContent]);
 const wCap = (root: HTMLElement) => root.querySelector(".tx-ms-wire-cap")!.textContent;
 
@@ -652,5 +652,18 @@ describe("trace widget", () => {
     const joined = mount(trace, tOut(5));
     expect(tRows(joined)).toEqual(["metric · checkout p99 at 1830 ms", "exemplar · links the spike to trace 4bf92f35…", "logs · every line with that trace id"]);
     expect(tCap(joined)).toBe("metrics say something's wrong; the trace says where; the logs say why");
+  });
+});
+
+describe("Microservices widgets after the cleanup", () => {
+  it("wire: the frame header and the instance count come from the model", () => {
+    const wire: BoardWidget = { kind: "custom", name: "wire" };
+    expect(mount(wire, wOut(1, { frameBytes: 7 })).querySelector(".tx-ms-wire-cap")!.textContent).toMatch(/plus 7 bytes of framing/);
+    expect(mount(wire, wOut(3, { stockInstances: 4 })).querySelector(".tx-ms-wire-cap")!.textContent).toMatch(/of 4 instances idle/);
+  });
+
+  it("logs: the error-rate chart is labelled from 0% to its 10% top", () => {
+    const root = mount({ kind: "custom", name: "logs" }, { logStage: 3, thresholdPct: 2 });
+    expect([...root.querySelectorAll(".tx-ms-chart-scale span")].map((s) => s.textContent)).toEqual(["10%", "0%"]);
   });
 });

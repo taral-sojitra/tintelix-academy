@@ -84,7 +84,7 @@ export const syncAsyncScene: SceneSpec = {
         rate: 1.5,
         tiles: [
           { id: "a", label: "Waiting messages", icon: "list", hue: "amber", value: "{backlog}", note: "{downMin} min of orders" },
-          { id: "b", label: "Orders lost", icon: "checkCircle", hue: "green", value: "0", note: "the chain would fail {syncFailed}", mood: "good" },
+          { id: "b", label: "Orders lost", icon: "checkCircle", hue: "green", value: "{asyncLost}", note: "the chain would fail {syncFailed}", mood: "good" },
           { id: "c", label: "Caught up in", icon: "timer", hue: "cyan", value: "{catchUpMin} min", note: "once Email is back" },
         ],
       },
@@ -93,8 +93,8 @@ export const syncAsyncScene: SceneSpec = {
         sequence: true,
         rate: 2,
         tiles: [
-          { id: "a", label: "Wait for", icon: "hourglass", hue: "cyan", value: "2 services", note: "Payments and Stock" },
-          { id: "b", label: "Told later", icon: "spark", hue: "violet", value: "3 services", note: "Email, Loyalty, Analytics" },
+          { id: "a", label: "Wait for", icon: "hourglass", hue: "cyan", value: "{waitServices} services", note: "Payments and Stock" },
+          { id: "b", label: "Told later", icon: "spark", hue: "violet", value: "{laterServices} services", note: "Email, Loyalty, Analytics" },
           { id: "c", label: "Checkout takes", icon: "timer", hue: "green", value: "{checkoutMs}", note: "only the waits that matter" },
         ],
       },

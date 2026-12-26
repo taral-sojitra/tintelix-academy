@@ -100,7 +100,7 @@ export const eventDrivenScene: SceneSpec = {
         ],
       },
       {
-        flows: [{ flow: "pub", weight: 1 }, { flow: "e_em", weight: 1 }, { flow: "e_dup", weight: 0.5 }],
+        flows: [{ flow: "pub", weight: 1 }, { flow: "e_em", weight: 1 }, { flow: "e_dup", weight: "dupWeight" }],
         rate: 2,
         tiles: [
           { id: "a", label: "Delivered twice", icon: "replay", hue: "amber", value: "{dupPct}", note: "of events: at least once" },

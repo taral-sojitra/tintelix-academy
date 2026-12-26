@@ -72,7 +72,7 @@ const WIRE: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   }),
   (d) => ({
     rows: [["request", ":path /stock.v1.Stock/Reserve"], ["header", "content-type: application/grpc"], ["body", RESERVE_FRAME]],
-    cap: `${formatOutput("protoBytes", num(d, "protoBytes", 0))} bytes, plus 5 bytes of framing; repeated headers shrink to a few bytes`,
+    cap: `${formatOutput("protoBytes", num(d, "protoBytes", 0))} bytes, plus ${ms(d, "frameBytes")} bytes of framing; repeated headers shrink to a few bytes`,
   }),
   (d) => ({
     rows: [["gateway", `to Orders · grpc-timeout: ${whole(d, "deadlineMs")}m`], ["Orders", `to Stock · grpc-timeout: ${whole(d, "stockBudgetMs")}m`], ["Stock", `stops at ${ms(d, "stockBudgetMs")} if not done`]],
@@ -80,7 +80,7 @@ const WIRE: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   }),
   (d) => ({
     rows: [1, 2, 3].map((n): [string, string] => [`Stock ${n}`, `${ms(d, `share${n}Pct`)} of calls`]),
-    cap: `one connection per Orders instance: ${formatOutput("idleInstances", num(d, "idleInstances", 0))} of 3 instances idle`,
+    cap: `one connection per Orders instance: ${formatOutput("idleInstances", num(d, "idleInstances", 0))} of ${ms(d, "stockInstances")} instances idle`,
   }),
   (d) => ({
     rows: [1, 2, 3].map((n): [string, string] => [`Stock ${n}`, `${ms(d, `share${n}Pct`)} of calls`]),
@@ -625,7 +625,7 @@ export const MS_CUSTOM: Record<string, Custom> = {
   logs: {
     html: (key) =>
       `<div class="tx-ms-logs" data-w="${key}">${'<p class="tx-ms-logs-row"><em></em><span></span></p>'.repeat(3)}` +
-      `<div class="tx-ms-chart" hidden>${"<i></i>".repeat(20)}<b class="tx-ms-chart-line" hidden></b></div><p class="tx-calc-s tx-ms-logs-cap"></p></div>`,
+      `<div class="tx-ms-chart" hidden><p class="tx-ms-chart-scale"><span>${formatOutput("maxPct", CHART_MAX_PCT)}</span><span>${formatOutput("minPct", 0)}</span></p>${"<i></i>".repeat(20)}<b class="tx-ms-chart-line" hidden></b></div><p class="tx-calc-s tx-ms-logs-cap"></p></div>`,
     paint(root, d) {
       const stage = Math.min(LOGS.length - 1, Math.max(0, Math.round(num(d, "logStage", 0))));
       const view = LOGS[stage]!(d);

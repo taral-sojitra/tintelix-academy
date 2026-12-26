@@ -23,6 +23,8 @@ const STREAMS = 100;
 const DEADLINE_MS = 300;
 const ORDERS_WORK_MS = 50;
 const REST_TIMEOUT_MS = 1000;
+/** gRPC puts a 5-byte header (a compressed flag and a 4-byte length) before each message. */
+const FRAME_BYTES = 5;
 /** Stock runs this many instances behind the load balancer. */
 const STOCK_INSTANCES = 3;
 
@@ -63,6 +65,7 @@ export const restGrpcModel: Model = {
       ordersInstances,
       jsonBytes: JSON_BYTES,
       protoBytes: PROTO_BYTES,
+      frameBytes: FRAME_BYTES,
       callMs: CALL_MS,
       inFlight,
       h1Conns: inFlight,

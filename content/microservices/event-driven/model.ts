@@ -45,6 +45,7 @@ export const eventDrivenModel: Model = {
       callbackRate: SUBSCRIBERS * ordersPerMin,
       ordersPerDay,
       dupPerDay,
+      dupWeight: dupPct / 10,
       dupActed: mode === 5 ? 0 : dupPerDay,
     };
   },
