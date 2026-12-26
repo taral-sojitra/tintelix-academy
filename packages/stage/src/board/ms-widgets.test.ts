@@ -512,3 +512,36 @@ describe("cluster widget", () => {
     expect(kCap(roll)).toBe("the rollout takes about 60 s");
   });
 });
+
+const mesh: BoardWidget = { kind: "custom", name: "mesh" };
+const mOut = (meshStage: number, extra: Record<string, number> = {}) => ({ meshStage, services: 12, concerns: 4, placesInCode: 48, languages: 3, placesInMesh: 1, stockPods: 3, badFailPct: 60, failOncePct: 20, failRetriedPct: 0.8, extraCallsPct: 24, ejectAfter: 5, ejectSec: 30, certTtlSec: 86_400, canaryPct: 5, stablePct: 95, canaryCalls: 300, canaryErrors: 12, allErrors: 240, sidecarMb: 50, pods: 60, sidecarTotalMb: 3000, proxyMs: 1, hopAddedMs: 2, requestAddedMs: 6, ...extra });
+const mRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-mesh-row")].filter((r) => !r.hidden).map((r) => `${r.querySelector("em")!.textContent} · ${r.querySelector("span")!.textContent}`);
+const mCap = (root: HTMLElement) => root.querySelector(".tx-ms-mesh-cap")!.textContent;
+
+describe("mesh widget", () => {
+  it("shows the same plumbing written three times, then once", () => {
+    const code = mount(mesh, mOut(0));
+    expect(mRows(code)).toEqual(["Orders (Node.js) · its own retries, timeouts, TLS, metrics", "Payments (Java) · the same four, another library", "Stock (Go) · the same four, a third library"]);
+    expect(mCap(code)).toBe("48 places to change a retry policy, in 3 languages");
+    const side = mount(mesh, mOut(1));
+    expect(mRows(side)).toEqual(["Orders → localhost · plain HTTP to its own proxy", "proxy → proxy · retries, timeouts, TLS, metrics", "control plane · one config, pushed to every proxy"]);
+    expect(mCap(side)).toBe("places to change a retry policy: 1");
+  });
+
+  it("shows retries and ejection", () => {
+    const root = mount(mesh, mOut(2));
+    expect(mRows(root)).toEqual(["stock pod 3 · fails 60% of its calls", "without retries · 20% of calls fail", "two retries · 0.8% fail, 24% more calls to Stock"]);
+    expect(mCap(root)).toBe("after 5 errors in a row, pod 3 is ejected for 30 s");
+  });
+
+  it("shows mutual TLS, the canary and the cost", () => {
+    expect(mRows(mount(mesh, mOut(3)))).toEqual(["Orders → Payments · mutual TLS: each side shows a certificate", "identity · spiffe://shop/ns/prod/sa/orders", "Stock → Payments · refused: only Orders may call Payments"]);
+    expect(mCap(mount(mesh, mOut(3)))).toBe("certificates renewed every 24 h, with no code change");
+    const canary = mount(mesh, mOut(4));
+    expect(mRows(canary)).toEqual(["stock v1 · 95% of calls", "stock v2 · 5% of calls: 300 a minute", "v2's bug · 12 errors a minute, not 240"]);
+    expect(mCap(canary)).toBe("raise v2's share as it proves itself, or set it back to 0% in one change");
+    const cost = mount(mesh, mOut(5));
+    expect(mRows(cost)).toEqual(["memory · 50 MB a proxy × 60 pods: 3,000 MB", "latency · 2 ms a hop, 6 ms a request", "operations · a control plane to run and upgrade"]);
+    expect(mCap(cost)).toBe("sidecarless modes, such as Istio's ambient mode, cut the per-pod cost");
+  });
+});

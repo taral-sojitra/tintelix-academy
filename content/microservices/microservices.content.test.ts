@@ -53,7 +53,7 @@ describe("the Microservices lessons", () => {
   const written = lessons.filter((l) => l.home === "microservices");
 
   it("are written for the open entries", () => {
-    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async", "ms-rest-vs-grpc", "ms-service-discovery", "ms-kafka-rabbitmq", "ms-event-driven", "ms-saga", "ms-cqrs", "ms-event-sourcing", "ms-docker", "ms-kubernetes"]));
+    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async", "ms-rest-vs-grpc", "ms-service-discovery", "ms-kafka-rabbitmq", "ms-event-driven", "ms-saga", "ms-cqrs", "ms-event-sourcing", "ms-docker", "ms-kubernetes", "ms-service-mesh"]));
   });
 
   it("run a flow through visible boxes at every step, unless the step stands still", () => {
@@ -424,5 +424,40 @@ describe("the Kubernetes lesson (lesson 16)", () => {
   it("calls go through the Service once it exists, and the update stops old pods with SIGTERM", () => {
     for (const f of flowsOf(3)) expect(board.flows[f]!.path[0]!.at).toBe("svc");
     expect(flowsOf(4).map((f) => board.flows[f]!.float?.text ?? "").join(" ")).toMatch(/SIGTERM/);
+  });
+});
+
+describe("the service-mesh lesson (lesson 17)", () => {
+  const lesson = lessons.find((l) => l.id === "ms-service-mesh")!;
+  const board = lesson.scene.board!;
+  const weights = (mode: number) => board.modes[mode]!.flows.map((f) => [String(f.flow), f.weight]);
+  const proxies = ["opx", "ppx", "spx", "s2px"];
+
+  it("calls go straight to the services before the mesh, and through proxies after", () => {
+    for (const [f] of weights(0)) expect(board.flows[f as string]!.path.some((h) => proxies.includes(h.at))).toBe(false);
+    for (const [f] of weights(1).filter(([f]) => String(f).startsWith("m_"))) expect(board.flows[f as string]!.path.map((h) => h.at)).toContain("opx");
+  });
+
+  it("splits retries and canary traffic by the model's numbers", () => {
+    expect(weights(2)).toEqual([["m_stock", "firstTryOkPct"], ["m_stock_retry", "retriedOkPct"], ["m_stock_fail", "failRetriedPct"]]);
+    expect(board.flows.m_stock_fail!.back).toBe("red");
+    expect(weights(4)).toEqual([["m_v1", "stablePct"], ["m_v2", "canaryPct"]]);
+    expect(board.flows.m_v2!.path.at(-1)!.at).toBe("stock2");
+  });
+
+  it("refuses Stock's call at Payments' proxy, before Payments sees it", () => {
+    const denied = board.flows.denied!;
+    expect(denied.path.at(-1)!.at).toBe("ppx");
+    expect(denied.back).toBe("red");
+    expect(denied.float!.at).toBe("ppx");
+  });
+});
+
+describe("the circuit-breaker component", () => {
+  it("is in the catalogue and listed by the lessons about breakers", async () => {
+    const { components } = await import("../components");
+    expect(components.map((c) => c.id)).toContain("circuit-breaker");
+    expect(lessons.find((l) => l.id === "ms-service-mesh")!.components).toContain("circuit-breaker");
+    expect(lessons.find((l) => l.id === "retries-and-circuit-breakers")!.components).toContain("circuit-breaker");
   });
 });

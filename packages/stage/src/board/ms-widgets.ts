@@ -308,6 +308,34 @@ const CLUSTER: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   }),
 ];
 
+/** Lesson 17's mesh in each `meshStage`: up to three [label, text] rows and a caption. */
+const MESH: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
+  (d) => ({
+    rows: [["Orders (Node.js)", "its own retries, timeouts, TLS, metrics"], ["Payments (Java)", "the same four, another library"], ["Stock (Go)", "the same four, a third library"]],
+    cap: `${ms(d, "placesInCode")} places to change a retry policy, in ${ms(d, "languages")} languages`,
+  }),
+  (d) => ({
+    rows: [["Orders → localhost", "plain HTTP to its own proxy"], ["proxy → proxy", "retries, timeouts, TLS, metrics"], ["control plane", "one config, pushed to every proxy"]],
+    cap: `places to change a retry policy: ${ms(d, "placesInMesh")}`,
+  }),
+  (d) => ({
+    rows: [["stock pod 3", `fails ${ms(d, "badFailPct")} of its calls`], ["without retries", `${ms(d, "failOncePct")} of calls fail`], ["two retries", `${ms(d, "failRetriedPct")} fail, ${ms(d, "extraCallsPct")} more calls to Stock`]],
+    cap: `after ${ms(d, "ejectAfter")} errors in a row, pod 3 is ejected for ${ms(d, "ejectSec")}`,
+  }),
+  (d) => ({
+    rows: [["Orders → Payments", "mutual TLS: each side shows a certificate"], ["identity", "spiffe://shop/ns/prod/sa/orders"], ["Stock → Payments", "refused: only Orders may call Payments"]],
+    cap: `certificates renewed every ${ms(d, "certTtlSec")}, with no code change`,
+  }),
+  (d) => ({
+    rows: [["stock v1", `${ms(d, "stablePct")} of calls`], ["stock v2", `${ms(d, "canaryPct")} of calls: ${ms(d, "canaryCalls")} a minute`], ["v2's bug", `${ms(d, "canaryErrors")} errors a minute, not ${ms(d, "allErrors")}`]],
+    cap: "raise v2's share as it proves itself, or set it back to 0% in one change",
+  }),
+  (d) => ({
+    rows: [["memory", `${ms(d, "sidecarMb")} MB a proxy × ${ms(d, "pods")} pods: ${ms(d, "sidecarTotalMb")} MB`], ["latency", `${ms(d, "hopAddedMs")} a hop, ${ms(d, "requestAddedMs")} a request`], ["operations", "a control plane to run and upgrade"]],
+    cap: "sidecarless modes, such as Istio's ambient mode, cut the per-pod cost",
+  }),
+];
+
 /** Custom widgets for the Microservices lessons, merged into the board's CUSTOM registry. */
 export const MS_CUSTOM: Record<string, Custom> = {
   /**
@@ -527,6 +555,21 @@ export const MS_CUSTOM: Record<string, Custom> = {
         setText(row.querySelector("span")!, r[1]);
       });
       setText(root.querySelector(".tx-ms-k8s-cap")!, view.cap);
+    },
+  },
+  /** Lesson 17's mesh: plumbing in the code, sidecars, retries, mutual TLS, a canary, and the cost. */
+  mesh: {
+    html: (key) => `<div class="tx-ms-mesh" data-w="${key}">${'<p class="tx-ms-mesh-row"><em></em><span></span></p>'.repeat(3)}<p class="tx-calc-s tx-ms-mesh-cap"></p></div>`,
+    paint(root, d) {
+      const view = MESH[Math.min(MESH.length - 1, Math.max(0, Math.round(num(d, "meshStage", 0))))]!(d);
+      root.querySelectorAll<HTMLElement>(".tx-ms-mesh-row").forEach((row, i) => {
+        const r = view.rows[i];
+        row.hidden = !r;
+        if (!r) return;
+        setText(row.querySelector("em")!, r[0]);
+        setText(row.querySelector("span")!, r[1]);
+      });
+      setText(root.querySelector(".tx-ms-mesh-cap")!, view.cap);
     },
   },
   /** Lesson 10's events up close: who Orders calls, who subscribes, the chain, thin and fat, duplicates. */

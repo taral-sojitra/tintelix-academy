@@ -26,7 +26,7 @@ export const retriesAndCircuitBreakers: Lesson = {
     },
   },
   steps: retrySteps,
-  components: ["users", "app-server"],
+  components: ["users", "app-server", "circuit-breaker"],
   buildsOn: ["idempotency"],
   questions: [],
   cheatsheet: retryCheatsheet,

@@ -1186,3 +1186,10 @@
 .tx-ms-k8s-row em { font-style: normal; color: var(--node-sub); }
 .tx-ms-k8s-row span { color: var(--node-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tx-ms-k8s .tx-ms-k8s-cap { margin-top: 3px; }
+.tx-ms-mesh { margin-top: 6px; display: grid; gap: 3px; }
+.tx-ms-mesh p { margin: 0; }
+.tx-ms-mesh-row { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 8px; padding: 2px 8px; border-radius: 5px; font: 500 11.5px/1.5 var(--mono); background: color-mix(in srgb, var(--green) 12%, transparent); }
+.tx-ms-mesh-row[hidden] { display: none; }
+.tx-ms-mesh-row em { font-style: normal; color: var(--node-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-ms-mesh-row span { color: var(--node-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-ms-mesh .tx-ms-mesh-cap { margin-top: 3px; }
