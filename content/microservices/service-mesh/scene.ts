@@ -53,7 +53,7 @@ export const meshScene: SceneSpec = {
       m_stock_retry: { from: "orders", path: toStock, color: "amber", back: "green", float: { at: "stock", text: "first try failed: retried", color: "amber", chance: 0.7 } },
       m_stock_fail: { from: "orders", path: toStock, color: "amber", back: "red", float: { at: "stock", text: "failed after two retries", color: "red", chance: 0.9 } },
       m_pay_tls: { from: "orders", path: toPayments, color: "cyan", back: "green", floats: [{ at: "opx", text: "mutual TLS", color: "green", chance: 0.4 }, { at: "ppx", text: "caller is Orders: allowed", color: "green", chance: 0.4 }] },
-      denied: { from: "stock", path: [{ wire: "spx_s", dir: -1, at: "spx" }, { wire: "spx_ppx", dir: 1, at: "ppx" }], color: "cyan", back: "red", float: { at: "ppx", text: "Stock may not call Payments", color: "red", chance: 0.9 } },
+      denied: { from: "stock", path: [{ wire: "spx_s", dir: -1, at: "spx" }, { wire: "spx_ppx", dir: 1, at: "ppx" }], color: "cyan", back: "red", faint: { to: 3 }, float: { at: "ppx", text: "Stock may not call Payments", color: "red", chance: 0.9 } },
       m_v1: { from: "orders", path: toStock, color: "cyan", back: "green" },
       m_v2: { from: "orders", path: [{ wire: "o_opx", dir: 1, at: "opx" }, { wire: "opx_s2px", dir: 1, at: "s2px" }, { wire: "s2px_s2", dir: 1, at: "stock2" }], color: "cyan", back: "green", fail: { at: "stock2", share: "canaryErrPct" }, float: { at: "s2px", text: "{canaryPct} to v2", color: "violet", chance: 0.5 } },
       m_pay_cost: { from: "orders", path: toPayments, color: "cyan", back: "green", floats: [{ at: "opx", text: "+{proxyMs}", color: "amber", chance: 0.4 }, { at: "ppx", text: "+{proxyMs}", color: "amber", chance: 0.4 }] },

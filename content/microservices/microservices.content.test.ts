@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_TITLE } from "@tintelix/schema";
+import { MAX_TITLE, flowShows } from "@tintelix/schema";
 import { fillOutputs } from "@tintelix/schema/format";
 import { getSubject, lessons, lessonSummaries, subjects } from "../index";
 
@@ -69,7 +69,7 @@ describe("the Microservices lessons", () => {
         const running = mode.flows.filter(({ flow, weight }) => {
           const f = board.flows[flow]!;
           const w = typeof weight === "number" ? weight : (d[weight] ?? 0);
-          return w > 0 && [f.from ?? "users", ...f.path.map((h) => h.at)].every((n) => visible.has(n));
+          return w > 0 && flowShows(f, visible);
         });
         expect(running.length, `${lesson.id}/${step.id}`).toBeGreaterThan(0);
       }
@@ -646,6 +646,12 @@ describe("the Microservices lessons after the cleanup", () => {
     const { components } = await import("../components");
     const reg = components.find((c) => c.id === "service-registry")!;
     expect(JSON.stringify(reg.numbers)).toMatch(/90 s by default, checked every 60 s/);
+  });
+
+  it("draws the Orders–Shipping wires only from the steps that use them (lesson 3), and Stock's refused call only until the canary (lesson 17)", () => {
+    const db = lesson("database-per-service").scene.board!;
+    expect([db.flows.ask!.faint, db.flows.event!.faint]).toEqual([{ from: 2 }, { from: 3 }]);
+    expect(lesson("service-mesh").scene.board!.flows.denied!.faint).toEqual({ to: 3 });
   });
 
   it("lesson 11's model returns only what the lesson shows", () => {

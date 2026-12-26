@@ -117,6 +117,25 @@ describe("board scene", () => {
     expect(shown.passes).toBeGreaterThan(0);
   });
 
+  it("draws a flow's idle wire only inside its faint window, and always while it runs", () => {
+    const scene0 = spec({
+      flows: {
+        read: { path: [{ wire: "u_a", dir: 1, at: "app" }, { wire: "a_d", dir: 1, at: "db" }], color: "cyan", back: "green" },
+        later: { path: [{ wire: "u_a", dir: 1, at: "app" }, { wire: "a_c", dir: 1, at: "cache" }], color: "cyan", faint: { from: 1 } },
+      },
+      modes: [{ flows: [{ flow: "read", weight: 1 }], tiles: [] }, { flows: [{ flow: "read", weight: 1 }], tiles: [] }, { flows: [{ flow: "later", weight: 1 }], tiles: [] }],
+    });
+    const wiresAt = (mode: number) => {
+      const visible = ["users", "app", "cache", "db"];
+      const { scene, sim } = setup({}, { visible, scene: scene0 });
+      scene.update(0.1, { step, stepIndex: 0, stepTime: 0, simTime: 0, inputs: { mode, load: 50 }, overridden: false, visible: new Set(visible), model, playing: true, reducedMotion: false }, sim);
+      return scene.wireStyles().map((w) => w.wire).sort();
+    };
+    expect(wiresAt(0)).toEqual(["a_d", "u_a"]);
+    expect(wiresAt(1)).toEqual(["a_c", "a_d", "u_a"]);
+    expect(wiresAt(2)).toEqual(["a_c", "a_d", "u_a"]);
+  });
+
   it("states and subs follow the model", () => {
     const hot = setup({ load: 120 });
     hot.advance(0.2);
