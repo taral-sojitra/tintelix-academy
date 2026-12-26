@@ -352,3 +352,37 @@ describe("saga widget", () => {
     expect(sCap(root)).toBe("refunds hit: 48; left for a person: 23");
   });
 });
+
+const cqrs: BoardWidget = { kind: "custom", name: "cqrs" };
+const qOut = (cqrsStage: number, extra: Record<string, number> = {}) => ({ cqrsStage, joinTables: 4, joinMs: 40, readMs: 2, viewsPerMin: 6000, joinSec: 240, readSec: 12, readModels: 2, lagMs: 500, exampleReadMs: 250, missingPct: 25, missingFixedPct: 0, ...extra });
+const qRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-cq-row")].filter((r) => !r.hidden).map((r) => `${r.querySelector("em")!.textContent} · ${r.querySelector("span")!.textContent}`);
+const qCap = (root: HTMLElement) => root.querySelector(".tx-ms-cq-cap")!.textContent;
+
+describe("cqrs widget", () => {
+  it("shows the join every view runs, and what it costs the database", () => {
+    const root = mount(cqrs, qOut(0));
+    expect(qRows(root)).toEqual(["query · JOIN orders, order_items, products, customers", "each view · 40 ms, 6,000 views a minute"]);
+    expect(qCap(root)).toBe("4 min of database work a minute, on the database that takes the writes");
+  });
+
+  it("splits commands from queries", () => {
+    const root = mount(cqrs, qOut(1));
+    expect(qRows(root)).toEqual(["command · PlaceOrder → write model, 4 tables", "query · my-orders/501 → one row, 2 ms"]);
+    expect(qCap(root)).toBe("12 s of read work a minute, down from 4 min");
+  });
+
+  it("projects one event into each read model", () => {
+    const root = mount(cqrs, qOut(2));
+    expect(qRows(root)).toEqual(["OrderPlaced 7001 · My orders: a row for customer 501", "OrderPlaced 7001 · Ops dashboard: one more in the 18:00 hour"]);
+    expect(qCap(root)).toBe("2 read models, each kept up to date by its own projector");
+  });
+
+  it("puts the read before the projection when the read model lags, then shows the write's answer", () => {
+    const lag = mount(cqrs, qOut(3));
+    expect(qRows(lag)).toEqual(["write · order 7001 saved", "+250 ms · My orders read: no 7001 yet", "+500 ms · projector adds 7001"]);
+    expect(qCap(lag)).toBe("25% of shoppers look before it lands");
+    const fixed = mount(cqrs, qOut(4));
+    expect(qRows(fixed)).toEqual(["PlaceOrder · answers with order 7001 as saved", "page · shows 7001 now; My orders catches up in 500 ms"]);
+    expect(qCap(fixed)).toBe("shoppers who miss their own order: 0%");
+  });
+});

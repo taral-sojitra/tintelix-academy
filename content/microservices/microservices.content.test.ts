@@ -53,7 +53,7 @@ describe("the Microservices lessons", () => {
   const written = lessons.filter((l) => l.home === "microservices");
 
   it("are written for the open entries", () => {
-    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async", "ms-rest-vs-grpc", "ms-service-discovery", "ms-kafka-rabbitmq", "ms-event-driven", "ms-saga"]));
+    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async", "ms-rest-vs-grpc", "ms-service-discovery", "ms-kafka-rabbitmq", "ms-event-driven", "ms-saga", "ms-cqrs"]));
   });
 
   it("run a flow through visible boxes at every step, unless the step stands still", () => {
@@ -280,5 +280,23 @@ describe("the saga lesson (lesson 11)", () => {
   it("plays the choreographed undo in causal order over the bus", () => {
     expect(flowsOf(3)).toEqual(["pub", "e_pay", "c_paid", "e_st", "c_res", "e_sh", "c_fail", "e_st2", "c_rel", "e_pay2", "c_ref", "e_ord"]);
     expect(lesson.scene.board!.modes[3]!.sequence).toBe(true);
+  });
+});
+
+describe("the CQRS lesson (lesson 12)", () => {
+  const lesson = lessons.find((l) => l.id === "ms-cqrs")!;
+  const board = lesson.scene.board!;
+  const flowsOf = (mode: number) => board.modes[mode]!.flows.map((f) => String(f.flow));
+
+  it("in the lag mode, the shopper's read comes back empty before the projection lands", () => {
+    expect(board.modes[3]!.sequence).toBe(true);
+    expect(flowsOf(3)).toEqual(["w", "r_miss", "pub", "p_my"]);
+    expect(board.flows.r_miss!.back).toBe("red");
+  });
+
+  it("in the fix mode, the shopper never sees the order missing", () => {
+    expect(board.modes[4]!.sequence).toBe(true);
+    expect(flowsOf(4)).toEqual(["w", "r_ok", "pub", "p_my"]);
+    for (const f of flowsOf(4)) expect(board.flows[f]!.back).not.toBe("red");
   });
 });

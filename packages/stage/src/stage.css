@@ -1158,3 +1158,10 @@
 .tx-ms-saga-row[data-tone="failed"] { background: color-mix(in srgb, var(--red) 14%, transparent); }
 .tx-ms-saga-row[data-tone="undone"] { background: color-mix(in srgb, var(--amber) 16%, transparent); }
 .tx-ms-saga .tx-ms-saga-cap { margin-top: 3px; }
+.tx-ms-cq { margin-top: 6px; display: grid; gap: 3px; }
+.tx-ms-cq p { margin: 0; }
+.tx-ms-cq-row { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 8px; padding: 2px 8px; border-radius: 5px; font: 500 11.5px/1.5 var(--mono); background: color-mix(in srgb, var(--cyan) 12%, transparent); }
+.tx-ms-cq-row[hidden] { display: none; }
+.tx-ms-cq-row em { font-style: normal; color: var(--node-sub); }
+.tx-ms-cq-row span { color: var(--node-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-ms-cq .tx-ms-cq-cap { margin-top: 3px; }

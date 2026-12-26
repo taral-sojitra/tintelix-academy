@@ -182,6 +182,30 @@ const SAGA: ((d: Outputs) => { rows: [string, string, Tone][]; cap: string })[] 
   }),
 ];
 
+/** Lesson 12's reads and writes in each `cqrsStage`: up to three [label, text] rows and a caption. */
+const CQRS: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
+  (d) => ({
+    rows: [["query", "JOIN orders, order_items, products, customers"], ["each view", `${ms(d, "joinMs")}, ${ms(d, "viewsPerMin")} views a minute`]],
+    cap: `${ms(d, "joinSec")} of database work a minute, on the database that takes the writes`,
+  }),
+  (d) => ({
+    rows: [["command", `PlaceOrder → write model, ${ms(d, "joinTables")} tables`], ["query", `my-orders/501 → one row, ${ms(d, "readMs")}`]],
+    cap: `${ms(d, "readSec")} of read work a minute, down from ${ms(d, "joinSec")}`,
+  }),
+  (d) => ({
+    rows: [["OrderPlaced 7001", "My orders: a row for customer 501"], ["OrderPlaced 7001", "Ops dashboard: one more in the 18:00 hour"]],
+    cap: `${ms(d, "readModels")} read models, each kept up to date by its own projector`,
+  }),
+  (d) => ({
+    rows: [["write", "order 7001 saved"], [`+${ms(d, "exampleReadMs")}`, "My orders read: no 7001 yet"], [`+${ms(d, "lagMs")}`, "projector adds 7001"]],
+    cap: `${ms(d, "missingPct")} of shoppers look before it lands`,
+  }),
+  (d) => ({
+    rows: [["PlaceOrder", "answers with order 7001 as saved"], ["page", `shows 7001 now; My orders catches up in ${ms(d, "lagMs")}`]],
+    cap: `shoppers who miss their own order: ${ms(d, "missingFixedPct")}`,
+  }),
+];
+
 /** Custom widgets for the Microservices lessons, merged into the board's CUSTOM registry. */
 export const MS_CUSTOM: Record<string, Custom> = {
   /**
@@ -341,6 +365,21 @@ export const MS_CUSTOM: Record<string, Custom> = {
         if (row.dataset.tone !== r[2]) row.dataset.tone = r[2];
       });
       setText(root.querySelector(".tx-ms-saga-cap")!, view.cap);
+    },
+  },
+  /** Lesson 12's reads and writes: the join, the split, projections, lag and reading your own writes. */
+  cqrs: {
+    html: (key) => `<div class="tx-ms-cq" data-w="${key}">${'<p class="tx-ms-cq-row"><em></em><span></span></p>'.repeat(3)}<p class="tx-calc-s tx-ms-cq-cap"></p></div>`,
+    paint(root, d) {
+      const view = CQRS[Math.min(CQRS.length - 1, Math.max(0, Math.round(num(d, "cqrsStage", 0))))]!(d);
+      root.querySelectorAll<HTMLElement>(".tx-ms-cq-row").forEach((row, i) => {
+        const r = view.rows[i];
+        row.hidden = !r;
+        if (!r) return;
+        setText(row.querySelector("em")!, r[0]);
+        setText(row.querySelector("span")!, r[1]);
+      });
+      setText(root.querySelector(".tx-ms-cq-cap")!, view.cap);
     },
   },
   /** Lesson 10's events up close: who Orders calls, who subscribes, the chain, thin and fat, duplicates. */
