@@ -1869,7 +1869,7 @@ async def net_bandwidth_flow(page):
 
 
 # Written Microservices lessons, in order; four more are System Design's own and open from the start.
-MS_LESSONS = ["service-boundaries", "database-per-service", "sync-vs-async", "rest-vs-grpc", "service-discovery", "kafka-rabbitmq", "event-driven", "saga", "cqrs", "event-sourcing"]
+MS_LESSONS = ["service-boundaries", "database-per-service", "sync-vs-async", "rest-vs-grpc", "service-discovery", "kafka-rabbitmq", "event-driven", "saga", "cqrs", "event-sourcing", "docker", "kubernetes", "service-mesh"]
 
 
 async def ms_subject(page):
@@ -2103,6 +2103,65 @@ async def ms_module4(page):
     await tile("a", "₹1,730")
     await ms_cheatsheet(page, "event-sourcing", "20,000 of them take 400 ms in the example")
     return "Microservices lessons 11-13: 1,152 half-done orders a day (5,760 at 10%), 0 with 2,304 compensations, 23 refunds left for a person (71 after a 2-hour outage); 4 min of join work a minute (13 min at 20,000 views), 25% missing their order (100% at 2 s lag), 0% when shown the write's answer; ₹2,450 from events, 400 ms to replay (1000 ms for 50,000), 20 ms with snapshots, ₹1,730 after a correction"
+
+
+async def ms_module5(page):
+    async def tile(t, text):
+        await expect(page.locator(f"[data-tile='{t}'] .tx-v")).to_have_text(text, timeout=8000)
+
+    async def go(n, title):
+        await page.locator("body").click(position={"x": 5, "y": 5})
+        for _ in range(n):
+            await page.keyboard.press("ArrowRight")
+        await expect(page.locator(".narr h2")).to_have_text(title)
+
+    await page.goto(BASE + "/microservices/docker", wait_until="load")
+    await expect(page.get_by_role("heading", level=1)).to_have_text("Same box on a laptop and in production")
+    await page.wait_for_selector(STAGE_READY, timeout=10000)
+    await tile("a", "3")
+    await go(2, "Rebuild only what changed")
+    await tile("a", "2 s")
+    await tile("c", "80 s")
+    await set_range(page, "#ctl-buildsPerDay", 200)
+    await tile("c", "7 min")
+    await go(2, "Give each container a limit")
+    await tile("b", "0")
+    await set_range(page, "#ctl-memLimitMb", 384)
+    await tile("b", "6")
+    await set_range(page, "#ctl-memLimitMb", 1024)
+    await tile("b", "0")
+    await tile("c", "14")
+    await ms_cheatsheet(page, "docker", "killed with exit code 137 (128 + 9)")
+
+    await page.goto(BASE + "/microservices/kubernetes", wait_until="load")
+    await expect(page.get_by_role("heading", level=1)).to_have_text("Keep three running, whatever happens")
+    await page.wait_for_selector(STAGE_READY, timeout=10000)
+    await tile("a", "2")
+    await go(2, "It replaces what dies")
+    await tile("b", "67%")
+    await set_range(page, "#ctl-replicas", 1)
+    await tile("b", "0%")
+    await set_range(page, "#ctl-replicas", 3)
+    await go(2, "Update without a gap")
+    await tile("a", "3")
+    await set_range(page, "#ctl-maxUnavailable", 2)
+    await tile("a", "1")
+    await ms_cheatsheet(page, "kubernetes", "a dead node's pods move after about 6 min by default (50 s to NotReady, then 5 min)")
+
+    await page.goto(BASE + "/microservices/service-mesh", wait_until="load")
+    await expect(page.get_by_role("heading", level=1)).to_have_text("Retries without touching the code")
+    await page.wait_for_selector(STAGE_READY, timeout=10000)
+    await tile("a", "48")
+    await go(2, "Retries and ejection, in the proxy")
+    await tile("a", "0.8%")
+    await set_range(page, "#ctl-badFailPct", 100)
+    await tile("a", "3.7%")
+    await go(2, "Send a few calls to the new version")
+    await tile("b", "12")
+    await set_range(page, "#ctl-canaryPct", 100)
+    await tile("b", "240")
+    await ms_cheatsheet(page, "service-mesh", "20% failing becomes 0.8%")
+    return "Microservices lessons 15-17: 3 version differences; a code change rebuilds in 2 s, 80 s a day (7 min at 200 builds); a 384 MB limit is killed 6 times an hour, 14 fit at 1 GB; 2 of 3 copies by hand, 67% capacity left when a node dies (0% with one replica), never below 3 ready in an update (1 with 2 unavailable); 48 places become 1, 0.8% failing with retries (3.7% when the pod fails every call), 12 canary errors a minute (240 with all traffic)"
 
 
 SQL_READY = ".sql-clauses, .sql-stage.empty .sql-stage-msg"
@@ -3947,7 +4006,7 @@ async def main() -> None:
     failed = 0
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
-        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, ms_module2, ms_module3, ms_module4, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow]:
+        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, ms_module2, ms_module3, ms_module4, ms_module5, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow]:
             ctx = await browser.new_context(viewport={"width": 1440, "height": 900})
             page = await ctx.new_page()
             errors: list[str] = []
