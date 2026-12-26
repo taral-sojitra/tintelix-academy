@@ -386,3 +386,38 @@ describe("cqrs widget", () => {
     expect(qCap(fixed)).toBe("shoppers who miss their own order: 0%");
   });
 });
+
+const account: BoardWidget = { kind: "custom", name: "account" };
+const gOut = (ledgerStage: number, extra: Record<string, number> = {}) => ({ ledgerStage, amt1: 5000, amt2: 1200, amt3: 800, amt4: 2150, bal1: 5000, bal2: 3800, bal3: 4600, bal4: 2450, balance: 2450, eventCount: 20_000, loadMs: 400, snapshotEvery: 1000, snapTail: 1000, snapLoadMs: 20, snapshots: 20, rightAmt: 80, correction: 720, corrected: 1730, ...extra });
+const gRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-led-row")].filter((r) => !r.hidden).map((r) => `${r.querySelector("em")!.textContent} · ${r.querySelector("span")!.textContent}`);
+const gCap = (root: HTMLElement) => root.querySelector(".tx-ms-led-cap")!.textContent;
+
+describe("account widget", () => {
+  it("shows only the stored total, overwritten by each update", () => {
+    const root = mount(account, gOut(0));
+    expect(gRows(root)).toEqual(["accounts · id 501, balance ₹2,450", "last change · UPDATE accounts SET balance = 2450"]);
+    expect(gCap(root)).toBe("how it got to ₹2,450: not recorded");
+  });
+
+  it("lists the events with a running balance", () => {
+    const root = mount(account, gOut(1));
+    expect(gRows(root)).toEqual(["MoneyDeposited · +₹5,000 → ₹5,000", "MoneyWithdrawn · −₹1,200 → ₹3,800", "MoneyDeposited · +₹800 → ₹4,600", "MoneyWithdrawn · −₹2,150 → ₹2,450"]);
+    expect(gCap(root)).toBe("after AccountOpened: ₹2,450, worked out from the events in order");
+  });
+
+  it("shows what a load replays, with and without snapshots", () => {
+    const replay = mount(account, gOut(2));
+    expect(gRows(replay)).toEqual(["events · 20,000 on this account", "each load · applies all 20,000: 400 ms"]);
+    expect(gCap(replay)).toBe("every deposit adds one more to replay");
+    const snap = mount(account, gOut(3));
+    expect(gRows(snap)).toEqual(["snapshot · every 1,000 events, 20 stored", "each load · at most 1,000 events after it: 20 ms"]);
+    expect(gCap(snap)).toBe("was 400 ms replaying all 20,000");
+  });
+
+  it("answers new questions from the same events, and fixes a mistake with a new one", () => {
+    expect(gRows(mount(account, gOut(4)))).toEqual(["statement · each event, with its running balance", "spending report · withdrawals summed by month", "before the ₹2,150 withdrawal · replay up to it: ₹4,600"]);
+    const fix = mount(account, gOut(5));
+    expect(gRows(fix)).toEqual(["MoneyDeposited · +₹800 → ₹4,600", "MoneyWithdrawn · −₹2,150 → ₹2,450", "DepositCorrected · −₹720 → ₹1,730"]);
+    expect(gCap(fix)).toBe("the ₹800 should have been ₹80: fixed by a new event, not an edit");
+  });
+});

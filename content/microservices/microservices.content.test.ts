@@ -53,7 +53,7 @@ describe("the Microservices lessons", () => {
   const written = lessons.filter((l) => l.home === "microservices");
 
   it("are written for the open entries", () => {
-    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async", "ms-rest-vs-grpc", "ms-service-discovery", "ms-kafka-rabbitmq", "ms-event-driven", "ms-saga", "ms-cqrs"]));
+    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async", "ms-rest-vs-grpc", "ms-service-discovery", "ms-kafka-rabbitmq", "ms-event-driven", "ms-saga", "ms-cqrs", "ms-event-sourcing"]));
   });
 
   it("run a flow through visible boxes at every step, unless the step stands still", () => {
@@ -298,5 +298,31 @@ describe("the CQRS lesson (lesson 12)", () => {
     expect(board.modes[4]!.sequence).toBe(true);
     expect(flowsOf(4)).toEqual(["w", "r_ok", "pub", "p_my"]);
     for (const f of flowsOf(4)) expect(board.flows[f]!.back).not.toBe("red");
+  });
+});
+
+describe("the event-sourcing lesson (lesson 13)", () => {
+  const lesson = lessons.find((l) => l.id === "ms-event-sourcing")!;
+  const board = lesson.scene.board!;
+  const flowsOf = (mode: number) => board.modes[mode]!.flows.map((f) => String(f.flow));
+  const step = (id: string) => lesson.steps.find((s) => s.id === id)!;
+
+  it("swaps the accounts table for the event store once events arrive", () => {
+    expect(lesson.scene.nodes.table!.hidden).toBeFalsy();
+    expect(lesson.scene.nodes.store!.hidden).toBe(true);
+    expect(step("events").scene).toEqual({ add: ["store"], remove: ["table"] });
+  });
+
+  it("loads from the newest snapshot first, then the events after it", () => {
+    expect(board.modes[3]!.sequence).toBe(true);
+    expect(flowsOf(3)).toEqual(["ls1", "ls2"]);
+    expect(board.flows.ls1!.path.at(-1)!.at).toBe("snaps");
+    expect(board.flows.ls2!.path.at(-1)!.at).toBe("store");
+  });
+
+  it("fixes a mistake by appending, never by updating", () => {
+    expect(flowsOf(5)).toEqual(["corr"]);
+    expect(board.flows.corr!.float!.text).toMatch(/^append /);
+    expect(JSON.stringify(board.modes.slice(1).map((m) => m.flows))).not.toMatch(/"upd"/);
   });
 });

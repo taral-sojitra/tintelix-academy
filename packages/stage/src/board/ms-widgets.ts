@@ -206,6 +206,46 @@ const CQRS: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   }),
 ];
 
+/** An amount in rupees, grouped: ₹2,450. */
+const rs = (d: Outputs, name: string) => `₹${ms(d, name)}`;
+
+/** Lesson 13's account in each `ledgerStage`: up to four [label, text] rows and a caption. */
+const LEDGER: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
+  (d) => ({
+    rows: [["accounts", `id 501, balance ${rs(d, "balance")}`], ["last change", `UPDATE accounts SET balance = ${Math.round(num(d, "balance", 0))}`]],
+    cap: `how it got to ${rs(d, "balance")}: not recorded`,
+  }),
+  (d) => ({
+    rows: [
+      ["MoneyDeposited", `+${rs(d, "amt1")} → ${rs(d, "bal1")}`],
+      ["MoneyWithdrawn", `−${rs(d, "amt2")} → ${rs(d, "bal2")}`],
+      ["MoneyDeposited", `+${rs(d, "amt3")} → ${rs(d, "bal3")}`],
+      ["MoneyWithdrawn", `−${rs(d, "amt4")} → ${rs(d, "bal4")}`],
+    ],
+    cap: `after AccountOpened: ${rs(d, "balance")}, worked out from the events in order`,
+  }),
+  (d) => ({
+    rows: [["events", `${ms(d, "eventCount")} on this account`], ["each load", `applies all ${ms(d, "eventCount")}: ${ms(d, "loadMs")}`]],
+    cap: "every deposit adds one more to replay",
+  }),
+  (d) => ({
+    rows: [["snapshot", `every ${ms(d, "snapshotEvery")} events, ${ms(d, "snapshots")} stored`], ["each load", `at most ${ms(d, "snapTail")} events after it: ${ms(d, "snapLoadMs")}`]],
+    cap: `was ${ms(d, "loadMs")} replaying all ${ms(d, "eventCount")}`,
+  }),
+  (d) => ({
+    rows: [["statement", "each event, with its running balance"], ["spending report", "withdrawals summed by month"], [`before the ${rs(d, "amt4")} withdrawal`, `replay up to it: ${rs(d, "bal3")}`]],
+    cap: "new questions, same events",
+  }),
+  (d) => ({
+    rows: [
+      ["MoneyDeposited", `+${rs(d, "amt3")} → ${rs(d, "bal3")}`],
+      ["MoneyWithdrawn", `−${rs(d, "amt4")} → ${rs(d, "bal4")}`],
+      ["DepositCorrected", `−${rs(d, "correction")} → ${rs(d, "corrected")}`],
+    ],
+    cap: `the ${rs(d, "amt3")} should have been ${rs(d, "rightAmt")}: fixed by a new event, not an edit`,
+  }),
+];
+
 /** Custom widgets for the Microservices lessons, merged into the board's CUSTOM registry. */
 export const MS_CUSTOM: Record<string, Custom> = {
   /**
@@ -380,6 +420,21 @@ export const MS_CUSTOM: Record<string, Custom> = {
         setText(row.querySelector("span")!, r[1]);
       });
       setText(root.querySelector(".tx-ms-cq-cap")!, view.cap);
+    },
+  },
+  /** Lesson 13's account: the stored total, the events, replay, snapshots, projections and corrections. */
+  account: {
+    html: (key) => `<div class="tx-ms-led" data-w="${key}">${'<p class="tx-ms-led-row"><em></em><span></span></p>'.repeat(4)}<p class="tx-calc-s tx-ms-led-cap"></p></div>`,
+    paint(root, d) {
+      const view = LEDGER[Math.min(LEDGER.length - 1, Math.max(0, Math.round(num(d, "ledgerStage", 0))))]!(d);
+      root.querySelectorAll<HTMLElement>(".tx-ms-led-row").forEach((row, i) => {
+        const r = view.rows[i];
+        row.hidden = !r;
+        if (!r) return;
+        setText(row.querySelector("em")!, r[0]);
+        setText(row.querySelector("span")!, r[1]);
+      });
+      setText(root.querySelector(".tx-ms-led-cap")!, view.cap);
     },
   },
   /** Lesson 10's events up close: who Orders calls, who subscribes, the chain, thin and fat, duplicates. */
