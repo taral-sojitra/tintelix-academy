@@ -53,7 +53,7 @@ describe("the Microservices lessons", () => {
   const written = lessons.filter((l) => l.home === "microservices");
 
   it("are written for the open entries", () => {
-    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async", "ms-rest-vs-grpc", "ms-service-discovery", "ms-kafka-rabbitmq", "ms-event-driven"]));
+    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async", "ms-rest-vs-grpc", "ms-service-discovery", "ms-kafka-rabbitmq", "ms-event-driven", "ms-saga"]));
   });
 
   it("run a flow through visible boxes at every step, unless the step stands still", () => {
@@ -259,5 +259,26 @@ describe("the Microservices lessons after the PR 3 review", () => {
     expect(tiles("kafka-rabbitmq", 4)).toMatch(/Group can read/);
     expect(words("kafka-rabbitmq", "replay")).toMatch(/Analytics processes \{readRate\}/);
     for (const c of Object.values(lesson("kafka-rabbitmq").controls)) expect(c.readout ?? "").not.toMatch(/(?<!up to )\*\*\{groupRate\}\*\*/);
+  });
+});
+
+describe("the saga lesson (lesson 11)", () => {
+  const lesson = lessons.find((l) => l.id === "ms-saga")!;
+  const flowsOf = (mode: number) => lesson.scene.board!.modes[mode]!.flows.map((f) => String(f.flow));
+
+  it("compensates only after the failure, releasing stock before refunding the card", () => {
+    for (const mode of [1, 2, 4]) {
+      const order = flowsOf(mode);
+      expect(lesson.scene.board!.modes[mode]!.sequence).toBe(true);
+      expect(order.indexOf("f_sh")).toBeGreaterThan(order.indexOf("f_st"));
+      expect(order.indexOf("u_st")).toBeGreaterThan(order.indexOf("f_sh"));
+      expect(order.some((f) => f.startsWith("u_pay"))).toBe(true);
+      expect(order.findIndex((f) => f.startsWith("u_pay"))).toBeGreaterThan(order.indexOf("u_st"));
+    }
+  });
+
+  it("plays the choreographed undo in causal order over the bus", () => {
+    expect(flowsOf(3)).toEqual(["pub", "e_pay", "c_paid", "e_st", "c_res", "e_sh", "c_fail", "e_st2", "c_rel", "e_pay2", "c_ref", "e_ord"]);
+    expect(lesson.scene.board!.modes[3]!.sequence).toBe(true);
   });
 });

@@ -156,6 +156,32 @@ const EVENTS: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   (d) => ({ rows: [["event 9f3c", "OrderPlaced 7001, delivered twice"], ["Email", "seen 9f3c already · skipped"]], cap: `duplicates acted on: ${ms(d, "dupActed")}` }),
 ];
 
+type Tone = "done" | "failed" | "undone" | "";
+
+/** Lesson 11's saga in each `sagaStage`: up to three [label, text, tone] rows and a caption. */
+const SAGA: ((d: Outputs) => { rows: [string, string, Tone][]; cap: string })[] = [
+  (d) => ({
+    rows: [["1", "ChargeCard · Payments: done", "done"], ["2", "ReserveStock · Stock: done", "done"], ["3", "BookCourier · Shipping: failed", "failed"]],
+    cap: `${ms(d, "halfDone")} orders a day charged and reserved, never shipped`,
+  }),
+  (d) => ({
+    rows: [["3", "BookCourier · Shipping: failed", "failed"], ["2", "ReleaseStock · Stock: undone", "undone"], ["1", "RefundCard · Payments: undone", "undone"]],
+    cap: `order cancelled, not half done; ${ms(d, "compensationsPerDay")} compensations a day`,
+  }),
+  () => ({
+    rows: [["saga 7001", "step 3, BookCourier: failed", "failed"], ["now", "ReleaseStock, then RefundCard", "undone"], ["kept in", "the orchestrator's own table", ""]],
+    cap: "after a crash, the orchestrator carries on from the recorded step",
+  }),
+  (d) => ({
+    rows: [["ShippingFailed", "Stock releases the items", "undone"], ["StockReleased", "Payments refunds the card", "undone"], ["PaymentRefunded", "Orders cancels the order", "undone"]],
+    cap: `no one runs the undo: ${ms(d, "choreoParts")} services each know their part`,
+  }),
+  (d) => ({
+    rows: [["RefundCard 7001", "provider down, retry in 1 min", "failed"], ["backoff", "1, 2, 4, 8, 16 min, key saga-7001", "undone"]],
+    cap: `refunds hit: ${ms(d, "refundsHit")}; left for a person: ${ms(d, "parkedRefunds")}`,
+  }),
+];
+
 /** Custom widgets for the Microservices lessons, merged into the board's CUSTOM registry. */
 export const MS_CUSTOM: Record<string, Custom> = {
   /**
@@ -299,6 +325,22 @@ export const MS_CUSTOM: Record<string, Custom> = {
       idle.hidden = idleCount <= 0;
       setText(idle, idleCount === 1 ? `c${consumers} idle` : `c${consumers - idleCount + 1}–c${consumers} idle`);
       setText(root.querySelector(".tx-ms-log-cap")!, `consumers busy: ${ms(d, "activeConsumers")} of ${ms(d, "consumers")}; order kept within each partition`);
+    },
+  },
+  /** Lesson 11's saga: each step and its undo, who runs the undo, and a refund that fails. */
+  saga: {
+    html: (key) => `<div class="tx-ms-saga" data-w="${key}">${'<p class="tx-ms-saga-row"><em></em><span></span></p>'.repeat(3)}<p class="tx-calc-s tx-ms-saga-cap"></p></div>`,
+    paint(root, d) {
+      const view = SAGA[Math.min(SAGA.length - 1, Math.max(0, Math.round(num(d, "sagaStage", 0))))]!(d);
+      root.querySelectorAll<HTMLElement>(".tx-ms-saga-row").forEach((row, i) => {
+        const r = view.rows[i];
+        row.hidden = !r;
+        if (!r) return;
+        setText(row.querySelector("em")!, r[0]);
+        setText(row.querySelector("span")!, r[1]);
+        if (row.dataset.tone !== r[2]) row.dataset.tone = r[2];
+      });
+      setText(root.querySelector(".tx-ms-saga-cap")!, view.cap);
     },
   },
   /** Lesson 10's events up close: who Orders calls, who subscribes, the chain, thin and fat, duplicates. */

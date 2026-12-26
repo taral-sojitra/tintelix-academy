@@ -1148,3 +1148,13 @@
 .tx-ms-evt-row em { font-style: normal; color: var(--node-sub); }
 .tx-ms-evt-row span { color: var(--node-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tx-ms-evt .tx-ms-evt-cap { margin-top: 3px; }
+.tx-ms-saga { margin-top: 6px; display: grid; gap: 3px; }
+.tx-ms-saga p { margin: 0; }
+.tx-ms-saga-row { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 8px; padding: 2px 8px; border-radius: 5px; font: 500 11.5px/1.5 var(--mono); background: color-mix(in srgb, var(--node-sub) 10%, transparent); }
+.tx-ms-saga-row[hidden] { display: none; }
+.tx-ms-saga-row em { font-style: normal; color: var(--node-sub); }
+.tx-ms-saga-row span { color: var(--node-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-ms-saga-row[data-tone="done"] { background: color-mix(in srgb, var(--green) 14%, transparent); }
+.tx-ms-saga-row[data-tone="failed"] { background: color-mix(in srgb, var(--red) 14%, transparent); }
+.tx-ms-saga-row[data-tone="undone"] { background: color-mix(in srgb, var(--amber) 16%, transparent); }
+.tx-ms-saga .tx-ms-saga-cap { margin-top: 3px; }

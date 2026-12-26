@@ -316,3 +316,39 @@ describe("events widget", () => {
     expect(eCap(once)).toBe("duplicates acted on: 0");
   });
 });
+
+const saga: BoardWidget = { kind: "custom", name: "saga" };
+const sOut = (sagaStage: number, extra: Record<string, number> = {}) => ({ sagaStage, halfDone: sagaStage === 0 ? 1152 : 0, compensationsPerDay: 2304, choreoParts: 3, refundsHit: 48, parkedRefunds: 23, ...extra });
+const sRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-saga-row")].filter((r) => !r.hidden).map((r) => `${r.querySelector("em")!.textContent} · ${r.querySelector("span")!.textContent}`);
+const sTones = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-saga-row")].filter((r) => !r.hidden).map((r) => r.dataset.tone);
+const sCap = (root: HTMLElement) => root.querySelector(".tx-ms-saga-cap")!.textContent;
+
+describe("saga widget", () => {
+  it("shows two steps done and the third failed, with the half-done count", () => {
+    const root = mount(saga, sOut(0));
+    expect(sRows(root)).toEqual(["1 · ChargeCard · Payments: done", "2 · ReserveStock · Stock: done", "3 · BookCourier · Shipping: failed"]);
+    expect(sTones(root)).toEqual(["done", "done", "failed"]);
+    expect(sCap(root)).toBe("1,152 orders a day charged and reserved, never shipped");
+  });
+
+  it("undoes the done steps backwards", () => {
+    const root = mount(saga, sOut(1));
+    expect(sRows(root)).toEqual(["3 · BookCourier · Shipping: failed", "2 · ReleaseStock · Stock: undone", "1 · RefundCard · Payments: undone"]);
+    expect(sTones(root)).toEqual(["failed", "undone", "undone"]);
+    expect(sCap(root)).toBe("order cancelled, not half done; 2,304 compensations a day");
+  });
+
+  it("shows the orchestrator's saga row, then the events that undo it", () => {
+    expect(sRows(mount(saga, sOut(2)))).toEqual(["saga 7001 · step 3, BookCourier: failed", "now · ReleaseStock, then RefundCard", "kept in · the orchestrator's own table"]);
+    const choreo = mount(saga, sOut(3));
+    expect(sRows(choreo)).toEqual(["ShippingFailed · Stock releases the items", "StockReleased · Payments refunds the card", "PaymentRefunded · Orders cancels the order"]);
+    expect(sCap(choreo)).toBe("no one runs the undo: 3 services each know their part");
+  });
+
+  it("shows a failing refund retried with backoff, and what's left for a person", () => {
+    const root = mount(saga, sOut(4));
+    expect(sRows(root)).toEqual(["RefundCard 7001 · provider down, retry in 1 min", "backoff · 1, 2, 4, 8, 16 min, key saga-7001"]);
+    expect(sTones(root)).toEqual(["failed", "undone"]);
+    expect(sCap(root)).toBe("refunds hit: 48; left for a person: 23");
+  });
+});
