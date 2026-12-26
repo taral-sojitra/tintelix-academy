@@ -336,6 +336,55 @@ const MESH: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   }),
 ];
 
+/** Lesson 18's log rows in `logStage` 0–2 (the chart takes over in 3 and 4): up to three [label, text] rows and a caption. */
+const LOGS: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
+  (d) => ({
+    rows: [["orders-7f9c", "orders.log on its own pod"], ["payments-2b1d", "payments.log on its own pod"], [`and ${ms(d, "otherFiles")} more`, "a replaced pod's file is gone with it"]],
+    cap: `finding one failed checkout: about ${ms(d, "findSec")} of ssh and grep`,
+  }),
+  (d) => ({
+    rows: [["payments", '{"level":"error","service":"payments","msg":"card declined"}'], ["orders", '{"level":"info","service":"orders","msg":"order 7001 created"}']],
+    cap: `${ms(d, "gbPerDay")} GB of logs a day, all in one store`,
+  }),
+  (d) => ({
+    rows: [["14:02:07.120 gateway", "r-8f2a POST /checkout"], ["14:02:07.135 orders", "r-8f2a order 7001 created"], ["14:02:07.410 payments", "r-8f2a card declined"]],
+    cap: `one search, requestId = r-8f2a: all ${ms(d, "requestLines")} lines, in order`,
+  }),
+  () => ({ rows: [], cap: "Payments' error rate, minute by minute: two short blips, then an incident from minute 13" }),
+  (d) => ({ rows: [], cap: `dashed: the ${ms(d, "thresholdPct")} alert line; red: a page. False pages: ${ms(d, "falsePages")}; the incident paged after ${ms(d, "detectSec")}` }),
+];
+/** The chart's top: 10% errors. */
+const CHART_MAX_PCT = 10;
+
+/** Lesson 19's spans, top first, with their depth in the call tree. */
+const SPANS: [label: string, depth: number][] = [["gateway", 0], ["orders", 1], ["pricing", 2], ["stock", 2], ["payments", 2], ["fraud-check", 3], ["shipping-quote", 2]];
+const TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
+/** Lesson 19 in each `traceStage`: text rows (stages 0, 2, 4, 5) or the waterfall (1, 3), and a caption. */
+const TRACE: ((d: Outputs) => { rows: [string, string][] | null; cap: string })[] = [
+  (d) => ({
+    rows: [["gateway p99", ms(d, "totalMs")], ["orders p99", ms(d, "ordersP99Ms")], ["payments p99", ms(d, "paymentsP99Ms")]],
+    cap: "each waits on the one below it, so whose own time is it? The fraud scorer has no dashboard here",
+  }),
+  (d) => ({ rows: null, cap: `slow hop: ${SPANS[Math.round(num(d, "slowSpan", 6)) - 1]?.[0] ?? "fraud-check"}, ${ms(d, "slowSelfMs")} of its own out of ${ms(d, "totalMs")}` }),
+  () => ({
+    rows: [["traceparent", `00-${TRACE_ID}-00f067aa0ba902b7-01`], ["trace id", `${TRACE_ID}, the same in every span`], ["parent id", "00f067aa0ba902b7, the caller's span, new at each hop"]],
+    cap: "a service that drops the header starts a new trace, and the waterfall breaks in two",
+  }),
+  (d) => ({ rows: null, cap: `pricing, stock and the shipping quote at once: ${ms(d, "parTotalMs")}, ${ms(d, "savedMs")} sooner` }),
+  (d) => ({
+    rows: [
+      [`head: keep ${ms(d, "samplePct")}`, `${ms(d, "headMb")} MB a day; slow traces kept: ${ms(d, "headSlowKept")} of ${ms(d, "slowPerDay")}`],
+      [`tail: slow ones + ${ms(d, "samplePct")}`, `${ms(d, "tailMb")} MB a day; slow traces kept: ${ms(d, "tailSlowKept")}`],
+      ["keep everything", `${ms(d, "fullMb")} MB a day, and every span still reaches the collector`],
+    ],
+    cap: "decide at the start and most slow traces are gone; decide at the end and you keep them",
+  }),
+  (d) => ({
+    rows: [["metric", `checkout p99 at ${ms(d, "totalMs")}`], ["exemplar", `links the spike to trace ${TRACE_ID.slice(0, 8)}…`], ["logs", "every line with that trace id"]],
+    cap: "metrics say something's wrong; the trace says where; the logs say why",
+  }),
+];
+
 /** Custom widgets for the Microservices lessons, merged into the board's CUSTOM registry. */
 export const MS_CUSTOM: Record<string, Custom> = {
   /**
@@ -570,6 +619,73 @@ export const MS_CUSTOM: Record<string, Custom> = {
         setText(row.querySelector("span")!, r[1]);
       });
       setText(root.querySelector(".tx-ms-mesh-cap")!, view.cap);
+    },
+  },
+  /** Lesson 18: scattered logs, structured lines, one request's lines, then a 20-minute error chart with an alert. */
+  logs: {
+    html: (key) =>
+      `<div class="tx-ms-logs" data-w="${key}">${'<p class="tx-ms-logs-row"><em></em><span></span></p>'.repeat(3)}` +
+      `<div class="tx-ms-chart" hidden>${"<i></i>".repeat(20)}<b class="tx-ms-chart-line" hidden></b></div><p class="tx-calc-s tx-ms-logs-cap"></p></div>`,
+    paint(root, d) {
+      const stage = Math.min(LOGS.length - 1, Math.max(0, Math.round(num(d, "logStage", 0))));
+      const view = LOGS[stage]!(d);
+      root.querySelectorAll<HTMLElement>(".tx-ms-logs-row").forEach((row, i) => {
+        const r = view.rows[i];
+        row.hidden = !r;
+        if (!r) return;
+        setText(row.querySelector("em")!, r[0]);
+        setText(row.querySelector("span")!, r[1]);
+      });
+      const chart = root.querySelector<HTMLElement>(".tx-ms-chart")!;
+      chart.hidden = stage < 3;
+      const threshold = num(d, "thresholdPct", 2);
+      chart.querySelectorAll<HTMLElement>("i").forEach((bar, m) => {
+        const v = num(d, `err${m + 1}`, 0);
+        const height = `${Math.min(100, Math.round((v / CHART_MAX_PCT) * 1000) / 10)}%`;
+        if (bar.style.height !== height) bar.style.height = height;
+        const hot = v > threshold ? "1" : "0";
+        if (bar.dataset.hot !== hot) bar.dataset.hot = hot;
+        const page = stage === 4 && num(d, `page${m + 1}`, 0) > 0 ? "1" : "0";
+        if (bar.dataset.page !== page) bar.dataset.page = page;
+      });
+      const line = chart.querySelector<HTMLElement>(".tx-ms-chart-line")!;
+      line.hidden = stage !== 4;
+      const bottom = `${(threshold / CHART_MAX_PCT) * 100}%`;
+      if (line.style.bottom !== bottom) line.style.bottom = bottom;
+      setText(root.querySelector(".tx-ms-logs-cap")!, view.cap);
+    },
+  },
+  /** Lesson 19: the dashboards, a trace's waterfall of spans, the traceparent header, sampling, and the three joined. */
+  trace: {
+    html: (key) =>
+      `<div class="tx-ms-tr" data-w="${key}">${'<p class="tx-ms-tr-row"><em></em><span></span></p>'.repeat(3)}` +
+      SPANS.map(([label, depth]) => `<p class="tx-ms-span" data-depth="${depth}" hidden><em>${label}</em><span><i></i></span><b></b></p>`).join("") +
+      `<p class="tx-calc-s tx-ms-tr-cap"></p></div>`,
+    paint(root, d) {
+      const view = TRACE[Math.min(TRACE.length - 1, Math.max(0, Math.round(num(d, "traceStage", 0))))]!(d);
+      root.querySelectorAll<HTMLElement>(".tx-ms-tr-row").forEach((row, i) => {
+        const r = view.rows?.[i];
+        row.hidden = !r;
+        if (!r) return;
+        setText(row.querySelector("em")!, r[0]);
+        setText(row.querySelector("span")!, r[1]);
+      });
+      const total = Math.max(1, num(d, "s1DurMs", 1));
+      const slow = Math.round(num(d, "slowSpan", 6));
+      const pct = (v: number) => `${Math.round((v / total) * 1000) / 10}%`;
+      root.querySelectorAll<HTMLElement>(".tx-ms-span").forEach((row, k) => {
+        row.hidden = view.rows !== null;
+        if (row.hidden) return;
+        const bar = row.querySelector<HTMLElement>("span i")!;
+        const left = pct(num(d, `s${k + 1}StartMs`, 0));
+        const width = pct(num(d, `s${k + 1}DurMs`, 0));
+        if (bar.style.left !== left) bar.style.left = left;
+        if (bar.style.width !== width) bar.style.width = width;
+        setText(row.querySelector("b")!, ms(d, `s${k + 1}DurMs`));
+        const isSlow = k + 1 === slow ? "1" : "0";
+        if (row.dataset.slow !== isSlow) row.dataset.slow = isSlow;
+      });
+      setText(root.querySelector(".tx-ms-tr-cap")!, view.cap);
     },
   },
   /** Lesson 10's events up close: who Orders calls, who subscribes, the chain, thin and fat, duplicates. */

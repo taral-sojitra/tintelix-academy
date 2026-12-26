@@ -53,7 +53,7 @@ describe("the Microservices lessons", () => {
   const written = lessons.filter((l) => l.home === "microservices");
 
   it("are written for the open entries", () => {
-    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async", "ms-rest-vs-grpc", "ms-service-discovery", "ms-kafka-rabbitmq", "ms-event-driven", "ms-saga", "ms-cqrs", "ms-event-sourcing", "ms-docker", "ms-kubernetes", "ms-service-mesh"]));
+    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async", "ms-rest-vs-grpc", "ms-service-discovery", "ms-kafka-rabbitmq", "ms-event-driven", "ms-saga", "ms-cqrs", "ms-event-sourcing", "ms-docker", "ms-kubernetes", "ms-service-mesh", "ms-logging-monitoring", "ms-distributed-tracing"]));
   });
 
   it("run a flow through visible boxes at every step, unless the step stands still", () => {
@@ -526,5 +526,80 @@ describe("the Microservices lessons after the PR 5 review", () => {
   it("the circuit-breaker component says half, not most", async () => {
     const { components } = await import("../components");
     expect(JSON.stringify(components.find((c) => c.id === "circuit-breaker"))).not.toMatch(/most recent calls/);
+  });
+});
+
+describe("the logging and monitoring lesson (lesson 18)", () => {
+  const lesson = lessons.find((l) => l.id === "ms-logging-monitoring")!;
+  const board = lesson.scene.board!;
+  const reaches = (mode: number, node: string) => board.modes[mode]!.flows.map((f) => String(f.flow)).filter((f) => board.flows[f]!.from === node || board.flows[f]!.path.some((h) => h.at === node));
+
+  it("keeps logs on the pods until the log store exists, and scrapes metrics only once Prometheus does", () => {
+    expect(lesson.scene.nodes.logstore!.hidden).toBe(true);
+    expect(lesson.scene.nodes.metrics!.hidden).toBe(true);
+    expect(reaches(0, "logstore")).toEqual([]);
+    expect(reaches(1, "logstore").length).toBeGreaterThan(0);
+    expect(reaches(2, "metrics")).toEqual([]);
+    expect(reaches(3, "metrics").length).toBeGreaterThan(0);
+    expect(lesson.steps.find((s) => s.id === "central-logs")!.scene!.add).toContain("logstore");
+    expect(lesson.steps.find((s) => s.id === "metrics")!.scene!.add).toContain("metrics");
+  });
+});
+
+describe("the distributed tracing lesson (lesson 19)", () => {
+  const lesson = lessons.find((l) => l.id === "ms-distributed-tracing")!;
+  const board = lesson.scene.board!;
+  const flowsOf = (mode: number) => board.modes[mode]!.flows.map((f) => String(f.flow));
+
+  it("plays one checkout's calls in order, the fraud check inside payments", () => {
+    expect(board.modes[1]!.sequence).toBe(true);
+    expect(flowsOf(1)).toEqual(["c_p", "c_s", "c_pay", "c_sh"]);
+    expect(board.flows.c_pay!.path.map((h) => h.at)).toEqual(["orders", "payments", "fraud"]);
+    expect(board.modes[3]!.sequence).toBeFalsy();
+  });
+
+  it("sends spans to the collector only once it exists", () => {
+    expect(lesson.scene.nodes.collector!.hidden).toBe(true);
+    for (const mode of [0, 1]) for (const f of flowsOf(mode)) expect(board.flows[f]!.path.some((h) => h.at === "collector")).toBe(false);
+    expect(lesson.steps.find((s) => s.id === "context")!.scene!.add).toContain("collector");
+  });
+});
+
+describe("the Microservices lessons after the PR 6 review", () => {
+  const ms = lessons.filter((l) => l.home === "microservices");
+  const lesson = (slug: string) => ms.find((l) => l.slug === slug)!;
+  const words = (slug: string, step: string) => lesson(slug).steps.find((s) => s.id === step)!.text.join(" ");
+  const note = (slug: string, step: string) => lesson(slug).steps.find((s) => s.id === step)!.note?.text ?? "";
+
+  it("lesson 18: Payments answers green on normal minutes; only the scattered and request-id steps show the declined card", () => {
+    const b = lesson("logging-monitoring").scene.board!;
+    const callsOf = (mode: number) => b.modes[mode]!.flows.map((f) => String(f.flow)).filter((f) => b.flows[f]!.from === "gateway");
+    for (const mode of [1, 3, 4]) for (const f of callsOf(mode)) expect(b.flows[f]!.back, `mode ${mode} ${f}`).toBe("green");
+    expect(b.flows.r_p_ok!.fail).toEqual({ at: "payments", share: "errBasePct" });
+    for (const mode of [0, 2]) expect(callsOf(mode).some((f) => b.flows[f]!.back === "red")).toBe(true);
+    expect(JSON.stringify(b.modes[2]!.flows.map((f) => b.flows[String(f.flow)]))).not.toMatch(/log on this pod/);
+    expect(lesson("logging-monitoring").cheatsheet.flatMap((c) => c.text).join(" ")).toMatch(/false pages: \{falsePages\}/);
+  });
+
+  it("lesson 19: step 1 doesn't name the slow hop, every slow-path dashboard is slow, and only our services send spans", () => {
+    const b = lesson("distributed-tracing").scene.board!;
+    const flows0 = b.modes[0]!.flows.map((f) => b.flows[String(f.flow)]!);
+    expect(flows0.some((f) => [f.float, ...(f.floats ?? [])].some((x) => x?.at === "fraud"))).toBe(false);
+    expect(b.modes[0]!.flows.map((f) => String(f.flow))).toContain("c_pay_only");
+    expect(words("distributed-tracing", "slow-somewhere")).not.toMatch(/looks fine/);
+    expect(words("distributed-tracing", "slow-somewhere")).toMatch(/waits on the call below/);
+    expect(JSON.stringify(b.modes[0]!.tiles)).not.toMatch(/looks fine/);
+    for (const f of Object.values(b.flows)) if (f.path.some((h) => h.at === "collector")) expect(["pricing", "payments"]).toContain(f.from);
+    expect(note("distributed-tracing", "spans")).not.toMatch(/whole waterfall shrinks/);
+  });
+
+  it("lesson 19: a collector feeds a backend; tail sampling's cost and the logs' reason are stated honestly", () => {
+    expect(words("distributed-tracing", "context")).toMatch(/OpenTelemetry Collector/);
+    expect(words("distributed-tracing", "context")).toMatch(/backend such as Jaeger or Tempo/);
+    expect(lesson("distributed-tracing").scene.nodes.collector!.sub).toMatch(/OpenTelemetry/);
+    expect(words("distributed-tracing", "sampling")).toMatch(/every span still/);
+    expect(words("distributed-tracing", "connected")).not.toMatch(/timed out and was retried/);
+    expect(words("distributed-tracing", "parallel")).toMatch(/needs the total/);
+    expect(JSON.stringify(lesson("distributed-tracing").scene.board!.modes[2]!.tiles)).toMatch(/into two traces/);
   });
 });

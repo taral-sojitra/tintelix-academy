@@ -549,3 +549,108 @@ describe("mesh widget", () => {
     expect(mCap(cost)).toBe("sidecarless modes, such as Istio's ambient mode, cut the per-pod cost");
   });
 });
+
+const logs: BoardWidget = { kind: "custom", name: "logs" };
+const ERR = [0.3, 0.3, 3.1, 0.3, 0.3, 0.3, 0.3, 0.3, 2.6, 2.8, 2.7, 0.3, 8, 8, 8, 8, 8, 8, 8, 8];
+const lgOut = (logStage: number, extra: Record<string, number> = {}) => ({
+  logStage, logFiles: 15, otherFiles: 13, findSec: 2700, gbPerDay: 15, requestLines: 25, thresholdPct: 2, falsePages: 0, detectSec: 300,
+  ...Object.fromEntries(ERR.map((v, i) => [`err${i + 1}`, v])),
+  ...Object.fromEntries(ERR.map((_, i) => [`page${i + 1}`, i + 1 === 17 ? 1 : 0])),
+  ...extra,
+});
+const lgRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-logs-row")].filter((r) => !r.hidden).map((r) => `${r.querySelector("em")!.textContent} · ${r.querySelector("span")!.textContent}`);
+const lgCap = (root: HTMLElement) => root.querySelector(".tx-ms-logs-cap")!.textContent;
+const lgChart = (root: HTMLElement) => root.querySelector<HTMLElement>(".tx-ms-chart")!;
+const lgBars = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-chart i")];
+
+describe("logs widget", () => {
+  it("shows log files scattered over pods", () => {
+    const root = mount(logs, lgOut(0));
+    expect(lgRows(root)).toEqual(["orders-7f9c · orders.log on its own pod", "payments-2b1d · payments.log on its own pod", "and 13 more · a replaced pod's file is gone with it"]);
+    expect(lgCap(root)).toBe("finding one failed checkout: about 45 min of ssh and grep");
+    expect(lgChart(root).hidden).toBe(true);
+  });
+
+  it("shows structured lines in one store, then one request's lines by its id", () => {
+    const one = mount(logs, lgOut(1));
+    expect(lgRows(one)).toEqual(['payments · {"level":"error","service":"payments","msg":"card declined"}', 'orders · {"level":"info","service":"orders","msg":"order 7001 created"}']);
+    expect(lgCap(one)).toBe("15 GB of logs a day, all in one store");
+    const id = mount(logs, lgOut(2));
+    expect(lgRows(id)).toEqual(["14:02:07.120 gateway · r-8f2a POST /checkout", "14:02:07.135 orders · r-8f2a order 7001 created", "14:02:07.410 payments · r-8f2a card declined"]);
+    expect(lgCap(id)).toBe("one search, requestId = r-8f2a: all 25 lines, in order");
+  });
+
+  it("draws the error rate as 20 bars, scaled to 10%, with the incident and blips over the line", () => {
+    const root = mount(logs, lgOut(3));
+    expect(lgRows(root)).toEqual([]);
+    expect(lgChart(root).hidden).toBe(false);
+    const bars = lgBars(root);
+    expect(bars).toHaveLength(20);
+    expect(bars.map((b) => b.style.height)).toEqual(ERR.map((v) => `${v * 10}%`));
+    expect(bars.map((b) => b.dataset.hot)).toEqual(ERR.map((v) => (v > 2 ? "1" : "0")));
+    expect(root.querySelector<HTMLElement>(".tx-ms-chart-line")!.hidden).toBe(true);
+    expect(lgCap(root)).toBe("Payments' error rate, minute by minute: two short blips, then an incident from minute 13");
+  });
+
+  it("adds the alert line and marks the minutes that paged", () => {
+    const root = mount(logs, lgOut(4));
+    const line = root.querySelector<HTMLElement>(".tx-ms-chart-line")!;
+    expect(line.hidden).toBe(false);
+    expect(line.style.bottom).toBe("20%");
+    expect(lgBars(root).flatMap((b, i) => (b.dataset.page === "1" ? [i + 1] : []))).toEqual([17]);
+    expect(lgCap(root)).toBe("dashed: the 2% alert line; red: a page. False pages: 0; the incident paged after 5 min");
+  });
+});
+
+const trace: BoardWidget = { kind: "custom", name: "trace" };
+const SEQ = [[0, 1830], [10, 1810], [20, 40], [70, 70], [150, 1620], [160, 1590], [1780, 30]];
+const tOut = (traceStage: number, extra: Record<string, number> = {}) => ({
+  traceStage, totalMs: 1830, fastTotalMs: 240, ordersP99Ms: 1810, paymentsP99Ms: 1620, parTotalMs: 1740, savedMs: 90, slowSelfMs: 1590, slowSpan: 6, slowSharePct: 2, payFastMs: 30,
+  fullMb: 7000, headMb: 70, tailMb: 209, slowPerDay: 40_000, headSlowKept: 400, tailSlowKept: 40_000, samplePct: 1,
+  ...Object.fromEntries(SEQ.flatMap(([s, dur], i) => [[`s${i + 1}StartMs`, s], [`s${i + 1}DurMs`, dur]])),
+  ...extra,
+});
+const tRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-tr-row")].filter((r) => !r.hidden).map((r) => `${r.querySelector("em")!.textContent} · ${r.querySelector("span")!.textContent}`);
+const tSpans = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-span")].filter((r) => !r.hidden);
+const tCap = (root: HTMLElement) => root.querySelector(".tx-ms-tr-cap")!.textContent;
+
+describe("trace widget", () => {
+  it("shows the dashboards' numbers before there's a trace", () => {
+    const root = mount(trace, tOut(0));
+    expect(tRows(root)).toEqual(["gateway p99 · 1830 ms", "orders p99 · 1810 ms", "payments p99 · 1620 ms"]);
+    expect(tSpans(root)).toHaveLength(0);
+    expect(tCap(root)).toBe("each waits on the one below it, so whose own time is it? The fraud scorer has no dashboard here");
+  });
+
+  it("draws the spans as a waterfall, positioned from the outputs, with the slow hop marked", () => {
+    const root = mount(trace, tOut(1));
+    const spans = tSpans(root);
+    expect(spans.map((s) => s.querySelector("em")!.textContent)).toEqual(["gateway", "orders", "pricing", "stock", "payments", "fraud-check", "shipping-quote"]);
+    expect(spans.map((s) => s.dataset.depth)).toEqual(["0", "1", "2", "2", "2", "3", "2"]);
+    expect(spans.map((s) => s.querySelector("b")!.textContent)).toEqual(["1830 ms", "1810 ms", "40 ms", "70 ms", "1620 ms", "1590 ms", "30 ms"]);
+    const bar = (i: number) => spans[i]!.querySelector<HTMLElement>("span i")!;
+    expect([bar(0).style.left, bar(0).style.width]).toEqual(["0%", "100%"]);
+    expect([bar(5).style.left, bar(5).style.width]).toEqual(["8.7%", "86.9%"]);
+    expect(spans.map((s) => s.dataset.slow)).toEqual(["0", "0", "0", "0", "0", "1", "0"]);
+    expect(tRows(root)).toEqual([]);
+    expect(tCap(root)).toBe("slow hop: fraud-check, 1590 ms of its own out of 1830 ms");
+  });
+
+  it("shows the traceparent header, then the parallel waterfall", () => {
+    const ctx = mount(trace, tOut(2));
+    expect(tRows(ctx)).toEqual(["traceparent · 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01", "trace id · 4bf92f3577b34da6a3ce929d0e0e4736, the same in every span", "parent id · 00f067aa0ba902b7, the caller's span, new at each hop"]);
+    expect(tCap(ctx)).toBe("a service that drops the header starts a new trace, and the waterfall breaks in two");
+    const par = mount(trace, tOut(3, { s1DurMs: 1740, s4StartMs: 20, s7StartMs: 20, s5StartMs: 100, s6StartMs: 110 }));
+    expect(tSpans(par)).toHaveLength(7);
+    expect(tCap(par)).toBe("pricing, stock and the shipping quote at once: 1740 ms, 90 ms sooner");
+  });
+
+  it("compares head and tail sampling, then joins metrics, traces and logs", () => {
+    const smp = mount(trace, tOut(4));
+    expect(tRows(smp)).toEqual(["head: keep 1% · 70 MB a day; slow traces kept: 400 of 40,000", "tail: slow ones + 1% · 209 MB a day; slow traces kept: 40,000", "keep everything · 7,000 MB a day, and every span still reaches the collector"]);
+    expect(tCap(smp)).toBe("decide at the start and most slow traces are gone; decide at the end and you keep them");
+    const joined = mount(trace, tOut(5));
+    expect(tRows(joined)).toEqual(["metric · checkout p99 at 1830 ms", "exemplar · links the spike to trace 4bf92f35…", "logs · every line with that trace id"]);
+    expect(tCap(joined)).toBe("metrics say something's wrong; the trace says where; the logs say why");
+  });
+});
