@@ -252,6 +252,38 @@ const LEDGER: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   }),
 ];
 
+/** Lesson 15's image in each `dockerStage`: up to four [label, text] rows and a caption. */
+const IMAGE: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
+  (d) => ({
+    rows: [["laptop", "Node 22.11, libvips 8.15, OpenSSL 3.0"], ["server", "Node 18.20, libvips 8.10, OpenSSL 1.1"]],
+    cap: `${ms(d, "envDiffs")} differences, and Orders crashes on the first photo`,
+  }),
+  (d) => ({
+    rows: [["COPY . .", `${ms(d, "appMb")} MB`], ["RUN npm ci", `${ms(d, "depsMb")} MB`], ["Node 22.11", `${ms(d, "runtimeMb")} MB`], ["debian:bookworm-slim", `${ms(d, "baseMb")} MB`]],
+    cap: `orders:1.4, ${ms(d, "imageMb")} MB: the same bytes on the laptop and the server`,
+  }),
+  (d) => ({
+    rows: [
+      ["COPY . . before npm ci", `a code change: ${ms(d, "badRebuildSec")}, ${ms(d, "badPushMb")} MB pushed`],
+      ["npm ci before COPY . .", `a code change: ${ms(d, "goodRebuildSec")}, ${ms(d, "goodPushMb")} MB pushed`],
+    ],
+    cap: `${ms(d, "buildsPerDay")} builds a day: ${ms(d, "badDailySec")} and ${ms(d, "badDailyMb")} MB, or ${ms(d, "goodDailySec")} and ${ms(d, "goodDailyMb")} MB`,
+  }),
+  (d) => ({
+    rows: [["inside", `PID ${Math.round(num(d, "innerPid", 1))}: node server.js`], ["on the host", `PID ${Math.round(num(d, "hostPid", 0))}, a normal process`], ["its own", "files from the image, network, process list"]],
+    cap: `starts in ${ms(d, "containerStartSec")}; a virtual machine boots in ${ms(d, "vmBootSec")}`,
+  }),
+  (d) => {
+    const over = num(d, "overLimit", 0) > 0;
+    return {
+      rows: [["limit", `${ms(d, "memLimitMb")} MB of memory (a cgroup)`], ["Orders peaks at", `${ms(d, "peakMb")} MB: ${over ? "over the limit" : "fits"}`]],
+      cap: over
+        ? `killed with exit code ${Math.round(num(d, "exitCode", 137))} (128 + 9, KILL), then restarted`
+        : `${ms(d, "perHost")} containers like it fit on a ${ms(d, "hostGb")} GB host`,
+    };
+  },
+];
+
 /** Custom widgets for the Microservices lessons, merged into the board's CUSTOM registry. */
 export const MS_CUSTOM: Record<string, Custom> = {
   /**
@@ -441,6 +473,21 @@ export const MS_CUSTOM: Record<string, Custom> = {
         setText(row.querySelector("span")!, r[1]);
       });
       setText(root.querySelector(".tx-ms-led-cap")!, view.cap);
+    },
+  },
+  /** Lesson 15's image: version drift, the layers, layer order, the container as a process, memory limits. */
+  image: {
+    html: (key) => `<div class="tx-ms-img" data-w="${key}">${'<p class="tx-ms-img-row"><em></em><span></span></p>'.repeat(4)}<p class="tx-calc-s tx-ms-img-cap"></p></div>`,
+    paint(root, d) {
+      const view = IMAGE[Math.min(IMAGE.length - 1, Math.max(0, Math.round(num(d, "dockerStage", 0))))]!(d);
+      root.querySelectorAll<HTMLElement>(".tx-ms-img-row").forEach((row, i) => {
+        const r = view.rows[i];
+        row.hidden = !r;
+        if (!r) return;
+        setText(row.querySelector("em")!, r[0]);
+        setText(row.querySelector("span")!, r[1]);
+      });
+      setText(root.querySelector(".tx-ms-img-cap")!, view.cap);
     },
   },
   /** Lesson 10's events up close: who Orders calls, who subscribes, the chain, thin and fat, duplicates. */

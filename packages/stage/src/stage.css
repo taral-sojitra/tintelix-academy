@@ -1172,3 +1172,10 @@
 .tx-ms-led-row em { font-style: normal; color: var(--node-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tx-ms-led-row span { color: var(--node-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tx-ms-led .tx-ms-led-cap { margin-top: 3px; }
+.tx-ms-img { margin-top: 6px; display: grid; gap: 3px; }
+.tx-ms-img p { margin: 0; }
+.tx-ms-img-row { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 8px; padding: 1px 8px; border-radius: 5px; font: 500 11.5px/1.5 var(--mono); background: color-mix(in srgb, var(--cyan) 12%, transparent); }
+.tx-ms-img-row[hidden] { display: none; }
+.tx-ms-img-row em { font-style: normal; color: var(--node-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-ms-img-row span { color: var(--node-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-ms-img .tx-ms-img-cap { margin-top: 3px; }

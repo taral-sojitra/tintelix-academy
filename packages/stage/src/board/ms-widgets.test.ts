@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { BoardWidget } from "@tintelix/schema";
 import { paintWidget, widgetHtml } from "./widgets";
+import { MS_CUSTOM } from "./ms-widgets";
 
 function mount(w: BoardWidget, d: Record<string, number>, clock = 0): HTMLElement {
   const host = document.createElement("div");
@@ -422,5 +423,57 @@ describe("account widget", () => {
     const fix = mount(account, gOut(5));
     expect(gRows(fix)).toEqual(["MoneyDeposited · +₹800 → ₹4,600", "MoneyWithdrawn · −₹2,150 → ₹2,450", "DepositCorrected · −₹720 → ₹1,730"]);
     expect(gCap(fix)).toBe("the ₹800 should have been ₹80: fixed by a new event, not an edit");
+  });
+});
+
+describe("Microservices widget names", () => {
+  it("never reuse a name the main widget registry already defines", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const src = readFileSync(join(__dirname, "widgets.ts"), "utf8");
+    const own = [...src.matchAll(/^ {2}([a-zA-Z]\w*): \{/gm)].map((m) => m[1]!);
+    expect(own.length).toBeGreaterThan(10);
+    expect(own).toContain("ledger");
+    expect(Object.keys(MS_CUSTOM).filter((k) => own.includes(k))).toEqual([]);
+  });
+});
+
+const image: BoardWidget = { kind: "custom", name: "image" };
+const iOut = (dockerStage: number, extra: Record<string, number> = {}) => ({ dockerStage, envDiffs: 3, imageMb: 367, baseMb: 75, runtimeMb: 110, depsMb: 180, appMb: 2, badRebuildSec: 92, goodRebuildSec: 2, badPushMb: 182, goodPushMb: 2, buildsPerDay: 40, badDailySec: 3680, goodDailySec: 80, badDailyMb: 7280, goodDailyMb: 80, innerPid: 1, hostPid: 23_514, containerStartSec: 1, vmBootSec: 45, memLimitMb: 512, peakMb: 420, overLimit: 0, exitCode: 137, perHost: 28, hostGb: 16, ...extra });
+const iRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-img-row")].filter((r) => !r.hidden).map((r) => `${r.querySelector("em")!.textContent} · ${r.querySelector("span")!.textContent}`);
+const iCap = (root: HTMLElement) => root.querySelector(".tx-ms-img-cap")!.textContent;
+
+describe("image widget", () => {
+  it("lists what differs between the laptop and the server", () => {
+    const root = mount(image, iOut(0));
+    expect(iRows(root)).toEqual(["laptop · Node 22.11, libvips 8.15, OpenSSL 3.0", "server · Node 18.20, libvips 8.10, OpenSSL 1.1"]);
+    expect(iCap(root)).toBe("3 differences, and Orders crashes on the first photo");
+  });
+
+  it("stacks the image's layers, top first", () => {
+    const root = mount(image, iOut(1));
+    expect(iRows(root)).toEqual(["COPY . .", "2 MB", "RUN npm ci", "180 MB", "Node 22.11", "110 MB", "debian:bookworm-slim", "75 MB"].reduce<string[]>((a, v, i, all) => (i % 2 ? a : [...a, `${v} · ${all[i + 1]}`]), []));
+    expect(iCap(root)).toBe("orders:1.4, 367 MB: the same bytes on the laptop and the server");
+  });
+
+  it("compares the two Dockerfile orders", () => {
+    const root = mount(image, iOut(2));
+    expect(iRows(root)).toEqual(["COPY . . before npm ci · a code change: 92 s, 182 MB pushed", "npm ci before COPY . . · a code change: 2 s, 2 MB pushed"]);
+    expect(iCap(root)).toBe("40 builds a day: 61 min and 7,280 MB, or 80 s and 80 MB");
+  });
+
+  it("shows the container as a process with its own view", () => {
+    const root = mount(image, iOut(3));
+    expect(iRows(root)).toEqual(["inside · PID 1: node server.js", "on the host · PID 23514, a normal process", "its own · files from the image, network, process list"]);
+    expect(iCap(root)).toBe("starts in 1 s; a virtual machine boots in 45 s");
+  });
+
+  it("shows the limit fitting, or the kill when it's under the peak", () => {
+    const fits = mount(image, iOut(4));
+    expect(iRows(fits)).toEqual(["limit · 512 MB of memory (a cgroup)", "Orders peaks at · 420 MB: fits"]);
+    expect(iCap(fits)).toBe("28 containers like it fit on a 16 GB host");
+    const over = mount(image, iOut(4, { memLimitMb: 384, overLimit: 1 }));
+    expect(iRows(over)).toEqual(["limit · 384 MB of memory (a cgroup)", "Orders peaks at · 420 MB: over the limit"]);
+    expect(iCap(over)).toBe("killed with exit code 137 (128 + 9, KILL), then restarted");
   });
 });

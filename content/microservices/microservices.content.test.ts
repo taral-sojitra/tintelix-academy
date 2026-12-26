@@ -53,7 +53,7 @@ describe("the Microservices lessons", () => {
   const written = lessons.filter((l) => l.home === "microservices");
 
   it("are written for the open entries", () => {
-    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async", "ms-rest-vs-grpc", "ms-service-discovery", "ms-kafka-rabbitmq", "ms-event-driven", "ms-saga", "ms-cqrs", "ms-event-sourcing"]));
+    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async", "ms-rest-vs-grpc", "ms-service-discovery", "ms-kafka-rabbitmq", "ms-event-driven", "ms-saga", "ms-cqrs", "ms-event-sourcing", "ms-docker"]));
   });
 
   it("run a flow through visible boxes at every step, unless the step stands still", () => {
@@ -392,5 +392,18 @@ describe("the Microservices lessons after the PR 4 review", () => {
     const all = JSON.stringify([lesson("event-sourcing").steps, lesson("event-sourcing").scene]);
     expect(all).not.toMatch(/up to (it|that event)/);
     expect(words("event-sourcing", "projections")).toMatch(/events before it/);
+  });
+});
+
+describe("the Docker lesson (lesson 15)", () => {
+  const lesson = lessons.find((l) => l.id === "ms-docker")!;
+  const board = lesson.scene.board!;
+
+  it("shows the kill only when the limit is under the peak", () => {
+    expect(board.modes[4]!.flows).toEqual([{ flow: "run_ok", weight: "fitsLimit" }, { flow: "run_oom", weight: "overLimit" }]);
+    expect(board.flows.run_oom!.back).toBe("red");
+    expect(fillOutputs(board.flows.run_oom!.float!.text, lesson.model.run({ ...lesson.model.defaults, memLimitMb: 384, mode: 4 }))).toBe("exit 137: killed");
+    expect(board.flows.run_ok!.back).toBe("green");
+    expect(board.states).toContainEqual({ node: "orders", cls: "tx-down", when: { output: "overLimit", above: 0.5 } });
   });
 });
