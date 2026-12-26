@@ -38,7 +38,8 @@ export const sagaScene: SceneSpec = {
       f_sh: { from: "orders", path: [{ wire: "o_sh", dir: 1, at: "shipping" }], color: "cyan", back: "red", float: { at: "shipping", text: "no courier for 411001", color: "red", chance: 0.8 } },
       u_st: { from: "orders", path: [{ wire: "o_st", dir: 1, at: "stock" }], color: "amber", back: "green", float: { at: "stock", text: "ReleaseStock", color: "amber", chance: 0.8 } },
       u_pay: { from: "orders", path: [{ wire: "o_pay", dir: 1, at: "payments" }], color: "amber", back: "green", float: { at: "payments", text: "RefundCard", color: "amber", chance: 0.8 } },
-      u_pay_fail: { from: "orders", path: [{ wire: "o_pay", dir: 1, at: "payments" }], color: "amber", back: "green", fail: { at: "payments", share: "storyFailPct" }, float: { at: "payments", text: "provider down: retry in 1 min", color: "red", chance: 0.9 } },
+      f_pay_early: { from: "orders", path: [{ wire: "o_pay", dir: 1, at: "payments" }], color: "cyan", back: "green", float: { at: "payments", text: "ChargeCard, before the outage", color: "cyan", chance: 0.8 } },
+      u_pay_fail: { from: "orders", path: [{ wire: "o_pay", dir: 1, at: "payments" }], color: "amber", back: "red", float: { at: "payments", text: "provider down: retry in 1 min", color: "red", chance: 0.9 } },
       u_pay_retry: { from: "orders", path: [{ wire: "o_pay", dir: 1, at: "payments" }], color: "amber", back: "green", small: true, float: { at: "payments", text: "a later retry: refunded", color: "green", chance: 0.8 } },
       pub: { from: "orders", path: [{ wire: "o_bus", dir: 1, at: "bus" }], color: "violet", float: { at: "bus", text: "OrderPlaced", color: "violet", chance: 0.6 } },
       e_pay: { from: "bus", path: [{ wire: "b_pay", dir: 1, at: "payments" }], color: "violet" },
@@ -95,7 +96,7 @@ export const sagaScene: SceneSpec = {
         ],
       },
       {
-        flows: one(["f_pay", "f_st", "f_sh", "u_st", "u_pay_fail", "u_pay_retry"]),
+        flows: one(["f_pay_early", "f_st", "f_sh", "u_st", "u_pay_fail", "u_pay_retry"]),
         sequence: true,
         rate: 1.5,
         tiles: [

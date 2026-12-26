@@ -7,7 +7,7 @@ export const cqrsCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "Projections",
-    text: ["Projectors apply events to each read model; a new screen gets a new projector that replays the log. Read models are disposable: rebuild them from the events."],
+    text: ["Projectors apply events to each read model. A new screen gets a new projector, replayed from the log if it keeps every event, or seeded from the write side and then following the log. Read models are disposable: rebuild them."],
   },
   {
     heading: "Lag",

@@ -8,7 +8,7 @@ export const eventSourcingSteps: Step[] = [
     short: "State only",
     text: [
       "The accounts table keeps one row per account: balance **₹{balance}**. Every deposit or withdrawal runs UPDATE balance, overwriting the last value.",
-      "A customer asks why they have ₹{balance}. The table can't say. A separate history table could, but it's a second write that can fail or disagree with the balance, and then which one is right?",
+      "A customer asks why they have ₹{balance}. The table can't say. A separate history table could, but it's a side copy: nothing forces every code path, or a manual fix in the database, to write it, so over time it can drift from the balance, and then which one is right?",
     ],
     note: { kind: "watch", text: "Overwriting the total throws away the only record of how it got there." },
     sim: { mode: "steady", speed: 1 },
@@ -51,7 +51,7 @@ export const eventSourcingSteps: Step[] = [
     title: "Start from a saved total",
     short: "Snapshots",
     text: [
-      "A **snapshot** saves the balance every **{snapshotEvery}** events, with the number of the last event it covers. A load reads the newest snapshot, then only the events after it: at most **{snapTail}**, so **{snapLoadMs}** instead of {loadMs}.",
+      "A **snapshot** saves the balance every **{snapshotEvery}** events, with the number of the last event it covers. A load reads the newest snapshot, if there is one, then the events after it: at most **{snapTail}** to replay, so **{snapLoadMs}**, against {loadMs} for a full replay.",
       "A snapshot is only a cache: delete it and replaying gives the same balance. Snapshots stored for this account: **{snapshots}**.",
     ],
     note: { kind: "turn", text: "Push the interval above the account's event count: no snapshot exists yet, so a load replays everything." },
@@ -68,7 +68,7 @@ export const eventSourcingSteps: Step[] = [
     short: "Projections",
     text: [
       "The same events feed read models (lesson 12): the statement screen lists them with running balances, and a monthly spending report sums the withdrawals. A new report is a new projector over events you already have.",
-      "You can also ask what the balance was at any moment, say just before the ₹{amt4} withdrawal: replay up to that event, **₹{bal3}**. And if a projection had a bug, fix it and replay; the events didn't change.",
+      "You can also ask what the balance was at any moment, say just before the ₹{amt4} withdrawal: replay only the events before it, **₹{bal3}**. And if a projection had a bug, fix it and replay; the events didn't change.",
     ],
     scene: { add: ["statement"] },
     sim: { mode: "steady", speed: 1 },

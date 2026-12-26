@@ -24,9 +24,9 @@ describe("saga model", () => {
     expect(run({ outageMin: 30 }).parkedRefunds).toBe(0);
   });
 
-  it("tells the scene its stage and the story's failure", () => {
+  it("tells the scene its stage", () => {
     expect([0, 1, 2, 3, 4].map((mode) => run({ mode }).sagaStage)).toEqual([0, 1, 2, 3, 4]);
-    expect(run().storyFailPct).toBe(100);
+    expect(run().storyFailPct).toBeUndefined();
   });
 
   it("keeps out-of-range and missing inputs inside sensible bounds", () => {

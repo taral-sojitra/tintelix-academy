@@ -23,6 +23,7 @@ describe("event sourcing model", () => {
     expect([run({ snapshotEvery: 100 }).snapLoadMs, run({ snapshotEvery: 5000 }).snapLoadMs]).toEqual([2, 100]);
     const tiny = run({ eventCount: 1000, snapshotEvery: 5000 });
     expect([tiny.snapTail, tiny.snapLoadMs, tiny.loadMs, tiny.snapshots]).toEqual([1000, 20, 20, 0]);
+    expect([tiny.hasSnapshot, tiny.noSnapshot, run().hasSnapshot, run().noSnapshot]).toEqual([0, 1, 1, 0]);
     for (const eventCount of [1000, 20_000, 50_000]) for (const snapshotEvery of [100, 1000, 5000]) {
       const d = run({ eventCount, snapshotEvery });
       expect(d.snapLoadMs).toBeLessThanOrEqual(d.loadMs!);

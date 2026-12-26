@@ -189,7 +189,7 @@ const CQRS: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
     cap: `${ms(d, "joinSec")} of database work a minute, on the database that takes the writes`,
   }),
   (d) => ({
-    rows: [["command", `PlaceOrder → write model, ${ms(d, "joinTables")} tables`], ["query", `my-orders/501 → one row, ${ms(d, "readMs")}`]],
+    rows: [["command", `PlaceOrder → write model, ${ms(d, "joinTables")} tables`], ["query", `my-orders/501 → rows for 501, no join, ${ms(d, "readMs")}`]],
     cap: `${ms(d, "readSec")} of read work a minute, down from ${ms(d, "joinSec")}`,
   }),
   (d) => ({
@@ -228,12 +228,18 @@ const LEDGER: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
     rows: [["events", `${ms(d, "eventCount")} on this account`], ["each load", `applies all ${ms(d, "eventCount")}: ${ms(d, "loadMs")}`]],
     cap: "every deposit adds one more to replay",
   }),
+  (d) =>
+    num(d, "hasSnapshot", 1) > 0
+      ? {
+          rows: [["snapshot", `every ${ms(d, "snapshotEvery")} events, ${ms(d, "snapshots")} stored`], ["each load", `at most ${ms(d, "snapTail")} events after it: ${ms(d, "snapLoadMs")}`]],
+          cap: `was ${ms(d, "loadMs")} replaying all ${ms(d, "eventCount")}`,
+        }
+      : {
+          rows: [["snapshot", `every ${ms(d, "snapshotEvery")} events, none yet`], ["each load", `no snapshot yet: replays all ${ms(d, "eventCount")}, ${ms(d, "snapLoadMs")}`]],
+          cap: "the account hasn't reached its first snapshot",
+        },
   (d) => ({
-    rows: [["snapshot", `every ${ms(d, "snapshotEvery")} events, ${ms(d, "snapshots")} stored`], ["each load", `at most ${ms(d, "snapTail")} events after it: ${ms(d, "snapLoadMs")}`]],
-    cap: `was ${ms(d, "loadMs")} replaying all ${ms(d, "eventCount")}`,
-  }),
-  (d) => ({
-    rows: [["statement", "each event, with its running balance"], ["spending report", "withdrawals summed by month"], [`before the ${rs(d, "amt4")} withdrawal`, `replay up to it: ${rs(d, "bal3")}`]],
+    rows: [["statement", "each event, with its running balance"], ["spending report", "withdrawals summed by month"], [`before the ${rs(d, "amt4")} withdrawal`, `replay the events before it: ${rs(d, "bal3")}`]],
     cap: "new questions, same events",
   }),
   (d) => ({

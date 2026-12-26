@@ -367,7 +367,7 @@ describe("cqrs widget", () => {
 
   it("splits commands from queries", () => {
     const root = mount(cqrs, qOut(1));
-    expect(qRows(root)).toEqual(["command · PlaceOrder → write model, 4 tables", "query · my-orders/501 → one row, 2 ms"]);
+    expect(qRows(root)).toEqual(["command · PlaceOrder → write model, 4 tables", "query · my-orders/501 → rows for 501, no join, 2 ms"]);
     expect(qCap(root)).toBe("12 s of read work a minute, down from 4 min");
   });
 
@@ -388,7 +388,7 @@ describe("cqrs widget", () => {
 });
 
 const account: BoardWidget = { kind: "custom", name: "account" };
-const gOut = (ledgerStage: number, extra: Record<string, number> = {}) => ({ ledgerStage, amt1: 5000, amt2: 1200, amt3: 800, amt4: 2150, bal1: 5000, bal2: 3800, bal3: 4600, bal4: 2450, balance: 2450, eventCount: 20_000, loadMs: 400, snapshotEvery: 1000, snapTail: 1000, snapLoadMs: 20, snapshots: 20, rightAmt: 80, correction: 720, corrected: 1730, ...extra });
+const gOut = (ledgerStage: number, extra: Record<string, number> = {}) => ({ ledgerStage, hasSnapshot: 1, amt1: 5000, amt2: 1200, amt3: 800, amt4: 2150, bal1: 5000, bal2: 3800, bal3: 4600, bal4: 2450, balance: 2450, eventCount: 20_000, loadMs: 400, snapshotEvery: 1000, snapTail: 1000, snapLoadMs: 20, snapshots: 20, rightAmt: 80, correction: 720, corrected: 1730, ...extra });
 const gRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-led-row")].filter((r) => !r.hidden).map((r) => `${r.querySelector("em")!.textContent} · ${r.querySelector("span")!.textContent}`);
 const gCap = (root: HTMLElement) => root.querySelector(".tx-ms-led-cap")!.textContent;
 
@@ -412,10 +412,13 @@ describe("account widget", () => {
     const snap = mount(account, gOut(3));
     expect(gRows(snap)).toEqual(["snapshot · every 1,000 events, 20 stored", "each load · at most 1,000 events after it: 20 ms"]);
     expect(gCap(snap)).toBe("was 400 ms replaying all 20,000");
+    const none = mount(account, gOut(3, { eventCount: 1000, loadMs: 20, snapshotEvery: 5000, snapTail: 1000, snapLoadMs: 20, snapshots: 0, hasSnapshot: 0 }));
+    expect(gRows(none)).toEqual(["snapshot · every 5,000 events, none yet", "each load · no snapshot yet: replays all 1,000, 20 ms"]);
+    expect(gCap(none)).toBe("the account hasn't reached its first snapshot");
   });
 
   it("answers new questions from the same events, and fixes a mistake with a new one", () => {
-    expect(gRows(mount(account, gOut(4)))).toEqual(["statement · each event, with its running balance", "spending report · withdrawals summed by month", "before the ₹2,150 withdrawal · replay up to it: ₹4,600"]);
+    expect(gRows(mount(account, gOut(4)))).toEqual(["statement · each event, with its running balance", "spending report · withdrawals summed by month", "before the ₹2,150 withdrawal · replay the events before it: ₹4,600"]);
     const fix = mount(account, gOut(5));
     expect(gRows(fix)).toEqual(["MoneyDeposited · +₹800 → ₹4,600", "MoneyWithdrawn · −₹2,150 → ₹2,450", "DepositCorrected · −₹720 → ₹1,730"]);
     expect(gCap(fix)).toBe("the ₹800 should have been ₹80: fixed by a new event, not an edit");

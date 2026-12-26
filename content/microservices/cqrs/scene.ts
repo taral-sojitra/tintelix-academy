@@ -33,12 +33,12 @@ export const cqrsScene: SceneSpec = {
     flows: {
       w: { from: "shopper", path: [{ wire: "s_o", dir: 1, at: "orders" }, { wire: "o_db", dir: 1, at: "ordersdb" }], color: "cyan", back: "green", float: { at: "ordersdb", text: "INSERT order 7001", color: "cyan", chance: 0.4 } },
       r_join: { from: "shopper", path: [{ wire: "s_o", dir: 1, at: "orders" }, { wire: "o_db", dir: 1, at: "ordersdb" }], color: "amber", back: "green", float: { at: "ordersdb", text: "{joinTables}-table JOIN", color: "amber", chance: 0.4 } },
-      r: { from: "shopper", path: [{ wire: "s_q", dir: 1, at: "query" }, { wire: "q_my", dir: 1, at: "myorders" }], color: "amber", back: "green", float: { at: "myorders", text: "one row", color: "amber", chance: 0.3 } },
+      r: { from: "shopper", path: [{ wire: "s_q", dir: 1, at: "query" }, { wire: "q_my", dir: 1, at: "myorders" }], color: "amber", back: "green", float: { at: "myorders", text: "no join", color: "amber", chance: 0.3 } },
       pub: { from: "ordersdb", path: [{ wire: "db_bus", dir: 1, at: "bus" }], color: "violet", float: { at: "bus", text: "OrderPlaced 7001", color: "violet", chance: 0.5 } },
       p_my: { from: "bus", path: [{ wire: "b_my", dir: 1, at: "myorders" }], color: "violet", float: { at: "myorders", text: "projector adds 7001", color: "violet", chance: 0.5 } },
       p_dash: { from: "bus", path: [{ wire: "b_dash", dir: 1, at: "dash" }], color: "violet" },
       r_miss: { from: "shopper", path: [{ wire: "s_q", dir: 1, at: "query" }, { wire: "q_my", dir: 1, at: "myorders" }], color: "amber", back: "red", float: { at: "myorders", text: "no 7001 yet", color: "red", chance: 0.9 } },
-      r_ok: { from: "shopper", path: [{ wire: "s_q", dir: 1, at: "query" }, { wire: "q_my", dir: 1, at: "myorders" }], color: "amber", back: "green", float: { at: "query", text: "7001 shown from the write's answer", color: "green", chance: 0.9 } },
+      r_ok: { from: "shopper", path: [{ wire: "s_q", dir: 1, at: "query" }, { wire: "q_my", dir: 1, at: "myorders" }], color: "amber", back: "green", float: { at: "myorders", text: "no 7001 yet; the page has it from the write", color: "green", chance: 0.9 } },
     },
     modes: [
       {
@@ -54,7 +54,7 @@ export const cqrsScene: SceneSpec = {
         flows: [{ flow: "w", weight: 1 }, { flow: "r", weight: 3 }],
         rate: 2,
         tiles: [
-          { id: "a", label: "Each view", icon: "checkCircle", hue: "green", value: "{readMs}", note: "one row, already shaped", mood: "good" },
+          { id: "a", label: "Each view", icon: "checkCircle", hue: "green", value: "{readMs}", note: "no join, already shaped", mood: "good" },
           { id: "b", label: "Read work", icon: "activity", hue: "violet", value: "{readSec}", note: "every minute, was {joinSec}" },
           { id: "c", label: "Write side", icon: "sheet", hue: "cyan", value: "Unchanged", note: "still checks the rules" },
         ],
@@ -65,7 +65,7 @@ export const cqrsScene: SceneSpec = {
         tiles: [
           { id: "a", label: "Read models", icon: "list", hue: "violet", value: "{readModels}", note: "one per screen" },
           { id: "b", label: "Fed by", icon: "spark", hue: "cyan", value: "Events", note: "{ordersPerMin} OrderPlaced a minute" },
-          { id: "c", label: "A new screen", icon: "replay", hue: "green", value: "New projector", note: "replays past events (lesson 9)" },
+          { id: "c", label: "A new screen", icon: "replay", hue: "green", value: "New projector", note: "seeded, then follows events" },
         ],
       },
       {

@@ -7,7 +7,7 @@ export const cqrsSteps: Step[] = [
     title: "One model, two jobs",
     short: "One model",
     text: [
-      "Orders keeps its data normalized so writes stay safe: orders, order_items, products and customers. The **My orders** page needs all four, so every view runs a **{joinTables}**-table join: **{joinMs}**.",
+      "Orders keeps its data normalized so writes stay safe: orders, order_items, and its own products (price and GST) and customers (delivery addresses) tables. The **My orders** page needs all four, so every view runs a **{joinTables}**-table join: **{joinMs}**.",
       "Views outnumber orders **{readRatio}** to 1. At **{viewsPerMin}** views a minute that's **{joinSec}** of database work every minute, about {joinCores} cores busy with one join, on the same database that has to take the writes.",
     ],
     note: { kind: "watch", text: "Shape the tables for writes and the page is slow; shape them for the page and every write gets harder. One model can't fit both." },
@@ -25,7 +25,7 @@ export const cqrsSteps: Step[] = [
       "**CQRS** (Command Query Responsibility Segregation) splits the two jobs. **Commands** such as PlaceOrder go to the write model, which checks the rules and stays normalized. **Queries** go to a **read model**: one row per order, already shaped like the My orders page, found by customer id in **{readMs}**.",
       "Read work drops to **{readSec}** a minute, from {joinSec}. Each side can now scale and change on its own: more read copies for a busy page, without touching how orders are written.",
     ],
-    note: { kind: "idea", text: "A command changes state and returns little; a query returns data and changes nothing." },
+    note: { kind: "idea", text: "A command changes state and returns little, often just the new id or what was saved; a query returns data and changes nothing." },
     changed: [{ kind: "add", label: "Read model", value: "My orders, one row per order" }],
     controls: ["viewsPerMin"],
     scene: { add: ["query", "myorders"] },
@@ -39,8 +39,8 @@ export const cqrsSteps: Step[] = [
     title: "Fill read models from events",
     short: "Projections",
     text: [
-      "The write side publishes **OrderPlaced** and **OrderShipped** (lesson 10). A **projector** for each read model applies them to its own store: My orders gets a row per order, and the ops dashboard counts orders per hour. That's **{readModels}** read models, each shaped for one screen.",
-      "A new screen gets a new projector that replays past events from the log (lesson 9), and the write side doesn't change. A read model is disposable: if its projector had a bug, fix it and rebuild from the events.",
+      "The write side publishes **OrderPlaced** and **OrderCancelled** (lesson 10). A **projector** for each read model applies them to its own store: My orders gets a row per order, and the ops dashboard counts orders per hour. That's **{readModels}** read models, each shaped for one screen.",
+      "A new screen gets a new projector, and the write side doesn't change. The projector can replay past events only if the log keeps every event (lesson 9's Kafka keeps a week by default; lesson 13 keeps them for good); otherwise seed it from the write side, then follow the log. A read model is disposable: if its projector had a bug, fix it and rebuild it the same way.",
     ],
     scene: { add: ["bus", "dash"] },
     sim: { mode: "steady", speed: 1 },

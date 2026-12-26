@@ -46,6 +46,8 @@ export const eventSourcingModel: Model = {
       snapTail,
       snapLoadMs: tenth(snapTail * APPLY_MS),
       snapshots: Math.floor(eventCount / snapshotEvery),
+      hasSnapshot: eventCount >= snapshotEvery ? 1 : 0,
+      noSnapshot: eventCount >= snapshotEvery ? 0 : 1,
       rightAmt: RIGHT_AMOUNT,
       correction,
       corrected: balance - correction,

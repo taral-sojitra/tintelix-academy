@@ -161,7 +161,7 @@ describe("the Microservices lessons after the PR 2 review", () => {
             const tiles = (l.scene.board?.modes?.[Number(s.model?.mode ?? 0)]?.tiles ?? []).flatMap((t) => [t.value, t.note ?? ""]);
             const changed = (s.changed ?? []).map((x) => x.value ?? "");
             const text = fillOutputs([...s.text, s.note?.text ?? "", l.controls[c]!.readout ?? "", ...tiles, ...changed].join(" | "), d).replaceAll("**", "");
-            expect(text, `${l.id}/${s.id} at ${c} = ${v}`).not.toMatch(/\b1 (minutes|items|instances|seconds|calls|services|changes|orders|teams|messages|days|partitions|consumers)\b/);
+            expect(text, `${l.id}/${s.id} at ${c} = ${v}`).not.toMatch(/\b1 (minutes|items|instances|seconds|calls|services|changes|orders|teams|messages|days|partitions|consumers|refunds|events|shoppers|snapshots|cores)\b/);
           }
         }
       }
@@ -274,7 +274,19 @@ describe("the saga lesson (lesson 11)", () => {
       expect(order.indexOf("u_st")).toBeGreaterThan(order.indexOf("f_sh"));
       expect(order.some((f) => f.startsWith("u_pay"))).toBe(true);
       expect(order.findIndex((f) => f.startsWith("u_pay"))).toBeGreaterThan(order.indexOf("u_st"));
+      expect(order.findIndex((f) => f.startsWith("f_pay"))).toBe(0);
     }
+    const four = flowsOf(4);
+    expect(four.indexOf("u_pay_retry")).toBeGreaterThan(four.indexOf("u_pay_fail"));
+  });
+
+  it("labels the charge in the outage story as made before the outage, and shows the refund failing with a visible label", () => {
+    const four = flowsOf(4);
+    expect(four[0]).toBe("f_pay_early");
+    expect(lesson.scene.board!.flows.f_pay_early!.float!.text).toMatch(/before the outage/);
+    const fail = lesson.scene.board!.flows.u_pay_fail!;
+    expect(fail.fail).toBeUndefined();
+    expect(fail.back).toBe("red");
   });
 
   it("plays the choreographed undo in causal order over the bus", () => {
@@ -313,16 +325,72 @@ describe("the event-sourcing lesson (lesson 13)", () => {
     expect(step("events").scene).toEqual({ add: ["store"], remove: ["table"] });
   });
 
-  it("loads from the newest snapshot first, then the events after it", () => {
-    expect(board.modes[3]!.sequence).toBe(true);
-    expect(flowsOf(3)).toEqual(["ls1", "ls2"]);
-    expect(board.flows.ls1!.path.at(-1)!.at).toBe("snaps");
-    expect(board.flows.ls2!.path.at(-1)!.at).toBe("store");
+  it("loads from the newest snapshot, then the events after it, and only then answers the customer", () => {
+    expect(flowsOf(3)).toEqual(["ls", "load"]);
+    expect(board.modes[3]!.flows.map((f) => f.weight)).toEqual(["hasSnapshot", "noSnapshot"]);
+    expect(board.flows.ls!.path.map((h) => h.at)).toEqual(["accounts", "snaps", "accounts", "store"]);
+    expect(board.flows.ls!.back).toBe("green");
+  });
+
+  it("stays true when the account hasn't reached its first snapshot", () => {
+    const d = lesson.model.run({ ...lesson.model.defaults, eventCount: 1000, snapshotEvery: 5000, mode: 3 });
+    const step = lesson.steps.find((s) => s.id === "snapshots")!;
+    const text = fillOutputs(step.text.join(" "), d).replaceAll("**", "");
+    expect(text).toMatch(/if there is one/);
+    expect(text).not.toMatch(/instead of/);
+    const tiles = board.modes[3]!.tiles;
+    expect(tiles.map((t) => t.note).join(" ")).not.toMatch(/after the snapshot/);
+    expect(tiles[0]!.moodIf).toEqual({ output: "snapshots", below: 1, mood: "bad" });
   });
 
   it("fixes a mistake by appending, never by updating", () => {
     expect(flowsOf(5)).toEqual(["corr"]);
     expect(board.flows.corr!.float!.text).toMatch(/^append /);
     expect(JSON.stringify(board.modes.slice(1).map((m) => m.flows))).not.toMatch(/"upd"/);
+  });
+});
+
+describe("the Microservices lessons after the PR 4 review", () => {
+  const ms = lessons.filter((l) => l.home === "microservices");
+  const lesson = (slug: string) => ms.find((l) => l.slug === slug)!;
+  const words = (slug: string, step: string) => lesson(slug).steps.find((s) => s.id === step)!.text.join(" ");
+  const note = (slug: string, step: string) => lesson(slug).steps.find((s) => s.id === step)!.note?.text ?? "";
+
+  it("never hides a flow's label behind a failure that happens every time it plays", () => {
+    for (const l of ms) {
+      const b = l.scene.board;
+      if (!b) continue;
+      for (const [id, f] of Object.entries(b.flows)) {
+        if (!f.fail || ![f.float, ...(f.floats ?? [])].some((x) => x?.at === f.fail!.at)) continue;
+        const shares = b.modes.flatMap((m, mode) => (m.flows.some((x) => x.flow === id) ? [(l.model.run({ ...l.model.defaults, mode }) as Record<string, number>)[f.fail!.share] ?? 0] : []));
+        expect(Math.min(...shares), `${l.id} flow ${id}: its label never shows`).toBeLessThan(100);
+      }
+    }
+  });
+
+  it("lesson 11: no claim that no transaction can span databases; follows one failing order; the outage note is true at the default", () => {
+    expect(words("saga", "half-done")).not.toMatch(/No transaction can span/);
+    expect(words("saga", "half-done")).toMatch(/No single local transaction/);
+    expect(lesson("saga").steps.find((s) => s.id === "half-done")!.live).toMatch(/one that fails/);
+    expect(note("saga", "compensation-fails")).toMatch(/under \{retryWindowSec\}/);
+  });
+
+  it("lesson 12: rebuilding from the log only if it keeps every event; no 'one row' for a customer's page; commands may return what was saved; Orders' own tables and events", () => {
+    expect(words("cqrs", "projections")).toMatch(/seed/);
+    expect(words("cqrs", "projections")).toMatch(/keeps every event/);
+    expect(words("cqrs", "projections")).not.toMatch(/OrderShipped/);
+    expect(lesson("cqrs").cheatsheet.flatMap((c) => c.text).join(" ")).toMatch(/seed/);
+    expect(JSON.stringify(lesson("cqrs").scene)).not.toMatch(/"one row"/);
+    expect(note("cqrs", "split")).toMatch(/what was saved/);
+    expect(words("cqrs", "one-model")).toMatch(/its own products/);
+    expect(lesson("cqrs").scene.board!.flows.r_ok!.float!.text).toMatch(/page/);
+  });
+
+  it("lesson 13: the history table is a side copy that can drift, and a past balance replays the events before the withdrawal", () => {
+    expect(words("event-sourcing", "state-only")).not.toMatch(/second write that can fail/);
+    expect(words("event-sourcing", "state-only")).toMatch(/side copy/);
+    const all = JSON.stringify([lesson("event-sourcing").steps, lesson("event-sourcing").scene]);
+    expect(all).not.toMatch(/up to (it|that event)/);
+    expect(words("event-sourcing", "projections")).toMatch(/events before it/);
   });
 });

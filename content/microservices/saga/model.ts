@@ -49,7 +49,6 @@ export const sagaModel: Model = {
       retryWindowSec: RETRY_WINDOW_MIN * 60,
       refundsHit: Math.round((failedPerDay / 1440) * outageMin),
       parkedRefunds: Math.round((failedPerDay / 1440) * Math.max(0, outageMin - RETRY_WINDOW_MIN)),
-      storyFailPct: 100,
     };
   },
 };
