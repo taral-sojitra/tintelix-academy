@@ -1,0 +1,88 @@
+import type { Step } from "@tintelix/schema";
+
+export const loggingSteps: Step[] = [
+  {
+    id: "scattered-logs",
+    tag: "problem",
+    title: "Fifteen log files, one failed checkout",
+    short: "Scattered",
+    text: [
+      "A shopper's checkout failed at 14:02. The gateway, Orders, Payments, Stock and Shipping each wrote what they saw to their own log files, on their own pods: **{logFiles}** files to search, by ssh and grep.",
+      "Working out which lines belong to this one checkout takes about **{findSec}**, and a pod replaced since then (lesson 16) took its logs with it.",
+    ],
+    note: { kind: "watch", text: "In a monolith the whole story is in one log; split it into services and the story is in pieces." },
+    sim: { mode: "steady", speed: 1 },
+    model: { mode: 0 },
+    live: "LIVE · scattered logs",
+  },
+  {
+    id: "central-logs",
+    tag: "solution",
+    title: "One place, structured lines",
+    short: "Central logs",
+    text: [
+      "Each service writes one JSON object per line to standard output: the time, the level, the service, the message, and any field worth searching. A collector on every node ships the lines to one **log store**, such as Loki or Elasticsearch, so they outlive the pods.",
+      "Volume adds up. Lines per request, per service: **{linesPerRequest}**; across {requestsPerDay} requests a day that's **{gbPerDay} GB** of logs a day. Log what you'd search for, and keep debug lines off by default.",
+    ],
+    changed: [{ kind: "add", label: "Log store", value: "every service's lines, as JSON" }],
+    controls: ["linesPerRequest"],
+    scene: { add: ["logstore"] },
+    sim: { mode: "steady", speed: 1 },
+    model: { mode: 1 },
+    live: "LIVE · one log store",
+  },
+  {
+    id: "request-id",
+    tag: "technique",
+    title: "One id for one request",
+    short: "Request id",
+    text: [
+      "The gateway gives every request an id, such as r-8f2a, and sends it on in a header; every service puts it on every line it logs and passes it to the services it calls, the way lesson 5 passes a deadline down the chain.",
+      "Now one search, requestId = r-8f2a, returns this checkout's **{requestLines}** lines across {services} services, in time order, in about **{centralFindSec}**: Payments declined the card.",
+    ],
+    sim: { mode: "steady", speed: 1 },
+    model: { mode: 2 },
+    live: "LIVE · a request id",
+  },
+  {
+    id: "metrics",
+    tag: "technique",
+    title: "Count everything: rate, errors, duration",
+    short: "Metrics",
+    text: [
+      "Logs tell the story of one request. **Metrics** are numbers counted for all of them: for each service, the **rate** of requests, the share that are **errors**, and the **duration**, as percentiles (System Design lesson 1).",
+      "Prometheus scrapes every service every {scrapeSec} and keeps the numbers for weeks of dashboards, a tiny fraction of the log volume (storing them at scale: System Design lesson 51). Payments: **{ratePerMin}** requests a minute, **{errBasePct}** errors on a normal minute, p99 **{p99Ms}**.",
+    ],
+    scene: { add: ["metrics"] },
+    sim: { mode: "steady", speed: 1 },
+    model: { mode: 3 },
+    live: "LIVE · metrics",
+  },
+  {
+    id: "alerts",
+    tag: "technique",
+    title: "Page on what users feel",
+    short: "Alerts",
+    text: [
+      "Alert on symptoms users feel, such as Payments' errors above **{thresholdPct}**, not on causes like CPU. And make it hold for a while: here the rule pages once errors have stayed above the line for **{forMin}** min.",
+      "In these 20 minutes, two short blips cross the line, and a real incident starts at minute {incidentFrom}. False pages: **{falsePages}**; the incident pages after **{detectSec}**. A short window pages on noise until people stop trusting it; a long one finds real trouble late.",
+    ],
+    note: { kind: "turn", text: "Drag the window down to a minute: the blips start paging people." },
+    controls: ["forMin"],
+    sim: { mode: "steady", speed: 1 },
+    model: { mode: 4 },
+    live: "LIVE · alerts",
+  },
+  {
+    id: "recap",
+    tag: "recap",
+    title: "What happened, and is it bad?",
+    short: "Recap",
+    text: [
+      "Ship every service's logs to one store as structured lines, tag each with the request's id, and one search tells one request's story. Count rate, errors and duration for everything as metrics, and alert on what users feel, held long enough to skip the blips. Next, tracing shows where the time went inside one request.",
+    ],
+    sim: { mode: "steady", speed: 1 },
+    model: { mode: 3 },
+    live: "RECAP",
+  },
+];

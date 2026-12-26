@@ -336,6 +336,26 @@ const MESH: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   }),
 ];
 
+/** Lesson 18's log rows in `logStage` 0–2 (the chart takes over in 3 and 4): up to three [label, text] rows and a caption. */
+const LOGS: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
+  (d) => ({
+    rows: [["orders-7f9c", "orders.log on its own pod"], ["payments-2b1d", "payments.log on its own pod"], [`and ${ms(d, "otherFiles")} more`, "a replaced pod's file is gone with it"]],
+    cap: `finding one failed checkout: about ${ms(d, "findSec")} of ssh and grep`,
+  }),
+  (d) => ({
+    rows: [["payments", '{"level":"error","service":"payments","msg":"card declined"}'], ["orders", '{"level":"info","service":"orders","msg":"order 7001 created"}']],
+    cap: `${ms(d, "gbPerDay")} GB of logs a day, all in one store`,
+  }),
+  (d) => ({
+    rows: [["14:02:07.120 gateway", "r-8f2a POST /checkout"], ["14:02:07.135 orders", "r-8f2a order 7001 created"], ["14:02:07.410 payments", "r-8f2a card declined"]],
+    cap: `one search, requestId = r-8f2a: all ${ms(d, "requestLines")} lines, in order`,
+  }),
+  () => ({ rows: [], cap: "Payments' errors a minute, last 20 minutes: two short blips, then an incident from minute 13" }),
+  (d) => ({ rows: [], cap: `false pages: ${ms(d, "falsePages")}; the incident paged after ${ms(d, "detectSec")}` }),
+];
+/** The chart's top: 10% errors. */
+const CHART_MAX_PCT = 10;
+
 /** Custom widgets for the Microservices lessons, merged into the board's CUSTOM registry. */
 export const MS_CUSTOM: Record<string, Custom> = {
   /**
@@ -570,6 +590,40 @@ export const MS_CUSTOM: Record<string, Custom> = {
         setText(row.querySelector("span")!, r[1]);
       });
       setText(root.querySelector(".tx-ms-mesh-cap")!, view.cap);
+    },
+  },
+  /** Lesson 18: scattered logs, structured lines, one request's lines, then a 20-minute error chart with an alert. */
+  logs: {
+    html: (key) =>
+      `<div class="tx-ms-logs" data-w="${key}">${'<p class="tx-ms-logs-row"><em></em><span></span></p>'.repeat(3)}` +
+      `<div class="tx-ms-chart" hidden>${"<i></i>".repeat(20)}<b class="tx-ms-chart-line" hidden></b></div><p class="tx-calc-s tx-ms-logs-cap"></p></div>`,
+    paint(root, d) {
+      const stage = Math.min(LOGS.length - 1, Math.max(0, Math.round(num(d, "logStage", 0))));
+      const view = LOGS[stage]!(d);
+      root.querySelectorAll<HTMLElement>(".tx-ms-logs-row").forEach((row, i) => {
+        const r = view.rows[i];
+        row.hidden = !r;
+        if (!r) return;
+        setText(row.querySelector("em")!, r[0]);
+        setText(row.querySelector("span")!, r[1]);
+      });
+      const chart = root.querySelector<HTMLElement>(".tx-ms-chart")!;
+      chart.hidden = stage < 3;
+      const threshold = num(d, "thresholdPct", 2);
+      chart.querySelectorAll<HTMLElement>("i").forEach((bar, m) => {
+        const v = num(d, `err${m + 1}`, 0);
+        const height = `${Math.min(100, Math.round((v / CHART_MAX_PCT) * 1000) / 10)}%`;
+        if (bar.style.height !== height) bar.style.height = height;
+        const hot = v > threshold ? "1" : "0";
+        if (bar.dataset.hot !== hot) bar.dataset.hot = hot;
+        const page = stage === 4 && num(d, `page${m + 1}`, 0) > 0 ? "1" : "0";
+        if (bar.dataset.page !== page) bar.dataset.page = page;
+      });
+      const line = chart.querySelector<HTMLElement>(".tx-ms-chart-line")!;
+      line.hidden = stage !== 4;
+      const bottom = `${(threshold / CHART_MAX_PCT) * 100}%`;
+      if (line.style.bottom !== bottom) line.style.bottom = bottom;
+      setText(root.querySelector(".tx-ms-logs-cap")!, view.cap);
     },
   },
   /** Lesson 10's events up close: who Orders calls, who subscribes, the chain, thin and fat, duplicates. */

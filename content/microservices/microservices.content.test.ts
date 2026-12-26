@@ -53,7 +53,7 @@ describe("the Microservices lessons", () => {
   const written = lessons.filter((l) => l.home === "microservices");
 
   it("are written for the open entries", () => {
-    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async", "ms-rest-vs-grpc", "ms-service-discovery", "ms-kafka-rabbitmq", "ms-event-driven", "ms-saga", "ms-cqrs", "ms-event-sourcing", "ms-docker", "ms-kubernetes", "ms-service-mesh"]));
+    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async", "ms-rest-vs-grpc", "ms-service-discovery", "ms-kafka-rabbitmq", "ms-event-driven", "ms-saga", "ms-cqrs", "ms-event-sourcing", "ms-docker", "ms-kubernetes", "ms-service-mesh", "ms-logging-monitoring"]));
   });
 
   it("run a flow through visible boxes at every step, unless the step stands still", () => {
@@ -526,5 +526,22 @@ describe("the Microservices lessons after the PR 5 review", () => {
   it("the circuit-breaker component says half, not most", async () => {
     const { components } = await import("../components");
     expect(JSON.stringify(components.find((c) => c.id === "circuit-breaker"))).not.toMatch(/most recent calls/);
+  });
+});
+
+describe("the logging and monitoring lesson (lesson 18)", () => {
+  const lesson = lessons.find((l) => l.id === "ms-logging-monitoring")!;
+  const board = lesson.scene.board!;
+  const reaches = (mode: number, node: string) => board.modes[mode]!.flows.map((f) => String(f.flow)).filter((f) => board.flows[f]!.from === node || board.flows[f]!.path.some((h) => h.at === node));
+
+  it("keeps logs on the pods until the log store exists, and scrapes metrics only once Prometheus does", () => {
+    expect(lesson.scene.nodes.logstore!.hidden).toBe(true);
+    expect(lesson.scene.nodes.metrics!.hidden).toBe(true);
+    expect(reaches(0, "logstore")).toEqual([]);
+    expect(reaches(1, "logstore").length).toBeGreaterThan(0);
+    expect(reaches(2, "metrics")).toEqual([]);
+    expect(reaches(3, "metrics").length).toBeGreaterThan(0);
+    expect(lesson.steps.find((s) => s.id === "central-logs")!.scene!.add).toContain("logstore");
+    expect(lesson.steps.find((s) => s.id === "metrics")!.scene!.add).toContain("metrics");
   });
 });

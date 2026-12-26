@@ -549,3 +549,55 @@ describe("mesh widget", () => {
     expect(mCap(cost)).toBe("sidecarless modes, such as Istio's ambient mode, cut the per-pod cost");
   });
 });
+
+const logs: BoardWidget = { kind: "custom", name: "logs" };
+const ERR = [0.3, 0.3, 3.1, 0.3, 0.3, 0.3, 0.3, 0.3, 2.6, 2.8, 2.7, 0.3, 8, 8, 8, 8, 8, 8, 8, 8];
+const lgOut = (logStage: number, extra: Record<string, number> = {}) => ({
+  logStage, logFiles: 15, otherFiles: 13, findSec: 2700, gbPerDay: 15, requestLines: 9, thresholdPct: 2, falsePages: 0, detectSec: 300,
+  ...Object.fromEntries(ERR.map((v, i) => [`err${i + 1}`, v])),
+  ...Object.fromEntries(ERR.map((_, i) => [`page${i + 1}`, i + 1 === 17 ? 1 : 0])),
+  ...extra,
+});
+const lgRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-logs-row")].filter((r) => !r.hidden).map((r) => `${r.querySelector("em")!.textContent} · ${r.querySelector("span")!.textContent}`);
+const lgCap = (root: HTMLElement) => root.querySelector(".tx-ms-logs-cap")!.textContent;
+const lgChart = (root: HTMLElement) => root.querySelector<HTMLElement>(".tx-ms-chart")!;
+const lgBars = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-chart i")];
+
+describe("logs widget", () => {
+  it("shows log files scattered over pods", () => {
+    const root = mount(logs, lgOut(0));
+    expect(lgRows(root)).toEqual(["orders-7f9c · orders.log on its own pod", "payments-2b1d · payments.log on its own pod", "and 13 more · a replaced pod's file is gone with it"]);
+    expect(lgCap(root)).toBe("finding one failed checkout: about 45 min of ssh and grep");
+    expect(lgChart(root).hidden).toBe(true);
+  });
+
+  it("shows structured lines in one store, then one request's lines by its id", () => {
+    const one = mount(logs, lgOut(1));
+    expect(lgRows(one)).toEqual(['payments · {"level":"error","service":"payments","msg":"card declined"}', 'orders · {"level":"info","service":"orders","msg":"order 7001 created"}']);
+    expect(lgCap(one)).toBe("15 GB of logs a day, all in one store");
+    const id = mount(logs, lgOut(2));
+    expect(lgRows(id)).toEqual(["14:02:07.120 gateway · r-8f2a POST /checkout", "14:02:07.135 orders · r-8f2a order 7001 created", "14:02:07.410 payments · r-8f2a card declined"]);
+    expect(lgCap(id)).toBe("one search, requestId = r-8f2a: all 9 lines, in order");
+  });
+
+  it("draws the error rate as 20 bars, scaled to 10%, with the incident and blips over the line", () => {
+    const root = mount(logs, lgOut(3));
+    expect(lgRows(root)).toEqual([]);
+    expect(lgChart(root).hidden).toBe(false);
+    const bars = lgBars(root);
+    expect(bars).toHaveLength(20);
+    expect(bars.map((b) => b.style.height)).toEqual(ERR.map((v) => `${v * 10}%`));
+    expect(bars.map((b) => b.dataset.hot)).toEqual(ERR.map((v) => (v > 2 ? "1" : "0")));
+    expect(root.querySelector<HTMLElement>(".tx-ms-chart-line")!.hidden).toBe(true);
+    expect(lgCap(root)).toBe("Payments' errors a minute, last 20 minutes: two short blips, then an incident from minute 13");
+  });
+
+  it("adds the alert line and marks the minutes that paged", () => {
+    const root = mount(logs, lgOut(4));
+    const line = root.querySelector<HTMLElement>(".tx-ms-chart-line")!;
+    expect(line.hidden).toBe(false);
+    expect(line.style.bottom).toBe("20%");
+    expect(lgBars(root).flatMap((b, i) => (b.dataset.page === "1" ? [i + 1] : []))).toEqual([17]);
+    expect(lgCap(root)).toBe("false pages: 0; the incident paged after 5 min");
+  });
+});

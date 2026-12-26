@@ -1193,3 +1193,17 @@
 .tx-ms-mesh-row em { font-style: normal; color: var(--node-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tx-ms-mesh-row span { color: var(--node-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tx-ms-mesh .tx-ms-mesh-cap { margin-top: 3px; }
+.tx-ms-logs { margin-top: 6px; display: grid; gap: 3px; }
+.tx-ms-logs p { margin: 0; }
+.tx-ms-logs-row { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 8px; padding: 2px 8px; border-radius: 5px; font: 500 11.5px/1.5 var(--mono); background: color-mix(in srgb, var(--violet) 12%, transparent); }
+.tx-ms-logs-row[hidden] { display: none; }
+.tx-ms-logs-row em { font-style: normal; color: var(--node-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-ms-logs-row span { color: var(--node-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-ms-chart { position: relative; display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); align-items: end; gap: 4px; height: 64px; padding: 0 8px; border-bottom: 1px solid color-mix(in srgb, var(--node-sub) 40%, transparent); }
+.tx-ms-chart[hidden] { display: none; }
+.tx-ms-chart i { display: block; min-height: 2px; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--cyan) 55%, transparent); }
+.tx-ms-chart i[data-hot="1"] { background: color-mix(in srgb, var(--amber) 70%, transparent); }
+.tx-ms-chart i[data-page="1"] { background: var(--red); box-shadow: 0 0 0 2px color-mix(in srgb, var(--red) 30%, transparent); }
+.tx-ms-chart-line { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed var(--red); }
+.tx-ms-chart-line[hidden] { display: none; }
+.tx-ms-logs .tx-ms-logs-cap { margin-top: 3px; }
