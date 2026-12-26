@@ -156,6 +156,102 @@ const EVENTS: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   (d) => ({ rows: [["event 9f3c", "OrderPlaced 7001, delivered twice"], ["Email", "seen 9f3c already · skipped"]], cap: `duplicates acted on: ${ms(d, "dupActed")}` }),
 ];
 
+type Tone = "done" | "failed" | "undone" | "";
+
+/** Lesson 11's saga in each `sagaStage`: up to three [label, text, tone] rows and a caption. */
+const SAGA: ((d: Outputs) => { rows: [string, string, Tone][]; cap: string })[] = [
+  (d) => ({
+    rows: [["1", "ChargeCard · Payments: done", "done"], ["2", "ReserveStock · Stock: done", "done"], ["3", "BookCourier · Shipping: failed", "failed"]],
+    cap: `${ms(d, "halfDone")} orders a day charged and reserved, never shipped`,
+  }),
+  (d) => ({
+    rows: [["3", "BookCourier · Shipping: failed", "failed"], ["2", "ReleaseStock · Stock: undone", "undone"], ["1", "RefundCard · Payments: undone", "undone"]],
+    cap: `order cancelled, not half done; ${ms(d, "compensationsPerDay")} compensations a day`,
+  }),
+  () => ({
+    rows: [["saga 7001", "step 3, BookCourier: failed", "failed"], ["now", "ReleaseStock, then RefundCard", "undone"], ["kept in", "the orchestrator's own table", ""]],
+    cap: "after a crash, the orchestrator carries on from the recorded step",
+  }),
+  (d) => ({
+    rows: [["ShippingFailed", "Stock releases the items", "undone"], ["StockReleased", "Payments refunds the card", "undone"], ["PaymentRefunded", "Orders cancels the order", "undone"]],
+    cap: `no one runs the undo: ${ms(d, "choreoParts")} services each know their part`,
+  }),
+  (d) => ({
+    rows: [["RefundCard 7001", "provider down, retry in 1 min", "failed"], ["backoff", "1, 2, 4, 8, 16 min, key saga-7001", "undone"]],
+    cap: `refunds hit: ${ms(d, "refundsHit")}; left for a person: ${ms(d, "parkedRefunds")}`,
+  }),
+];
+
+/** Lesson 12's reads and writes in each `cqrsStage`: up to three [label, text] rows and a caption. */
+const CQRS: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
+  (d) => ({
+    rows: [["query", "JOIN orders, order_items, products, customers"], ["each view", `${ms(d, "joinMs")}, ${ms(d, "viewsPerMin")} views a minute`]],
+    cap: `${ms(d, "joinSec")} of database work a minute, on the database that takes the writes`,
+  }),
+  (d) => ({
+    rows: [["command", `PlaceOrder → write model, ${ms(d, "joinTables")} tables`], ["query", `my-orders/501 → rows for 501, no join, ${ms(d, "readMs")}`]],
+    cap: `${ms(d, "readSec")} of read work a minute, down from ${ms(d, "joinSec")}`,
+  }),
+  (d) => ({
+    rows: [["OrderPlaced 7001", "My orders: a row for customer 501"], ["OrderPlaced 7001", "Ops dashboard: one more in the 18:00 hour"]],
+    cap: `${ms(d, "readModels")} read models, each kept up to date by its own projector`,
+  }),
+  (d) => ({
+    rows: [["write", "order 7001 saved"], [`+${ms(d, "exampleReadMs")}`, "My orders read: no 7001 yet"], [`+${ms(d, "lagMs")}`, "projector adds 7001"]],
+    cap: `${ms(d, "missingPct")} of shoppers look before it lands`,
+  }),
+  (d) => ({
+    rows: [["PlaceOrder", "answers with order 7001 as saved"], ["page", `shows 7001 now; My orders catches up in ${ms(d, "lagMs")}`]],
+    cap: `shoppers who miss their own order: ${ms(d, "missingFixedPct")}`,
+  }),
+];
+
+/** An amount in rupees, grouped: ₹2,450. */
+const rs = (d: Outputs, name: string) => `₹${ms(d, name)}`;
+
+/** Lesson 13's account in each `ledgerStage`: up to four [label, text] rows and a caption. */
+const LEDGER: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
+  (d) => ({
+    rows: [["accounts", `id 501, balance ${rs(d, "balance")}`], ["last change", `UPDATE accounts SET balance = ${Math.round(num(d, "balance", 0))}`]],
+    cap: `how it got to ${rs(d, "balance")}: not recorded`,
+  }),
+  (d) => ({
+    rows: [
+      ["MoneyDeposited", `+${rs(d, "amt1")} → ${rs(d, "bal1")}`],
+      ["MoneyWithdrawn", `−${rs(d, "amt2")} → ${rs(d, "bal2")}`],
+      ["MoneyDeposited", `+${rs(d, "amt3")} → ${rs(d, "bal3")}`],
+      ["MoneyWithdrawn", `−${rs(d, "amt4")} → ${rs(d, "bal4")}`],
+    ],
+    cap: `after AccountOpened: ${rs(d, "balance")}, worked out from the events in order`,
+  }),
+  (d) => ({
+    rows: [["events", `${ms(d, "eventCount")} on this account`], ["each load", `applies all ${ms(d, "eventCount")}: ${ms(d, "loadMs")}`]],
+    cap: "every deposit adds one more to replay",
+  }),
+  (d) =>
+    num(d, "hasSnapshot", 1) > 0
+      ? {
+          rows: [["snapshot", `every ${ms(d, "snapshotEvery")} events, ${ms(d, "snapshots")} stored`], ["each load", `at most ${ms(d, "snapTail")} events after it: ${ms(d, "snapLoadMs")}`]],
+          cap: `was ${ms(d, "loadMs")} replaying all ${ms(d, "eventCount")}`,
+        }
+      : {
+          rows: [["snapshot", `every ${ms(d, "snapshotEvery")} events, none yet`], ["each load", `no snapshot yet: replays all ${ms(d, "eventCount")}, ${ms(d, "snapLoadMs")}`]],
+          cap: "the account hasn't reached its first snapshot",
+        },
+  (d) => ({
+    rows: [["statement", "each event, with its running balance"], ["spending report", "withdrawals summed by month"], [`before the ${rs(d, "amt4")} withdrawal`, `replay the events before it: ${rs(d, "bal3")}`]],
+    cap: "new questions, same events",
+  }),
+  (d) => ({
+    rows: [
+      ["MoneyDeposited", `+${rs(d, "amt3")} → ${rs(d, "bal3")}`],
+      ["MoneyWithdrawn", `−${rs(d, "amt4")} → ${rs(d, "bal4")}`],
+      ["DepositCorrected", `−${rs(d, "correction")} → ${rs(d, "corrected")}`],
+    ],
+    cap: `the ${rs(d, "amt3")} should have been ${rs(d, "rightAmt")}: fixed by a new event, not an edit`,
+  }),
+];
+
 /** Custom widgets for the Microservices lessons, merged into the board's CUSTOM registry. */
 export const MS_CUSTOM: Record<string, Custom> = {
   /**
@@ -299,6 +395,52 @@ export const MS_CUSTOM: Record<string, Custom> = {
       idle.hidden = idleCount <= 0;
       setText(idle, idleCount === 1 ? `c${consumers} idle` : `c${consumers - idleCount + 1}–c${consumers} idle`);
       setText(root.querySelector(".tx-ms-log-cap")!, `consumers busy: ${ms(d, "activeConsumers")} of ${ms(d, "consumers")}; order kept within each partition`);
+    },
+  },
+  /** Lesson 11's saga: each step and its undo, who runs the undo, and a refund that fails. */
+  saga: {
+    html: (key) => `<div class="tx-ms-saga" data-w="${key}">${'<p class="tx-ms-saga-row"><em></em><span></span></p>'.repeat(3)}<p class="tx-calc-s tx-ms-saga-cap"></p></div>`,
+    paint(root, d) {
+      const view = SAGA[Math.min(SAGA.length - 1, Math.max(0, Math.round(num(d, "sagaStage", 0))))]!(d);
+      root.querySelectorAll<HTMLElement>(".tx-ms-saga-row").forEach((row, i) => {
+        const r = view.rows[i];
+        row.hidden = !r;
+        if (!r) return;
+        setText(row.querySelector("em")!, r[0]);
+        setText(row.querySelector("span")!, r[1]);
+        if (row.dataset.tone !== r[2]) row.dataset.tone = r[2];
+      });
+      setText(root.querySelector(".tx-ms-saga-cap")!, view.cap);
+    },
+  },
+  /** Lesson 12's reads and writes: the join, the split, projections, lag and reading your own writes. */
+  cqrs: {
+    html: (key) => `<div class="tx-ms-cq" data-w="${key}">${'<p class="tx-ms-cq-row"><em></em><span></span></p>'.repeat(3)}<p class="tx-calc-s tx-ms-cq-cap"></p></div>`,
+    paint(root, d) {
+      const view = CQRS[Math.min(CQRS.length - 1, Math.max(0, Math.round(num(d, "cqrsStage", 0))))]!(d);
+      root.querySelectorAll<HTMLElement>(".tx-ms-cq-row").forEach((row, i) => {
+        const r = view.rows[i];
+        row.hidden = !r;
+        if (!r) return;
+        setText(row.querySelector("em")!, r[0]);
+        setText(row.querySelector("span")!, r[1]);
+      });
+      setText(root.querySelector(".tx-ms-cq-cap")!, view.cap);
+    },
+  },
+  /** Lesson 13's account: the stored total, the events, replay, snapshots, projections and corrections. */
+  account: {
+    html: (key) => `<div class="tx-ms-led" data-w="${key}">${'<p class="tx-ms-led-row"><em></em><span></span></p>'.repeat(4)}<p class="tx-calc-s tx-ms-led-cap"></p></div>`,
+    paint(root, d) {
+      const view = LEDGER[Math.min(LEDGER.length - 1, Math.max(0, Math.round(num(d, "ledgerStage", 0))))]!(d);
+      root.querySelectorAll<HTMLElement>(".tx-ms-led-row").forEach((row, i) => {
+        const r = view.rows[i];
+        row.hidden = !r;
+        if (!r) return;
+        setText(row.querySelector("em")!, r[0]);
+        setText(row.querySelector("span")!, r[1]);
+      });
+      setText(root.querySelector(".tx-ms-led-cap")!, view.cap);
     },
   },
   /** Lesson 10's events up close: who Orders calls, who subscribes, the chain, thin and fat, duplicates. */

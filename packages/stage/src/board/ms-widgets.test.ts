@@ -316,3 +316,111 @@ describe("events widget", () => {
     expect(eCap(once)).toBe("duplicates acted on: 0");
   });
 });
+
+const saga: BoardWidget = { kind: "custom", name: "saga" };
+const sOut = (sagaStage: number, extra: Record<string, number> = {}) => ({ sagaStage, halfDone: sagaStage === 0 ? 1152 : 0, compensationsPerDay: 2304, choreoParts: 3, refundsHit: 48, parkedRefunds: 23, ...extra });
+const sRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-saga-row")].filter((r) => !r.hidden).map((r) => `${r.querySelector("em")!.textContent} · ${r.querySelector("span")!.textContent}`);
+const sTones = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-saga-row")].filter((r) => !r.hidden).map((r) => r.dataset.tone);
+const sCap = (root: HTMLElement) => root.querySelector(".tx-ms-saga-cap")!.textContent;
+
+describe("saga widget", () => {
+  it("shows two steps done and the third failed, with the half-done count", () => {
+    const root = mount(saga, sOut(0));
+    expect(sRows(root)).toEqual(["1 · ChargeCard · Payments: done", "2 · ReserveStock · Stock: done", "3 · BookCourier · Shipping: failed"]);
+    expect(sTones(root)).toEqual(["done", "done", "failed"]);
+    expect(sCap(root)).toBe("1,152 orders a day charged and reserved, never shipped");
+  });
+
+  it("undoes the done steps backwards", () => {
+    const root = mount(saga, sOut(1));
+    expect(sRows(root)).toEqual(["3 · BookCourier · Shipping: failed", "2 · ReleaseStock · Stock: undone", "1 · RefundCard · Payments: undone"]);
+    expect(sTones(root)).toEqual(["failed", "undone", "undone"]);
+    expect(sCap(root)).toBe("order cancelled, not half done; 2,304 compensations a day");
+  });
+
+  it("shows the orchestrator's saga row, then the events that undo it", () => {
+    expect(sRows(mount(saga, sOut(2)))).toEqual(["saga 7001 · step 3, BookCourier: failed", "now · ReleaseStock, then RefundCard", "kept in · the orchestrator's own table"]);
+    const choreo = mount(saga, sOut(3));
+    expect(sRows(choreo)).toEqual(["ShippingFailed · Stock releases the items", "StockReleased · Payments refunds the card", "PaymentRefunded · Orders cancels the order"]);
+    expect(sCap(choreo)).toBe("no one runs the undo: 3 services each know their part");
+  });
+
+  it("shows a failing refund retried with backoff, and what's left for a person", () => {
+    const root = mount(saga, sOut(4));
+    expect(sRows(root)).toEqual(["RefundCard 7001 · provider down, retry in 1 min", "backoff · 1, 2, 4, 8, 16 min, key saga-7001"]);
+    expect(sTones(root)).toEqual(["failed", "undone"]);
+    expect(sCap(root)).toBe("refunds hit: 48; left for a person: 23");
+  });
+});
+
+const cqrs: BoardWidget = { kind: "custom", name: "cqrs" };
+const qOut = (cqrsStage: number, extra: Record<string, number> = {}) => ({ cqrsStage, joinTables: 4, joinMs: 40, readMs: 2, viewsPerMin: 6000, joinSec: 240, readSec: 12, readModels: 2, lagMs: 500, exampleReadMs: 250, missingPct: 25, missingFixedPct: 0, ...extra });
+const qRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-cq-row")].filter((r) => !r.hidden).map((r) => `${r.querySelector("em")!.textContent} · ${r.querySelector("span")!.textContent}`);
+const qCap = (root: HTMLElement) => root.querySelector(".tx-ms-cq-cap")!.textContent;
+
+describe("cqrs widget", () => {
+  it("shows the join every view runs, and what it costs the database", () => {
+    const root = mount(cqrs, qOut(0));
+    expect(qRows(root)).toEqual(["query · JOIN orders, order_items, products, customers", "each view · 40 ms, 6,000 views a minute"]);
+    expect(qCap(root)).toBe("4 min of database work a minute, on the database that takes the writes");
+  });
+
+  it("splits commands from queries", () => {
+    const root = mount(cqrs, qOut(1));
+    expect(qRows(root)).toEqual(["command · PlaceOrder → write model, 4 tables", "query · my-orders/501 → rows for 501, no join, 2 ms"]);
+    expect(qCap(root)).toBe("12 s of read work a minute, down from 4 min");
+  });
+
+  it("projects one event into each read model", () => {
+    const root = mount(cqrs, qOut(2));
+    expect(qRows(root)).toEqual(["OrderPlaced 7001 · My orders: a row for customer 501", "OrderPlaced 7001 · Ops dashboard: one more in the 18:00 hour"]);
+    expect(qCap(root)).toBe("2 read models, each kept up to date by its own projector");
+  });
+
+  it("puts the read before the projection when the read model lags, then shows the write's answer", () => {
+    const lag = mount(cqrs, qOut(3));
+    expect(qRows(lag)).toEqual(["write · order 7001 saved", "+250 ms · My orders read: no 7001 yet", "+500 ms · projector adds 7001"]);
+    expect(qCap(lag)).toBe("25% of shoppers look before it lands");
+    const fixed = mount(cqrs, qOut(4));
+    expect(qRows(fixed)).toEqual(["PlaceOrder · answers with order 7001 as saved", "page · shows 7001 now; My orders catches up in 500 ms"]);
+    expect(qCap(fixed)).toBe("shoppers who miss their own order: 0%");
+  });
+});
+
+const account: BoardWidget = { kind: "custom", name: "account" };
+const gOut = (ledgerStage: number, extra: Record<string, number> = {}) => ({ ledgerStage, hasSnapshot: 1, amt1: 5000, amt2: 1200, amt3: 800, amt4: 2150, bal1: 5000, bal2: 3800, bal3: 4600, bal4: 2450, balance: 2450, eventCount: 20_000, loadMs: 400, snapshotEvery: 1000, snapTail: 1000, snapLoadMs: 20, snapshots: 20, rightAmt: 80, correction: 720, corrected: 1730, ...extra });
+const gRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-led-row")].filter((r) => !r.hidden).map((r) => `${r.querySelector("em")!.textContent} · ${r.querySelector("span")!.textContent}`);
+const gCap = (root: HTMLElement) => root.querySelector(".tx-ms-led-cap")!.textContent;
+
+describe("account widget", () => {
+  it("shows only the stored total, overwritten by each update", () => {
+    const root = mount(account, gOut(0));
+    expect(gRows(root)).toEqual(["accounts · id 501, balance ₹2,450", "last change · UPDATE accounts SET balance = 2450"]);
+    expect(gCap(root)).toBe("how it got to ₹2,450: not recorded");
+  });
+
+  it("lists the events with a running balance", () => {
+    const root = mount(account, gOut(1));
+    expect(gRows(root)).toEqual(["MoneyDeposited · +₹5,000 → ₹5,000", "MoneyWithdrawn · −₹1,200 → ₹3,800", "MoneyDeposited · +₹800 → ₹4,600", "MoneyWithdrawn · −₹2,150 → ₹2,450"]);
+    expect(gCap(root)).toBe("after AccountOpened: ₹2,450, worked out from the events in order");
+  });
+
+  it("shows what a load replays, with and without snapshots", () => {
+    const replay = mount(account, gOut(2));
+    expect(gRows(replay)).toEqual(["events · 20,000 on this account", "each load · applies all 20,000: 400 ms"]);
+    expect(gCap(replay)).toBe("every deposit adds one more to replay");
+    const snap = mount(account, gOut(3));
+    expect(gRows(snap)).toEqual(["snapshot · every 1,000 events, 20 stored", "each load · at most 1,000 events after it: 20 ms"]);
+    expect(gCap(snap)).toBe("was 400 ms replaying all 20,000");
+    const none = mount(account, gOut(3, { eventCount: 1000, loadMs: 20, snapshotEvery: 5000, snapTail: 1000, snapLoadMs: 20, snapshots: 0, hasSnapshot: 0 }));
+    expect(gRows(none)).toEqual(["snapshot · every 5,000 events, none yet", "each load · no snapshot yet: replays all 1,000, 20 ms"]);
+    expect(gCap(none)).toBe("the account hasn't reached its first snapshot");
+  });
+
+  it("answers new questions from the same events, and fixes a mistake with a new one", () => {
+    expect(gRows(mount(account, gOut(4)))).toEqual(["statement · each event, with its running balance", "spending report · withdrawals summed by month", "before the ₹2,150 withdrawal · replay the events before it: ₹4,600"]);
+    const fix = mount(account, gOut(5));
+    expect(gRows(fix)).toEqual(["MoneyDeposited · +₹800 → ₹4,600", "MoneyWithdrawn · −₹2,150 → ₹2,450", "DepositCorrected · −₹720 → ₹1,730"]);
+    expect(gCap(fix)).toBe("the ₹800 should have been ₹80: fixed by a new event, not an edit");
+  });
+});
