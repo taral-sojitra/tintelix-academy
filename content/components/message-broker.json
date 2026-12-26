@@ -1,0 +1,11 @@
+{
+  "id": "message-broker",
+  "name": "Message broker",
+  "icon": "list",
+  "category": "messaging",
+  "oneLine": "Holds messages between services, so the sender doesn't wait for the reader and nothing is lost while a reader is down.",
+  "useWhen": ["Work can happen after the response: emails, reports, updates to other services.", "Several services need to hear about the same event."],
+  "watchOut": ["Readers can get a message more than once: make them idempotent.", "A backlog can grow quietly: watch how far each reader is behind."],
+  "numbers": [{ "label": "Kafka keeps messages", "value": "7 days by default" }, { "label": "RabbitMQ keeps a message", "value": "until it's acknowledged" }],
+  "tools": ["Apache Kafka", "RabbitMQ", "Amazon SQS and SNS", "Google Pub/Sub", "NATS"]
+}

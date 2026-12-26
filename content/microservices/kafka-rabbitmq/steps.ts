@@ -1,0 +1,92 @@
+import type { Step } from "@tintelix/schema";
+
+export const kafkaRabbitSteps: Step[] = [
+  {
+    id: "rabbit",
+    tag: "technique",
+    title: "A queue per reader, deleted on ack",
+    short: "RabbitMQ",
+    text: [
+      "Orders publishes each OrderPlaced event to a **RabbitMQ exchange** with the routing key order.placed. The exchange puts a copy into every queue bound to that key: one for Email, one for Loyalty.",
+      "Each reader takes a message, does its work and sends an **acknowledgement**, and RabbitMQ deletes the message. Kept after reading: **{rabbitStored}**. Exchanges can route by key, by pattern or to everyone, which suits work queues and per-message retries.",
+    ],
+    note: { kind: "idea", text: "A queue is a to-do list: once a job is done, it's crossed off." },
+    sim: { mode: "steady", speed: 1 },
+    model: { mode: 0 },
+    live: "LIVE · RabbitMQ",
+  },
+  {
+    id: "new-reader",
+    tag: "problem",
+    title: "A new reader starts from now",
+    short: "A new reader",
+    text: [
+      "Analytics wants a report of recent orders. It gets a new queue, which starts empty: every earlier order was deleted as soon as Email and Loyalty acknowledged it.",
+      "The same goes for mistakes. If Email had a bug yesterday and sent wrong receipts, the messages it would need to send them again are gone.",
+    ],
+    note: { kind: "watch", text: "With delete-on-ack, the broker is a hand-off, not a record. History has to live somewhere else." },
+    scene: { add: ["analytics"] },
+    sim: { mode: "steady", speed: 1 },
+    model: { mode: 1 },
+    live: "LIVE · a new reader",
+  },
+  {
+    id: "kafka",
+    tag: "technique",
+    title: "Kafka: append to a log, keep it",
+    short: "Kafka",
+    text: [
+      "**Kafka** appends each event to the end of a **topic**, which is a log, and keeps it for a set time (Kafka's default is a week). With **{retentionDays}**-day retention, that's **{storedMsgs}** messages. Reading doesn't remove anything.",
+      "Each reader remembers its own place, an **offset**. Offsets only grow: the topic has run for months, so Email is at the head, offset {headOffset}, and the oldest event still kept is offset {oldestOffset}. Loyalty was down for {loyaltyDownMin} min and has just restarted, so it's **{loyaltyLag}** messages behind, catching up at its own pace without holding anyone else up.",
+    ],
+    changed: [
+      { kind: "add", label: "Kafka", value: "topic orders, kept for days" },
+      { kind: "del", label: "RabbitMQ" },
+    ],
+    controls: ["retentionDays"],
+    scene: { add: ["kafka"], remove: ["rabbit"] },
+    sim: { mode: "steady", speed: 1 },
+    model: { mode: 2 },
+    live: "LIVE · Kafka's log",
+  },
+  {
+    id: "replay",
+    tag: "solution",
+    title: "Replay from the beginning",
+    short: "Replay",
+    text: [
+      "Analytics starts a new consumer group at the oldest offset still kept, {oldestOffset}. Analytics processes {readRate} messages a minute, so reading all **{storedMsgs}** takes about **{replaySec}**. Then it keeps up with new ones like everyone else.",
+      "The same trick fixes yesterday's bug: move Email's offset back and it processes those events again. Email and Loyalty don't notice Analytics' replay, because each has its own offset.",
+    ],
+    sim: { mode: "steady", speed: 1 },
+    model: { mode: 3 },
+    live: "LIVE · replay",
+  },
+  {
+    id: "partitions",
+    tag: "technique",
+    title: "Partitions limit readers in a group",
+    short: "Partitions",
+    text: [
+      "A topic is split into **partitions**, **{partitions}** here, and within one consumer group each partition goes to exactly one consumer. Consumers in the group: **{consumers}**; busy: **{activeConsumers}**; idle: **{idleConsumers}**. More consumers than partitions adds nothing: the group can read up to **{groupRate}** messages a minute.",
+      "Order is kept within a partition, not across the topic. Every event for one order carries the order id as its key, so they all land on the same partition and stay in order.",
+    ],
+    note: { kind: "turn", text: "Push consumers past the partitions: the extra ones wait, and the group gets no faster." },
+    controls: ["consumers", "partitions"],
+    sim: { mode: "steady", speed: 1 },
+    model: { mode: 4 },
+    live: "LIVE · partitions",
+  },
+  {
+    id: "recap",
+    tag: "recap",
+    title: "Delete when done, or keep the log?",
+    short: "Recap",
+    text: [
+      "RabbitMQ routes messages into queues and deletes each one when its reader acknowledges it: a good fit for work queues, routing rules and retries. Kafka keeps a log that every reader moves through at its own offset: a good fit for many independent readers, replay and high volume, with order kept within each partition.",
+    ],
+    sim: { mode: "steady", speed: 1 },
+    model: { mode: 4 },
+    live: "RECAP",
+  },
+];

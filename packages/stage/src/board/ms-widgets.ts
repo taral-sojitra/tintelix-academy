@@ -110,6 +110,52 @@ const ADDRESSES: ((d: Outputs) => { rows: [string, string, boolean][]; cap: stri
   }),
 ];
 
+/** Inside the broker in each `logStage` 0–3: up to three [label, text] rows and a caption (stage 4 draws lanes). */
+const LOG: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
+  (d) => ({
+    rows: [["exchange", "orders · key order.placed"], ["queue email", `waiting ${ms(d, "rabbitStored")} · deleted on ack`], ["queue loyalty", `waiting ${ms(d, "rabbitStored")} · deleted on ack`]],
+    cap: "a message lives until its reader acknowledges it",
+  }),
+  (d) => ({
+    rows: [["queue email", `waiting ${ms(d, "rabbitStored")} · deleted on ack`], ["queue loyalty", `waiting ${ms(d, "rabbitStored")} · deleted on ack`], ["queue analytics", "new · starts empty"]],
+    cap: "every earlier order was deleted on ack",
+  }),
+  (d) => ({
+    rows: [
+      ["topic orders", `${ms(d, "storedMsgs")} messages, ${ms(d, "retentionDays")}-day retention`],
+      ["Email", `offset ${ms(d, "headOffset")} · up to date`],
+      ["Loyalty", `offset ${ms(d, "loyaltyOffset")} · ${ms(d, "loyaltyLag")} behind`],
+    ],
+    cap: "reading doesn't delete: each reader keeps its own offset",
+  }),
+  (d) => ({
+    rows: [
+      ["topic orders", `${ms(d, "storedMsgs")} messages, ${ms(d, "retentionDays")}-day retention`],
+      ["Analytics", `offset ${ms(d, "oldestOffset")} → ${ms(d, "headOffset")} · replaying`],
+      ["Email", `offset ${ms(d, "headOffset")} · up to date`],
+    ],
+    cap: `${ms(d, "storedMsgs")} messages in about ${ms(d, "replaySec")} at Analytics' ${ms(d, "readRate")} a minute`,
+  }),
+];
+/** The partitions view draws at most this many lanes. */
+const LANES_MAX = 12;
+
+/** The events up close in each `eventStage`: up to three [label, text] rows and a caption. */
+const EVENTS: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
+  (d) => ({ rows: [["Orders calls", "Payments, Stock, Email, Loyalty"], ["a new reader", "change Orders, test, redeploy"]], cap: `Orders knows ${ms(d, "syncKnows")} services` }),
+  (d) => ({
+    rows: [["published", "OrderPlaced"], ["subscribers", "Payments, Stock, Email, Loyalty, Recommendations"]],
+    cap: `Orders knows ${ms(d, "eventKnows")} of them; Recommendations joined without a change to Orders`,
+  }),
+  () => ({ rows: [["1", "OrderPlaced → Payments"], ["2", "PaymentTaken → Stock"], ["3", "StockReserved → Email"]], cap: "no one runs the whole flow: each service reacts to the last event" }),
+  (d) => ({
+    rows: [["thin", "type, eventId, orderId"], ["fat", "type, eventId, orderId, customerId, items, total, address"]],
+    cap: `thin: ${ms(d, "thinBytes")} bytes, then ${ms(d, "callbackRate")} calls back to Orders a minute; fat: ${ms(d, "fatBytes")} bytes, no calls back`,
+  }),
+  (d) => ({ rows: [["event 9f3c", "OrderPlaced 7001, delivered twice"], ["Email", "sent the receipt twice"]], cap: `${ms(d, "dupPerDay")} duplicates a day at ${ms(d, "dupPct")} redelivery` }),
+  (d) => ({ rows: [["event 9f3c", "OrderPlaced 7001, delivered twice"], ["Email", "seen 9f3c already · skipped"]], cap: `duplicates acted on: ${ms(d, "dupActed")}` }),
+];
+
 /** Custom widgets for the Microservices lessons, merged into the board's CUSTOM registry. */
 export const MS_CUSTOM: Record<string, Custom> = {
   /**
@@ -215,6 +261,59 @@ export const MS_CUSTOM: Record<string, Custom> = {
         setText(row.querySelector("span")!, r[1]);
       });
       setText(root.querySelector(".tx-ms-adr-cap")!, view.cap);
+    },
+  },
+  /**
+   * Inside the broker: RabbitMQ's queues (stages 0–1), Kafka's log and each reader's offset (2–3), then the
+   * topic's partitions shared out to a consumer group's busy consumers, with the idle ones named (4).
+   */
+  log: {
+    html: (key) =>
+      `<div class="tx-ms-log" data-w="${key}"><div class="tx-ms-log-rows">${'<p class="tx-ms-log-row"><em></em><span></span></p>'.repeat(3)}</div><div class="tx-ms-log-lanes">${"<i></i>".repeat(LANES_MAX)}</div><p class="tx-ms-log-idle"></p><p class="tx-calc-s tx-ms-log-cap"></p></div>`,
+    paint(root, d) {
+      const stage = Math.min(4, Math.max(0, Math.round(num(d, "logStage", 0))));
+      const rows = root.querySelector<HTMLElement>(".tx-ms-log-rows")!;
+      const lanes = root.querySelector<HTMLElement>(".tx-ms-log-lanes")!;
+      const idle = root.querySelector<HTMLElement>(".tx-ms-log-idle")!;
+      rows.hidden = stage === 4;
+      lanes.hidden = stage !== 4;
+      if (stage < 4) {
+        idle.hidden = true;
+        const view = LOG[stage]!(d);
+        rows.querySelectorAll<HTMLElement>(".tx-ms-log-row").forEach((row, i) => {
+          const [label, text] = view.rows[i]!;
+          setText(row.querySelector("em")!, label);
+          setText(row.querySelector("span")!, text);
+        });
+        setText(root.querySelector(".tx-ms-log-cap")!, view.cap);
+        return;
+      }
+      const partitions = Math.min(LANES_MAX, Math.max(1, Math.round(num(d, "partitions", 1))));
+      const active = Math.max(1, Math.round(num(d, "activeConsumers", 1)));
+      const consumers = Math.round(num(d, "consumers", 1));
+      const idleCount = Math.round(num(d, "idleConsumers", 0));
+      lanes.querySelectorAll<HTMLElement>("i").forEach((lane, i) => {
+        lane.hidden = i >= partitions;
+        setText(lane, `p${i} · c${(i % active) + 1}`);
+      });
+      idle.hidden = idleCount <= 0;
+      setText(idle, idleCount === 1 ? `c${consumers} idle` : `c${consumers - idleCount + 1}–c${consumers} idle`);
+      setText(root.querySelector(".tx-ms-log-cap")!, `consumers busy: ${ms(d, "activeConsumers")} of ${ms(d, "consumers")}; order kept within each partition`);
+    },
+  },
+  /** Lesson 10's events up close: who Orders calls, who subscribes, the chain, thin and fat, duplicates. */
+  events: {
+    html: (key) => `<div class="tx-ms-evt" data-w="${key}">${'<p class="tx-ms-evt-row"><em></em><span></span></p>'.repeat(3)}<p class="tx-calc-s tx-ms-evt-cap"></p></div>`,
+    paint(root, d) {
+      const view = EVENTS[Math.min(EVENTS.length - 1, Math.max(0, Math.round(num(d, "eventStage", 0))))]!(d);
+      root.querySelectorAll<HTMLElement>(".tx-ms-evt-row").forEach((row, i) => {
+        const r = view.rows[i];
+        row.hidden = !r;
+        if (!r) return;
+        setText(row.querySelector("em")!, r[0]);
+        setText(row.querySelector("span")!, r[1]);
+      });
+      setText(root.querySelector(".tx-ms-evt-cap")!, view.cap);
     },
   },
   /** A close-up of the data: the shared table, the rename that breaks Shipping, the API, the event, the two calls. */
