@@ -477,3 +477,38 @@ describe("image widget", () => {
     expect(iCap(over)).toBe("killed with exit code 137 (128 + 9, KILL), then restarted");
   });
 });
+
+const cluster: BoardWidget = { kind: "custom", name: "cluster" };
+const kOut = (k8sStage: number, extra: Record<string, number> = {}) => ({ k8sStage, manualFixSec: 2400, replicas: 3, podReplaceSec: 5, notReadySec: 50, evictSec: 300, nodeReplaceSec: 350, lostPods: 1, leftPods: 2, capacityLeftPct: 67, outageSec: 0, unavailableAllowed: 0, minReady: 3, rolloutSec: 60, graceSec: 30, ...extra });
+const kRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-k8s-row")].filter((r) => !r.hidden).map((r) => `${r.querySelector("em")!.textContent} · ${r.querySelector("span")!.textContent}`);
+const kCap = (root: HTMLElement) => root.querySelector(".tx-ms-k8s-cap")!.textContent;
+
+describe("cluster widget", () => {
+  it("shows containers run by hand, one server down", () => {
+    const root = mount(cluster, kOut(0));
+    expect(kRows(root)).toEqual(["node-1 · orders, started with docker run", "node-2 · orders, started with docker run", "node-3 · down since 03:00; nothing moves its container"]);
+    expect(kCap(root)).toBe("a person fixes it in about 40 min");
+  });
+
+  it("shows desired state against what's running", () => {
+    expect(kRows(mount(cluster, kOut(1)))).toEqual(["desired · replicas: 3 (a Deployment)", "running · 3", "control loop · compares the two and fixes any difference"]);
+  });
+
+  it("shows a node failing, with capacity left or an outage", () => {
+    const root = mount(cluster, kOut(2));
+    expect(kRows(root)).toEqual(["node-3 · NotReady after 50 s without a heartbeat", "its pods · moved after 5 min more, by default", "pods left meanwhile · 2 of 3"]);
+    expect(kCap(root)).toBe("capacity left: 67%");
+    const one = mount(cluster, kOut(2, { replicas: 1, lostPods: 1, leftPods: 0, capacityLeftPct: 0, outageSec: 350 }));
+    expect(kRows(one)[2]).toBe("pods left meanwhile · 0 of 1");
+    expect(kCap(one)).toBe("no pods left: Orders is down for 6 min");
+  });
+
+  it("shows the Service and the rolling update", () => {
+    const svc = mount(cluster, kOut(3));
+    expect(kRows(svc)).toEqual(["Service · orders.shop.svc, one stable name", "ready pods · 3, each with its own IP", "a replaced pod · gets a new IP; the Service follows it"]);
+    expect(kCap(svc)).toBe("a pod gets calls only once its readiness probe passes");
+    const roll = mount(cluster, kOut(4));
+    expect(kRows(roll)).toEqual(["update · orders:1.4 → 1.5, one extra pod at a time", "old pod · SIGTERM, 30 s to finish, then SIGKILL", "ready pods · never below 3 (of 3)"]);
+    expect(kCap(roll)).toBe("the rollout takes about 60 s");
+  });
+});

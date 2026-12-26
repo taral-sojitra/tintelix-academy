@@ -53,7 +53,7 @@ describe("the Microservices lessons", () => {
   const written = lessons.filter((l) => l.home === "microservices");
 
   it("are written for the open entries", () => {
-    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async", "ms-rest-vs-grpc", "ms-service-discovery", "ms-kafka-rabbitmq", "ms-event-driven", "ms-saga", "ms-cqrs", "ms-event-sourcing", "ms-docker"]));
+    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async", "ms-rest-vs-grpc", "ms-service-discovery", "ms-kafka-rabbitmq", "ms-event-driven", "ms-saga", "ms-cqrs", "ms-event-sourcing", "ms-docker", "ms-kubernetes"]));
   });
 
   it("run a flow through visible boxes at every step, unless the step stands still", () => {
@@ -405,5 +405,24 @@ describe("the Docker lesson (lesson 15)", () => {
     expect(fillOutputs(board.flows.run_oom!.float!.text, lesson.model.run({ ...lesson.model.defaults, memLimitMb: 384, mode: 4 }))).toBe("exit 137: killed");
     expect(board.flows.run_ok!.back).toBe("green");
     expect(board.states).toContainEqual({ node: "orders", cls: "tx-down", when: { output: "overLimit", above: 0.5 } });
+  });
+});
+
+describe("the Kubernetes lesson (lesson 16)", () => {
+  const lesson = lessons.find((l) => l.id === "ms-kubernetes")!;
+  const board = lesson.scene.board!;
+  const flowsOf = (mode: number) => board.modes[mode]!.flows.map((f) => String(f.flow));
+  const reaches = (id: string) => board.flows[id]!.path.at(-1)!.at;
+
+  it("sends nothing to node-3 while it's down, except the call that fails by hand", () => {
+    expect(board.states).toContainEqual({ node: "node3", cls: "tx-down", when: { output: "node3Down", above: 0.5 } });
+    expect(flowsOf(0).filter((f) => reaches(f) === "node3")).toEqual(["h3"]);
+    expect(board.flows.h3!.back).toBe("red");
+    expect(flowsOf(2).filter((f) => reaches(f) === "node3")).toEqual([]);
+  });
+
+  it("calls go through the Service once it exists, and the update stops old pods with SIGTERM", () => {
+    for (const f of flowsOf(3)) expect(board.flows[f]!.path[0]!.at).toBe("svc");
+    expect(flowsOf(4).map((f) => board.flows[f]!.float?.text ?? "").join(" ")).toMatch(/SIGTERM/);
   });
 });

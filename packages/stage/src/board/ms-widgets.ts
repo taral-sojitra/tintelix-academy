@@ -284,6 +284,30 @@ const IMAGE: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   },
 ];
 
+/** Lesson 16's cluster in each `k8sStage`: up to three [label, text] rows and a caption. */
+const CLUSTER: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
+  (d) => ({
+    rows: [["node-1", "orders, started with docker run"], ["node-2", "orders, started with docker run"], ["node-3", "down since 03:00; nothing moves its container"]],
+    cap: `a person fixes it in about ${ms(d, "manualFixSec")}`,
+  }),
+  (d) => ({
+    rows: [["desired", `replicas: ${ms(d, "replicas")} (a Deployment)`], ["running", ms(d, "replicas")], ["control loop", "compares the two and fixes any difference"]],
+    cap: "the scheduler puts each pod on a node with room for it",
+  }),
+  (d) => ({
+    rows: [["node-3", `NotReady after ${ms(d, "notReadySec")} without a heartbeat`], ["its pods", `moved after ${ms(d, "evictSec")} more, by default`], ["pods left meanwhile", `${ms(d, "leftPods")} of ${ms(d, "replicas")}`]],
+    cap: num(d, "outageSec", 0) > 0 ? `no pods left: Orders is down for ${ms(d, "outageSec")}` : `capacity left: ${ms(d, "capacityLeftPct")}`,
+  }),
+  (d) => ({
+    rows: [["Service", "orders.shop.svc, one stable name"], ["ready pods", `${ms(d, "replicas")}, each with its own IP`], ["a replaced pod", "gets a new IP; the Service follows it"]],
+    cap: "a pod gets calls only once its readiness probe passes",
+  }),
+  (d) => ({
+    rows: [["update", "orders:1.4 → 1.5, one extra pod at a time"], ["old pod", `SIGTERM, ${ms(d, "graceSec")} to finish, then SIGKILL`], ["ready pods", `never below ${ms(d, "minReady")} (of ${ms(d, "replicas")})`]],
+    cap: `the rollout takes about ${ms(d, "rolloutSec")}`,
+  }),
+];
+
 /** Custom widgets for the Microservices lessons, merged into the board's CUSTOM registry. */
 export const MS_CUSTOM: Record<string, Custom> = {
   /**
@@ -488,6 +512,21 @@ export const MS_CUSTOM: Record<string, Custom> = {
         setText(row.querySelector("span")!, r[1]);
       });
       setText(root.querySelector(".tx-ms-img-cap")!, view.cap);
+    },
+  },
+  /** Lesson 16's cluster: by hand, desired state, a node failing, the Service and a rolling update. */
+  cluster: {
+    html: (key) => `<div class="tx-ms-k8s" data-w="${key}">${'<p class="tx-ms-k8s-row"><em></em><span></span></p>'.repeat(3)}<p class="tx-calc-s tx-ms-k8s-cap"></p></div>`,
+    paint(root, d) {
+      const view = CLUSTER[Math.min(CLUSTER.length - 1, Math.max(0, Math.round(num(d, "k8sStage", 0))))]!(d);
+      root.querySelectorAll<HTMLElement>(".tx-ms-k8s-row").forEach((row, i) => {
+        const r = view.rows[i];
+        row.hidden = !r;
+        if (!r) return;
+        setText(row.querySelector("em")!, r[0]);
+        setText(row.querySelector("span")!, r[1]);
+      });
+      setText(root.querySelector(".tx-ms-k8s-cap")!, view.cap);
     },
   },
   /** Lesson 10's events up close: who Orders calls, who subscribes, the chain, thin and fat, duplicates. */
