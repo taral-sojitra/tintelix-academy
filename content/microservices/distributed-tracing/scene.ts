@@ -20,7 +20,7 @@ export const tracingScene: SceneSpec = {
     payments: { x: 460, y: 118, w: 200, h: 50, kind: "app", label: "Payments", sub: "takes the money" },
     shipping: { x: 460, y: 172, w: 200, h: 50, kind: "app", label: "Shipping", sub: "quotes delivery" },
     fraud: { x: 720, y: 116, w: 260, h: 56, kind: "edge", label: "Fraud check", sub: "external scorer" },
-    collector: { x: 720, y: 6, w: 260, h: 56, kind: "db", label: "Collector", sub: "Jaeger or Tempo", hidden: true },
+    collector: { x: 720, y: 10, w: 260, h: 56, kind: "db", label: "Collector", sub: "Jaeger or Tempo", hidden: true },
     up: { x: 16, y: 226, w: 968, h: 230, kind: "curve", label: "The trace", sub: "one checkout, span by span" },
   },
   wires: {
@@ -31,7 +31,7 @@ export const tracingScene: SceneSpec = {
     o_sh: { from: [400, 150], to: [460, 197] },
     pay_f: { from: [660, 143], to: [720, 143], straight: true },
     o_c: { from: [318, 108], to: [720, 35] },
-    f_c: { from: [850, 116], to: [850, 62], straight: true },
+    f_c: { from: [850, 116], to: [850, 66], straight: true },
   },
   board: {
     legend: [["cyan", "call"], ["green", "answer"], ["violet", "spans"]],
