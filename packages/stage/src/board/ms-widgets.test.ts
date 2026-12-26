@@ -601,3 +601,56 @@ describe("logs widget", () => {
     expect(lgCap(root)).toBe("false pages: 0; the incident paged after 5 min");
   });
 });
+
+const trace: BoardWidget = { kind: "custom", name: "trace" };
+const SEQ = [[0, 1830], [10, 1810], [20, 40], [70, 70], [150, 1620], [160, 1590], [1780, 30]];
+const tOut = (traceStage: number, extra: Record<string, number> = {}) => ({
+  traceStage, totalMs: 1830, fastTotalMs: 240, parTotalMs: 1740, savedMs: 90, slowSelfMs: 1590, slowSpan: 6, slowSharePct: 2, payFastMs: 30,
+  fullMb: 7000, headMb: 70, tailMb: 209, slowPerDay: 40_000, headSlowKept: 400, tailSlowKept: 40_000, samplePct: 1,
+  ...Object.fromEntries(SEQ.flatMap(([s, dur], i) => [[`s${i + 1}StartMs`, s], [`s${i + 1}DurMs`, dur]])),
+  ...extra,
+});
+const tRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-tr-row")].filter((r) => !r.hidden).map((r) => `${r.querySelector("em")!.textContent} · ${r.querySelector("span")!.textContent}`);
+const tSpans = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-span")].filter((r) => !r.hidden);
+const tCap = (root: HTMLElement) => root.querySelector(".tx-ms-tr-cap")!.textContent;
+
+describe("trace widget", () => {
+  it("shows the dashboards' numbers before there's a trace", () => {
+    const root = mount(trace, tOut(0));
+    expect(tRows(root)).toEqual(["checkout p99 · 1830 ms", "checkout p50 · 240 ms", "each service's p50 · pricing 40 ms, stock 70 ms, payments 30 ms"]);
+    expect(tSpans(root)).toHaveLength(0);
+    expect(tCap(root)).toBe("2% of checkouts are slow somewhere; no dashboard says which hop");
+  });
+
+  it("draws the spans as a waterfall, positioned from the outputs, with the slow hop marked", () => {
+    const root = mount(trace, tOut(1));
+    const spans = tSpans(root);
+    expect(spans.map((s) => s.querySelector("em")!.textContent)).toEqual(["gateway", "orders", "pricing", "stock", "payments", "fraud-check", "shipping-quote"]);
+    expect(spans.map((s) => s.dataset.depth)).toEqual(["0", "1", "2", "2", "2", "3", "2"]);
+    expect(spans.map((s) => s.querySelector("b")!.textContent)).toEqual(["1830 ms", "1810 ms", "40 ms", "70 ms", "1620 ms", "1590 ms", "30 ms"]);
+    const bar = (i: number) => spans[i]!.querySelector<HTMLElement>("span i")!;
+    expect([bar(0).style.left, bar(0).style.width]).toEqual(["0%", "100%"]);
+    expect([bar(5).style.left, bar(5).style.width]).toEqual(["8.7%", "86.9%"]);
+    expect(spans.map((s) => s.dataset.slow)).toEqual(["0", "0", "0", "0", "0", "1", "0"]);
+    expect(tRows(root)).toEqual([]);
+    expect(tCap(root)).toBe("slow hop: fraud-check, 1590 ms of its own out of 1830 ms");
+  });
+
+  it("shows the traceparent header, then the parallel waterfall", () => {
+    const ctx = mount(trace, tOut(2));
+    expect(tRows(ctx)).toEqual(["traceparent · 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01", "trace id · 4bf92f3577b34da6a3ce929d0e0e4736, the same in every span", "parent id · 00f067aa0ba902b7, the caller's span, new at each hop"]);
+    expect(tCap(ctx)).toBe("a service that drops the header starts a new trace, and the waterfall breaks in two");
+    const par = mount(trace, tOut(3, { s1DurMs: 1740, s4StartMs: 20, s7StartMs: 20, s5StartMs: 100, s6StartMs: 110 }));
+    expect(tSpans(par)).toHaveLength(7);
+    expect(tCap(par)).toBe("pricing, stock and the shipping quote at once: 1740 ms, 90 ms sooner");
+  });
+
+  it("compares head and tail sampling, then joins metrics, traces and logs", () => {
+    const smp = mount(trace, tOut(4));
+    expect(tRows(smp)).toEqual(["head: keep 1% · 70 MB a day; slow traces kept: 400 of 40,000", "tail: slow ones + 1% · 209 MB a day; slow traces kept: 40,000", "keep everything · 7,000 MB a day"]);
+    expect(tCap(smp)).toBe("decide at the start and most slow traces are gone; decide at the end and you keep them");
+    const joined = mount(trace, tOut(5));
+    expect(tRows(joined)).toEqual(["metric · checkout p99 at 1830 ms", "exemplar · links the spike to trace 4bf92f35…", "logs · every line with that trace id"]);
+    expect(tCap(joined)).toBe("metrics say something's wrong; the trace says where; the logs say why");
+  });
+});

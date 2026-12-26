@@ -53,7 +53,7 @@ describe("the Microservices lessons", () => {
   const written = lessons.filter((l) => l.home === "microservices");
 
   it("are written for the open entries", () => {
-    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async", "ms-rest-vs-grpc", "ms-service-discovery", "ms-kafka-rabbitmq", "ms-event-driven", "ms-saga", "ms-cqrs", "ms-event-sourcing", "ms-docker", "ms-kubernetes", "ms-service-mesh", "ms-logging-monitoring"]));
+    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async", "ms-rest-vs-grpc", "ms-service-discovery", "ms-kafka-rabbitmq", "ms-event-driven", "ms-saga", "ms-cqrs", "ms-event-sourcing", "ms-docker", "ms-kubernetes", "ms-service-mesh", "ms-logging-monitoring", "ms-distributed-tracing"]));
   });
 
   it("run a flow through visible boxes at every step, unless the step stands still", () => {
@@ -543,5 +543,24 @@ describe("the logging and monitoring lesson (lesson 18)", () => {
     expect(reaches(3, "metrics").length).toBeGreaterThan(0);
     expect(lesson.steps.find((s) => s.id === "central-logs")!.scene!.add).toContain("logstore");
     expect(lesson.steps.find((s) => s.id === "metrics")!.scene!.add).toContain("metrics");
+  });
+});
+
+describe("the distributed tracing lesson (lesson 19)", () => {
+  const lesson = lessons.find((l) => l.id === "ms-distributed-tracing")!;
+  const board = lesson.scene.board!;
+  const flowsOf = (mode: number) => board.modes[mode]!.flows.map((f) => String(f.flow));
+
+  it("plays one checkout's calls in order, the fraud check inside payments", () => {
+    expect(board.modes[1]!.sequence).toBe(true);
+    expect(flowsOf(1)).toEqual(["c_p", "c_s", "c_pay", "c_sh"]);
+    expect(board.flows.c_pay!.path.map((h) => h.at)).toEqual(["orders", "payments", "fraud"]);
+    expect(board.modes[3]!.sequence).toBeFalsy();
+  });
+
+  it("sends spans to the collector only once it exists", () => {
+    expect(lesson.scene.nodes.collector!.hidden).toBe(true);
+    for (const mode of [0, 1]) for (const f of flowsOf(mode)) expect(board.flows[f]!.path.some((h) => h.at === "collector")).toBe(false);
+    expect(lesson.steps.find((s) => s.id === "context")!.scene!.add).toContain("collector");
   });
 });
