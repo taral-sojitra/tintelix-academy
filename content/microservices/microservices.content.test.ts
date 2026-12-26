@@ -564,3 +564,42 @@ describe("the distributed tracing lesson (lesson 19)", () => {
     expect(lesson.steps.find((s) => s.id === "context")!.scene!.add).toContain("collector");
   });
 });
+
+describe("the Microservices lessons after the PR 6 review", () => {
+  const ms = lessons.filter((l) => l.home === "microservices");
+  const lesson = (slug: string) => ms.find((l) => l.slug === slug)!;
+  const words = (slug: string, step: string) => lesson(slug).steps.find((s) => s.id === step)!.text.join(" ");
+  const note = (slug: string, step: string) => lesson(slug).steps.find((s) => s.id === step)!.note?.text ?? "";
+
+  it("lesson 18: Payments answers green on normal minutes; only the scattered and request-id steps show the declined card", () => {
+    const b = lesson("logging-monitoring").scene.board!;
+    const callsOf = (mode: number) => b.modes[mode]!.flows.map((f) => String(f.flow)).filter((f) => b.flows[f]!.from === "gateway");
+    for (const mode of [1, 3, 4]) for (const f of callsOf(mode)) expect(b.flows[f]!.back, `mode ${mode} ${f}`).toBe("green");
+    expect(b.flows.r_p_ok!.fail).toEqual({ at: "payments", share: "errBasePct" });
+    for (const mode of [0, 2]) expect(callsOf(mode).some((f) => b.flows[f]!.back === "red")).toBe(true);
+    expect(JSON.stringify(b.modes[2]!.flows.map((f) => b.flows[String(f.flow)]))).not.toMatch(/log on this pod/);
+    expect(lesson("logging-monitoring").cheatsheet.flatMap((c) => c.text).join(" ")).toMatch(/false pages: \{falsePages\}/);
+  });
+
+  it("lesson 19: step 1 doesn't name the slow hop, every slow-path dashboard is slow, and only our services send spans", () => {
+    const b = lesson("distributed-tracing").scene.board!;
+    const flows0 = b.modes[0]!.flows.map((f) => b.flows[String(f.flow)]!);
+    expect(flows0.some((f) => [f.float, ...(f.floats ?? [])].some((x) => x?.at === "fraud"))).toBe(false);
+    expect(b.modes[0]!.flows.map((f) => String(f.flow))).toContain("c_pay_only");
+    expect(words("distributed-tracing", "slow-somewhere")).not.toMatch(/looks fine/);
+    expect(words("distributed-tracing", "slow-somewhere")).toMatch(/waits on the call below/);
+    expect(JSON.stringify(b.modes[0]!.tiles)).not.toMatch(/looks fine/);
+    for (const f of Object.values(b.flows)) if (f.path.some((h) => h.at === "collector")) expect(["pricing", "payments"]).toContain(f.from);
+    expect(note("distributed-tracing", "spans")).not.toMatch(/whole waterfall shrinks/);
+  });
+
+  it("lesson 19: a collector feeds a backend; tail sampling's cost and the logs' reason are stated honestly", () => {
+    expect(words("distributed-tracing", "context")).toMatch(/OpenTelemetry Collector/);
+    expect(words("distributed-tracing", "context")).toMatch(/backend such as Jaeger or Tempo/);
+    expect(lesson("distributed-tracing").scene.nodes.collector!.sub).toMatch(/OpenTelemetry/);
+    expect(words("distributed-tracing", "sampling")).toMatch(/every span still/);
+    expect(words("distributed-tracing", "connected")).not.toMatch(/timed out and was retried/);
+    expect(words("distributed-tracing", "parallel")).toMatch(/needs the total/);
+    expect(JSON.stringify(lesson("distributed-tracing").scene.board!.modes[2]!.tiles)).toMatch(/into two traces/);
+  });
+});

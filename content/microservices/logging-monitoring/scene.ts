@@ -2,6 +2,7 @@ import type { SceneSpec } from "@tintelix/schema";
 
 const one = (flows: string[]) => flows.map((flow) => ({ flow, weight: 1 }));
 const CALLS = ["r_o", "r_p", "r_s", "r_sh"];
+const CALLS_OK = ["r_o", "r_p_ok", "r_s", "r_sh"];
 const SCRAPES = ["sc_o", "sc_p", "sc_s", "sc_sh"];
 
 /**
@@ -42,6 +43,8 @@ export const loggingScene: SceneSpec = {
     flows: {
       r_o: { from: "gateway", path: [{ wire: "g_o", dir: 1, at: "orders" }], color: "cyan", back: "green" },
       r_p: { from: "gateway", path: [{ wire: "g_p", dir: 1, at: "payments" }], color: "cyan", back: "red", float: { at: "payments", text: "card declined, in a log on this pod", color: "red", chance: 0.5 } },
+      r_p_ok: { from: "gateway", path: [{ wire: "g_p", dir: 1, at: "payments" }], color: "cyan", back: "green", fail: { at: "payments", share: "errBasePct" } },
+      r_p_red: { from: "gateway", path: [{ wire: "g_p", dir: 1, at: "payments" }], color: "cyan", back: "red" },
       r_s: { from: "gateway", path: [{ wire: "g_s", dir: 1, at: "stock" }], color: "cyan", back: "green" },
       r_sh: { from: "gateway", path: [{ wire: "g_sh", dir: 1, at: "shipping" }], color: "cyan", back: "green" },
       l_o: { from: "orders", path: [{ wire: "o_l", dir: 1, at: "logstore" }], color: "violet" },
@@ -66,7 +69,7 @@ export const loggingScene: SceneSpec = {
         ],
       },
       {
-        flows: one([...CALLS, "l_o", "l_p", "l_s", "l_sh"]),
+        flows: one([...CALLS_OK, "l_o", "l_p", "l_s", "l_sh"]),
         rate: 3,
         tiles: [
           { id: "a", label: "Places to search", icon: "db", hue: "green", value: "{logStores}", note: "one log store", mood: "good" },
@@ -75,7 +78,7 @@ export const loggingScene: SceneSpec = {
         ],
       },
       {
-        flows: one(["r_o", "r_p", "l_o2", "l_p2", "l_s", "l_sh"]),
+        flows: one(["r_o", "r_p_red", "l_o2", "l_p2", "l_s", "l_sh"]),
         rate: 3,
         tiles: [
           { id: "a", label: "Lines for one checkout", icon: "list", hue: "violet", value: "{requestLines}", note: "across {services} services" },
@@ -84,7 +87,7 @@ export const loggingScene: SceneSpec = {
         ],
       },
       {
-        flows: one([...CALLS, ...SCRAPES]),
+        flows: one([...CALLS_OK, ...SCRAPES]),
         rate: 3,
         tiles: [
           { id: "a", label: "Rate", icon: "activity", hue: "cyan", value: "{ratePerMin}", note: "requests a minute" },
@@ -93,7 +96,7 @@ export const loggingScene: SceneSpec = {
         ],
       },
       {
-        flows: one([...CALLS, ...SCRAPES]),
+        flows: one([...CALLS_OK, ...SCRAPES]),
         rate: 3,
         tiles: [
           { id: "a", label: "False pages", icon: "alert", hue: "amber", value: "{falsePages}", note: "in these 20 minutes", moodIf: { output: "falsePages", above: 0, mood: "bad" } },

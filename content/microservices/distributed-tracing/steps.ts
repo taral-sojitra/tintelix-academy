@@ -8,9 +8,9 @@ export const tracingSteps: Step[] = [
     short: "Slow somewhere",
     text: [
       "Checkout's p99 is **{totalMs}**, while its p50 is {fastTotalMs}. A checkout goes through Orders, which calls Pricing, Stock, Payments and Shipping, and {slowSharePct} of payments also go to an external fraud scorer.",
-      "Each service's dashboard looks fine: their p50s are tens of milliseconds, and the slow checkouts are too few to move them. Logs with a request id (lesson 18) say what happened, but not how long each hop took within the whole.",
+      "The gateway's, Orders' and Payments' dashboards all show a slow p99 too, because each one waits on the call below it: Orders' p99 is {ordersP99Ms}, Payments' {paymentsP99Ms}. None says whose own time it is, and the fraud scorer is someone else's service, with no dashboard of ours. Logs with a request id (lesson 18) say what happened, but not where the time went.",
     ],
-    note: { kind: "watch", text: "Five healthy dashboards can add up to one slow request." },
+    note: { kind: "watch", text: "Every service on the slow path looks slow, because it waits on the one below." },
     sim: { mode: "steady", speed: 1 },
     model: { mode: 0 },
     live: "LIVE · slow somewhere",
@@ -24,7 +24,7 @@ export const tracingSteps: Step[] = [
       "A **trace** records one request as **spans**: one per piece of work, each with a start, a duration and its parent. Drawn as a waterfall, the checkout's {spans} spans show where the **{totalMs}** went.",
       "fraud-check takes **{slowSelfMs}** of its own: that's the slow hop. Everything else together takes {otherMs}.",
     ],
-    note: { kind: "turn", text: "Drag the fraud check faster: the whole waterfall shrinks with it." },
+    note: { kind: "turn", text: "Drag the fraud check faster: every span that waits on it gets shorter, and the checkout with them." },
     controls: ["fraudMs"],
     sim: { mode: "steady", speed: 1 },
     model: { mode: 1 },
@@ -37,7 +37,7 @@ export const tracingSteps: Step[] = [
     short: "Context",
     text: [
       "The gateway starts the trace and sends a header with every call: **traceparent**, carrying the trace id, the caller's span id and flags (W3C Trace Context). Each service reads it, records its own span under that parent, and passes its own span id on, like lesson 5's deadline.",
-      "Libraries such as OpenTelemetry do this for common HTTP and gRPC clients and send the spans to a **collector**, such as Jaeger or Tempo. One service that drops the header starts a new trace, and the waterfall breaks in two.",
+      "Libraries such as OpenTelemetry do this for common HTTP and gRPC clients. Each of our services sends its spans, Payments' fraud-check call included, through a **collector** (the OpenTelemetry Collector) to a backend such as Jaeger or Tempo. One service that drops the header starts a new trace, and the waterfall breaks in two.",
     ],
     changed: [{ kind: "add", label: "Collector", value: "every service's spans, by trace id" }],
     scene: { add: ["collector"] },
@@ -51,7 +51,7 @@ export const tracingSteps: Step[] = [
     title: "Read the staircase",
     short: "Parallel",
     text: [
-      "A staircase in a waterfall means calls made one after another. Pricing, Stock and the shipping quote don't depend on each other, so Orders can call them at once: the checkout drops to **{parTotalMs}**, **{savedMs}** sooner.",
+      "A staircase in a waterfall means calls made one after another. Pricing, Stock and the shipping quote don't depend on each other, so Orders can call them at once; Payments still waits, because it needs the total and the reserved items. The checkout drops to **{parTotalMs}**, **{savedMs}** sooner.",
       "The fraud check is still the slow hop at {slowSelfMs}. A waterfall shows both kinds of fix: work that can overlap, and the one span worth speeding up.",
     ],
     sim: { mode: "steady", speed: 1 },
@@ -65,7 +65,7 @@ export const tracingSteps: Step[] = [
     short: "Sampling",
     text: [
       "Tracing every checkout costs: {requestsPerDay} a day with {spans} spans each is **{fullMb} MB** a day. **Head sampling** decides at the start, keeping **{samplePct}** of traces. Slow traces kept: **{headSlowKept}** of {slowPerDay}.",
-      "**Tail sampling** decides at the end, once the collector knows how the trace went: keep every slow or failed trace, and {samplePct} of the rest. Slow traces kept: **{tailSlowKept}**, in **{tailMb} MB** a day.",
+      "**Tail sampling** decides at the end, once the collector knows how the trace went: keep every slow or failed trace, and {samplePct} of the rest. Slow traces kept: **{tailSlowKept}**; the slow ones and the sample take **{tailMb} MB** a day, plus the failed ones. Either way, every span still travels to the collector: sampling only decides what's stored.",
     ],
     controls: ["samplePct"],
     sim: { mode: "steady", speed: 1 },
@@ -78,7 +78,7 @@ export const tracingSteps: Step[] = [
     title: "Metrics, traces and logs, joined",
     short: "Joined",
     text: [
-      "Put the trace id on every log line too. Then a dashboard's p99 spike links to example traces (exemplars), a trace shows fraud-check is the slow hop, and its log lines, found by trace id, say why: the scorer timed out and was retried.",
+      "Put the trace id on every log line too. Then a dashboard's p99 spike links to example traces (exemplars), a trace shows fraud-check is the slow hop, and its log lines, found by trace id, say why: what the scorer answered, and after how long.",
       "Metrics say something's wrong, a trace says where, and the logs say why.",
     ],
     sim: { mode: "steady", speed: 1 },

@@ -20,7 +20,7 @@ export const tracingScene: SceneSpec = {
     payments: { x: 460, y: 118, w: 200, h: 50, kind: "app", label: "Payments", sub: "takes the money" },
     shipping: { x: 460, y: 172, w: 200, h: 50, kind: "app", label: "Shipping", sub: "quotes delivery" },
     fraud: { x: 720, y: 116, w: 260, h: 56, kind: "edge", label: "Fraud check", sub: "external scorer" },
-    collector: { x: 720, y: 10, w: 260, h: 56, kind: "db", label: "Collector", sub: "Jaeger or Tempo", hidden: true },
+    collector: { x: 720, y: 10, w: 260, h: 56, kind: "db", label: "Collector", sub: "OpenTelemetry → backend", hidden: true },
     up: { x: 16, y: 226, w: 968, h: 230, kind: "curve", label: "The trace", sub: "one checkout, span by span" },
   },
   wires: {
@@ -30,8 +30,8 @@ export const tracingScene: SceneSpec = {
     o_pay: { from: [400, 143], to: [460, 143], straight: true },
     o_sh: { from: [400, 150], to: [460, 197] },
     pay_f: { from: [660, 143], to: [720, 143], straight: true },
-    o_c: { from: [318, 108], to: [720, 35] },
-    f_c: { from: [850, 116], to: [850, 66], straight: true },
+    p_c: { from: [660, 35], to: [720, 38], straight: true },
+    pay_c: { from: [660, 128], to: [760, 66] },
   },
   board: {
     legend: [["cyan", "call"], ["green", "answer"], ["violet", "spans"]],
@@ -46,6 +46,8 @@ export const tracingScene: SceneSpec = {
         float: { at: "fraud", text: "{slowSelfMs} here", color: "amber", chance: 0.8 },
       },
       c_sh: { from: "gateway", path: viaOrders("o_sh", "shipping"), color: "cyan", back: "green" },
+      c_pay_only: { from: "gateway", path: viaOrders("o_pay", "payments"), color: "cyan", back: "green" },
+      c_pay_quiet: { from: "gateway", path: [...viaOrders("o_pay", "payments"), { wire: "pay_f", dir: 1, at: "fraud" }], color: "cyan", back: "green" },
       c_pay_ctx: {
         from: "gateway",
         path: [...viaOrders("o_pay", "payments"), { wire: "pay_f", dir: 1, at: "fraud" }],
@@ -56,18 +58,18 @@ export const tracingScene: SceneSpec = {
           { at: "payments", text: "same trace, new parent", color: "cyan", chance: 0.6 },
         ],
       },
-      ex: { from: "orders", path: [{ wire: "o_c", dir: 1, at: "collector" }], color: "violet", float: { at: "collector", text: "spans", color: "violet", chance: 0.3 } },
-      ex_f: { from: "fraud", path: [{ wire: "f_c", dir: 1, at: "collector" }], color: "violet" },
-      ex_keep: { from: "orders", path: [{ wire: "o_c", dir: 1, at: "collector" }], color: "violet", float: { at: "collector", text: "keep: slow, or {samplePct} of the rest", color: "violet", chance: 0.5 } },
+      ex: { from: "pricing", path: [{ wire: "p_c", dir: 1, at: "collector" }], color: "violet", float: { at: "collector", text: "spans", color: "violet", chance: 0.3 } },
+      ex_pay: { from: "payments", path: [{ wire: "pay_c", dir: 1, at: "collector" }], color: "violet", float: { at: "collector", text: "payments + fraud-check spans", color: "violet", chance: 0.4 } },
+      ex_keep: { from: "payments", path: [{ wire: "pay_c", dir: 1, at: "collector" }], color: "violet", float: { at: "collector", text: "keep: slow, or {samplePct} of the rest", color: "violet", chance: 0.5 } },
     },
     modes: [
       {
-        flows: one(CALLS),
+        flows: [{ flow: "c_p", weight: 1 }, { flow: "c_s", weight: 1 }, { flow: "c_pay_only", weight: 0.8 }, { flow: "c_pay_quiet", weight: 0.2 }, { flow: "c_sh", weight: 1 }],
         rate: 2,
         tiles: [
           { id: "a", label: "Checkout p99", icon: "alert", hue: "amber", value: "{totalMs}", note: "p50 {fastTotalMs}", mood: "bad" },
           { id: "b", label: "Slow checkouts", icon: "activity", hue: "violet", value: "{slowSharePct}", note: "sent to the fraud scorer" },
-          { id: "c", label: "Which hop?", icon: "target", hue: "cyan", value: "Can't tell", note: "each dashboard looks fine" },
+          { id: "c", label: "Whose time is it?", icon: "target", hue: "cyan", value: "Can't tell", note: "each waits on the next" },
         ],
       },
       {
@@ -81,12 +83,12 @@ export const tracingScene: SceneSpec = {
         ],
       },
       {
-        flows: [{ flow: "c_pay_ctx", weight: 2 }, { flow: "ex", weight: 1 }, { flow: "ex_f", weight: 1 }],
+        flows: [{ flow: "c_pay_ctx", weight: 2 }, { flow: "ex", weight: 1 }, { flow: "ex_pay", weight: 1 }],
         rate: 1.5,
         tiles: [
           { id: "a", label: "Trace id", icon: "list", hue: "violet", value: "4bf92f35…", note: "the same in every span" },
           { id: "b", label: "Header", icon: "sheet", hue: "cyan", value: "traceparent", note: "W3C Trace Context" },
-          { id: "c", label: "Drop the header", icon: "alert", hue: "amber", value: "Trace splits", note: "into two halves" },
+          { id: "c", label: "Drop the header", icon: "alert", hue: "amber", value: "Trace splits", note: "into two traces" },
         ],
       },
       {
@@ -108,7 +110,7 @@ export const tracingScene: SceneSpec = {
         ],
       },
       {
-        flows: [...one(CALLS), { flow: "ex", weight: 1 }],
+        flows: [...one(CALLS), { flow: "ex", weight: 1 }, { flow: "ex_pay", weight: 1 }],
         rate: 2,
         tiles: [
           { id: "a", label: "Metric", icon: "activity", hue: "cyan", value: "p99 up", note: "says something's wrong" },

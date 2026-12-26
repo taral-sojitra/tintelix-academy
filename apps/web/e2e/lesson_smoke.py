@@ -2186,7 +2186,7 @@ async def ms_module6(page):
     await tile("a", "0")
     await set_range(page, "#ctl-forMin", 1)
     await tile("a", "2")
-    await ms_cheatsheet(page, "logging-monitoring", "5 min in the example gives 0 false pages and finds the incident after 5 min")
+    await ms_cheatsheet(page, "logging-monitoring", "5 min in the example finds the incident after 5 min, with false pages: 0")
 
     await page.goto(BASE + "/microservices/distributed-tracing", wait_until="load")
     await expect(page.get_by_role("heading", level=1)).to_have_text("Which hop made it slow?")

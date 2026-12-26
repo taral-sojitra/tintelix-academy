@@ -42,6 +42,31 @@ describe("distributed tracing model", () => {
     expect(run().otherMs).toBe(240);
   });
 
+  it("names fraud-check the slow hop in the parallel layout too, counting overlapping children once", () => {
+    for (let fraudMs = 100; fraudMs <= 2000; fraudMs += 50) {
+      const d = run({ mode: 3, fraudMs });
+      const covered = (i: number) => {
+        const kids = Object.entries(PARENT).filter(([, p]) => p === i).map(([c]) => [d[`s${c}StartMs`]!, d[`s${c}StartMs`]! + d[`s${c}DurMs`]!] as const).sort((a, b) => a[0] - b[0]);
+        let total = 0;
+        let end = -Infinity;
+        for (const [s, e] of kids) {
+          if (e <= end) continue;
+          total += e - Math.max(s, end);
+          end = e;
+        }
+        return total;
+      };
+      const self = (i: number) => d[`s${i}DurMs`]! - covered(i);
+      const best = [1, 2, 3, 4, 5, 6, 7].reduce((a, i) => (self(i) > self(a) ? i : a), 1);
+      expect(best, `fraudMs ${fraudMs}`).toBe(6);
+    }
+  });
+
+  it("every service on the slow path shows a slow p99, because each waits on the one below", () => {
+    expect([show({}, "ordersP99Ms"), show({}, "paymentsP99Ms")]).toEqual(["1810 ms", "1620 ms"]);
+    expect([run({ mode: 3 }).ordersP99Ms, run({ fraudMs: 100 }).paymentsP99Ms]).toEqual([1810, 130]);
+  });
+
   it("calling pricing, stock and the shipping quote at once saves 90 ms: 1740 ms", () => {
     const d = run({ mode: 3 });
     expect([d.s3StartMs, d.s4StartMs, d.s7StartMs, d.s5StartMs, d.s1DurMs]).toEqual([20, 20, 20, 100, 1740]);

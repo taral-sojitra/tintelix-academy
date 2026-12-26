@@ -553,7 +553,7 @@ describe("mesh widget", () => {
 const logs: BoardWidget = { kind: "custom", name: "logs" };
 const ERR = [0.3, 0.3, 3.1, 0.3, 0.3, 0.3, 0.3, 0.3, 2.6, 2.8, 2.7, 0.3, 8, 8, 8, 8, 8, 8, 8, 8];
 const lgOut = (logStage: number, extra: Record<string, number> = {}) => ({
-  logStage, logFiles: 15, otherFiles: 13, findSec: 2700, gbPerDay: 15, requestLines: 9, thresholdPct: 2, falsePages: 0, detectSec: 300,
+  logStage, logFiles: 15, otherFiles: 13, findSec: 2700, gbPerDay: 15, requestLines: 25, thresholdPct: 2, falsePages: 0, detectSec: 300,
   ...Object.fromEntries(ERR.map((v, i) => [`err${i + 1}`, v])),
   ...Object.fromEntries(ERR.map((_, i) => [`page${i + 1}`, i + 1 === 17 ? 1 : 0])),
   ...extra,
@@ -577,7 +577,7 @@ describe("logs widget", () => {
     expect(lgCap(one)).toBe("15 GB of logs a day, all in one store");
     const id = mount(logs, lgOut(2));
     expect(lgRows(id)).toEqual(["14:02:07.120 gateway · r-8f2a POST /checkout", "14:02:07.135 orders · r-8f2a order 7001 created", "14:02:07.410 payments · r-8f2a card declined"]);
-    expect(lgCap(id)).toBe("one search, requestId = r-8f2a: all 9 lines, in order");
+    expect(lgCap(id)).toBe("one search, requestId = r-8f2a: all 25 lines, in order");
   });
 
   it("draws the error rate as 20 bars, scaled to 10%, with the incident and blips over the line", () => {
@@ -589,7 +589,7 @@ describe("logs widget", () => {
     expect(bars.map((b) => b.style.height)).toEqual(ERR.map((v) => `${v * 10}%`));
     expect(bars.map((b) => b.dataset.hot)).toEqual(ERR.map((v) => (v > 2 ? "1" : "0")));
     expect(root.querySelector<HTMLElement>(".tx-ms-chart-line")!.hidden).toBe(true);
-    expect(lgCap(root)).toBe("Payments' errors a minute, last 20 minutes: two short blips, then an incident from minute 13");
+    expect(lgCap(root)).toBe("Payments' error rate, minute by minute: two short blips, then an incident from minute 13");
   });
 
   it("adds the alert line and marks the minutes that paged", () => {
@@ -598,14 +598,14 @@ describe("logs widget", () => {
     expect(line.hidden).toBe(false);
     expect(line.style.bottom).toBe("20%");
     expect(lgBars(root).flatMap((b, i) => (b.dataset.page === "1" ? [i + 1] : []))).toEqual([17]);
-    expect(lgCap(root)).toBe("false pages: 0; the incident paged after 5 min");
+    expect(lgCap(root)).toBe("dashed: the 2% alert line; red: a page. False pages: 0; the incident paged after 5 min");
   });
 });
 
 const trace: BoardWidget = { kind: "custom", name: "trace" };
 const SEQ = [[0, 1830], [10, 1810], [20, 40], [70, 70], [150, 1620], [160, 1590], [1780, 30]];
 const tOut = (traceStage: number, extra: Record<string, number> = {}) => ({
-  traceStage, totalMs: 1830, fastTotalMs: 240, parTotalMs: 1740, savedMs: 90, slowSelfMs: 1590, slowSpan: 6, slowSharePct: 2, payFastMs: 30,
+  traceStage, totalMs: 1830, fastTotalMs: 240, ordersP99Ms: 1810, paymentsP99Ms: 1620, parTotalMs: 1740, savedMs: 90, slowSelfMs: 1590, slowSpan: 6, slowSharePct: 2, payFastMs: 30,
   fullMb: 7000, headMb: 70, tailMb: 209, slowPerDay: 40_000, headSlowKept: 400, tailSlowKept: 40_000, samplePct: 1,
   ...Object.fromEntries(SEQ.flatMap(([s, dur], i) => [[`s${i + 1}StartMs`, s], [`s${i + 1}DurMs`, dur]])),
   ...extra,
@@ -617,9 +617,9 @@ const tCap = (root: HTMLElement) => root.querySelector(".tx-ms-tr-cap")!.textCon
 describe("trace widget", () => {
   it("shows the dashboards' numbers before there's a trace", () => {
     const root = mount(trace, tOut(0));
-    expect(tRows(root)).toEqual(["checkout p99 · 1830 ms", "checkout p50 · 240 ms", "each service's p50 · pricing 40 ms, stock 70 ms, payments 30 ms"]);
+    expect(tRows(root)).toEqual(["gateway p99 · 1830 ms", "orders p99 · 1810 ms", "payments p99 · 1620 ms"]);
     expect(tSpans(root)).toHaveLength(0);
-    expect(tCap(root)).toBe("2% of checkouts are slow somewhere; no dashboard says which hop");
+    expect(tCap(root)).toBe("each waits on the one below it, so whose own time is it? The fraud scorer has no dashboard here");
   });
 
   it("draws the spans as a waterfall, positioned from the outputs, with the slow hop marked", () => {
@@ -647,7 +647,7 @@ describe("trace widget", () => {
 
   it("compares head and tail sampling, then joins metrics, traces and logs", () => {
     const smp = mount(trace, tOut(4));
-    expect(tRows(smp)).toEqual(["head: keep 1% · 70 MB a day; slow traces kept: 400 of 40,000", "tail: slow ones + 1% · 209 MB a day; slow traces kept: 40,000", "keep everything · 7,000 MB a day"]);
+    expect(tRows(smp)).toEqual(["head: keep 1% · 70 MB a day; slow traces kept: 400 of 40,000", "tail: slow ones + 1% · 209 MB a day; slow traces kept: 40,000", "keep everything · 7,000 MB a day, and every span still reaches the collector"]);
     expect(tCap(smp)).toBe("decide at the start and most slow traces are gone; decide at the end and you keep them");
     const joined = mount(trace, tOut(5));
     expect(tRows(joined)).toEqual(["metric · checkout p99 at 1830 ms", "exemplar · links the spike to trace 4bf92f35…", "logs · every line with that trace id"]);

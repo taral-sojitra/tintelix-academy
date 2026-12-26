@@ -350,8 +350,8 @@ const LOGS: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
     rows: [["14:02:07.120 gateway", "r-8f2a POST /checkout"], ["14:02:07.135 orders", "r-8f2a order 7001 created"], ["14:02:07.410 payments", "r-8f2a card declined"]],
     cap: `one search, requestId = r-8f2a: all ${ms(d, "requestLines")} lines, in order`,
   }),
-  () => ({ rows: [], cap: "Payments' errors a minute, last 20 minutes: two short blips, then an incident from minute 13" }),
-  (d) => ({ rows: [], cap: `false pages: ${ms(d, "falsePages")}; the incident paged after ${ms(d, "detectSec")}` }),
+  () => ({ rows: [], cap: "Payments' error rate, minute by minute: two short blips, then an incident from minute 13" }),
+  (d) => ({ rows: [], cap: `dashed: the ${ms(d, "thresholdPct")} alert line; red: a page. False pages: ${ms(d, "falsePages")}; the incident paged after ${ms(d, "detectSec")}` }),
 ];
 /** The chart's top: 10% errors. */
 const CHART_MAX_PCT = 10;
@@ -362,8 +362,8 @@ const TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
 /** Lesson 19 in each `traceStage`: text rows (stages 0, 2, 4, 5) or the waterfall (1, 3), and a caption. */
 const TRACE: ((d: Outputs) => { rows: [string, string][] | null; cap: string })[] = [
   (d) => ({
-    rows: [["checkout p99", ms(d, "totalMs")], ["checkout p50", ms(d, "fastTotalMs")], ["each service's p50", `pricing ${ms(d, "s3DurMs")}, stock ${ms(d, "s4DurMs")}, payments ${ms(d, "payFastMs")}`]],
-    cap: `${ms(d, "slowSharePct")} of checkouts are slow somewhere; no dashboard says which hop`,
+    rows: [["gateway p99", ms(d, "totalMs")], ["orders p99", ms(d, "ordersP99Ms")], ["payments p99", ms(d, "paymentsP99Ms")]],
+    cap: "each waits on the one below it, so whose own time is it? The fraud scorer has no dashboard here",
   }),
   (d) => ({ rows: null, cap: `slow hop: ${SPANS[Math.round(num(d, "slowSpan", 6)) - 1]?.[0] ?? "fraud-check"}, ${ms(d, "slowSelfMs")} of its own out of ${ms(d, "totalMs")}` }),
   () => ({
@@ -375,7 +375,7 @@ const TRACE: ((d: Outputs) => { rows: [string, string][] | null; cap: string })[
     rows: [
       [`head: keep ${ms(d, "samplePct")}`, `${ms(d, "headMb")} MB a day; slow traces kept: ${ms(d, "headSlowKept")} of ${ms(d, "slowPerDay")}`],
       [`tail: slow ones + ${ms(d, "samplePct")}`, `${ms(d, "tailMb")} MB a day; slow traces kept: ${ms(d, "tailSlowKept")}`],
-      ["keep everything", `${ms(d, "fullMb")} MB a day`],
+      ["keep everything", `${ms(d, "fullMb")} MB a day, and every span still reaches the collector`],
     ],
     cap: "decide at the start and most slow traces are gone; decide at the end and you keep them",
   }),

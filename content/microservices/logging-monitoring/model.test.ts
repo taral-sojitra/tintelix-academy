@@ -8,7 +8,8 @@ const series = (d: Record<string, number>, prefix: string) => Array.from({ lengt
 describe("logging and monitoring model", () => {
   it("5 services × 3 pods is 15 log files, about 45 min to search by hand; one store finds it in 5 s", () => {
     const d = run();
-    expect([d.services, d.podsEach, d.logFiles, d.otherFiles, d.logStores, d.requestLines]).toEqual([5, 3, 15, 13, 1, 9]);
+    expect([d.services, d.podsEach, d.logFiles, d.otherFiles, d.logStores, d.requestLines]).toEqual([5, 3, 15, 13, 1, 25]);
+    expect([run({ linesPerRequest: 1 }).requestLines, run({ linesPerRequest: 40 }).requestLines]).toEqual([5, 200]);
     expect([show({}, "findSec"), show({}, "centralFindSec")]).toEqual(["45 min", "5 s"]);
   });
 

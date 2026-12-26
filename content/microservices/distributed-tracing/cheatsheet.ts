@@ -11,6 +11,6 @@ export const tracingCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "Sampling",
-    text: ["Head sampling decides up front: {samplePct} keeps {headSlowKept} of {slowPerDay} slow traces in the example. Tail sampling decides afterwards and keeps every slow or failed trace ({tailMb} MB a day)."],
+    text: ["Head sampling decides up front: {samplePct} keeps {headSlowKept} of {slowPerDay} slow traces in the example. Tail sampling decides afterwards and keeps every slow or failed trace ({tailMb} MB a day for the slow ones and the sample); every span still reaches the collector."],
   },
 ];

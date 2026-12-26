@@ -61,6 +61,8 @@ export const tracingModel: Model = {
       slowSelfMs: fraudMs,
       otherMs: seq[0]![1] - fraudMs,
       payFastMs: PAY_MS,
+      ordersP99Ms: seq[1]![1],
+      paymentsP99Ms: seq[4]![1],
       slowSharePct: SLOW_SHARE_PCT,
       requestsPerDay: REQUESTS_PER_DAY,
       fullMb: Math.round(REQUESTS_PER_DAY * traceMb),

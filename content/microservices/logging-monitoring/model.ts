@@ -9,8 +9,6 @@ const PODS_EACH = 3;
 /** Searching 15 log files by ssh and grep, against one search in a log store. */
 const FIND_SEC = 45 * 60;
 const CENTRAL_FIND_SEC = 5;
-/** Lines one checkout leaves across the services. */
-const REQUEST_LINES = 9;
 const REQUESTS_PER_DAY = 2_000_000;
 const LINE_BYTES = 300;
 /** Payments' metrics on a normal minute. */
@@ -52,7 +50,7 @@ export const loggingModel: Model = {
       findSec: FIND_SEC,
       logStores: 1,
       centralFindSec: CENTRAL_FIND_SEC,
-      requestLines: REQUEST_LINES,
+      requestLines: SERVICES * linesPerRequest,
       requestsPerDay: REQUESTS_PER_DAY,
       gbPerDay: (REQUESTS_PER_DAY * SERVICES * linesPerRequest * LINE_BYTES) / 1e9,
       ratePerMin: RATE_PER_MIN,

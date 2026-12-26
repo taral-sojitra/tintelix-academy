@@ -11,6 +11,6 @@ export const loggingCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "Alerts",
-    text: ["Alert on symptoms users feel, and require the condition to hold: {forMin} min in the example gives {falsePages} false pages and finds the incident after {detectSec}."],
+    text: ["Alert on symptoms users feel, and require the condition to hold: {forMin} min in the example finds the incident after {detectSec}, with false pages: {falsePages}."],
   },
 ];
