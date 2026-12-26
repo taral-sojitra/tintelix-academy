@@ -188,6 +188,8 @@ import { sqlVsNosql } from "./system-design/sql-vs-nosql/lesson";
 import { statelessServices } from "./system-design/stateless-services/lesson";
 
 export { components, subjects };
+/** Lesson 5's reserve call, which the wire widget shows as text and bytes. */
+export { RESERVE_FIELDS, RESERVE_JSON } from "./microservices/rest-vs-grpc/model";
 export { BITS_CARD, DSA_PAGES, dsaCode, dsaLessons, FIFTY, INPUT_SIZES, isDsaPage, LEETCODE, leetcodeUrl, LISTS, WHICH_PATTERN, WHICH_PATTERN_START, type Answer, type DsaPageSlug, type FiftyEntry, type LeetCodeProblem, type ListName, type PatternQuestion } from "./dsa";
 
 /** Every written lesson. A lesson listed in a subject but missing here is "coming soon". */
