@@ -252,14 +252,14 @@ const LEDGER: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   }),
 ];
 
-/** Lesson 15's image in each `dockerStage`: up to four [label, text] rows and a caption. */
+/** Lesson 15's image in each `dockerStage`: up to five [label, text] rows and a caption. */
 const IMAGE: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   (d) => ({
     rows: [["laptop", "Node 22.11, libvips 8.15, OpenSSL 3.0"], ["server", "Node 18.20, libvips 8.10, OpenSSL 1.1"]],
     cap: `${ms(d, "envDiffs")} differences, and Orders crashes on the first photo`,
   }),
   (d) => ({
-    rows: [["COPY . .", `${ms(d, "appMb")} MB`], ["RUN npm ci", `${ms(d, "depsMb")} MB`], ["Node 22.11", `${ms(d, "runtimeMb")} MB`], ["debian:bookworm-slim", `${ms(d, "baseMb")} MB`]],
+    rows: [["COPY . .", `${ms(d, "appMb")} MB`], ["RUN npm ci", `${ms(d, "depsMb")} MB`], ["COPY package*.json", `${ms(d, "pkgMb")} MB`], ["Node 22.11", `${ms(d, "runtimeMb")} MB`], ["debian:bookworm-slim", `${ms(d, "baseMb")} MB`]],
     cap: `orders:1.4, ${ms(d, "imageMb")} MB: the same bytes on the laptop and the server`,
   }),
   (d) => ({
@@ -278,8 +278,8 @@ const IMAGE: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
     return {
       rows: [["limit", `${ms(d, "memLimitMb")} MB of memory (a cgroup)`], ["Orders peaks at", `${ms(d, "peakMb")} MB: ${over ? "over the limit" : "fits"}`]],
       cap: over
-        ? `killed with exit code ${Math.round(num(d, "exitCode", 137))} (128 + 9, KILL), then restarted`
-        : `${ms(d, "perHost")} containers like it fit on a ${ms(d, "hostGb")} GB host`,
+        ? `killed with exit code ${Math.round(num(d, "exitCode", 137))} (128 + 9, KILL), then restarted if its restart policy says so`
+        : `if every limit must fit in memory, ${ms(d, "perHost")} like it fit on a ${ms(d, "hostGb")} GB host`,
     };
   },
 ];
@@ -304,7 +304,7 @@ const CLUSTER: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   }),
   (d) => ({
     rows: [["update", "orders:1.4 → 1.5, one extra pod at a time"], ["old pod", `SIGTERM, ${ms(d, "graceSec")} to finish, then SIGKILL`], ["ready pods", `never below ${ms(d, "minReady")} (of ${ms(d, "replicas")})`]],
-    cap: `the rollout takes about ${ms(d, "rolloutSec")}`,
+    cap: num(d, "minReady", 1) < 1 ? `the rollout takes about ${ms(d, "rolloutSec")}, with a gap: no pod ready for a moment` : `the rollout takes about ${ms(d, "rolloutSec")}`,
   }),
 ];
 
@@ -312,22 +312,22 @@ const CLUSTER: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
 const MESH: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   (d) => ({
     rows: [["Orders (Node.js)", "its own retries, timeouts, TLS, metrics"], ["Payments (Java)", "the same four, another library"], ["Stock (Go)", "the same four, a third library"]],
-    cap: `${ms(d, "placesInCode")} places to change a retry policy, in ${ms(d, "languages")} languages`,
+    cap: `${ms(d, "placesInCode")} copies of the same plumbing, in ${ms(d, "languages")} languages`,
   }),
   (d) => ({
-    rows: [["Orders → localhost", "plain HTTP to its own proxy"], ["proxy → proxy", "retries, timeouts, TLS, metrics"], ["control plane", "one config, pushed to every proxy"]],
-    cap: `places to change a retry policy: ${ms(d, "placesInMesh")}`,
+    rows: [["Orders → Payments", "redirected to Orders' own proxy"], ["proxy → proxy", "retries, timeouts, TLS, metrics"], ["control plane", "one config, pushed to every proxy"]],
+    cap: `places to configure it: ${ms(d, "placesInMesh")}`,
   }),
   (d) => ({
     rows: [["stock pod 3", `fails ${ms(d, "badFailPct")} of its calls`], ["without retries", `${ms(d, "failOncePct")} of calls fail`], ["two retries", `${ms(d, "failRetriedPct")} fail, ${ms(d, "extraCallsPct")} more calls to Stock`]],
     cap: `after ${ms(d, "ejectAfter")} errors in a row, pod 3 is ejected for ${ms(d, "ejectSec")}`,
   }),
   (d) => ({
-    rows: [["Orders → Payments", "mutual TLS: each side shows a certificate"], ["identity", "spiffe://shop/ns/prod/sa/orders"], ["Stock → Payments", "refused: only Orders may call Payments"]],
-    cap: `certificates renewed every ${ms(d, "certTtlSec")}, with no code change`,
+    rows: [["Orders → Payments", "mutual TLS: each side shows a certificate"], ["identity", "spiffe://cluster.local/ns/shop/sa/orders"], ["Stock → Payments", "refused: only Orders may call Payments"]],
+    cap: `certificates last ${ms(d, "certTtlSec")} and are renewed before they expire, with no code change`,
   }),
   (d) => ({
-    rows: [["stock v1", `${ms(d, "stablePct")} of calls`], ["stock v2", `${ms(d, "canaryPct")} of calls: ${ms(d, "canaryCalls")} a minute`], ["v2's bug", `${ms(d, "canaryErrors")} errors a minute, not ${ms(d, "allErrors")}`]],
+    rows: [["stock v1", `${ms(d, "stablePct")} of calls`], ["stock v2", `${ms(d, "canaryPct")} of calls: ${ms(d, "canaryCalls")} a minute`], ["v2's bug", `${ms(d, "canaryErrors")} errors a minute; ${ms(d, "allErrors")} with all traffic`]],
     cap: "raise v2's share as it proves itself, or set it back to 0% in one change",
   }),
   (d) => ({
@@ -529,7 +529,7 @@ export const MS_CUSTOM: Record<string, Custom> = {
   },
   /** Lesson 15's image: version drift, the layers, layer order, the container as a process, memory limits. */
   image: {
-    html: (key) => `<div class="tx-ms-img" data-w="${key}">${'<p class="tx-ms-img-row"><em></em><span></span></p>'.repeat(4)}<p class="tx-calc-s tx-ms-img-cap"></p></div>`,
+    html: (key) => `<div class="tx-ms-img" data-w="${key}">${'<p class="tx-ms-img-row"><em></em><span></span></p>'.repeat(5)}<p class="tx-calc-s tx-ms-img-cap"></p></div>`,
     paint(root, d) {
       const view = IMAGE[Math.min(IMAGE.length - 1, Math.max(0, Math.round(num(d, "dockerStage", 0))))]!(d);
       root.querySelectorAll<HTMLElement>(".tx-ms-img-row").forEach((row, i) => {

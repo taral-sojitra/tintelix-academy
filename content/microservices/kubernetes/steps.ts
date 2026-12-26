@@ -7,7 +7,7 @@ export const kubernetesSteps: Step[] = [
     title: "Three copies, run by hand",
     short: "By hand",
     text: [
-      "Orders runs as three containers, started with docker run on three servers. At 03:00 node-3 dies. Nothing reacts: the other two take all the traffic, and the person on call is paged only when they start to struggle.",
+      "Orders runs as three containers, started with docker run on three servers. At 03:00 node-3 dies. Nothing reacts: a third of Checkout's calls still go to node-3 and fail, until the person on call is paged and works out why.",
       "Copies running: **{byHandRunning}** of {byHandWanted}. Waking up, finding the cause and starting a new container elsewhere takes about **{manualFixSec}**, and every deploy means logging in to three servers.",
     ],
     note: { kind: "watch", text: "A restart policy can restart a crashed container on its own server, but nothing moves it when the server dies." },
@@ -52,7 +52,7 @@ export const kubernetesSteps: Step[] = [
     title: "One stable address: a Service",
     short: "Service",
     text: [
-      "A replaced pod comes back with a new IP, so Checkout can't keep a list of addresses. A **Service** gives Orders one stable name, orders.shop.svc, and spreads calls over the pods behind it: the registry from lesson 7, built in.",
+      "A replaced pod comes back with a new IP, so Checkout can't keep a list of addresses. A **Service** gives Orders one stable name, orders.shop.svc, and spreads new connections over the ready pods behind it (connections, not calls: lesson 7): the registry from lesson 7, built in.",
       "A pod gets calls only once its **readiness probe** passes, and stops getting them while it fails; a failing **liveness probe** gets the container restarted. Ready pods behind the Service: **{replicas}**.",
     ],
     scene: { add: ["svc"] },
@@ -66,8 +66,8 @@ export const kubernetesSteps: Step[] = [
     title: "Update without a gap",
     short: "Rolling update",
     text: [
-      "Changing the image to orders:1.5 starts a **rolling update**: one extra new pod starts, and once it's ready an old one stops. With up to **{unavailableAllowed}** allowed to be unavailable, ready pods never drop below **{minReady}** (of {replicas}), and the rollout takes about **{rolloutSec}**.",
-      "Each old pod gets SIGTERM, has {graceSec} to finish its requests, then gets SIGKILL (Linux lesson 13). So when TERM arrives, Orders should stop taking new work and finish what it has.",
+      "Changing the image to orders:1.5 starts a **rolling update**: one extra new pod starts, and with none allowed down, an old one stops only once it's ready. With up to **{unavailableAllowed}** allowed to be unavailable, ready pods never drop below **{minReady}** (of {replicas}), and the rollout takes about **{rolloutSec}**; let that floor reach 0 and there's a gap after all.",
+      "Each old pod gets SIGTERM from its node's kubelet, has {graceSec} to finish, then gets SIGKILL (Linux lesson 13). The Service stops sending it calls at about the same moment, so Orders should keep answering for a few seconds, then finish what it has. As PID 1 in its container (lesson 15), it must handle TERM itself or run under a small init such as tini, or the signal does nothing until the KILL.",
     ],
     controls: ["maxUnavailable"],
     sim: { mode: "steady", speed: 1 },

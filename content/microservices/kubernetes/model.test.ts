@@ -30,6 +30,8 @@ describe("kubernetes model", () => {
       const d = run({ replicas });
       expect(d.podsN1! + d.podsN2! + d.podsN3!).toBe(replicas);
       expect(d.outageSec! > 0).toBe(replicas === 1);
+      expect(d.noPodsLeft).toBe(replicas === 1 ? 1 : 0);
+      expect(d.healTwo).toBe(d.lostPods! >= 2 ? 1 : 0);
     }
   });
 

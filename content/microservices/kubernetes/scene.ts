@@ -43,13 +43,14 @@ export const kubernetesScene: SceneSpec = {
       d1: { from: "cp", path: [{ wire: "p_n1", dir: 1, at: "node1" }], color: "violet", float: { at: "node1", text: "start an orders pod", color: "violet", chance: 0.5 } },
       d2: { from: "cp", path: [{ wire: "p_n2", dir: 1, at: "node2" }], color: "violet", float: { at: "node2", text: "start an orders pod", color: "violet", chance: 0.5 } },
       d3: { from: "cp", path: [{ wire: "p_n3", dir: 1, at: "node3" }], color: "violet", float: { at: "node3", text: "start an orders pod", color: "violet", chance: 0.5 } },
+      h3_out: { from: "checkout", path: [{ wire: "c_n3", dir: 1, at: "node3" }], color: "cyan", back: "red", float: { at: "node3", text: "no pods left: Orders is down", color: "red", chance: 0.8 } },
       heal1: { from: "cp", path: [{ wire: "p_n1", dir: 1, at: "node1" }], color: "violet", float: { at: "node1", text: "replace node-3's pods", color: "violet", chance: 0.6 } },
       heal2: { from: "cp", path: [{ wire: "p_n2", dir: 1, at: "node2" }], color: "violet", float: { at: "node2", text: "replace node-3's pods", color: "violet", chance: 0.6 } },
       sv1: { from: "checkout", path: [{ wire: "c_s", dir: 1, at: "svc" }, { wire: "s_n1", dir: 1, at: "node1" }], color: "cyan", back: "green", float: { at: "svc", text: "orders → a ready pod", color: "cyan", chance: 0.3 } },
       sv2: { from: "checkout", path: [{ wire: "c_s", dir: 1, at: "svc" }, { wire: "s_n2", dir: 1, at: "node2" }], color: "cyan", back: "green" },
       sv3: { from: "checkout", path: [{ wire: "c_s", dir: 1, at: "svc" }, { wire: "s_n3", dir: 1, at: "node3" }], color: "cyan", back: "green" },
-      roll: { from: "cp", path: [{ wire: "p_n1", dir: 1, at: "node1" }], color: "violet", float: { at: "node1", text: "orders:1.5 pod ready", color: "green", chance: 0.6 } },
-      roll_term: { from: "cp", path: [{ wire: "p_n2", dir: 1, at: "node2" }], color: "amber", float: { at: "node2", text: "SIGTERM to an old pod", color: "amber", chance: 0.6 } },
+      roll: { from: "cp", path: [{ wire: "p_n3", dir: 1, at: "node3" }], color: "violet", float: { at: "node3", text: "orders:1.5 pod ready", color: "green", chance: 0.7 } },
+      roll_term: { from: "cp", path: [{ wire: "p_n3", dir: 1, at: "node3" }], color: "amber", float: { at: "node3", text: "old pod deleted: the kubelet sends SIGTERM", color: "amber", chance: 0.7 } },
     },
     modes: [
       {
@@ -62,17 +63,17 @@ export const kubernetesScene: SceneSpec = {
         ],
       },
       {
-        flows: one(["d1", "d2", "d3"]),
+        flows: [{ flow: "d1", weight: "podsN1" }, { flow: "d2", weight: "podsN2" }, { flow: "d3", weight: "podsN3" }],
         sequence: true,
         rate: 1.2,
         tiles: [
-          { id: "a", label: "Desired", icon: "target", hue: "violet", value: "{replicas}", note: "pods asked for" },
+          { id: "a", label: "Desired", icon: "target", hue: "violet", value: "{replicas}", note: "asked for" },
           { id: "b", label: "Running", icon: "checkCircle", hue: "green", value: "{replicas}", note: "and kept that way", mood: "good" },
           { id: "c", label: "Placed by", icon: "blocks", hue: "cyan", value: "Scheduler", note: "on nodes with room" },
         ],
       },
       {
-        flows: one(["heal1", "heal2", "h1", "h2"]),
+        flows: [{ flow: "heal1", weight: 1 }, { flow: "heal2", weight: "healTwo" }, { flow: "h1", weight: "podsN1" }, { flow: "h2", weight: "podsN2" }, { flow: "h3_out", weight: "noPodsLeft" }],
         rate: 2,
         tiles: [
           { id: "a", label: "Pods lost", icon: "alert", hue: "amber", value: "{lostPods}", note: "with node-3" },
@@ -81,7 +82,7 @@ export const kubernetesScene: SceneSpec = {
         ],
       },
       {
-        flows: one(["sv1", "sv2", "sv3"]),
+        flows: [{ flow: "sv1", weight: "podsN1" }, { flow: "sv2", weight: "podsN2" }, { flow: "sv3", weight: "podsN3" }],
         rate: 2,
         tiles: [
           { id: "a", label: "Address", icon: "lb", hue: "cyan", value: "orders", note: "one name, any pod" },
@@ -90,10 +91,11 @@ export const kubernetesScene: SceneSpec = {
         ],
       },
       {
-        flows: one(["sv1", "sv2", "sv3", "roll", "roll_term"]),
+        flows: [{ flow: "roll", weight: 1 }, { flow: "roll_term", weight: 1 }, { flow: "sv1", weight: "podsN1" }, { flow: "sv2", weight: "podsN2" }, { flow: "sv3", weight: "podsN3" }],
+        sequence: true,
         rate: 2,
         tiles: [
-          { id: "a", label: "Ready, at least", icon: "checkCircle", hue: "green", value: "{minReady}", note: "out of {replicas}" },
+          { id: "a", label: "Ready, at least", icon: "checkCircle", hue: "green", value: "{minReady}", note: "out of {replicas}", moodIf: { output: "minReady", below: 1, mood: "bad" } },
           { id: "b", label: "Rollout", icon: "timer", hue: "violet", value: "{rolloutSec}", note: "one wave at a time" },
           { id: "c", label: "Old pods get", icon: "pause", hue: "amber", value: "SIGTERM", note: "then {graceSec} to finish" },
         ],

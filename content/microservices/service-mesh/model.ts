@@ -15,7 +15,7 @@ const RETRIES = 2;
 /** Outlier detection: eject a pod after this many errors in a row, for this long (Envoy's defaults). */
 const EJECT_AFTER = 5;
 const EJECT_SEC = 30;
-/** Workload certificates are renewed this often (Istio's default lifetime). */
+/** Workload certificates last this long (Istio's default) and are renewed before they expire. */
 const CERT_TTL_SEC = 24 * 3600;
 /** Calls a minute to Stock, and the share Stock v2's bug fails. */
 const CALLS_PER_MIN = 6000;

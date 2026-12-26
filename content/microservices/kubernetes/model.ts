@@ -56,6 +56,8 @@ export const kubernetesModel: Model = {
       leftPods,
       capacityLeftPct: Math.round((leftPods / replicas) * 100),
       outageSec: leftPods === 0 ? nodeReplaceSec : 0,
+      noPodsLeft: leftPods === 0 ? 1 : 0,
+      healTwo: podsN3 >= 2 ? 1 : 0,
       unavailableAllowed,
       minReady: replicas - unavailableAllowed,
       rolloutSec: Math.ceil(replicas / (unavailableAllowed + 1)) * POD_READY_SEC,

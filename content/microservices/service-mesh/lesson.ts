@@ -18,7 +18,7 @@ export const meshLesson: Lesson = {
   controls: {
     badFailPct: {
       label: "Bad pod fails",
-      min: 10,
+      min: 30,
       max: 100,
       step: 10,
       unit: "%",

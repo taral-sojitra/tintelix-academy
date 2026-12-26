@@ -26,7 +26,7 @@ export const dockerScene: SceneSpec = {
   },
   board: {
     legend: [["cyan", "deploy or run"], ["violet", "image"], ["green", "works"], ["red", "fails"]],
-    states: [{ node: "orders", cls: "tx-down", when: { output: "overLimit", above: 0.5 } }],
+    states: [{ node: "orders", cls: "tx-down", when: { output: "ordersDown", above: 0.5 } }],
     flows: {
       copy: { from: "laptop", path: [{ wire: "l_s", dir: 1, at: "server" }], color: "cyan", back: "red", float: { at: "server", text: "libvips 8.10: crash", color: "red", chance: 0.8 } },
       push: { from: "laptop", path: [{ wire: "l_r", dir: 1, at: "registry" }], color: "violet", back: "green", float: { at: "registry", text: "push orders:1.4", color: "violet", chance: 0.7 } },
@@ -82,7 +82,7 @@ export const dockerScene: SceneSpec = {
         tiles: [
           { id: "a", label: "Memory limit", icon: "gauge", hue: "violet", value: "{memLimitMb} MB", note: "Orders peaks at {peakMb} MB" },
           { id: "b", label: "OOM kills an hour", icon: "alert", hue: "amber", value: "{oomKillsPerHour}", note: "exit code {exitCode}", moodIf: { output: "oomKillsPerHour", above: 0, mood: "bad" } },
-          { id: "c", label: "Fit on one host", icon: "server", hue: "cyan", value: "{perHost}", note: "{hostGb} GB, containers like it" },
+          { id: "c", label: "Fit on one host", icon: "server", hue: "cyan", value: "{perHost}", note: "if the limits must fit in {hostGb} GB" },
         ],
       },
     ],

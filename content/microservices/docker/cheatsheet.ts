@@ -7,7 +7,7 @@ export const dockerCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "Layer order",
-    text: ["Docker reuses a layer when its line and every line above are unchanged: copy the package files and install first, then the code. In the example a code change rebuilds in {goodRebuildSec} instead of {badRebuildSec}."],
+    text: ["Docker reuses a layer when its instruction, the files it copies and every layer below are unchanged: copy the package files and install first, then the code. In the example a code change rebuilds in {goodRebuildSec} instead of {badRebuildSec}."],
   },
   {
     heading: "Containers",

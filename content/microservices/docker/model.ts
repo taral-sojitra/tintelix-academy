@@ -5,8 +5,8 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 
 /** Versions that differ between the laptop and the server: Node, libvips, OpenSSL. */
 const ENV_DIFFS = 3;
-/** The image's layers, bottom first, in MB: debian:bookworm-slim, Node 22.11, npm ci, the app code. */
-const LAYERS_MB = [75, 110, 180, 2] as const;
+/** The image's layers, bottom first, in MB: debian:bookworm-slim, Node 22.11, package.json and package-lock.json, npm ci, the app code. */
+const LAYERS_MB = [75, 110, 1, 180, 2] as const;
 /** Seconds to build the npm ci layer and the code layer. */
 const DEPS_BUILD_SEC = 90;
 const APP_BUILD_SEC = 2;
@@ -29,9 +29,9 @@ export const dockerModel: Model = {
     const buildsPerDay = Math.round(clamp(fin(i.buildsPerDay, 40), 0, 10_000));
     const memLimitMb = Math.round(clamp(fin(i.memLimitMb, 512), 16, 65_536));
     const mode = clamp(Math.round(fin(i.mode, 0)), 0, 4);
-    const [baseMb, runtimeMb, depsMb, appMb] = LAYERS_MB;
+    const [baseMb, runtimeMb, pkgMb, depsMb, appMb] = LAYERS_MB;
     const badRebuildSec = DEPS_BUILD_SEC + APP_BUILD_SEC;
-    const badPushMb = depsMb + appMb;
+    const badPushMb = pkgMb + depsMb + appMb;
     const overLimit = memLimitMb < PEAK_MB ? 1 : 0;
     return {
       mode,
@@ -42,9 +42,10 @@ export const dockerModel: Model = {
       envDiffsFixed: 0,
       baseMb,
       runtimeMb,
+      pkgMb,
       depsMb,
       appMb,
-      imageMb: baseMb + runtimeMb + depsMb + appMb,
+      imageMb: baseMb + runtimeMb + pkgMb + depsMb + appMb,
       layerCount: LAYERS_MB.length,
       badRebuildSec,
       goodRebuildSec: APP_BUILD_SEC,
@@ -61,6 +62,7 @@ export const dockerModel: Model = {
       peakMb: PEAK_MB,
       overLimit,
       fitsLimit: 1 - overLimit,
+      ordersDown: mode === 4 ? overLimit : 0,
       oomKillsPerHour: PEAKS_PER_HOUR * overLimit,
       exitCode: 137,
       hostGb: HOST_GB,

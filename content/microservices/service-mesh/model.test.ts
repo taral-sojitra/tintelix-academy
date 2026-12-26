@@ -13,7 +13,8 @@ describe("service mesh model", () => {
     expect([run().stockPods, run().failOncePct, run().failRetriedPct, run().extraCallsPct]).toEqual([3, 20, 0.8, 24]);
     expect([show({}, "failOncePct"), show({}, "failRetriedPct")]).toEqual(["20%", "0.8%"]);
     expect([run({ badFailPct: 100 }).failOncePct, run({ badFailPct: 100 }).failRetriedPct, run({ badFailPct: 100 }).extraCallsPct]).toEqual([33.3, 3.7, 44]);
-    expect([run({ badFailPct: 10 }).failOncePct, run({ badFailPct: 10 }).failRetriedPct, run({ badFailPct: 10 }).extraCallsPct]).toEqual([3.3, 0, 3]);
+    expect([run({ badFailPct: 30 }).failOncePct, run({ badFailPct: 30 }).failRetriedPct, run({ badFailPct: 30 }).extraCallsPct]).toEqual([10, 0.1, 11]);
+    for (let p = 30; p <= 100; p += 10) expect(run({ badFailPct: p }).failRetriedPct).toBeGreaterThan(0);
     const d = run();
     expect(d.firstTryOkPct! + d.retriedOkPct! + d.failRetriedPct!).toBeCloseTo(100, 5);
     expect([d.ejectAfter, show({}, "ejectSec")]).toEqual([5, "30 s"]);

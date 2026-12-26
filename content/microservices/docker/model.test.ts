@@ -9,16 +9,16 @@ describe("docker model", () => {
     expect([run().envDiffs, run().envDiffsFixed]).toEqual([3, 0]);
   });
 
-  it("the image is 4 layers, 367 MB: Debian 75, Node 110, npm ci 180, code 2", () => {
+  it("the image is 5 layers, 368 MB: Debian 75, Node 110, package files 1, npm ci 180, code 2", () => {
     const d = run();
-    expect([d.baseMb, d.runtimeMb, d.depsMb, d.appMb, d.imageMb, d.layerCount]).toEqual([75, 110, 180, 2, 367, 4]);
-    expect(d.imageMb).toBe(d.baseMb! + d.runtimeMb! + d.depsMb! + d.appMb!);
+    expect([d.baseMb, d.runtimeMb, d.pkgMb, d.depsMb, d.appMb, d.imageMb, d.layerCount]).toEqual([75, 110, 1, 180, 2, 368, 5]);
+    expect(d.imageMb).toBe(d.baseMb! + d.runtimeMb! + d.pkgMb! + d.depsMb! + d.appMb!);
   });
 
-  it("copying the code before npm ci rebuilds 92 s and pushes 182 MB per change; after it, 2 s and 2 MB", () => {
+  it("copying the code before npm ci rebuilds 92 s and pushes 183 MB per change; after it, 2 s and 2 MB", () => {
     const d = run();
-    expect([d.badRebuildSec, d.goodRebuildSec, d.badPushMb, d.goodPushMb]).toEqual([92, 2, 182, 2]);
-    expect([show({}, "badDailySec"), show({}, "goodDailySec"), d.badDailyMb, d.goodDailyMb]).toEqual(["61 min", "80 s", 7280, 80]);
+    expect([d.badRebuildSec, d.goodRebuildSec, d.badPushMb, d.goodPushMb]).toEqual([92, 2, 183, 2]);
+    expect([show({}, "badDailySec"), show({}, "goodDailySec"), d.badDailyMb, d.goodDailyMb]).toEqual(["61 min", "80 s", 7320, 80]);
     expect([show({ buildsPerDay: 5 }, "badDailySec"), show({ buildsPerDay: 5 }, "goodDailySec")]).toEqual(["8 min", "10 s"]);
     expect([show({ buildsPerDay: 200 }, "badDailySec"), show({ buildsPerDay: 200 }, "goodDailySec")]).toEqual(["5 h", "7 min"]);
   });
@@ -39,8 +39,10 @@ describe("docker model", () => {
     }
   });
 
-  it("tells the widget its stage", () => {
+  it("tells the widget its stage, and draws Orders down only in the limits step", () => {
     expect([0, 1, 2, 3, 4].map((mode) => run({ mode }).dockerStage)).toEqual([0, 1, 2, 3, 4]);
+    expect([0, 1, 2, 3, 4].map((mode) => run({ mode, memLimitMb: 384 }).ordersDown)).toEqual([0, 0, 0, 0, 1]);
+    expect(run({ mode: 4 }).ordersDown).toBe(0);
   });
 
   it("keeps out-of-range and missing inputs inside sensible bounds", () => {

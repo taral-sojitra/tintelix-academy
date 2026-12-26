@@ -3,7 +3,7 @@ import type { Lesson } from "@tintelix/schema";
 export const meshCheatsheet: Lesson["cheatsheet"] = [
   {
     heading: "Sidecars",
-    text: ["A proxy beside each service carries its calls; a control plane configures every proxy. {placesInCode} places to change a retry policy become {placesInMesh} in the example."],
+    text: ["A proxy beside each service carries its calls; a control plane configures every proxy. {placesInCode} copies of the plumbing become {placesInMesh} config in the example."],
   },
   {
     heading: "Retries, mutual TLS, canaries",

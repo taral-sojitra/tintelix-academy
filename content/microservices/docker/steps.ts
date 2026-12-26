@@ -21,7 +21,7 @@ export const dockerSteps: Step[] = [
     title: "Ship the whole box: an image",
     short: "Image",
     text: [
-      "A **Dockerfile** says how to build Orders: start from debian:bookworm-slim, add Node 22.11, run npm ci, copy the code. `docker build` turns it into an **image**: **{imageMb} MB** in {layerCount} layers, holding everything Orders needs except the kernel.",
+      "A **Dockerfile** says how to build Orders: start from debian:bookworm-slim, add Node 22.11, copy package.json and package-lock.json, run npm ci, copy the code. `docker build` turns it into an **image**: **{imageMb} MB** in {layerCount} layers, holding everything Orders needs except the kernel.",
       "The laptop pushes the image to a **registry**, and the server pulls the same image, byte for byte, and runs it. Version differences: **{envDiffsFixed}**.",
     ],
     changed: [{ kind: "add", label: "Image", value: "orders:1.4, built from a Dockerfile" }],
@@ -36,8 +36,8 @@ export const dockerSteps: Step[] = [
     title: "Rebuild only what changed",
     short: "Layers",
     text: [
-      "Each Dockerfile line makes a **layer**, and Docker reuses a layer when its line and every line above it are unchanged. Write COPY . . before npm ci, and every code change invalidates the npm layer: **{badRebuildSec}** to rebuild and **{badPushMb} MB** to push.",
-      "Copy package.json and run npm ci first, then copy the code: a code change rebuilds only the top layer, **{goodRebuildSec}** and **{goodPushMb} MB**. At **{buildsPerDay}** builds a day that's {goodDailySec} of rebuilding instead of {badDailySec}.",
+      "Each RUN, COPY or ADD line makes a **layer**, and Docker reuses a layer when its instruction, the files it copies, and every layer below it are unchanged. Write COPY . . before npm ci, and every code change invalidates the copy and the npm layer after it: **{badRebuildSec}** to rebuild and **{badPushMb} MB** to push.",
+      "Copy package.json and package-lock.json and run npm ci first, then copy the code: a code change rebuilds only the top layer, **{goodRebuildSec}** and **{goodPushMb} MB**. At **{buildsPerDay}** builds a day that's {goodDailySec} of rebuilding instead of {badDailySec}.",
     ],
     controls: ["buildsPerDay"],
     sim: { mode: "steady", speed: 1 },
@@ -65,7 +65,7 @@ export const dockerSteps: Step[] = [
     short: "Limits",
     text: [
       "Without a limit, one container can take all the host's memory, and the kernel starts killing processes, its neighbours included. `docker run --memory` sets a **cgroup** limit: here Orders gets **{memLimitMb} MB**, and it peaks at {peakMb} MB.",
-      "Set the limit under the peak and the kernel kills Orders each time it peaks, with exit code {exitCode}: 128 + 9, the KILL signal (Linux lesson 13). OOM kills an hour: **{oomKillsPerHour}**. Set it far above and fewer fit on a host: **{perHost}** like it on a {hostGb} GB host.",
+      "Set the limit under the peak and the kernel kills Orders each time it peaks, with exit code {exitCode}: 128 + 9, the KILL signal (Linux lesson 13). OOM kills an hour: **{oomKillsPerHour}**. A limit doesn't reserve memory, but if every container's limit must fit in the host's memory, a higher limit means fewer per host: **{perHost}** like it on a {hostGb} GB host.",
     ],
     note: { kind: "turn", text: "Drag the limit under the peak: the kernel starts killing Orders." },
     controls: ["memLimitMb"],
