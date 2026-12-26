@@ -13,18 +13,20 @@ function mount(w: BoardWidget, d: Record<string, number>, clock = 0): HTMLElemen
 }
 
 const changes: BoardWidget = { kind: "custom", name: "changes" };
+/** The boundaries model's outputs for a week of changes (its own sums, as the model does them). */
+const chg = (split: number, n: number, crossPct: number) => ({ split, changesPerWeek: n, crossPct, layerDeploys: 3 * n, capCoordinated: Math.round((n * crossPct) / 100), capDeploys: n + Math.round((n * crossPct) / 100) });
 const cells = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-chg-grid i")].filter((c) => !c.hidden).map((c) => c.textContent);
 const chgCap = (root: HTMLElement) => root.querySelector(".tx-ms-chg-cap")!.textContent;
 
 describe("changes widget", () => {
   it("split by layer, every one of the week's 20 changes goes through all 3 layers", () => {
-    const root = mount(changes, { split: 0, changesPerWeek: 20, crossPct: 10 });
+    const root = mount(changes, chg(0, 20, 10));
     expect(cells(root)).toEqual(Array(20).fill("3"));
     expect(chgCap(root)).toBe("20 changes, each through all 3 layers: 60 deploys");
   });
 
   it("split by capability, 2 of 20 changes cross two areas, spread through the week", () => {
-    const root = mount(changes, { split: 1, changesPerWeek: 20, crossPct: 10 });
+    const root = mount(changes, chg(1, 20, 10));
     const shown = cells(root);
     expect(shown).toHaveLength(20);
     const twos = shown.flatMap((c, i) => (c === "2" ? [i] : []));
@@ -35,15 +37,15 @@ describe("changes widget", () => {
   });
 
   it("counts the same crossing changes as the model at 50% and 80%", () => {
-    expect(cells(mount(changes, { split: 1, changesPerWeek: 20, crossPct: 50 })).filter((c) => c === "2")).toHaveLength(10);
-    const root = mount(changes, { split: 1, changesPerWeek: 20, crossPct: 80 });
+    expect(cells(mount(changes, chg(1, 20, 50))).filter((c) => c === "2")).toHaveLength(10);
+    const root = mount(changes, chg(1, 20, 80));
     expect(cells(root).filter((c) => c === "2")).toHaveLength(16);
     expect(chgCap(root)).toBe("16 of 20 changes cross two areas: 36 deploys");
   });
 
   it("stays inside its grid for out-of-range inputs", () => {
-    expect(cells(mount(changes, { split: 1, changesPerWeek: 500, crossPct: 300 }))).toEqual(Array(40).fill("2"));
-    expect(cells(mount(changes, { split: 1, changesPerWeek: 0, crossPct: -10 }))).toEqual(["1"]);
+    expect(cells(mount(changes, chg(1, 500, 300)))).toEqual(Array(40).fill("2"));
+    expect(cells(mount(changes, chg(1, 0, -10)))).toEqual(["1"]);
   });
 });
 
@@ -53,7 +55,7 @@ const visibleCards = (root: HTMLElement) =>
 
 describe("contexts widget", () => {
   it("shows one Product, edited by 4 teams, with all 9 fields", () => {
-    const cards = visibleCards(mount(contexts, { contextStage: 0 }));
+    const cards = visibleCards(mount(contexts, { contextStage: 0, contexts: 4 }));
     expect(cards).toHaveLength(1);
     expect(cards[0]![0]).toBe("Product · 4 teams");
     expect(cards[0]![1]!.split(" · ")).toHaveLength(9);
@@ -72,7 +74,7 @@ describe("contexts widget", () => {
 describe("changes widget spread", () => {
   it("scatters the crossing changes instead of lining them up in a column", () => {
     const columns = (crossPct: number) =>
-      new Set(cells(mount(changes, { split: 1, changesPerWeek: 20, crossPct })).flatMap((c, i) => (c === "2" ? [i % 10] : [])));
+      new Set(cells(mount(changes, chg(1, 20, crossPct))).flatMap((c, i) => (c === "2" ? [i % 10] : [])));
     expect(columns(10).size).toBe(2);
     expect(columns(50).size).toBeGreaterThan(5);
   });
@@ -123,7 +125,7 @@ describe("schema widget", () => {
 });
 
 const chain: BoardWidget = { kind: "custom", name: "chain" };
-const chOut = (emailMs: number, async = 0) => ({ ordersMs: 20, paymentMs: 120, stockMs: 40, emailMs, publishMs: 2, timeoutMs: 2000, checkoutMs: async ? 182 : 180 + emailMs, async });
+const chOut = (emailMs: number, async = 0) => ({ ordersMs: 20, paymentMs: 120, stockMs: 40, emailMs, publishMs: 2, timeoutMs: 2000, checkoutMs: async ? 182 : 180 + emailMs, timeoutPct: !async && 180 + emailMs > 2000 ? 100 : 0, async });
 const segs = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-chn-key span")].map((s) => s.textContent);
 const segWidth = (root: HTMLElement, i: number) => parseFloat(root.querySelectorAll<HTMLElement>(".tx-ms-chn-track span")[i]!.style.width);
 const limit = (root: HTMLElement) => root.querySelector<HTMLElement>(".tx-ms-chn-limit")!;
@@ -390,9 +392,9 @@ describe("cqrs widget", () => {
 });
 
 const account: BoardWidget = { kind: "custom", name: "account" };
-const gOut = (ledgerStage: number, extra: Record<string, number> = {}) => ({ ledgerStage, hasSnapshot: 1, amt1: 5000, amt2: 1200, amt3: 800, amt4: 2150, bal1: 5000, bal2: 3800, bal3: 4600, bal4: 2450, balance: 2450, eventCount: 20_000, loadMs: 400, snapshotEvery: 1000, snapTail: 1000, snapLoadMs: 20, snapshots: 20, rightAmt: 80, correction: 720, corrected: 1730, ...extra });
-const gRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-led-row")].filter((r) => !r.hidden).map((r) => `${r.querySelector("em")!.textContent} · ${r.querySelector("span")!.textContent}`);
-const gCap = (root: HTMLElement) => root.querySelector(".tx-ms-led-cap")!.textContent;
+const gOut = (accountStage: number, extra: Record<string, number> = {}) => ({ accountStage, hasSnapshot: 1, amt1: 5000, amt2: 1200, amt3: 800, amt4: 2150, bal1: 5000, bal2: 3800, bal3: 4600, bal4: 2450, balance: 2450, eventCount: 20_000, loadMs: 400, snapshotEvery: 1000, snapTail: 1000, snapLoadMs: 20, snapshots: 20, rightAmt: 80, correction: 720, corrected: 1730, ...extra });
+const gRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-acct-row")].filter((r) => !r.hidden).map((r) => `${r.querySelector("em")!.textContent} · ${r.querySelector("span")!.textContent}`);
+const gCap = (root: HTMLElement) => root.querySelector(".tx-ms-acct-cap")!.textContent;
 
 describe("account widget", () => {
   it("shows only the stored total, overwritten by each update", () => {
@@ -665,5 +667,30 @@ describe("Microservices widgets after the cleanup", () => {
   it("logs: the error-rate chart is labelled from 0% to its 10% top", () => {
     const root = mount({ kind: "custom", name: "logs" }, { logStage: 3, thresholdPct: 2 });
     expect([...root.querySelectorAll(".tx-ms-chart-scale span")].map((s) => s.textContent)).toEqual(["10%", "0%"]);
+  });
+});
+
+describe("Microservices widgets read the model's numbers", () => {
+  it("changes: the crossing count and the deploys come from the model", () => {
+    const byLayer = mount(changes, { split: 0, changesPerWeek: 20, crossPct: 10, layerDeploys: 61 });
+    expect(chgCap(byLayer)).toBe("20 changes, each through all 3 layers: 61 deploys");
+    const byCap = mount(changes, { split: 1, changesPerWeek: 20, crossPct: 10, capCoordinated: 3, capDeploys: 23 });
+    expect(cells(byCap).filter((c) => c === "2")).toHaveLength(3);
+    expect(chgCap(byCap)).toBe("3 of 20 changes cross two areas: 23 deploys");
+  });
+
+  it("contexts: the team count comes from the model", () => {
+    const root = mount({ kind: "custom", name: "contexts" }, { contextStage: 0, contexts: 3 });
+    expect(root.querySelector(".tx-ms-ctx-card.one b")!.textContent).toBe("Product · 3 teams");
+  });
+
+  it("chain: the timeout shows when the model says checkouts time out", () => {
+    const chain: BoardWidget = { kind: "custom", name: "chain" };
+    const base = { async: 0, ordersMs: 30, paymentMs: 400, stockMs: 120, emailMs: 1500, publishMs: 5, timeoutMs: 2000 };
+    const quiet = mount(chain, { ...base, checkoutMs: 2050, timeoutPct: 0 });
+    expect(quiet.querySelector(".tx-ms-chn-track")!.classList.contains("over")).toBe(false);
+    const late = mount(chain, { ...base, checkoutMs: 1900, timeoutPct: 100 });
+    expect(late.querySelector(".tx-ms-chn-track")!.classList.contains("over")).toBe(true);
+    expect(late.querySelector(".tx-ms-chn-cap")!.textContent).toBe("1900 ms needed; the gateway gives up at 2000 ms");
   });
 });

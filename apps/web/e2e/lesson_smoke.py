@@ -2001,7 +2001,6 @@ async def ms_module2(page):
     return "Microservices lessons 4, 5 and 7: a 2.5 s email times out every checkout, 1.5 s doesn't; 400 receipts wait out an outage; 47-byte JSON on 20 connections becomes 16 bytes on 1; one gRPC connection pins 100% on one instance, three spread 33%; a hard-coded address fails 24,000 calls, a crash 300, a 1 s cache 107"
 
 
-
 async def ms_module3(page):
     await page.goto(BASE + "/microservices/kafka-rabbitmq", wait_until="load")
     await expect(page.get_by_role("heading", level=1)).to_have_text("Delete when done, or keep the log?")
@@ -2534,7 +2533,6 @@ async def sql_cheatsheet(page):
     await expect(page.locator(".sheet-syntax pre")).to_contain_text("FROM table_name;")
     await expect(page.get_by_role("heading", name="Watch out")).to_be_visible()
     return "SELECT cheatsheet shows the syntax card and the mistake to avoid"
-
 
 
 async def api_subject(page):

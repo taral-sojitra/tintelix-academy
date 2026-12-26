@@ -29,7 +29,7 @@ export const eventSourcingModel: Model = {
     const snapTail = Math.min(eventCount, snapshotEvery);
     return {
       mode,
-      ledgerStage: mode,
+      accountStage: mode,
       amt1: Math.abs(CHANGES[0]),
       amt2: Math.abs(CHANGES[1]),
       amt3: Math.abs(CHANGES[2]),
