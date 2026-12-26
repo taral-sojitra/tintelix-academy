@@ -53,7 +53,7 @@ describe("the Microservices lessons", () => {
   const written = lessons.filter((l) => l.home === "microservices");
 
   it("are written for the open entries", () => {
-    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async", "ms-rest-vs-grpc", "ms-service-discovery", "ms-kafka-rabbitmq", "ms-event-driven", "ms-saga", "ms-cqrs", "ms-event-sourcing"]));
+    expect(written.map((l) => l.id)).toEqual(expect.arrayContaining(["ms-service-boundaries", "ms-database-per-service", "ms-sync-vs-async", "ms-rest-vs-grpc", "ms-service-discovery", "ms-kafka-rabbitmq", "ms-event-driven", "ms-saga", "ms-cqrs", "ms-event-sourcing", "ms-docker", "ms-kubernetes", "ms-service-mesh"]));
   });
 
   it("run a flow through visible boxes at every step, unless the step stands still", () => {
@@ -161,7 +161,7 @@ describe("the Microservices lessons after the PR 2 review", () => {
             const tiles = (l.scene.board?.modes?.[Number(s.model?.mode ?? 0)]?.tiles ?? []).flatMap((t) => [t.value, t.note ?? ""]);
             const changed = (s.changed ?? []).map((x) => x.value ?? "");
             const text = fillOutputs([...s.text, s.note?.text ?? "", l.controls[c]!.readout ?? "", ...tiles, ...changed].join(" | "), d).replaceAll("**", "");
-            expect(text, `${l.id}/${s.id} at ${c} = ${v}`).not.toMatch(/\b1 (minutes|items|instances|seconds|calls|services|changes|orders|teams|messages|days|partitions|consumers|refunds|events|shoppers|snapshots|cores)\b/);
+            expect(text, `${l.id}/${s.id} at ${c} = ${v}`).not.toMatch(/\b1 (minutes|items|instances|seconds|calls|services|changes|orders|teams|messages|days|partitions|consumers|refunds|events|shoppers|snapshots|cores|pods|replicas|nodes|containers)\b/);
           }
         }
       }
@@ -392,5 +392,139 @@ describe("the Microservices lessons after the PR 4 review", () => {
     const all = JSON.stringify([lesson("event-sourcing").steps, lesson("event-sourcing").scene]);
     expect(all).not.toMatch(/up to (it|that event)/);
     expect(words("event-sourcing", "projections")).toMatch(/events before it/);
+  });
+});
+
+describe("the Docker lesson (lesson 15)", () => {
+  const lesson = lessons.find((l) => l.id === "ms-docker")!;
+  const board = lesson.scene.board!;
+
+  it("shows the kill only when the limit is under the peak", () => {
+    expect(board.modes[4]!.flows).toEqual([{ flow: "run_ok", weight: "fitsLimit" }, { flow: "run_oom", weight: "overLimit" }]);
+    expect(board.flows.run_oom!.back).toBe("red");
+    expect(fillOutputs(board.flows.run_oom!.float!.text, lesson.model.run({ ...lesson.model.defaults, memLimitMb: 384, mode: 4 }))).toBe("exit 137: killed");
+    expect(board.flows.run_ok!.back).toBe("green");
+    expect(board.states).toContainEqual({ node: "orders", cls: "tx-down", when: { output: "ordersDown", above: 0.5 } });
+  });
+});
+
+describe("the Kubernetes lesson (lesson 16)", () => {
+  const lesson = lessons.find((l) => l.id === "ms-kubernetes")!;
+  const board = lesson.scene.board!;
+  const flowsOf = (mode: number) => board.modes[mode]!.flows.map((f) => String(f.flow));
+  const reaches = (id: string) => board.flows[id]!.path.at(-1)!.at;
+
+  it("sends node-3 only failing calls while it's down", () => {
+    expect(board.states).toContainEqual({ node: "node3", cls: "tx-down", when: { output: "node3Down", above: 0.5 } });
+    expect(flowsOf(0).filter((f) => reaches(f) === "node3")).toEqual(["h3"]);
+    expect(board.flows.h3!.back).toBe("red");
+    expect(flowsOf(2).filter((f) => reaches(f) === "node3")).toEqual(["h3_out"]);
+    expect(board.flows.h3_out!.back).toBe("red");
+    expect(board.modes[2]!.flows.find((f) => f.flow === "h3_out")!.weight).toBe("noPodsLeft");
+  });
+
+  it("answers calls only from nodes that hold a pod, at every replica count", () => {
+    const pods = { node1: "podsN1", node2: "podsN2", node3: "podsN3" } as const;
+    for (let replicas = 1; replicas <= 9; replicas++) {
+      for (const mode of [1, 2, 3, 4]) {
+        const d = lesson.model.run({ ...lesson.model.defaults, replicas, mode }) as Record<string, number>;
+        for (const { flow, weight } of board.modes[mode]!.flows) {
+          const f = board.flows[String(flow)]!;
+          const at = f.path.at(-1)!.at as keyof typeof pods;
+          const w = typeof weight === "number" ? weight : d[weight]!;
+          if (!(at in pods) || w <= 0) continue;
+          if (f.from === "checkout" && f.back === "green") expect(d[pods[at]], `replicas ${replicas} mode ${mode} ${String(flow)}`).toBeGreaterThan(0);
+          if (mode === 1) expect(d[pods[at]], `replicas ${replicas} ${String(flow)}`).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
+  it("plays the rolling update in order: the new pod is ready before an old one gets SIGTERM", () => {
+    expect(board.modes[4]!.sequence).toBe(true);
+    expect(flowsOf(4).slice(0, 2)).toEqual(["roll", "roll_term"]);
+  });
+
+  it("calls go through the Service once it exists, and the update stops old pods with SIGTERM", () => {
+    for (const f of flowsOf(3)) expect(board.flows[f]!.path[0]!.at).toBe("svc");
+    expect(flowsOf(4).map((f) => board.flows[f]!.float?.text ?? "").join(" ")).toMatch(/SIGTERM/);
+  });
+});
+
+describe("the service-mesh lesson (lesson 17)", () => {
+  const lesson = lessons.find((l) => l.id === "ms-service-mesh")!;
+  const board = lesson.scene.board!;
+  const weights = (mode: number) => board.modes[mode]!.flows.map((f) => [String(f.flow), f.weight]);
+  const proxies = ["opx", "ppx", "spx", "s2px"];
+
+  it("calls go straight to the services before the mesh, and through proxies after", () => {
+    for (const [f] of weights(0)) expect(board.flows[f as string]!.path.some((h) => proxies.includes(h.at))).toBe(false);
+    for (const [f] of weights(1).filter(([f]) => String(f).startsWith("m_"))) expect(board.flows[f as string]!.path.map((h) => h.at)).toContain("opx");
+  });
+
+  it("splits retries and canary traffic by the model's numbers", () => {
+    expect(weights(2)).toEqual([["m_stock", "firstTryOkPct"], ["m_stock_retry", "retriedOkPct"], ["m_stock_fail", "failRetriedPct"]]);
+    expect(board.flows.m_stock_fail!.back).toBe("red");
+    expect(weights(4)).toEqual([["m_v1", "stablePct"], ["m_v2", "canaryPct"]]);
+    expect(board.flows.m_v2!.path.at(-1)!.at).toBe("stock2");
+  });
+
+  it("refuses Stock's call at Payments' proxy, before Payments sees it", () => {
+    const denied = board.flows.denied!;
+    expect(denied.path.at(-1)!.at).toBe("ppx");
+    expect(denied.back).toBe("red");
+    expect(denied.float!.at).toBe("ppx");
+  });
+});
+
+describe("the circuit-breaker component", () => {
+  it("is in the catalogue and listed by the lessons about breakers", async () => {
+    const { components } = await import("../components");
+    expect(components.map((c) => c.id)).toContain("circuit-breaker");
+    expect(lessons.find((l) => l.id === "ms-service-mesh")!.components).toContain("circuit-breaker");
+    expect(lessons.find((l) => l.id === "retries-and-circuit-breakers")!.components).toContain("circuit-breaker");
+  });
+});
+
+describe("the Microservices lessons after the PR 5 review", () => {
+  const ms = lessons.filter((l) => l.home === "microservices");
+  const lesson = (slug: string) => ms.find((l) => l.slug === slug)!;
+  const words = (slug: string, step: string) => lesson(slug).steps.find((s) => s.id === step)!.text.join(" ");
+  const tiles = (slug: string, mode: number) => lesson(slug).scene.board!.modes[mode]!.tiles.map((t) => `${t.label} ${t.value} ${t.note}`).join(" | ");
+
+  it("lesson 15: the cache rule covers copied files; npm ci needs the package files first; limits don't reserve memory", () => {
+    expect(words("docker", "layers")).toMatch(/the files it copies/);
+    expect(words("docker", "image")).toMatch(/package\.json and package-lock\.json/);
+    expect(words("docker", "limits")).toMatch(/if every container's limit must fit/);
+  });
+
+  it("lesson 16: step 1 matches its animation; a Service spreads connections; SIGTERM handling as PID 1", () => {
+    expect(words("kubernetes", "by-hand")).toMatch(/a third of Checkout's calls/);
+    expect(words("kubernetes", "service")).toMatch(/connections, not calls/);
+    expect(words("kubernetes", "rolling-update")).toMatch(/PID 1/);
+    expect(words("kubernetes", "rolling-update")).toMatch(/keep answering/);
+    expect(lesson("kubernetes").scene.board!.modes[4]!.tiles[0]!.moodIf).toEqual({ output: "minReady", below: 1, mood: "bad" });
+    expect(tiles("kubernetes", 1)).not.toMatch(/pods asked for/);
+    expect(JSON.stringify(lesson("kubernetes").scene.board!.flows.roll_term)).toMatch(/kubelet/);
+  });
+
+  it("lesson 17: copies of the plumbing, not retry-policy places; certificates last 24 h; calls are redirected, not sent to localhost", () => {
+    expect(words("service-mesh", "in-the-code")).not.toMatch(/places to change for a new retry policy/);
+    expect(words("service-mesh", "in-the-code")).toMatch(/copies of this plumbing/);
+    expect(words("service-mesh", "mtls")).toMatch(/last \{certTtlSec\}/);
+    expect(words("service-mesh", "mtls")).not.toMatch(/renews the certificates every/);
+    expect(words("service-mesh", "sidecars")).not.toMatch(/localhost/);
+    expect(words("service-mesh", "sidecars")).toMatch(/linkerd2-proxy/);
+    expect(words("service-mesh", "retries")).toMatch(/can cap them with a retry budget/);
+    expect(words("service-mesh", "cost")).toMatch(/\{hops\} hops/);
+    expect(JSON.stringify(lesson("service-mesh").scene)).not.toMatch(/localhost|3 pods/);
+    expect(lesson("service-mesh").controls.badFailPct!.min).toBe(30);
+    const b = lesson("service-mesh").scene.board!;
+    expect([b.flows.m_stock_retry!.float!.at, b.flows.m_stock_fail!.float!.at]).toEqual(["stock", "stock"]);
+  });
+
+  it("the circuit-breaker component says half, not most", async () => {
+    const { components } = await import("../components");
+    expect(JSON.stringify(components.find((c) => c.id === "circuit-breaker"))).not.toMatch(/most recent calls/);
   });
 });

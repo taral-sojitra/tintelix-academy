@@ -252,6 +252,90 @@ const LEDGER: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   }),
 ];
 
+/** Lesson 15's image in each `dockerStage`: up to five [label, text] rows and a caption. */
+const IMAGE: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
+  (d) => ({
+    rows: [["laptop", "Node 22.11, libvips 8.15, OpenSSL 3.0"], ["server", "Node 18.20, libvips 8.10, OpenSSL 1.1"]],
+    cap: `${ms(d, "envDiffs")} differences, and Orders crashes on the first photo`,
+  }),
+  (d) => ({
+    rows: [["COPY . .", `${ms(d, "appMb")} MB`], ["RUN npm ci", `${ms(d, "depsMb")} MB`], ["COPY package*.json", `${ms(d, "pkgMb")} MB`], ["Node 22.11", `${ms(d, "runtimeMb")} MB`], ["debian:bookworm-slim", `${ms(d, "baseMb")} MB`]],
+    cap: `orders:1.4, ${ms(d, "imageMb")} MB: the same bytes on the laptop and the server`,
+  }),
+  (d) => ({
+    rows: [
+      ["COPY . . before npm ci", `a code change: ${ms(d, "badRebuildSec")}, ${ms(d, "badPushMb")} MB pushed`],
+      ["npm ci before COPY . .", `a code change: ${ms(d, "goodRebuildSec")}, ${ms(d, "goodPushMb")} MB pushed`],
+    ],
+    cap: `${ms(d, "buildsPerDay")} builds a day: ${ms(d, "badDailySec")} and ${ms(d, "badDailyMb")} MB, or ${ms(d, "goodDailySec")} and ${ms(d, "goodDailyMb")} MB`,
+  }),
+  (d) => ({
+    rows: [["inside", `PID ${Math.round(num(d, "innerPid", 1))}: node server.js`], ["on the host", `PID ${Math.round(num(d, "hostPid", 0))}, a normal process`], ["its own", "files from the image, network, process list"]],
+    cap: `starts in ${ms(d, "containerStartSec")}; a virtual machine boots in ${ms(d, "vmBootSec")}`,
+  }),
+  (d) => {
+    const over = num(d, "overLimit", 0) > 0;
+    return {
+      rows: [["limit", `${ms(d, "memLimitMb")} MB of memory (a cgroup)`], ["Orders peaks at", `${ms(d, "peakMb")} MB: ${over ? "over the limit" : "fits"}`]],
+      cap: over
+        ? `killed with exit code ${Math.round(num(d, "exitCode", 137))} (128 + 9, KILL), then restarted if its restart policy says so`
+        : `if every limit must fit in memory, ${ms(d, "perHost")} like it fit on a ${ms(d, "hostGb")} GB host`,
+    };
+  },
+];
+
+/** Lesson 16's cluster in each `k8sStage`: up to three [label, text] rows and a caption. */
+const CLUSTER: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
+  (d) => ({
+    rows: [["node-1", "orders, started with docker run"], ["node-2", "orders, started with docker run"], ["node-3", "down since 03:00; nothing moves its container"]],
+    cap: `a person fixes it in about ${ms(d, "manualFixSec")}`,
+  }),
+  (d) => ({
+    rows: [["desired", `replicas: ${ms(d, "replicas")} (a Deployment)`], ["running", ms(d, "replicas")], ["control loop", "compares the two and fixes any difference"]],
+    cap: "the scheduler puts each pod on a node with room for it",
+  }),
+  (d) => ({
+    rows: [["node-3", `NotReady after ${ms(d, "notReadySec")} without a heartbeat`], ["its pods", `moved after ${ms(d, "evictSec")} more, by default`], ["pods left meanwhile", `${ms(d, "leftPods")} of ${ms(d, "replicas")}`]],
+    cap: num(d, "outageSec", 0) > 0 ? `no pods left: Orders is down for ${ms(d, "outageSec")}` : `capacity left: ${ms(d, "capacityLeftPct")}`,
+  }),
+  (d) => ({
+    rows: [["Service", "orders.shop.svc, one stable name"], ["ready pods", `${ms(d, "replicas")}, each with its own IP`], ["a replaced pod", "gets a new IP; the Service follows it"]],
+    cap: "a pod gets calls only once its readiness probe passes",
+  }),
+  (d) => ({
+    rows: [["update", "orders:1.4 → 1.5, one extra pod at a time"], ["old pod", `SIGTERM, ${ms(d, "graceSec")} to finish, then SIGKILL`], ["ready pods", `never below ${ms(d, "minReady")} (of ${ms(d, "replicas")})`]],
+    cap: num(d, "minReady", 1) < 1 ? `the rollout takes about ${ms(d, "rolloutSec")}, with a gap: no pod ready for a moment` : `the rollout takes about ${ms(d, "rolloutSec")}`,
+  }),
+];
+
+/** Lesson 17's mesh in each `meshStage`: up to three [label, text] rows and a caption. */
+const MESH: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
+  (d) => ({
+    rows: [["Orders (Node.js)", "its own retries, timeouts, TLS, metrics"], ["Payments (Java)", "the same four, another library"], ["Stock (Go)", "the same four, a third library"]],
+    cap: `${ms(d, "placesInCode")} copies of the same plumbing, in ${ms(d, "languages")} languages`,
+  }),
+  (d) => ({
+    rows: [["Orders → Payments", "redirected to Orders' own proxy"], ["proxy → proxy", "retries, timeouts, TLS, metrics"], ["control plane", "one config, pushed to every proxy"]],
+    cap: `places to configure it: ${ms(d, "placesInMesh")}`,
+  }),
+  (d) => ({
+    rows: [["stock pod 3", `fails ${ms(d, "badFailPct")} of its calls`], ["without retries", `${ms(d, "failOncePct")} of calls fail`], ["two retries", `${ms(d, "failRetriedPct")} fail, ${ms(d, "extraCallsPct")} more calls to Stock`]],
+    cap: `after ${ms(d, "ejectAfter")} errors in a row, pod 3 is ejected for ${ms(d, "ejectSec")}`,
+  }),
+  (d) => ({
+    rows: [["Orders → Payments", "mutual TLS: each side shows a certificate"], ["identity", "spiffe://cluster.local/ns/shop/sa/orders"], ["Stock → Payments", "refused: only Orders may call Payments"]],
+    cap: `certificates last ${ms(d, "certTtlSec")} and are renewed before they expire, with no code change`,
+  }),
+  (d) => ({
+    rows: [["stock v1", `${ms(d, "stablePct")} of calls`], ["stock v2", `${ms(d, "canaryPct")} of calls: ${ms(d, "canaryCalls")} a minute`], ["v2's bug", `${ms(d, "canaryErrors")} errors a minute; ${ms(d, "allErrors")} with all traffic`]],
+    cap: "raise v2's share as it proves itself, or set it back to 0% in one change",
+  }),
+  (d) => ({
+    rows: [["memory", `${ms(d, "sidecarMb")} MB a proxy × ${ms(d, "pods")} pods: ${ms(d, "sidecarTotalMb")} MB`], ["latency", `${ms(d, "hopAddedMs")} a hop, ${ms(d, "requestAddedMs")} a request`], ["operations", "a control plane to run and upgrade"]],
+    cap: "sidecarless modes, such as Istio's ambient mode, cut the per-pod cost",
+  }),
+];
+
 /** Custom widgets for the Microservices lessons, merged into the board's CUSTOM registry. */
 export const MS_CUSTOM: Record<string, Custom> = {
   /**
@@ -441,6 +525,51 @@ export const MS_CUSTOM: Record<string, Custom> = {
         setText(row.querySelector("span")!, r[1]);
       });
       setText(root.querySelector(".tx-ms-led-cap")!, view.cap);
+    },
+  },
+  /** Lesson 15's image: version drift, the layers, layer order, the container as a process, memory limits. */
+  image: {
+    html: (key) => `<div class="tx-ms-img" data-w="${key}">${'<p class="tx-ms-img-row"><em></em><span></span></p>'.repeat(5)}<p class="tx-calc-s tx-ms-img-cap"></p></div>`,
+    paint(root, d) {
+      const view = IMAGE[Math.min(IMAGE.length - 1, Math.max(0, Math.round(num(d, "dockerStage", 0))))]!(d);
+      root.querySelectorAll<HTMLElement>(".tx-ms-img-row").forEach((row, i) => {
+        const r = view.rows[i];
+        row.hidden = !r;
+        if (!r) return;
+        setText(row.querySelector("em")!, r[0]);
+        setText(row.querySelector("span")!, r[1]);
+      });
+      setText(root.querySelector(".tx-ms-img-cap")!, view.cap);
+    },
+  },
+  /** Lesson 16's cluster: by hand, desired state, a node failing, the Service and a rolling update. */
+  cluster: {
+    html: (key) => `<div class="tx-ms-k8s" data-w="${key}">${'<p class="tx-ms-k8s-row"><em></em><span></span></p>'.repeat(3)}<p class="tx-calc-s tx-ms-k8s-cap"></p></div>`,
+    paint(root, d) {
+      const view = CLUSTER[Math.min(CLUSTER.length - 1, Math.max(0, Math.round(num(d, "k8sStage", 0))))]!(d);
+      root.querySelectorAll<HTMLElement>(".tx-ms-k8s-row").forEach((row, i) => {
+        const r = view.rows[i];
+        row.hidden = !r;
+        if (!r) return;
+        setText(row.querySelector("em")!, r[0]);
+        setText(row.querySelector("span")!, r[1]);
+      });
+      setText(root.querySelector(".tx-ms-k8s-cap")!, view.cap);
+    },
+  },
+  /** Lesson 17's mesh: plumbing in the code, sidecars, retries, mutual TLS, a canary, and the cost. */
+  mesh: {
+    html: (key) => `<div class="tx-ms-mesh" data-w="${key}">${'<p class="tx-ms-mesh-row"><em></em><span></span></p>'.repeat(3)}<p class="tx-calc-s tx-ms-mesh-cap"></p></div>`,
+    paint(root, d) {
+      const view = MESH[Math.min(MESH.length - 1, Math.max(0, Math.round(num(d, "meshStage", 0))))]!(d);
+      root.querySelectorAll<HTMLElement>(".tx-ms-mesh-row").forEach((row, i) => {
+        const r = view.rows[i];
+        row.hidden = !r;
+        if (!r) return;
+        setText(row.querySelector("em")!, r[0]);
+        setText(row.querySelector("span")!, r[1]);
+      });
+      setText(root.querySelector(".tx-ms-mesh-cap")!, view.cap);
     },
   },
   /** Lesson 10's events up close: who Orders calls, who subscribes, the chain, thin and fat, duplicates. */

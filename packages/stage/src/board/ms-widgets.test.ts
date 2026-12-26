@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import type { BoardWidget } from "@tintelix/schema";
 import { paintWidget, widgetHtml } from "./widgets";
+import { MS_CUSTOM } from "./ms-widgets";
+import { NET_CUSTOM } from "./net-widgets";
 
 function mount(w: BoardWidget, d: Record<string, number>, clock = 0): HTMLElement {
   const host = document.createElement("div");
@@ -422,5 +424,128 @@ describe("account widget", () => {
     const fix = mount(account, gOut(5));
     expect(gRows(fix)).toEqual(["MoneyDeposited · +₹800 → ₹4,600", "MoneyWithdrawn · −₹2,150 → ₹2,450", "DepositCorrected · −₹720 → ₹1,730"]);
     expect(gCap(fix)).toBe("the ₹800 should have been ₹80: fixed by a new event, not an edit");
+  });
+});
+
+describe("Microservices widget names", () => {
+  it("never reuse a name the main widget registry already defines", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const src = readFileSync(join(__dirname, "widgets.ts"), "utf8");
+    const own = [...src.matchAll(/^ {2}([a-zA-Z]\w*): \{/gm)].map((m) => m[1]!);
+    expect(own.length).toBeGreaterThan(10);
+    expect(own).toContain("ledger");
+    expect(Object.keys(MS_CUSTOM).filter((k) => own.includes(k))).toEqual([]);
+    expect(Object.keys(MS_CUSTOM).filter((k) => k in NET_CUSTOM)).toEqual([]);
+  });
+});
+
+const image: BoardWidget = { kind: "custom", name: "image" };
+const iOut = (dockerStage: number, extra: Record<string, number> = {}) => ({ dockerStage, envDiffs: 3, imageMb: 368, baseMb: 75, runtimeMb: 110, pkgMb: 1, depsMb: 180, appMb: 2, badRebuildSec: 92, goodRebuildSec: 2, badPushMb: 183, goodPushMb: 2, buildsPerDay: 40, badDailySec: 3680, goodDailySec: 80, badDailyMb: 7320, goodDailyMb: 80, innerPid: 1, hostPid: 23_514, containerStartSec: 1, vmBootSec: 45, memLimitMb: 512, peakMb: 420, overLimit: 0, exitCode: 137, perHost: 28, hostGb: 16, ...extra });
+const iRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-img-row")].filter((r) => !r.hidden).map((r) => `${r.querySelector("em")!.textContent} · ${r.querySelector("span")!.textContent}`);
+const iCap = (root: HTMLElement) => root.querySelector(".tx-ms-img-cap")!.textContent;
+
+describe("image widget", () => {
+  it("lists what differs between the laptop and the server", () => {
+    const root = mount(image, iOut(0));
+    expect(iRows(root)).toEqual(["laptop · Node 22.11, libvips 8.15, OpenSSL 3.0", "server · Node 18.20, libvips 8.10, OpenSSL 1.1"]);
+    expect(iCap(root)).toBe("3 differences, and Orders crashes on the first photo");
+  });
+
+  it("stacks the image's layers, top first", () => {
+    const root = mount(image, iOut(1));
+    expect(iRows(root)).toEqual(["COPY . . · 2 MB", "RUN npm ci · 180 MB", "COPY package*.json · 1 MB", "Node 22.11 · 110 MB", "debian:bookworm-slim · 75 MB"]);
+    expect(iCap(root)).toBe("orders:1.4, 368 MB: the same bytes on the laptop and the server");
+  });
+
+  it("compares the two Dockerfile orders", () => {
+    const root = mount(image, iOut(2));
+    expect(iRows(root)).toEqual(["COPY . . before npm ci · a code change: 92 s, 183 MB pushed", "npm ci before COPY . . · a code change: 2 s, 2 MB pushed"]);
+    expect(iCap(root)).toBe("40 builds a day: 61 min and 7,320 MB, or 80 s and 80 MB");
+  });
+
+  it("shows the container as a process with its own view", () => {
+    const root = mount(image, iOut(3));
+    expect(iRows(root)).toEqual(["inside · PID 1: node server.js", "on the host · PID 23514, a normal process", "its own · files from the image, network, process list"]);
+    expect(iCap(root)).toBe("starts in 1 s; a virtual machine boots in 45 s");
+  });
+
+  it("shows the limit fitting, or the kill when it's under the peak", () => {
+    const fits = mount(image, iOut(4));
+    expect(iRows(fits)).toEqual(["limit · 512 MB of memory (a cgroup)", "Orders peaks at · 420 MB: fits"]);
+    expect(iCap(fits)).toBe("if every limit must fit in memory, 28 like it fit on a 16 GB host");
+    const over = mount(image, iOut(4, { memLimitMb: 384, overLimit: 1 }));
+    expect(iRows(over)).toEqual(["limit · 384 MB of memory (a cgroup)", "Orders peaks at · 420 MB: over the limit"]);
+    expect(iCap(over)).toBe("killed with exit code 137 (128 + 9, KILL), then restarted if its restart policy says so");
+  });
+});
+
+const cluster: BoardWidget = { kind: "custom", name: "cluster" };
+const kOut = (k8sStage: number, extra: Record<string, number> = {}) => ({ k8sStage, manualFixSec: 2400, replicas: 3, podReplaceSec: 5, notReadySec: 50, evictSec: 300, nodeReplaceSec: 350, lostPods: 1, leftPods: 2, capacityLeftPct: 67, outageSec: 0, unavailableAllowed: 0, minReady: 3, rolloutSec: 60, graceSec: 30, ...extra });
+const kRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-k8s-row")].filter((r) => !r.hidden).map((r) => `${r.querySelector("em")!.textContent} · ${r.querySelector("span")!.textContent}`);
+const kCap = (root: HTMLElement) => root.querySelector(".tx-ms-k8s-cap")!.textContent;
+
+describe("cluster widget", () => {
+  it("shows containers run by hand, one server down", () => {
+    const root = mount(cluster, kOut(0));
+    expect(kRows(root)).toEqual(["node-1 · orders, started with docker run", "node-2 · orders, started with docker run", "node-3 · down since 03:00; nothing moves its container"]);
+    expect(kCap(root)).toBe("a person fixes it in about 40 min");
+  });
+
+  it("shows desired state against what's running", () => {
+    expect(kRows(mount(cluster, kOut(1)))).toEqual(["desired · replicas: 3 (a Deployment)", "running · 3", "control loop · compares the two and fixes any difference"]);
+  });
+
+  it("shows a node failing, with capacity left or an outage", () => {
+    const root = mount(cluster, kOut(2));
+    expect(kRows(root)).toEqual(["node-3 · NotReady after 50 s without a heartbeat", "its pods · moved after 5 min more, by default", "pods left meanwhile · 2 of 3"]);
+    expect(kCap(root)).toBe("capacity left: 67%");
+    const one = mount(cluster, kOut(2, { replicas: 1, lostPods: 1, leftPods: 0, capacityLeftPct: 0, outageSec: 350 }));
+    expect(kRows(one)[2]).toBe("pods left meanwhile · 0 of 1");
+    expect(kCap(one)).toBe("no pods left: Orders is down for 6 min");
+  });
+
+  it("shows the Service and the rolling update", () => {
+    const svc = mount(cluster, kOut(3));
+    expect(kRows(svc)).toEqual(["Service · orders.shop.svc, one stable name", "ready pods · 3, each with its own IP", "a replaced pod · gets a new IP; the Service follows it"]);
+    expect(kCap(mount(cluster, kOut(4, { minReady: 0, replicas: 1, unavailableAllowed: 1 })))).toBe("the rollout takes about 60 s, with a gap: no pod ready for a moment");
+    expect(kCap(svc)).toBe("a pod gets calls only once its readiness probe passes");
+    const roll = mount(cluster, kOut(4));
+    expect(kRows(roll)).toEqual(["update · orders:1.4 → 1.5, one extra pod at a time", "old pod · SIGTERM, 30 s to finish, then SIGKILL", "ready pods · never below 3 (of 3)"]);
+    expect(kCap(roll)).toBe("the rollout takes about 60 s");
+  });
+});
+
+const mesh: BoardWidget = { kind: "custom", name: "mesh" };
+const mOut = (meshStage: number, extra: Record<string, number> = {}) => ({ meshStage, services: 12, concerns: 4, placesInCode: 48, languages: 3, placesInMesh: 1, stockPods: 3, badFailPct: 60, failOncePct: 20, failRetriedPct: 0.8, extraCallsPct: 24, ejectAfter: 5, ejectSec: 30, certTtlSec: 86_400, canaryPct: 5, stablePct: 95, canaryCalls: 300, canaryErrors: 12, allErrors: 240, sidecarMb: 50, pods: 60, sidecarTotalMb: 3000, proxyMs: 1, hopAddedMs: 2, requestAddedMs: 6, ...extra });
+const mRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".tx-ms-mesh-row")].filter((r) => !r.hidden).map((r) => `${r.querySelector("em")!.textContent} · ${r.querySelector("span")!.textContent}`);
+const mCap = (root: HTMLElement) => root.querySelector(".tx-ms-mesh-cap")!.textContent;
+
+describe("mesh widget", () => {
+  it("shows the same plumbing written three times, then once", () => {
+    const code = mount(mesh, mOut(0));
+    expect(mRows(code)).toEqual(["Orders (Node.js) · its own retries, timeouts, TLS, metrics", "Payments (Java) · the same four, another library", "Stock (Go) · the same four, a third library"]);
+    expect(mCap(code)).toBe("48 copies of the same plumbing, in 3 languages");
+    const side = mount(mesh, mOut(1));
+    expect(mRows(side)).toEqual(["Orders → Payments · redirected to Orders' own proxy", "proxy → proxy · retries, timeouts, TLS, metrics", "control plane · one config, pushed to every proxy"]);
+    expect(mCap(side)).toBe("places to configure it: 1");
+  });
+
+  it("shows retries and ejection", () => {
+    const root = mount(mesh, mOut(2));
+    expect(mRows(root)).toEqual(["stock pod 3 · fails 60% of its calls", "without retries · 20% of calls fail", "two retries · 0.8% fail, 24% more calls to Stock"]);
+    expect(mCap(root)).toBe("after 5 errors in a row, pod 3 is ejected for 30 s");
+  });
+
+  it("shows mutual TLS, the canary and the cost", () => {
+    expect(mRows(mount(mesh, mOut(3)))).toEqual(["Orders → Payments · mutual TLS: each side shows a certificate", "identity · spiffe://cluster.local/ns/shop/sa/orders", "Stock → Payments · refused: only Orders may call Payments"]);
+    expect(mCap(mount(mesh, mOut(3)))).toBe("certificates last 24 h and are renewed before they expire, with no code change");
+    const canary = mount(mesh, mOut(4));
+    expect(mRows(canary)).toEqual(["stock v1 · 95% of calls", "stock v2 · 5% of calls: 300 a minute", "v2's bug · 12 errors a minute; 240 with all traffic"]);
+    expect(mRows(mount(mesh, mOut(4, { canaryPct: 100, stablePct: 0, canaryCalls: 6000, canaryErrors: 240 })))[2]).toBe("v2's bug · 240 errors a minute; 240 with all traffic");
+    expect(mCap(canary)).toBe("raise v2's share as it proves itself, or set it back to 0% in one change");
+    const cost = mount(mesh, mOut(5));
+    expect(mRows(cost)).toEqual(["memory · 50 MB a proxy × 60 pods: 3,000 MB", "latency · 2 ms a hop, 6 ms a request", "operations · a control plane to run and upgrade"]);
+    expect(mCap(cost)).toBe("sidecarless modes, such as Istio's ambient mode, cut the per-pod cost");
   });
 });

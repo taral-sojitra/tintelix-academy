@@ -1,0 +1,11 @@
+{
+  "id": "circuit-breaker",
+  "name": "Circuit breaker",
+  "icon": "gauge",
+  "category": "reliability",
+  "oneLine": "Stops calling a service that keeps failing, so callers fail fast and the service gets room to recover.",
+  "useWhen": ["A dependency can slow down or fail, and waiting on it would tie up your own threads and connections.", "Retries would pile more load onto a service that is already struggling."],
+  "watchOut": ["Tune it to real traffic: trip too eagerly and one blip cuts off a healthy service; too slowly and the damage is done.", "Decide what callers get while it's open: a cached answer, a default, or a clear error."],
+  "numbers": [{ "label": "Opens when", "value": "the failure rate passes a threshold, such as 50% of the last 100 calls (Resilience4j's default)" }, { "label": "Stays open", "value": "seconds to a minute, then lets test calls through" }],
+  "tools": ["Resilience4j", "Polly (.NET)", "Envoy and Istio outlier detection", "gobreaker (Go)", "opossum (Node.js)"]
+}
