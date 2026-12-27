@@ -28,7 +28,7 @@ export const requestAndResponseQuestions: Question[] = [
     step: "one-each",
     level: 2,
     type: "choice",
-    prompt: "Three requests go out in turn, and the second asks for a product that doesn't exist. What comes back?",
+    prompt: "Three requests go out in turn: product 3, product 99 (which doesn't exist), then product 5. What comes back?",
     options: ["Three replies: 200, then 404, then 200", "One 404 that covers all three requests", "Two replies: the failed one is skipped"],
     answer: 0,
     why: "Every request gets exactly one reply, in order, even when it fails. The 404 is the second request's own.",

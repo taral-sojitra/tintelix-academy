@@ -89,7 +89,7 @@ export const idempotencyLesson: ApiLesson = {
       id: "which-methods",
       tag: "concept",
       title: "Which requests need a key",
-      body: "GET, HEAD, QUERY, PUT and DELETE are idempotent by HTTP's definition: sending one twice leaves the server as one would. POST and PATCH aren't, so those are what an `Idempotency-Key` is for. If a retry arrives while the first request is still being handled, the draft's answer is **409 Conflict**: try again shortly.",
+      body: "GET, HEAD, QUERY, PUT and DELETE are idempotent by HTTP's definition: sending one twice leaves the server as one would. POST and PATCH aren't, so those are what an `Idempotency-Key` is for. If a retry arrives while the first request is still being handled, the draft's answer is **409 Conflict**: unlike most 4xx, this one is worth sending again unchanged, after a short wait.",
       summary: "The endpoint list. POST /v1/payments takes an Idempotency-Key; GET, HEAD, QUERY, PUT and DELETE are idempotent as they are.",
     },
     {

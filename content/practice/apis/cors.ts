@@ -8,7 +8,7 @@ export const corsQuestions: Question[] = [
     level: 1,
     type: "choice",
     prompt: "A script on a server calls the shop API with curl and no Origin header. Does CORS stop it?",
-    options: ["No: only browsers enforce CORS", "Yes: no Origin, so it's refused", "Yes, unless the IP is allowed"],
+    options: ["No: only browsers enforce CORS", "Yes: no Origin, so it's refused", "Yes, unless the server's address is allowed"],
     answer: 0,
     why: "CORS stops other sites' pages reading replies in a user's browser. It keeps nobody out of the API: keys and tokens do that.",
   },

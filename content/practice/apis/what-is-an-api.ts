@@ -7,7 +7,7 @@ export const whatIsAnApiQuestions: Question[] = [
     step: "not-offered",
     level: 1,
     type: "choice",
-    prompt: "The shop's database has a staff table, but staff isn't on the API's list. What does GET /v1/staff get?",
+    prompt: "The shop's database has a staff table. What does GET /v1/staff get?",
     options: ["404: the API doesn't offer it", "200, with every member of staff", "An empty list, since staff are private"],
     answer: 0,
     why: "An app can ask only for what the API offers. The database behind it stays private, whatever tables it holds.",

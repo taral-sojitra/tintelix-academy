@@ -31,7 +31,7 @@ export const webhooksQuestions: Question[] = [
     prompt: "Each event takes a receiver 20 seconds of work, and the shop stops waiting at 15. What should the receiver do?",
     options: [
       { text: "Store it, answer 2xx at once, work from a queue", why: "The shop gets its answer in time; skipping webhook-ids already handled makes any retry harmless." },
-      { text: "Do the work first, then answer 200", why: "Every delivery times out, so the shop sends it again and the work happens twice." },
+      { text: "Do the work first, then answer 200", why: "Every try times out, so the shop keeps resending it, and the work runs on every try." },
       { text: "Answer 500 until the work is finished", why: "The shop counts each 500 as a failure and keeps sending the same event again." },
     ],
     answer: 0,

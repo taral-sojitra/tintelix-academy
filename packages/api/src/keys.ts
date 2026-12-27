@@ -15,7 +15,7 @@ interface ApiKey {
 
 /** The keys a fresh shop has issued: the storefront's server, Kabir's test script, and an old storefront key revoked after it leaked. */
 const SEED: ApiKey[] = [
-  { id: 1, app: "Tintelix storefront server", key: "tx_live_9f2c4e7a1b", quota: 10000, created: "2026-03-04", revoked: null },
+  { id: 1, app: "Tintelix storefront server", key: "tx_live_9f2c4e7a1b", quota: 10000, created: "2026-10-28", revoked: null },
   { id: 2, app: "Kabir's test script", key: "tx_test_5d81c3", quota: 5, created: "2026-10-30", revoked: null },
   { id: 3, app: "Tintelix storefront server", key: "tx_live_2b6d0e44f8", quota: 10000, created: "2025-11-12", revoked: "2026-10-28" },
 ];

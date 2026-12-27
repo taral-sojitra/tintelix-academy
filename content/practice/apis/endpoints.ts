@@ -4,7 +4,7 @@ export const endpointsQuestions: Question[] = [
   {
     id: "ep-customer-path",
     lesson: "api-endpoints",
-    step: "plural-nouns",
+    step: "ids-not-names",
     level: 1,
     type: "choice",
     prompt: "Which path names customer 3?",
@@ -15,7 +15,7 @@ export const endpointsQuestions: Question[] = [
   {
     id: "ep-ids-not-names",
     lesson: "api-endpoints",
-    step: "ids-not-names",
+    step: "naming",
     level: 2,
     type: "choice",
     prompt: "Why does an item's path hold its id instead of a name?",
@@ -33,7 +33,7 @@ export const endpointsQuestions: Question[] = [
     options: [
       { text: "/v1/orders/2", why: "It has an id of its own, so it gets a short path of its own; its customer_id says whose it is." },
       { text: "/v1/customers/3/orders/2", why: "Callers would need the customer before they could read an order: one level of nesting is enough." },
-      { text: "/v1/customers/3/order-2", why: "It hides the order's id in a name, and the orders collection no longer has a path for its items." },
+      { text: "/v1/customers/3/order-2", why: "Callers can't guess it: an item's path is its collection, then its id, like /v1/orders/2." },
     ],
     answer: 0,
   },

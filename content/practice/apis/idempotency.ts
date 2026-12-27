@@ -17,10 +17,10 @@ export const apiIdempotencyQuestions: Question[] = [
     step: "different-body",
     level: 2,
     type: "choice",
-    prompt: "A key already used to pay order 26 arrives with order 28 and a different amount. What does the shop do?",
-    options: ["Refuses with 422 and charges nothing", "Replays order 26's payment reply", "Charges order 28 and keeps the key for it"],
+    prompt: "A key used to pay order 26 arrives a minute later with order 28's payment. Why does the shop refuse it, not replay order 26's reply?",
+    options: ["It can't tell which payment the app meant", "The key expired the moment it was first used", "Each order may be paid only once a day"],
     answer: 0,
-    why: "One key means one payment. A reused key with a different body is a bug in the app, and the shop can't know which you meant.",
+    why: "One key means one payment. The same key with a different body is a bug in the app, so the shop refuses with 422 and charges nothing.",
   },
   {
     id: "idem-when-to-make",

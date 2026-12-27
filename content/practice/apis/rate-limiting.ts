@@ -7,11 +7,11 @@ export const apiRateLimitingQuestions: Question[] = [
     step: "too-fast",
     level: 2,
     type: "number",
-    prompt: "A key may make 5 requests every 10 seconds, and it sends 6 at the same moment. The sixth is refused. How many seconds does its Retry-After say to wait?",
+    prompt: "The shop counts each key's requests in fixed 10-second windows, 5 per window. Just as a window opens, a key sends 6 requests at once, and the sixth is refused. How many seconds does its Retry-After say to wait?",
     answer: 10,
     unit: "s",
     trap: 2,
-    why: "All five requests in this window went out at once, so the next window starts 10 seconds later. Retry before then and it's refused again.",
+    why: "The five used up this window the moment it opened, so the sixth must wait for the next window, 10 seconds away. Retry before then and it's refused again.",
   },
   {
     id: "rl-quota-or-limit",
