@@ -70,6 +70,12 @@ import { httpQuestions } from "./networks/http";
 import { portsSocketsQuestions } from "./networks/ports-sockets";
 import { tcpVsUdpQuestions } from "./networks/tcp-vs-udp";
 import { tlsQuestions } from "./networks/tls";
+import { restQuestions } from "./apis/rest";
+import { endpointsQuestions } from "./apis/endpoints";
+import { parametersQuestions } from "./apis/parameters";
+import { paginationQuestions } from "./apis/pagination";
+import { versioningQuestions } from "./apis/versioning";
+import { openapiQuestions } from "./apis/openapi";
 import { whatIsAnApiQuestions } from "./apis/what-is-an-api";
 import { requestAndResponseQuestions } from "./apis/request-and-response";
 import { httpMethodsQuestions } from "./apis/http-methods";
@@ -207,6 +213,13 @@ export const practiceQuestions: Question[] = [
   ...statusCodesQuestions,
   ...headersQuestions,
   ...jsonQuestions,
+  // APIs, Designing REST APIs
+  ...restQuestions,
+  ...endpointsQuestions,
+  ...parametersQuestions,
+  ...paginationQuestions,
+  ...versioningQuestions,
+  ...openapiQuestions,
   // Microservices, Foundations (monolith vs microservices is shared with System Design)
   ...serviceBoundariesQuestions,
   ...databasePerServiceQuestions,

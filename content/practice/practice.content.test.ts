@@ -13,7 +13,7 @@ describe("the Practice question bank", () => {
     "system-design": ["Measuring systems", "Scaling out", "Speed", "Data storage", "Consistency", "Messaging and reliability", "Services", "Staying up", "Case studies: the method and the classics", "Case studies: social and real time", "Case studies: media and files", "Case studies: data pipelines", "Case studies: money and orders"],
     networks: ["Models", "Addressing", "Transport", "Application", "Moving packets", "Performance"],
     microservices: ["Foundations", "Communication", "Events", "Resilience", "Deploying", "Observability"],
-    apis: ["HTTP basics"],
+    apis: ["HTTP basics", "Designing REST APIs"],
   };
   /** Subjects that must have every module covered. */
   const COMPLETE = ["system-design", "networks", "microservices"];
@@ -77,6 +77,8 @@ describe("the Practice question bank", () => {
     "log-volume": [3, 0.6],
     // Every slow trace, as tail sampling keeps; 2% of the slow ones.
     "trace-head-sampling": [40000, 800],
+    // The number of pages; 60 − 25, as if only one page came before.
+    "pg-last-page": [3, 35],
   };
 
   it("keeps the likely slips outside the margin, not just the trap", () => {
@@ -105,7 +107,9 @@ describe("the Practice question bank", () => {
   });
 
   /** Number questions on walkthrough lessons: the step whose checked figure (item count or reply header) is the answer. */
-  const WALK_FIGURES: Record<string, { step: string; items?: true; header?: string }> = {};
+  const WALK_FIGURES: Record<string, { step: string; items?: true; header?: string }> = {
+    "pg-last-page": { step: "loop", items: true },
+  };
 
   it("pins each walkthrough lesson's number question to a figure its walkthrough checks against the shop", () => {
     for (const [id, f] of Object.entries(WALK_FIGURES)) {
