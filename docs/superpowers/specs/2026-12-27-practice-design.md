@@ -19,7 +19,7 @@ The HLD also says accounts arrive with Practice. Taral chose to ship Practice **
 
 1. A working Practice tab: a Practice page with what's due, mastery per subject and topic, and the weakest topic.
 2. Review sessions: one card at a time, marked at once, with the explanation and a link back to the lesson step it tests. Wrong answers come back sooner; right ones later (FSRS).
-3. Cards from Learn: every prediction a learner answers in a SQL, API or Linux lesson becomes a card. Today 91 lesson steps have one: SQL 51, APIs 20, Linux 20.
+3. Cards from Learn: every prediction a learner answers in a SQL, API or Linux lesson becomes a card, when it can be answered from the card alone. Today 91 lesson steps have one: SQL 51, APIs 20, Linux 20 (see Rules for which become cards).
 4. A question bank of new questions tied to lesson steps, eventually 3 per lesson, in four types:
    - single choice;
    - trade-off call (a choice with each option explained);
@@ -39,7 +39,7 @@ The HLD also says accounts arrive with Practice. Taral chose to ship Practice **
 
 ## Anti-goals (failures even if it works)
 
-- A card that can't be answered without the lesson open. A prediction card must show the query, request or commands that its question is about.
+- A card that can't be answered without the lesson open. A prediction card must show the step's title, explanation and the query, request or commands that its question is about, and a prediction that still needs the lesson's panels or earlier steps doesn't become a card.
 - A question whose stated answer is wrong, or that disagrees with the lesson step it links to.
 - A first visit that shows an empty, broken-looking page. An empty Practice page says plainly how cards arrive and offers the lessons.
 - Losing a learner's review history when the site updates. The database upgrade keeps progress and prefs.
@@ -73,7 +73,7 @@ The top bar's Practice tab becomes a link and lights up on `/practice`.
 Practice
 ┌──────────────────────────────────────────┐
 │ Due today: 12 cards        [ Start review ] │
-│ 3 new from lessons you've finished          │
+│ 3 new from lessons you've reached           │
 └──────────────────────────────────────────┘
 Weakest topic: Replication · 48%   [ Practise it ]
 
@@ -84,10 +84,10 @@ APIs            —    (no answers yet)
 ```
 
 - **"Due today"** counts the cards whose review is due now or earlier, plus today's allowance of new cards. **Start review** begins a session of those cards. When nothing is due, the box says when the next card is due and offers **Practise anyway**, which draws the cards due soonest.
-- **New cards** are bank questions from lessons the learner has opened, up to 10 a day, in lesson order. A prediction card is not new: it was answered in the lesson, so it enters review straight away.
+- **New cards** are bank questions on lesson steps the learner has reached (the step's index is at or below the lesson's furthest step in the store), up to 10 a day, in lesson and step order. A prediction card is not new: it was answered in the lesson, so it enters review straight away.
 - **Mastery** lists only subjects the learner has answered something in. A subject opens to its topics (one topic per lesson). Each topic shows its percentage and a **Practise** button for a session of that topic's cards, due or not.
 - **Weakest topic** is the topic with the lowest mastery among those with at least 3 answers.
-- **The empty page** (no cards yet) explains that answering a prediction in a lesson or opening a lesson with Practice questions fills it, and links to Learn.
+- **The empty page** (no cards yet) explains that answering a prediction in a lesson or reaching a step with Practice questions fills it, and links to Learn.
 - **Blocked storage** gives the same page, with a line saying answers won't be kept in this browser.
 
 ### A review session
@@ -95,7 +95,7 @@ APIs            —    (no answers yet)
 - One card at a time, with a progress line ("4 of 12") and a way to end early.
 - **The card shows:**
   - its subject and topic;
-  - for a prediction card, the step's query, request or commands as a code block;
+  - for a prediction card, the step's title, its explanation (the step body) and its query, request or commands as a code block;
   - the question;
   - the answer controls for its type.
 - **On answering:** the card is marked at once. It shows right or not quite, the correct answer, the explanation (and, for a trade-off call, why each option is or isn't right), and **Go to the lesson step**, which opens the lesson at that step. Then **Next**.
@@ -103,7 +103,7 @@ APIs            —    (no answers yet)
   - single choice and trade-off call: the right option;
   - napkin math: within 25% of the answer (`|given − answer| ≤ 0.25 × |answer|`);
   - order the steps: the exact order.
-- **Scheduling:** a wrong answer is rated Again and a right one Good. FSRS sets the next due date. The learner never picks a rating.
+- **Scheduling:** a wrong answer is rated Again and a right one Good. FSRS sets the next due date. The learner never picks a rating. FSRS's short-term learning steps are off, so no card comes back the same day: right is a few days, wrong the next day. A session's list is fixed when it starts.
 - **The end screen** shows how many were right and when the next card is due, and links back to Practice.
 
 ### Home
@@ -118,9 +118,12 @@ When at least one card is due, Home shows a **Due today** card ("12 cards to rev
   - prediction cards: `learn:<lesson id>/<step id>`.
 
   Renaming a question id or step id orphans its history, and the content check guards against duplicate ids.
-- **Answering a lesson prediction** records an attempt (source `predict`) and creates or updates its card, whether or not the learner ever opens Practice. Re-answering the same prediction in the lesson after its first attempt counts as a review.
+- **Answering a lesson prediction** records an attempt (source `predict`). The first answer creates its card, rated by whether it was right, whether or not the learner ever opens Practice. Answering it again in the lesson later records an attempt but doesn't change the card, so "Go to the lesson step" from a Practice card doesn't count twice.
+- **Which predictions become cards:** a checked list in the practice content names them. A prediction is listed when its title, explanation, code and question are enough to answer it; one that needs the lesson's data panels, a scene or earlier steps is left out. A test checks every listed id names a real predict step.
+- **Every session reschedules.** Answers in Start review, Practise anyway and a topic's Practise session all go through FSRS (an early review is still a review) and count towards mastery. A topic session includes that topic's unseen bank questions on reached steps, outside the daily new limit.
+- **Mastery counts reviews:** attempts that changed a card (the first lesson answer and every Practice answer).
 - **Daily new limit:** 10 a day per device, kept in prefs with the date.
-- **Time:** cards are due by the device clock. "Today" ends at the device's local midnight.
+- **Time:** cards are due by the device clock. A card counts as due from the start (local midnight) of its due day, so "Due today" is every card due before tomorrow's midnight.
 
 ## Content: the question bank
 
@@ -164,6 +167,21 @@ When at least one card is due, Home shows a **Due today** card ("12 cards to rev
 3. **Then the interactive question types** (query, request, command), which turn lesson tasks into cards.
 4. **Then the DSA question types.**
 5. **Accounts and syncing** follow as a separate project, with their own design, when the AWS move starts.
+
+## Work PR 1 must include
+
+- **Opening a lesson at a step.** The SQL, API and Linux walkthroughs read `?step=<id>`, and DSA lessons read `#<id>`. Diagram lessons (System Design, Networks, Microservices) always resume at the last saved step, so PR 1 teaches them `?step=<id>` too. "Go to the lesson step" uses each one's form.
+- **The top bar.** Learn's pattern also matches `/practice`, so PR 1 narrows it to keep one tab lit.
+- **The store says whether it can keep data.** It returns empty values when storage is blocked without saying so. PR 1 adds a way to ask, for the "answers won't be kept" line and to hide the Home card.
+
+## Calls made after the builder check
+
+These are the implementer's calls, recorded for Taral to check:
+1. Prediction cards show the step's title, explanation and code, and a checked list names the predictions that stand alone.
+2. No same-day repeats (FSRS learning steps off).
+3. Every Practice session reschedules, and a lesson re-answer doesn't.
+4. New questions unlock on steps reached.
+5. Due counts from the start of the due day.
 
 ## Left to the builder
 
