@@ -35,7 +35,7 @@ export const chatSteps: Step[] = [
     short: "Connections",
     text: [
       "Instead, each phone keeps one **WebSocket** open to a chat server, so a message can be pushed the moment it arrives. At half a million sockets a server, {onlineM} million phones need about **{chatServers}** chat servers.",
-      "Asha and Ravi are usually on different servers, so a **session map** records which server holds each person's socket. The load balancer must send a phone back to the same server: the open socket is state that lives there.",
+      "Asha and Ravi are usually on different servers, so a **session map** records which server holds each person's socket. The open socket is state that lives on that one server while it stays open; if it drops, the phone can reconnect to any server, which updates the map.",
     ],
     scene: { add: ["registry"] },
     changed: [{ kind: "add", label: "WebSockets" }, { kind: "add", label: "Session map" }],

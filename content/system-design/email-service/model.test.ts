@@ -1,5 +1,6 @@
 import { formatOutput } from "@tintelix/schema/format";
 import { emailModel } from "./model";
+import { emailSteps } from "./steps";
 
 const run = (extra: Record<string, number> = {}) => emailModel.run({ ...emailModel.defaults, ...extra }) as Record<string, number>;
 const show = (extra: Record<string, number>, name: string) => formatOutput(name, run(extra)[name]!);
@@ -34,5 +35,14 @@ describe("email service model", () => {
   it("guards against nonsense inputs", () => {
     const out = run({ users: -1, dbCap: 0, nodeTb: 0, shardWrites: 0, deadPct: Number.NaN });
     for (const v of Object.values(out)) expect(Number.isFinite(v)).toBe(true);
+  });
+
+  it("gives the yearly total before attachments are deduplicated, and the saving where the lesson introduces it", () => {
+    const out = emailModel.run(emailModel.defaults) as Record<string, number>;
+    expect(out.totalPbYear).toBeCloseTo(out.bodiesPbYear! + out.attachPbYearRaw!, 6);
+    expect(out.attachPbYearRaw!).toBeGreaterThan(out.attachPbYear!);
+    const shard = emailSteps.find((x) => x.id === "shard")!.text.join(" ");
+    expect(shard).toContain("{attachPbYearRaw}");
+    expect(shard).toContain("{attachPbYear} PB");
   });
 });

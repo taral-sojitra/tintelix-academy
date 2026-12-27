@@ -1,5 +1,6 @@
 import { formatOutput } from "@tintelix/schema/format";
 import { kvModel } from "./model";
+import { kvSteps } from "./steps";
 
 const run = (extra: Record<string, number> = {}) => kvModel.run({ ...kvModel.defaults, ...extra }) as Record<string, number>;
 const show = (extra: Record<string, number>, name: string) => formatOutput(name, run(extra)[name]!);
@@ -48,5 +49,10 @@ describe("key-value store model", () => {
   it("guards against nonsense inputs", () => {
     const out = run({ dataTb: -1, nodeTb: 0, writeQuorum: 9, readQuorum: Number.NaN, replicas: 0 });
     for (const v of Object.values(out)) expect(Number.isFinite(v)).toBe(true);
+  });
+
+  it("says a sloppy quorum gives up the W + R > N promise while stand-ins hold writes", () => {
+    const handoff = kvSteps.find((x) => x.id === "hinted-handoff")!.text.join(" ");
+    expect(handoff).toContain("W + R > N no longer");
   });
 });

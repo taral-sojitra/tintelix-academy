@@ -1,5 +1,6 @@
 import { formatOutput } from "@tintelix/schema/format";
 import { limiterModel } from "./model";
+import { limiterSteps } from "./steps";
 
 const run = (extra: Record<string, number> = {}) => limiterModel.run({ ...limiterModel.defaults, ...extra }) as Record<string, number>;
 const show = (extra: Record<string, number>, name: string) => formatOutput(name, run(extra)[name]!);
@@ -44,5 +45,11 @@ describe("distributed rate limiter model", () => {
   it("guards against nonsense inputs", () => {
     const out = run({ limitPerMin: 0, servers: -2, redisShards: 0, abusiveRate: Number.NaN });
     for (const v of Object.values(out)) expect(Number.isFinite(v)).toBe(true);
+  });
+
+  it("credits the X-RateLimit headers only to an API that sends them", () => {
+    const wrap = limiterSteps.find((x) => x.id === "wrap-up")!.text.join(" ");
+    expect(wrap).toContain("as GitHub's API does");
+    expect(wrap).not.toContain("Stripe");
   });
 });

@@ -93,7 +93,7 @@ export const limiterSteps: Step[] = [
     title: "Tell clients where they stand",
     short: "Wrap-up",
     text: [
-      "A refused request gets **429** with **Retry-After**, and every response carries **X-RateLimit-Limit**, **-Remaining** and **-Reset**, as GitHub's and Stripe's APIs do. Well-behaved clients slow down before they hit the wall.",
+      "A refused request gets **429** with **Retry-After**, and every response carries **X-RateLimit-Limit**, **-Remaining** and **-Reset**, as GitHub's API does. Well-behaved clients slow down before they hit the wall.",
       "The design: count per key, not per server; one atomic shared counter; counters sharded by key; fail open unless the limit guards money or safety. Built from **rate limiting** (lesson 24) and the **API gateway** (lesson 26).",
     ],
     note: { kind: "next", text: "Next, lesson 36: a crawler that reads the web without hammering any one site." },

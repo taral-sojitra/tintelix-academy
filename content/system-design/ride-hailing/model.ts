@@ -33,7 +33,9 @@ export const rideModel: Model = {
     const pingRate = drivers / pingEvery;
     const tripWriteRate = (tripsPerDay * writesPerTrip) / 86_400;
     const pingsToDb = mode === 1 ? (pingRate * launchPct) / 100 : mode === 2 ? pingRate : 0;
-    const dbWrites = pingsToDb + tripWriteRate;
+    // At launch both the drivers and the trips are a small share of today's.
+    const tripsToDb = mode === 1 ? (tripWriteRate * launchPct) / 100 : tripWriteRate;
+    const dbWrites = pingsToDb + tripsToDb;
     const dbBusyPct = mode === 0 ? 0 : (dbWrites / dbWriteCapacity) * 100;
 
     return {

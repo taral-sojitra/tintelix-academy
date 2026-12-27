@@ -1,5 +1,6 @@
 import { formatOutput } from "@tintelix/schema/format";
 import { suggestModel } from "./model";
+import { suggestSteps } from "./steps";
 
 const run = (extra: Record<string, number> = {}) => suggestModel.run({ ...suggestModel.defaults, ...extra }) as Record<string, number>;
 const show = (extra: Record<string, number>, name: string) => formatOutput(name, run(extra)[name]!);
@@ -40,5 +41,12 @@ describe("search autocomplete model", () => {
   it("guards against nonsense inputs", () => {
     const out = run({ dailyUsers: -1, prefixLen: 0, dbCores: 0, scanRate: Number.NaN });
     for (const v of Object.values(out)) expect(Number.isFinite(v)).toBe(true);
+  });
+
+  it("says which prefix length its figures are for", () => {
+    const breaks = suggestSteps.find((x) => x.id === "it-breaks")!.text.join(" ");
+    expect(breaks).toContain("{prefixLen}");
+    expect(breaks).not.toContain("one letter matches");
+    expect(breaks).not.toContain("thousands of rows");
   });
 });

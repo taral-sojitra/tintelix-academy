@@ -39,7 +39,9 @@ export const emailModel: Model = {
     const peakRecv = recvRate * peakFactor;
     const msgsYear = users * recvPerDay * 365;
     const bodiesPbYear = (msgsYear * avgKb) / 1e12;
-    const attachPbYear = (((msgsYear * attachPct) / 100) * attachMb * (100 - attachDedupPct)) / 100 / 1e9;
+    const attachPbYearRaw = (((msgsYear * attachPct) / 100) * attachMb) / 1e9;
+    // Stored once per distinct file, after the shard step's deduplication.
+    const attachPbYear = (attachPbYearRaw * (100 - attachDedupPct)) / 100;
     const storageNodes = Math.ceil((bodiesPbYear * 1000) / nodeTb);
     const dbWrites = mode === 1 ? (peakRecv * launchPct) / 100 : mode >= 2 ? peakRecv : 0;
     const writesPerShard = mode >= 3 && storageNodes > 0 ? peakRecv / storageNodes : 0;
@@ -53,8 +55,10 @@ export const emailModel: Model = {
       peakRecv,
       sendRate: (users * sentPerDay) / 86_400,
       bodiesPbYear,
+      attachPbYearRaw,
       attachPbYear,
-      totalPbYear: bodiesPbYear + attachPbYear,
+      // New mail a year as it arrives, before attachments are deduplicated.
+      totalPbYear: bodiesPbYear + attachPbYearRaw,
       storageNodes,
       dbWrites,
       writesPerShard,

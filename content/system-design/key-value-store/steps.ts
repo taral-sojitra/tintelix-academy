@@ -66,7 +66,7 @@ export const kvSteps: Step[] = [
     short: "Hinted handoff",
     text: [
       "Node B dies. With W = 2, writes still succeed on A and C, so **{writeOkPct}** are accepted. To stay writable even with more replicas down, the coordinator also writes B's copy to the next healthy node, **D**, with a **hint**: this belongs to B.",
-      "D takes about **{hintRate}** writes a second meant for B. When B comes back, D hands them over and deletes its copies. This is a **sloppy quorum**: the W confirmations can come from stand-ins.",
+      "D takes about **{hintRate}** writes a second meant for B. When B comes back, D hands them over and deletes its copies. This is a **sloppy quorum**: the W confirmations can come from stand-ins, so while they hold writes, W + R > N no longer promises that a read sees the latest one.",
     ],
     scene: { add: ["nodeD"] },
     changed: [{ kind: "mod", label: "Node B", value: "down" }, { kind: "add", label: "Node D" }],

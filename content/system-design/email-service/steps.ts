@@ -49,7 +49,7 @@ export const emailSteps: Step[] = [
     short: "Shards",
     text: [
       "Everything a person touches is their own mailbox, so shard by user ID: one shard holds a set of whole mailboxes, keyed by folder and time. One year of messages needs **{storageNodes}** shards of {nodeTb} TB; that many shards take only **{writesPerShard}** writes a second each. Storage sets the count, not traffic.",
-      "Attachments go to object storage named by the hash of their bytes, so the same file sent to many people is stored once: **{attachPbYear} PB** a year after duplicates. The message keeps a pointer.",
+      "Attachments go to object storage named by the hash of their bytes, so the same file sent to many people is stored once: **{attachPbYearRaw} PB** of attachments a year becomes **{attachPbYear} PB** after duplicates. The message keeps a pointer.",
     ],
     scene: { add: ["blobs"] },
     changed: [{ kind: "add", label: "Shards by user" }, { kind: "add", label: "Attachment store" }],
