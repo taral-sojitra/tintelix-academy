@@ -36,6 +36,16 @@ describe("the Practice question bank", () => {
     expect(practiceQuestions.filter((q) => q.type === "number" && !q.model)).toEqual([]);
   });
 
+  it("never makes the right option stand out by length: at most 1.5 times the longest wrong one", () => {
+    const long = practiceQuestions.flatMap((q) => {
+      if (q.type !== "choice" && q.type !== "tradeoff") return [];
+      const texts = q.type === "choice" ? q.options : q.options.map((o) => o.text);
+      const wrong = Math.max(...texts.filter((_, i) => i !== q.answer).map((t) => t.length));
+      return texts[q.answer]!.length > 1.5 * wrong ? [q.id] : [];
+    });
+    expect(long).toEqual([]);
+  });
+
   it("names each number question's common wrong answer, so the check can make sure it's marked wrong", () => {
     expect(practiceQuestions.filter((q) => q.type === "number" && q.trap === undefined).map((q) => q.id)).toEqual([]);
   });

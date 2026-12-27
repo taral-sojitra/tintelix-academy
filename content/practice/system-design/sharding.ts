@@ -36,7 +36,7 @@ export const shardingQuestions: Question[] = [
     answer: 8800,
     unit: "a second",
     trap: 6000,
-    why: "The hot product brings 0.3 × 20,000 = 6,000, and the shard still gets its fifth of the other 14,000: 2,800. That's 8,800, 176% of what it can take. Hashing evens out keys, not traffic.",
+    why: "The hot product brings 0.3 × 20,000 = 6,000, and the shard still gets its fifth of the other 14,000: 2,800. That's 8,800, 176% of the 5,000 a shard can take. Hashing evens out keys, not traffic.",
     model: { inputs: { scheme: 2, hotPct: 30 }, output: "hottestLoad" },
   },
 ];

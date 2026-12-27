@@ -18,7 +18,7 @@ export const retriesAndCircuitBreakersQuestions: Question[] = [
     step: "retry-storm",
     level: 2,
     type: "number",
-    prompt: "Pricing slows down, and now every call times out. The order service sends 500 calls a second and tries each up to 3 times. How many calls a second is pricing offered?",
+    prompt: "Pricing slows down, and now every call times out. The order service sends 500 calls a second and makes up to 3 attempts at each (the first try and 2 retries). How many calls a second is pricing offered?",
     answer: 1500,
     unit: "a second",
     trap: 500,

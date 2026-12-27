@@ -33,9 +33,9 @@ export const sqlVsNosqlQuestions: Question[] = [
     type: "tradeoff",
     prompt: "A new checkout path forgets the currency on 5% of orders. Where should that be caught?",
     options: [
-      { text: "In the database: a NOT NULL column, or schema validation on the documents", why: "The bad writes fail at once, so the bug shows up in testing instead of in the data." },
-      { text: "In the revenue report", why: "By then 500 orders a day have no currency, found weeks later when the report breaks." },
-      { text: "In each service that writes orders", why: "One path already forgot. A check in the store catches every path, including the next new one." },
+      { text: "In the database: a NOT NULL column or schema validation", why: "The bad writes fail at once, so the bug shows up in testing instead of in the data." },
+      { text: "In the revenue report, which adds up every order", why: "By then 500 orders a day have no currency, found weeks later when the report breaks." },
+      { text: "In each service that writes orders, before it saves", why: "One path already forgot. A check in the store catches every path, including the next new one." },
     ],
     answer: 0,
   },

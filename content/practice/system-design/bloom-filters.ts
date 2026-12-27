@@ -8,7 +8,7 @@ export const bloomFiltersQuestions: Question[] = [
     level: 1,
     type: "choice",
     prompt: "A Bloom filter checks a key and finds every one of its bits set to 1. What does that tell you?",
-    options: ["The key is maybe there: check the disk to be sure", "The key is definitely there", "The key is definitely not there"],
+    options: ["The key is maybe there: check the disk to be sure", "The key is definitely there: read it from disk", "The key is definitely not there: skip the disk"],
     answer: 0,
     why: "Other keys may have set those same bits, so all ones only means maybe. Only a 0 is certain: then the key was never stored.",
   },
@@ -35,7 +35,7 @@ export const bloomFiltersQuestions: Question[] = [
     options: [
       { text: "Rebuild it bigger, sized for the data you'll have", why: "Back at 10 bits a key, false maybes fall under 1% again. Size it ahead of growth so it doesn't fall behind." },
       { text: "Leave it: a false maybe only costs a disk read", why: "Each one does, but there are more every day as the table grows: about 3,100 reads a second instead of 2,066, and rising." },
-      { text: "Treat a maybe as a yes and skip the disk", why: "A maybe is wrong 14% of the time here. Never let a bare maybe stand in for a real check." },
+      { text: "Treat a maybe as a yes and skip the disk", why: "14% of missing keys now get a false maybe. Never let a bare maybe stand in for a real check." },
     ],
     answer: 0,
   },

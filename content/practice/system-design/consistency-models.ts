@@ -9,9 +9,9 @@ export const consistencyModelsQuestions: Question[] = [
     type: "tradeoff",
     prompt: "Asha posts, reloads from a replica that hasn't caught up, and her own post is missing. What's the cheapest fix that makes her see it?",
     options: [
-      { text: "Read your writes: send her reads to the leader for a few seconds after she writes", why: "Her own changes are then always there. It promises nothing about other people's writes, which is fine for this problem." },
-      { text: "Strong consistency for every read", why: "It works, but every read by every user pays the trip to the leaders: 70 ms instead of 1 ms here." },
-      { text: "Hide new posts until every copy has them", why: "Asha would still miss her own post for up to 300 ms, and so would everyone else." },
+      { text: "Read your writes: send her reads to the leader just after she writes", why: "Her own changes are then always there. It promises nothing about other people's writes, which is fine for this problem." },
+      { text: "Strong consistency for every read, by every user", why: "It works, but every read by every user pays the trip to the leaders: 70 ms instead of 1 ms here." },
+      { text: "Hide each new post until every copy has it", why: "Asha would still miss her own post for up to 300 ms, and so would everyone else." },
     ],
     answer: 0,
   },

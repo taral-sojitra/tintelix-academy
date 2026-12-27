@@ -22,9 +22,9 @@ export const messageQueuesQuestions: Question[] = [
     type: "tradeoff",
     prompt: "1% of jobs can never succeed, and each failure goes back in the queue. After 2 minutes, retries take 48% of the workers' time. What do you do?",
     options: [
-      { text: "After 3 failed tries, move a job to a dead-letter queue, and alert on its size", why: "Retries fall to about 1.2% of the workers, and the bad jobs wait there for a person to fix and replay." },
-      { text: "Drop a job the first time it fails", why: "Jobs that hit a passing glitch are lost too, and nobody ever sees the broken ones." },
-      { text: "Add workers to keep up", why: "The poison jobs never succeed, so they keep coming back and soak up whatever you add." },
+      { text: "After 3 failed tries, park a job in a dead-letter queue, and watch it", why: "Retries fall to about 1.2% of the workers, and the bad jobs wait there for a person to fix and replay. Alert on its size, so someone does." },
+      { text: "Drop a job the first time it fails, to keep the queue moving", why: "Jobs that hit a passing glitch are lost too, and nobody ever sees the broken ones." },
+      { text: "Add workers until the retries no longer slow things down", why: "The poison jobs never succeed, so they keep coming back and soak up whatever you add." },
     ],
     answer: 0,
   },
@@ -37,6 +37,6 @@ export const messageQueuesQuestions: Question[] = [
     prompt: "Behind a queue, how many workers do you need?",
     options: ["Enough that the backlog from a spike drains in time", "Enough for the busiest second of the year", "Enough that the queue never holds a job"],
     answer: 0,
-    why: "The queue absorbs the spike, so the workers only need to clear it soon enough: here 500 a second drains a 45,000-job backlog about 3 minutes after the sale.",
+    why: "The queue absorbs the spike, so the workers only need to clear it soon enough: here they take 300 a second more than the 200 still arriving, so a 45,000-job backlog is gone about 2.5 minutes after the sale.",
   },
 ];

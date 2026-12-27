@@ -33,9 +33,9 @@ export const monolithVsMicroservicesQuestions: Question[] = [
     type: "tradeoff",
     prompt: "A new product has 2 teams and even load across its parts. Should it start as microservices?",
     options: [
-      { text: "Start with a well-organised monolith, and split when teams or load make it pay", why: "Inside one process, calls take microseconds and there are no distributed transactions. Splitting later is easier when the modules are already clean." },
-      { text: "Split into services from day one", why: "You pay for network calls, lower combined availability and distributed transactions, with no team or load reason yet." },
-      { text: "One big program with no internal structure", why: "It's quick at first, but tangled code makes the later split, when it's needed, far harder." },
+      { text: "A well-organised monolith first; split when teams or load demand it", why: "Inside one process, calls take microseconds and there are no distributed transactions. Splitting later is easier when the modules are already clean." },
+      { text: "Split into services from day one, one per feature", why: "You pay for network calls, lower combined availability and distributed transactions, with no team or load reason yet." },
+      { text: "One big program; give it structure later if needed", why: "It's quick at first, but tangled code makes the later split, when it's needed, far harder." },
     ],
     answer: 0,
   },

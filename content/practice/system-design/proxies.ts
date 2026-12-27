@@ -35,7 +35,7 @@ export const proxiesQuestions: Question[] = [
     options: [
       { text: "Let the reverse proxy buffer each response", why: "The proxy takes the reply over the local network in 1 ms and feeds the phone itself. A worker is held 21 ms instead of 334, so the same 100 workers could take 4,762 requests a second." },
       { text: "Add 34 more workers", why: "It works until traffic grows: each worker is still held 334 ms on average, almost all of it waiting on slow phones." },
-      { text: "Make the 20 ms of work faster", why: "The work isn't the problem: 314 of the 334 ms a worker is held is spent waiting for phones to receive the reply." },
+      { text: "Make the 20 ms of work faster", why: "The work isn't the problem: 314 of the 334 ms a worker is held is spent waiting for clients to receive the reply, 300 of it on phones." },
     ],
     answer: 0,
   },

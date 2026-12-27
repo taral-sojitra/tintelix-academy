@@ -21,8 +21,8 @@ export const replicationQuestions: Question[] = [
     prompt: "A user saves a new address, then the page reads it back from a replica that copies about 90 ms behind. 45% of read-backs show the old address. What fixes it?",
     options: [
       { text: "Send a read that follows the user's own write to the primary", why: "The primary always has the change, so stale read-backs drop to 0%. It takes on 1,000 reads a second and is 40% busy; every other read still goes to a replica." },
-      { text: "Add more replicas", why: "More copies lag just the same, so read-backs are still stale." },
-      { text: "Ask users to refresh the page", why: "They see the old value first and think the save failed. The bug stays." },
+      { text: "Add more replicas so reads spread thinner", why: "More copies lag just the same, so read-backs are still stale." },
+      { text: "Ask users to refresh the page after saving", why: "They see the old value first and think the save failed. The bug stays." },
     ],
     answer: 0,
   },

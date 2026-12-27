@@ -24,6 +24,25 @@ function startOrder(items: string[], id: string): string[] {
   return out;
 }
 
+/** A question's own fixed shuffle of 0..n-1, so where the right option sits says nothing, yet never changes. */
+function optionOrder(n: number, id: string): number[] {
+  let seed = [...id].reduce((h, ch) => Math.imul(h ^ ch.charCodeAt(0), 2654435761) >>> 0, 2166136261);
+  const next = () => {
+    // mulberry32
+    seed = (seed + 0x6d2b79f5) >>> 0;
+    let t = seed;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const out = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(next() * (i + 1));
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
 /** The right answer, in words, for "Not quite". */
 function rightAnswer(card: SessionCard): string {
   const c = card.content;
@@ -44,6 +63,9 @@ export function QuestionCard({ card, result, onAnswer }: { card: SessionCard; re
   const [order, setOrder] = useState<string[]>(() => (q?.type === "order" ? startOrder(q.items, q.id) : []));
   const answered = result !== null;
   const options = c.kind === "prediction" ? c.prediction.options : q?.type === "choice" ? q.options : q?.type === "tradeoff" ? q.options.map((o) => o.text) : null;
+  // Bank questions show their options shuffled (always the same way for one question); a lesson prediction keeps
+  // its lesson's order. Answers are still given as the option's index in the question.
+  const shown = options ? (q ? optionOrder(options.length, q.id) : options.map((_, i) => i)) : [];
   /** A trade-off explains every option below the verdict instead. */
   const why = c.kind === "prediction" ? c.prediction.why : q && q.type !== "tradeoff" ? q.why : "";
   const move = (i: number, by: number) => setOrder((o) => {
@@ -87,8 +109,8 @@ export function QuestionCard({ card, result, onAnswer }: { card: SessionCard; re
       </p>
       {options && (
         <div className="px-opts">
-          {options.map((o, i) => (
-            <button key={o} type="button" className={`btn${answered && rightAnswer(card) === o ? " ans" : ""}${answered && result.answer === i && !result.correct ? " miss" : ""}`} disabled={answered} onClick={() => onAnswer(i)}>
+          {shown.map((i) => options[i]!).map((o, k) => (
+            <button key={o} type="button" className={`btn${answered && rightAnswer(card) === o ? " ans" : ""}${answered && result.answer === shown[k] && !result.correct ? " miss" : ""}`} disabled={answered} onClick={() => onAnswer(shown[k]!)}>
               {o}
             </button>
           ))}
@@ -147,9 +169,9 @@ export function QuestionCard({ card, result, onAnswer }: { card: SessionCard; re
           </p>
           {q?.type === "tradeoff" && (
             <ul className="px-whys">
-              {q.options.map((o, i) => (
-                <li key={o.text} className={i === q.answer ? "best" : undefined}>
-                  <b>{o.text}:</b> <Md text={o.why} />
+              {shown.map((i) => (
+                <li key={q.options[i]!.text} className={i === q.answer ? "best" : undefined}>
+                  <b>{q.options[i]!.text}:</b> <Md text={q.options[i]!.why} />
                 </li>
               ))}
             </ul>

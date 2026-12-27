@@ -8,8 +8,8 @@ export const cachingQuestions: Question[] = [
     level: 1,
     type: "order",
     prompt: "Put a cache-aside read in order, for a key the cache doesn't have yet.",
-    items: ["Ask the cache", "On a miss, read the database", "Reply to the user", "Store a copy in the cache for next time"],
-    why: "Every read asks the cache first. A miss goes on to the database, the app replies, and the copy it stores turns the next read of that key into a hit.",
+    items: ["Ask the cache", "On a miss, read the database", "Store a copy in the cache", "Answer the next read of that key from the cache"],
+    why: "Every read asks the cache first. A miss goes on to the database, and the copy the app stores turns the next read of that key into a hit.",
   },
   {
     id: "caching-expiry-storm",
@@ -19,9 +19,9 @@ export const cachingQuestions: Question[] = [
     type: "tradeoff",
     prompt: "Every key was stored during the same warm-up with the same 1-hour lifetime, so once an hour every read misses at once and the database floods. What fixes it?",
     options: [
-      { text: "Give each key a slightly random lifetime, such as 60 minutes ± 10%", why: "Keys then expire a few at a time across the hour, each costing one miss, and the database's load stays flat at about 17%." },
-      { text: "Make the lifetime longer", why: "The flood comes less often, but every key still expires in the same second when it does." },
-      { text: "Add database capacity for the flood", why: "You'd pay all hour for a few seconds of flood, and the keys would still expire together." },
+      { text: "Give each key a slightly random lifetime, say 60 minutes ± 10%", why: "Keys then expire a few at a time across the hour, each costing one miss, and the database's load stays flat at about 17%." },
+      { text: "Make every key's lifetime longer, say 6 hours", why: "The flood comes less often, but every key still expires in the same second when it does." },
+      { text: "Add database capacity to absorb the hourly flood", why: "You'd pay all hour for a few seconds of flood, and the keys would still expire together." },
     ],
     answer: 0,
   },

@@ -31,7 +31,7 @@ export const consistentHashingQuestions: Question[] = [
     level: 2,
     type: "choice",
     prompt: "With one point each on the ring, one of 5 servers owns 36% of the keys against a fair 20%. What evens it out?",
-    options: ["Give each server many points on the ring", "Add a sixth server", "Go back to hash mod N"],
+    options: ["Give each server many points on the ring", "Add a sixth server", "Use a stronger hash function to place the servers"],
     answer: 0,
     why: "Many small arcs per server average out the luck of where each lands: with 100 points each, the largest owns 22%. A bigger machine can simply get more points.",
   },
