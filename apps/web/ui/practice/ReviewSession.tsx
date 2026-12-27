@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Answer } from "@tintelix/schema";
 import type { Store } from "@tintelix/store";
-import { answerCard, isRight, type SessionCard } from "./data";
+import { answerCard, isRight, loadPractice, nextCardText, type SessionCard } from "./data";
 import { QuestionCard, type CardResult } from "./QuestionCard";
 
 /**
@@ -18,28 +18,20 @@ export function ReviewSession({ cards, store, now = () => new Date(), onExit, co
   const [answered, setAnswered] = useState(0);
   const [done, setDone] = useState(false);
   const shownAt = useRef(Date.now());
+  /** The session's saves, one after another, so the end screen can wait for them. */
+  const saves = useRef<Promise<unknown>>(Promise.resolve());
   const card = cards[at];
 
-  if (done || !card) {
-    const left = cards.length - answered;
-    return (
-      <section className="px-end">
-        <h2>{answered === 0 ? "No cards answered." : `You got ${right} of ${answered} right.`}</h2>
-        {answered > 0 && <p>Wrong answers come back tomorrow; right ones in a few days.</p>}
-        {left > 0 && <p>{left === 1 ? "1 card wasn't answered: it stays due." : `${left} cards weren't answered: they stay due.`}</p>}
-        <Link className="btn primary" href="/practice" onClick={onExit}>
-          Back to Practice
-        </Link>
-      </section>
-    );
-  }
+  if (done || !card) return <SessionEnd right={right} answered={answered} left={cards.length - answered} saved={saves.current} store={store} now={now} onExit={onExit} />;
 
   const answer = (a: Answer) => {
     const correct = isRight(card, a);
     setResult({ correct, answer: a });
     setAnswered((n) => n + 1);
     if (correct) setRight((r) => r + 1);
-    void answerCard(store, card, a, Date.now() - shownAt.current, now(), countNew);
+    const ms = Date.now() - shownAt.current;
+    const when = now();
+    saves.current = saves.current.then(() => answerCard(store, card, a, ms, when, countNew)).catch(() => undefined);
   };
   const next = () => {
     if (at + 1 >= cards.length) setDone(true);
@@ -53,9 +45,9 @@ export function ReviewSession({ cards, store, now = () => new Date(), onExit, co
   return (
     <section className="px-session" aria-label="Review session">
       <div className="px-bar">
-        <span>
-          {at + 1} of {cards.length}
-        </span>
+        <h2 className="px-count">
+          Card {at + 1} of {cards.length}
+        </h2>
         <button type="button" className="btn sm" onClick={() => setDone(true)}>
           End session
         </button>
@@ -71,6 +63,41 @@ export function ReviewSession({ cards, store, now = () => new Date(), onExit, co
           </button>
         </div>
       )}
+    </section>
+  );
+}
+
+/** The end of a session: the score, what stays due, and when the next card is due once the saves are in. */
+function SessionEnd({ right, answered, left, saved, store, now, onExit }: { right: number; answered: number; left: number; saved: Promise<unknown>; store: Store; now: () => Date; onExit: () => void }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [next, setNext] = useState<Date | null>(null);
+  const [stillDue, setStillDue] = useState(0);
+  useEffect(() => {
+    heading.current?.focus();
+    let live = true;
+    void saved
+      .then(() => loadPractice(store, now()))
+      .then((d) => {
+        if (!live) return;
+        setNext(d.next);
+        setStillDue(d.due.length + d.fresh.length);
+      });
+    return () => {
+      live = false;
+    };
+    // Read once, when the session ends.
+  }, []);
+  return (
+    <section className="px-end">
+      <h2 ref={heading} tabIndex={-1}>
+        {answered === 0 ? "No cards answered." : `You got ${right} of ${answered} right.`}
+      </h2>
+      {answered > 0 && <p>Wrong answers come back tomorrow; right ones in a few days.</p>}
+      {left > 0 && <p>{left === 1 ? "1 card wasn't answered: it stays due." : `${left} cards weren't answered: they stay due.`}</p>}
+      {stillDue > 0 ? <p>Still due today: {stillDue === 1 ? "1 card" : `${stillDue} cards`}</p> : next && <p>Next card: {nextCardText(next, now())}</p>}
+      <Link className="btn primary" href="/practice" onClick={onExit}>
+        Back to Practice
+      </Link>
     </section>
   );
 }

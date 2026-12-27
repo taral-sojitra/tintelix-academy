@@ -3080,7 +3080,7 @@ async def practice_flow(page):
     await expect(page.get_by_text("3 new from lessons you've reached")).to_be_visible()
     await page.get_by_role("button", name="Start review").click()
     session = page.locator(".px-session")
-    await expect(session.locator(".px-bar")).to_contain_text("1 of 3")
+    await expect(session.get_by_role("heading", name="Card 1 of 3")).to_be_visible()
     card = session.locator(".px-card")
     first = card.locator(".px-opts .btn").first
     if await first.count():

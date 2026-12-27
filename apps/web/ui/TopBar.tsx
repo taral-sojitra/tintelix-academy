@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { IconName } from "@tintelix/stage";
 import { Icon } from "./Icon";
+import { PRACTICE_HOME } from "./practice/events";
 import { ThemeToggle } from "./ThemeToggle";
 
 type Tab = { label: string; icon: IconName; href?: string; match?: (p: string) => boolean };
@@ -37,7 +38,14 @@ export function TopBar() {
       <nav className="tabs" aria-label="Sections">
         {TABS.map((t) =>
           t.href ? (
-            <Link key={t.label} href={t.href} className={`tab${t.match?.(path) ? " on" : ""}`} aria-current={t.match?.(path) ? "page" : undefined}>
+            <Link
+              key={t.label}
+              href={t.href}
+              className={`tab${t.match?.(path) ? " on" : ""}`}
+              aria-current={t.match?.(path) ? "page" : undefined}
+              // On the Practice page the link goes nowhere new, so it tells an open session to close instead.
+              onClick={t.href === "/practice" && path.startsWith("/practice") ? () => window.dispatchEvent(new Event(PRACTICE_HOME)) : undefined}
+            >
               <Icon name={t.icon} />
               <span>{t.label}</span>
             </Link>

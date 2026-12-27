@@ -1,5 +1,5 @@
 import { checkQuestions } from "@tintelix/schema";
-import { lessons, learnCards, lessonSteps, practiceQuestions, predictionCard } from "../index";
+import { lessons, learnCards, lessonSteps, practiceQuestions, predictionCard, subjects } from "../index";
 
 describe("the Practice question bank", () => {
   const steps = new Map([...lessonSteps()].map(([id, l]) => [id, l.steps]));
@@ -8,11 +8,21 @@ describe("the Practice question bank", () => {
     expect(checkQuestions(practiceQuestions, steps)).toEqual([]);
   });
 
-  it("has 3 questions for each lesson of System Design module 1, using all four types", () => {
-    for (const lesson of ["latency-percentiles", "queueing", "availability", "estimation"]) {
-      expect(practiceQuestions.filter((q) => q.lesson === lesson), lesson).toHaveLength(3);
+  /** System Design modules whose lessons have their questions. */
+  const COVERED = ["Measuring systems", "Scaling out", "Speed", "Data storage", "Consistency", "Messaging and reliability", "Services", "Staying up"];
+
+  it("has 3 questions on 3 different steps for each covered lesson, and every type in each covered module", () => {
+    const modules = subjects.find((x) => x.id === "system-design")!.modules.filter((m) => COVERED.includes(m.title));
+    expect(modules.map((m) => m.title)).toEqual(COVERED);
+    for (const m of modules) {
+      const inModule = practiceQuestions.filter((q) => m.lessons.some((l) => l.id === q.lesson));
+      for (const l of m.lessons) {
+        const qs = inModule.filter((q) => q.lesson === l.id);
+        expect(qs, l.id).toHaveLength(3);
+        expect(new Set(qs.map((q) => q.step)).size, `${l.id} steps`).toBe(3);
+      }
+      expect(new Set(inModule.map((q) => q.type)), m.title).toEqual(new Set(["choice", "tradeoff", "number", "order"]));
     }
-    expect(new Set(practiceQuestions.map((q) => q.type))).toEqual(new Set(["choice", "tradeoff", "number", "order"]));
   });
 
   it("matches each number question to its lesson's model, to the answer's precision", () => {
@@ -24,6 +34,29 @@ describe("the Practice question bank", () => {
       expect(Math.abs(q.answer - out), q.id).toBeLessThanOrEqual(0.5 * 10 ** -decimals + 1e-9);
     }
     expect(practiceQuestions.filter((q) => q.type === "number" && !q.model)).toEqual([]);
+  });
+
+  it("never makes the right option stand out by length: at most 1.5 times the longest wrong one", () => {
+    const long = practiceQuestions.flatMap((q) => {
+      if (q.type !== "choice" && q.type !== "tradeoff") return [];
+      const texts = q.type === "choice" ? q.options : q.options.map((o) => o.text);
+      const wrong = Math.max(...texts.filter((_, i) => i !== q.answer).map((t) => t.length));
+      return texts[q.answer]!.length > 1.5 * wrong ? [q.id] : [];
+    });
+    expect(long).toEqual([]);
+  });
+
+  it("doesn't let the longest option give the answer away: in each module it's the right one at most half the time", () => {
+    const sd = subjects.find((x) => x.id === "system-design")!.modules;
+    for (const m of sd) {
+      const optioned = practiceQuestions.filter((q) => (q.type === "choice" || q.type === "tradeoff") && m.lessons.some((l) => l.id === q.lesson));
+      const longest = optioned.filter((q) => {
+        if (q.type !== "choice" && q.type !== "tradeoff") return false;
+        const texts = q.type === "choice" ? q.options : q.options.map((o) => o.text);
+        return texts.every((t, i) => i === q.answer || t.length < texts[q.answer]!.length);
+      });
+      expect(longest.length, `${m.title}: ${longest.map((q) => q.id).join(", ")}`).toBeLessThanOrEqual(optioned.length / 2);
+    }
   });
 
   it("names each number question's common wrong answer, so the check can make sure it's marked wrong", () => {

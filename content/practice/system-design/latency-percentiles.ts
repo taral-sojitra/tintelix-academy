@@ -33,9 +33,9 @@ export const latencyPercentilesQuestions: Question[] = [
     type: "tradeoff",
     prompt: "A page's p99 is 200 ms because about 1 call in 100 is slow, on any server. Which change brings the tail down?",
     options: [
-      { text: "Send a second copy of any call that hasn't answered after 10 ms, and keep the first answer", why: "Hedging. Only about 1% of calls get a second copy and the copy is almost always fast, so page p99 drops to about 12 ms for about 1% more load." },
-      { text: "Add more servers", why: "The slow 1% can happen on any server, so more servers don't remove it: each call can still be the slow one." },
-      { text: "Raise the timeout to 500 ms", why: "A longer timeout only waits longer for the slow call. Pages get no faster, and failing ones get slower." },
+      { text: "Resend any call still waiting after 10 ms, and keep the first reply", why: "Hedging. Only about 1% of calls get a second copy and the copy is almost always fast, so page p99 drops to about 12 ms for about 1% more load." },
+      { text: "Add more servers so each call is less likely to wait", why: "The slow 1% can happen on any server, so more servers don't remove it: each call can still be the slow one." },
+      { text: "Raise the timeout to 500 ms so slow calls can finish", why: "A longer timeout only waits longer for the slow call. Pages get no faster, and failing ones get slower." },
     ],
     answer: 0,
   },

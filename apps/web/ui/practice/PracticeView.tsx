@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { Store } from "@tintelix/store";
 import { getStore } from "../store";
-import { ANYWAY_LIMIT, loadPractice, type PracticeData, type SessionCard } from "./data";
+import { ANYWAY_LIMIT, loadPractice, nextCardText, type PracticeData, type SessionCard } from "./data";
+import { PRACTICE_HOME } from "./events";
 import { ReviewSession } from "./ReviewSession";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const when = (d: Date) => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
 /** The Practice page: what's due, the weakest topic and mastery, or a review session once one starts. */
 export function PracticeView({ store: given, now: fixed }: { store?: Store; now?: Date } = {}) {
@@ -19,6 +19,15 @@ export function PracticeView({ store: given, now: fixed }: { store?: Store; now?
     void loadPractice(store, fixed ?? new Date()).then(setData);
   }, [store, fixed]);
   useEffect(reload, [reload]);
+  // The top bar's Practice tab, clicked here, closes an open session.
+  useEffect(() => {
+    const home = () => {
+      setSession(null);
+      reload();
+    };
+    window.addEventListener(PRACTICE_HOME, home);
+    return () => window.removeEventListener(PRACTICE_HOME, home);
+  }, [reload]);
 
   if (session) {
     return (
@@ -72,7 +81,7 @@ export function PracticeView({ store: given, now: fixed }: { store?: Store; now?
               <>
                 <div>
                   <h2>Nothing due today</h2>
-                  {data.next && <p>Next card: {when(data.next)}</p>}
+                  {data.next && <p>Next card: {nextCardText(data.next, fixed ?? new Date())}</p>}
                 </div>
                 <button type="button" className="btn" onClick={() => setSession({ cards: data.cards.slice(0, ANYWAY_LIMIT), countNew: false })}>
                   Practise anyway
@@ -106,7 +115,7 @@ export function PracticeView({ store: given, now: fixed }: { store?: Store; now?
                         <li key={t.topic}>
                           <span>{t.topic}</span>
                           <b>{t.pct}%</b>
-                          <button type="button" className="btn sm" onClick={() => setSession({ cards: data.topicCards(t.lessonId), countNew: false })}>
+                          <button type="button" className="btn sm" aria-label={`Practise ${t.topic}`} onClick={() => setSession({ cards: data.topicCards(t.lessonId), countNew: false })}>
                             Practise
                           </button>
                         </li>
