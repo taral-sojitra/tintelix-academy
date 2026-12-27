@@ -34,7 +34,7 @@ export const suggestSteps: Step[] = [
     short: "It breaks",
     text: [
       "At full traffic, **{rate}** requests a second each sort a long list of matching rows: the database is **{dbBusyPct}** busy and **{dbFailPct}** of suggestions arrive too late to matter.",
-      "Short prefixes are the worst: a {prefixLen}-letter prefix matches **{matchRows}** rows, {queryMs} a query. Try it: one letter is far worse; three letters are almost free.",
+      "Short prefixes are the worst: a {prefixLen}-letter prefix matches **{matchRows}** rows, {queryMs} a query. Try it: fewer letters are far worse; more are almost free.",
     ],
     note: { kind: "watch", text: "Red requests are suggestions that came back after the person had typed on." },
     changed: [{ kind: "mod", label: "Traffic", value: "full" }],

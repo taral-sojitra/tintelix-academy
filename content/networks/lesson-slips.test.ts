@@ -17,7 +17,7 @@ const text = (steps: Step[], id: string) => steps.find((s) => s.id === id)!.text
 // Slips found by PR 4's content check, read in the rendered lessons.
 describe("Networks lesson text", () => {
   it("HTTP/1.1: says where the 800 ms comes from, including opening the other connections", () => {
-    expect(text(httpSteps, "http1")).toContain("Opening the other 5 connections takes 2 more round trips");
+    expect(text(httpSteps, "http1")).toContain("Opening the other connections takes 2 more round trips");
   });
 
   it("never puts \"a\" in front of a live number, which reads \"a 11\" or \"a 80\"", () => {

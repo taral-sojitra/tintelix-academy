@@ -47,6 +47,9 @@ describe("search autocomplete model", () => {
     const breaks = suggestSteps.find((x) => x.id === "it-breaks")!.text.join(" ");
     expect(breaks).toContain("{prefixLen}");
     expect(breaks).not.toContain("one letter matches");
+    // True at every slider position, including one letter.
+    expect(breaks).toContain("fewer letters are far worse");
+    expect(breaks).not.toContain("one letter is far worse");
     expect(breaks).not.toContain("thousands of rows");
   });
 });

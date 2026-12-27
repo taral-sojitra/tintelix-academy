@@ -2,15 +2,14 @@ import type { Question } from "@tintelix/schema";
 
 export const natQuestions: Question[] = [
   {
-    id: "nat-source-seen",
+    id: "nat-out-and-back",
     lesson: "net-nat",
     step: "rewrite-out",
     level: 1,
-    type: "choice",
-    prompt: "A laptop at 192.168.1.42:51000, behind a home router whose public address is 203.0.113.10, opens a connection. What source does the server see?",
-    options: ["203.0.113.10 and a port the router picked", "192.168.1.42:51000, the laptop's own address", "203.0.113.10:80, the port for web traffic"],
-    answer: 0,
-    why: "The router swaps the private source for its public address and a fresh port, and records the pair. The server never learns the laptop exists.",
+    type: "order",
+    prompt: "Put the laptop's request and its reply in order as they pass through the home router.",
+    items: ["The laptop sends from 192.168.1.42:51000", "The router sends it on from 203.0.113.10:40001 and notes the pair", "The server replies to 203.0.113.10:40001", "The router finds port 40001 in its table and passes the reply to the laptop"],
+    why: "On the way out the router swaps the private source for its public address and a fresh port, and writes the pair down. The reply comes back to that port, and the table says whose it is.",
   },
   {
     id: "nat-entries",
