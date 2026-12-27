@@ -7,7 +7,7 @@ export const sagaQuestions: Question[] = [
     step: "compensate",
     level: 1,
     type: "order",
-    prompt: "Booking a courier fails for an order. Put the saga's steps in order, from the first.",
+    prompt: "A saga charges the card, then reserves the items, then books a courier, and the booking fails. Put every step in order, from the first.",
     items: ["Charge the card", "Reserve the items", "Booking a courier fails", "Release the items", "Refund the card"],
     why: "Each step commits in its own service. When a later one fails, the done steps are undone in reverse: release the items, then refund the card.",
   },

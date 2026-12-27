@@ -8,7 +8,7 @@ export const serviceDiscoveryQuestions: Question[] = [
     level: 1,
     type: "order",
     prompt: "Put a Payments instance's life in the registry in order.",
-    items: ["It starts and registers its name, address and port", "It sends a heartbeat every few seconds", "Orders looks up Payments and caches the list", "It stops cleanly and deregisters"],
+    items: ["It starts and registers its name, address and port", "It sends a heartbeat every few seconds", "It stops cleanly and deregisters", "Orders' next lookup no longer lists it"],
     why: "Instances register themselves, prove they're alive with heartbeats, and say goodbye when they stop. Callers read the live list instead of an address written in a file.",
   },
   {

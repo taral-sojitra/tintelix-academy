@@ -7,10 +7,10 @@ export const distributedTracingQuestions: Question[] = [
     step: "spans",
     level: 2,
     type: "choice",
-    prompt: "Orders' p99 is 1,810 ms and Payments' is 1,620 ms. A trace's waterfall shows fraud-check taking 1,590 ms of its own. Which hop should be made faster?",
+    prompt: "Orders' p99 is 1810 ms and Payments' is 1620 ms. A trace's waterfall shows fraud-check taking 1590 ms of its own. Which hop should be made faster?",
     options: ["Fraud-check: nearly all of the time is its own", "Orders: its p99 is the highest of the services", "Payments: every slow checkout passes through it"],
     answer: 0,
-    why: "Orders and Payments look slow because they wait on the call below them. The waterfall shows whose own time it is: fraud-check's 1,590 ms.",
+    why: "Orders and Payments look slow because they wait on the call below them. The waterfall shows whose own time it is: fraud-check's 1590 ms.",
   },
   {
     id: "trace-head-sampling",

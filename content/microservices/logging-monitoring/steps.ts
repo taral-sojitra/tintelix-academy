@@ -22,7 +22,7 @@ export const loggingSteps: Step[] = [
     short: "Central logs",
     text: [
       "Each service writes one JSON object per line to standard output: the time, the level, the service, the message, and any field worth searching. A collector on every node ships the lines to one **log store**, such as Loki or Elasticsearch, so they outlive the pods.",
-      "Volume adds up. Lines per request, per service: **{linesPerRequest}**; across {requestsPerDay} requests a day that's **{gbPerDay} GB** of logs a day. Log what you'd search for, and keep debug lines off by default.",
+      "Volume adds up. Lines per request, per service: **{linesPerRequest}**, about 300 bytes each; across 5 services and {requestsPerDay} requests a day that's **{gbPerDay} GB** of logs a day. Log what you'd search for, and keep debug lines off by default.",
     ],
     changed: [{ kind: "add", label: "Log store", value: "every service's lines, as JSON" }],
     controls: ["linesPerRequest"],

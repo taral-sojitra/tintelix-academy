@@ -11,7 +11,7 @@ export const eventDrivenQuestions: Question[] = [
     options: [
       { text: "The fields readers need: items and address", why: "Nobody calls Orders back. Each field is a promise to readers, so add freely and remove or rename slowly." },
       { text: "Only the order id, so the event stays tiny", why: "Every subscriber calls Orders back for the details: Orders is in the path of every reaction again." },
-      { text: "Every column of the order's database row", why: "Internal columns become promises to readers you may not know, so Orders can no longer change its own table." },
+      { text: "Every column of the order's database row", why: "Internal columns become promises to readers you may not know, so Orders can't change its own table without breaking them." },
     ],
     answer: 0,
   },

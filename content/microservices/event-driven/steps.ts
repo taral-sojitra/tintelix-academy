@@ -23,7 +23,7 @@ export const eventDrivenSteps: Step[] = [
     text: [
       "Orders publishes one event, **OrderPlaced**, to an event bus and stops there. Payments, Stock, Email and Loyalty each **subscribe** and react on their own. Orders now knows **{eventKnows}** of them.",
       "When Recommendations wants to suggest a next purchase, it subscribes too, and Orders doesn't change at all: **{subscribers}** subscribers. An event says what happened (OrderPlaced), not what to do (SendEmail); each subscriber decides that for itself.",
-      "With Payments and Stock reacting on their own, Orders answers the shopper \"order received\" and keeps the order **pending** until the confirmation email arrives. Lesson 4 kept those two as calls so the page itself could say confirmed: this is the other side of that trade.",
+      "With Payments and Stock reacting on their own, Orders answers the shopper \"order received\": the order stays **pending** until Payments and Stock have done their part, and the shopper hears by email. Lesson 4 kept those two as calls so the page itself could say confirmed: this is the other side of that trade.",
     ],
     note: { kind: "idea", text: "A command asks one service to do something; an event tells anyone listening that something happened." },
     changed: [{ kind: "add", label: "Event bus", value: "OrderPlaced, subscribed to by {subscribers} services" }],

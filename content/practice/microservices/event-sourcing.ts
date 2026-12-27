@@ -17,7 +17,7 @@ export const eventSourcingQuestions: Question[] = [
     step: "snapshots",
     level: 2,
     type: "number",
-    prompt: "Applying one event takes 0.02 ms. An account has 30,000 events, with a snapshot saved every 500. At most, how long does loading it take?",
+    prompt: "Applying one event takes 0.02 ms. An account has 30,000 events, with a snapshot saved every 500 events. As new events keep arriving, what's the longest a load can take?",
     answer: 10,
     unit: "ms",
     trap: 600,

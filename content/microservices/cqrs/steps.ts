@@ -7,7 +7,7 @@ export const cqrsSteps: Step[] = [
     title: "One model, two jobs",
     short: "One model",
     text: [
-      "Orders keeps its data normalized so writes stay safe: orders, order_items, and its own products (price and GST) and customers (delivery addresses) tables. The **My orders** page needs all four, so every view runs a **{joinTables}**-table join: **{joinMs}**.",
+      "Orders keeps its data normalized so writes stay safe: orders, order_items, and its own products (price and GST) and customers (delivery addresses) tables. The **My orders** page needs all four, so every view joins **{joinTables}** tables: **{joinMs}**.",
       "Views outnumber orders **{readRatio}** to 1. At **{viewsPerMin}** views a minute that's **{joinSec}** of database work every minute, about {joinCores} cores busy with one join, on the same database that has to take the writes.",
     ],
     note: { kind: "watch", text: "Shape the tables for writes and the page is slow; shape them for the page and every write gets harder. One model can't fit both." },

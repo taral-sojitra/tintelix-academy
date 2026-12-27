@@ -257,7 +257,7 @@ describe("the Microservices lessons after the PR 3 review", () => {
     expect(tiles("kafka-rabbitmq", 2)).toMatch(/down \{loyaltyDownMin\} min/);
     expect(words("kafka-rabbitmq", "partitions")).toMatch(/can read up to \*\*\{groupRate\}\*\*/);
     expect(tiles("kafka-rabbitmq", 4)).toMatch(/Group can read/);
-    expect(words("kafka-rabbitmq", "replay")).toMatch(/Analytics processes \{readRate\}/);
+    expect(words("kafka-rabbitmq", "replay")).toMatch(/Analytics consumer processes \{readRate\}/);
     for (const c of Object.values(lesson("kafka-rabbitmq").controls)) expect(c.readout ?? "").not.toMatch(/(?<!up to )\*\*\{groupRate\}\*\*/);
   });
 });
@@ -614,7 +614,7 @@ describe("the Microservices lessons after the cleanup", () => {
 
   it("lesson 2: the wrong-lines step ties the extra calls to the split rules, not to every checkout", () => {
     expect(words("service-boundaries", "wrong-lines")).not.toMatch(/every checkout asks Payments/);
-    expect(words("service-boundaries", "wrong-lines")).toMatch(/checkouts that touch a split rule/);
+    expect(words("service-boundaries", "wrong-lines")).toMatch(/Checkouts that touch a split rule/);
   });
 
   it("lesson 4 quotes its counts from the model, not typed numbers", () => {
@@ -625,7 +625,7 @@ describe("the Microservices lessons after the cleanup", () => {
   });
 
   it("lesson 5 quotes gRPC's frame header from the model", () => {
-    expect(words("rest-vs-grpc", "grpc")).toMatch(/plus a \{frameBytes\}-byte header/);
+    expect(words("rest-vs-grpc", "grpc")).toMatch(/plus a header of \{frameBytes\} bytes/);
     expect(run("rest-vs-grpc").frameBytes).toBe(5);
   });
 
@@ -700,7 +700,7 @@ describe("the Microservices lessons after the cleanup review", () => {
     expect(JSON.stringify(components.find((c) => c.id === "service-registry")!.numbers)).toMatch(/about 3 min in practice/);
     expect(words("kafka-rabbitmq", "rabbit")).toMatch(/goes to one reader, and RabbitMQ redelivers it if that reader fails before acknowledging/);
     expect(words("kafka-rabbitmq", "rabbit")).not.toMatch(/handled once/);
-    expect(words("rest-vs-grpc", "grpc")).toMatch(/a \{frameBytes\}-byte header/);
+    expect(words("rest-vs-grpc", "grpc")).toMatch(/a header of \{frameBytes\} bytes/);
     expect(words("service-boundaries", "wrong-lines")).not.toMatch(/\{changesPerWeek\} need two teams/);
     expect(lesson("service-boundaries").controls.crossPct!.readout).not.toMatch(/changes need two teams/);
   });

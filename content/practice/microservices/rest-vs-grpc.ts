@@ -21,9 +21,9 @@ export const restVsGrpcQuestions: Question[] = [
     level: 2,
     type: "choice",
     prompt: "The gateway gives a request 300 ms. Over gRPC, how does Stock, two hops down, know when to stop working on it?",
-    options: ["Orders passes the time left in a grpc-timeout header", "Stock sets its own timeout of 1,000 ms for each call", "The gateway calls Stock directly to cancel the call"],
+    options: ["Orders passes the time left in a grpc-timeout header", "Stock sets its own timeout of 1000 ms for each call", "The gateway calls Stock directly to cancel the call"],
     answer: 0,
-    why: "Each service passes on whatever time is left, so Stock knows it has 250 ms and stops then, instead of working on for a gateway that has given up.",
+    why: "Orders spends 50 ms and passes on the 250 ms left, so Stock stops then, instead of working on for a gateway that has given up.",
   },
   {
     id: "grpc-sticky-fix",

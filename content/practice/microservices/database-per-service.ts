@@ -17,7 +17,7 @@ export const databasePerServiceQuestions: Question[] = [
     step: "events",
     level: 2,
     type: "tradeoff",
-    prompt: "Shipping needs each order's delivery address to print a label, and Orders owns the address. How should Shipping get it?",
+    prompt: "Shipping needs each order's delivery address to print a label, and Orders owns the address. Labels must keep printing even when Orders is down. How should Shipping get it?",
     options: [
       { text: "Keep its own copy, updated by AddressChanged events", why: "Labels print even while Orders is down. The copy lags by a fraction of a second, which is fine for an address." },
       { text: "Read the address column in Orders' database", why: "The next rename in Orders breaks Shipping again: the table becomes a contract nobody wrote down." },

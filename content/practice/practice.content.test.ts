@@ -48,14 +48,14 @@ describe("the Practice question bank", () => {
   const SLIPS: Record<string, number[]> = {
     // Only the changes needing both services; every change deploying both.
     "sb-split-deploys": [12, 60],
-    // The minutes alone; 60 ÷ 15.
-    "sync-backlog": [15, 4],
+    // The minutes alone; 3,600 ÷ 15; an hour's orders.
+    "sync-backlog": [15, 240, 3600],
     // One connection, as on HTTP/2; one connection per call a second.
     "grpc-h1-connections": [1, 1200],
     // Only the 20 s heartbeat wait; only the 30 s cache.
     "sd-crash-failures": [200, 300],
-    // 50 × 7 with no minutes in a day; forgetting the 24 hours (50 × 60 × 7).
-    "mq-kafka-stored": [350, 21000],
+    // 100 × 7 with no minutes in a day; forgetting the 24 hours (100 × 60 × 7); the lesson's own 403,200.
+    "mq-kafka-stored": [700, 42000, 403200],
     // A minute's duplicates; an hour's.
     "ed-duplicates-day": [0.3, 18],
     // Cores rather than seconds (360 ÷ 60); 40 ms read as 0.004 s.

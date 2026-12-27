@@ -35,7 +35,7 @@ export const serviceBoundariesQuestions: Question[] = [
     options: [
       { text: "Move the discount code so one service owns the rule", why: "Most changes stay inside one service again: one team, one deploy, no shared release date." },
       { text: "Agree a weekly slot to deploy the two together", why: "That's a distributed monolith: network calls between services that still can't ship on their own." },
-      { text: "Split discounts out into a third service of its own", why: "Now three teams change together instead of two: the line is still in the wrong place." },
+      { text: "Have Orders call Payments over the network for each discount check", why: "The rule is still split: one more network call per checkout, and both teams still change together." },
     ],
     answer: 0,
   },

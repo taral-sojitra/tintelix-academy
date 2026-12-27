@@ -10,7 +10,7 @@ export const kubernetesQuestions: Question[] = [
     prompt: "node-3 dies at 03:00 with one Orders pod on it. With default settings, about how long until Kubernetes moves that pod to another node?",
     options: ["About 6 minutes: 50 s to NotReady, then 5 min", "About 5 seconds, as for a deleted pod", "Never: the on-call person has to move it"],
     answer: 0,
-    why: "A deleted pod is replaced in seconds, but a node first has to miss heartbeats for 50 s, and its pods are moved after another 5 minutes. Two replicas keep Orders up meanwhile.",
+    why: "A deleted pod is replaced in seconds, but a node first has to miss heartbeats for 50 s, and its pods are moved after another 5 minutes. Orders' other replicas keep it up meanwhile; with only one, it's down.",
   },
   {
     id: "k8s-readiness",
@@ -29,7 +29,7 @@ export const kubernetesQuestions: Question[] = [
     step: "rolling-update",
     level: 2,
     type: "tradeoff",
-    prompt: "Orders runs 3 replicas and is moving to a new image. How many pods should the rolling update allow to be unavailable?",
+    prompt: "Orders runs 3 replicas and needs all 3 at busy times; the cluster has room for one extra pod. Moving to a new image, how many pods should the rolling update allow to be unavailable?",
     options: [
       { text: "None, starting one new pod before each old one stops", why: "Ready pods never drop below 3, and the rollout takes about a minute." },
       { text: "One, so an old pod stops before its new one is ready", why: "A little faster, but Orders runs on 2 of 3 pods during the rollout, which a busy hour may not survive." },
