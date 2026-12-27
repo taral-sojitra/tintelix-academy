@@ -14,10 +14,10 @@ describe("the Practice question bank", () => {
     networks: ["Models", "Addressing", "Transport", "Application", "Moving packets", "Performance"],
     microservices: ["Foundations", "Communication", "Events", "Resilience", "Deploying", "Observability"],
     apis: ["HTTP basics", "Designing REST APIs", "Security", "Reliability", "Beyond REST"],
-    linux: ["Getting around", "Permissions and users", "Finding and combining", "Processes"],
+    linux: ["Getting around", "Permissions and users", "Finding and combining", "Processes", "Shell environment", "Remote and network"],
   };
   /** Subjects that must have every module covered. */
-  const COMPLETE = ["system-design", "networks", "microservices", "apis"];
+  const COMPLETE = ["system-design", "networks", "microservices", "apis", "linux"];
   const coveredModules = () =>
     Object.entries(COVERED).flatMap(([id, titles]) => subjects.find((x) => x.id === id)!.modules.filter((m) => titles.includes(m.title)).map((m) => ({ ...m, subject: id })));
   /** A lesson that lives in this subject: no home set, or this subject's own. A lesson shared from elsewhere is checked there. */

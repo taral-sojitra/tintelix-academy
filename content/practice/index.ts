@@ -93,6 +93,11 @@ import { processesQuestions } from "./linux/processes";
 import { signalsQuestions } from "./linux/signals";
 import { systemdQuestions } from "./linux/systemd";
 import { cronQuestions } from "./linux/cron";
+import { environmentQuestions } from "./linux/environment";
+import { bashScriptingQuestions } from "./linux/bash-scripting";
+import { packagesQuestions } from "./linux/packages";
+import { sshQuestions } from "./linux/ssh";
+import { networkToolsQuestions } from "./linux/network-tools";
 import { restQuestions } from "./apis/rest";
 import { endpointsQuestions } from "./apis/endpoints";
 import { parametersQuestions } from "./apis/parameters";
@@ -273,6 +278,13 @@ export const practiceQuestions: Question[] = [
   ...signalsQuestions,
   ...systemdQuestions,
   ...cronQuestions,
+  // Linux, Shell environment
+  ...environmentQuestions,
+  ...bashScriptingQuestions,
+  ...packagesQuestions,
+  // Linux, Remote and network
+  ...sshQuestions,
+  ...networkToolsQuestions,
   // Microservices, Foundations (monolith vs microservices is shared with System Design)
   ...serviceBoundariesQuestions,
   ...databasePerServiceQuestions,
