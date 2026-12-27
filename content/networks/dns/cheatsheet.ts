@@ -11,6 +11,6 @@ export const dnsCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "TTL",
-    text: ["How long anyone may cache an answer. A {ttlSec} TTL with {lookupsPerHour} lookups an hour: {hitPct} cached, {avgMs} average, changes reach everyone within {changeMin} min. Lower it before moving a site."],
+    text: ["How long anyone may cache an answer. With a TTL of {ttlSec} and {lookupsPerHour} lookups an hour: {hitPct} cached, {avgMs} average, changes reach everyone within {changeMin} min. Lower it before moving a site."],
   },
 ];

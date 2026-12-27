@@ -14,7 +14,7 @@ export const sagaQuestions: Question[] = [
   {
     id: "saga-who-runs-it",
     lesson: "ms-saga",
-    step: "orchestrator",
+    step: "choreography",
     level: 2,
     type: "tradeoff",
     prompt: "The order flow has grown to seven steps, and support keeps asking where a given order stands. How should the saga be run?",
