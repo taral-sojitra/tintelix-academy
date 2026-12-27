@@ -1,4 +1,5 @@
 import { formatOutput } from "@tintelix/schema/format";
+import { lessons } from "../index";
 import { bandwidthSteps } from "./bandwidth/steps";
 import { dhcpModel } from "./dhcp/model";
 import { dhcpSteps } from "./dhcp/steps";
@@ -23,6 +24,13 @@ describe("Networks lesson text", () => {
     expect(text(latencySteps, "cut-it")).toContain("has a round trip of **{edgeRttMs}**");
     expect(text(bandwidthSteps, "fill-the-pipe")).toContain("across a round trip of {rttMs}");
     expect(text(bandwidthSteps, "loss")).toContain("a round trip of **{rttMs}**");
+    // Every step and cheatsheet in the subject, not just the ones the content check read.
+    const net = lessons.filter((l) => l.id.startsWith("net-"));
+    expect(net).toHaveLength(19);
+    const found = net.flatMap((l) =>
+      [...l.steps.flatMap((st) => st.text), ...l.cheatsheet.flatMap((c) => c.text)].filter((t) => /\ba \*{0,2}\{/.test(t)).map((t) => `${l.id}: ${t.slice(0, 60)}`),
+    );
+    expect(found).toEqual([]);
   });
 
   it("NAT: the 32 homes on one carrier-grade address include yours", () => {

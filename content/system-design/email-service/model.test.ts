@@ -6,7 +6,8 @@ const run = (extra: Record<string, number> = {}) => emailModel.run({ ...emailMod
 const show = (extra: Record<string, number>, name: string) => formatOutput(name, run(extra)[name]!);
 
 describe("email service model", () => {
-  it("a billion inboxes: 1.4 million messages a second at peak, about 3,000 PB of new mail a year", () => {
+  it("a billion inboxes: 1.4 million messages a second at peak, about 4,600 PB of new mail a year", () => {
+    expect(show({}, "totalPbYear")).toBe("4,599");
     expect(show({}, "recvRate")).toBe("694,444");
     expect(show({}, "peakRecv")).toBe("1,388,889");
     expect(show({}, "bodiesPbYear")).toBe("1,314");

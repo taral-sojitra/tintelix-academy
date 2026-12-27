@@ -64,7 +64,7 @@ export const arpSteps: Step[] = [
     title: "Why every device caches",
     short: "The cost",
     text: [
-      "Imagine no cache. Each of the laptop's {packetsPerMin} packets a minute would need its own question, and every question interrupts every other device on the network (**{askedDevices}** here): **{noiseNoCache}** frames a minute they have to read and throw away. With a {cacheSec} cache it's **{noiseCached}** a minute, **{savedPct}** less.",
+      "Imagine no cache. Each of the laptop's {packetsPerMin} packets a minute would need its own question, and every question interrupts every other device on the network (**{askedDevices}** here): **{noiseNoCache}** frames a minute they have to read and throw away. With answers cached for {cacheSec}, it's **{noiseCached}** a minute, **{savedPct}** less.",
       "That's also why big networks get split into subnets: a broadcast stops at the router, so smaller networks mean fewer devices woken by each question.",
     ],
     note: { kind: "watch", text: "ARP has no proof of who's answering. A device that answers \"192.168.1.1 is at me\" can sit in the middle of your traffic. Encryption, like TLS, keeps what it sees unreadable." },

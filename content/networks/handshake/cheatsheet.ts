@@ -3,7 +3,7 @@ import type { Lesson } from "@tintelix/schema";
 export const handshakeCheatsheet: Lesson["cheatsheet"] = [
   {
     heading: "Opening",
-    text: ["SYN (client's start number), SYN-ACK (server's number, acks the client's), ACK. One round trip: {handshakeMs} at a {rttMs} round trip. The request rides with the ACK; its reply starts arriving at {firstByteMs}."],
+    text: ["SYN (client's start number), SYN-ACK (server's number, acks the client's), ACK. One round trip: {handshakeMs} at a round trip of {rttMs}. The request rides with the ACK; its reply starts arriving at {firstByteMs}."],
   },
   {
     heading: "Closing",

@@ -21,7 +21,7 @@ export const dhcpSteps: Step[] = [
     short: "Four messages",
     text: [
       "**DHCP** (Dynamic Host Configuration Protocol) takes four messages. **Discover**: the phone, with no address of its own, broadcasts to everyone: is there a DHCP server? **Offer**: the server picks a free address from its pool and offers it, 192.168.1.101.",
-      "**Request**: the phone broadcasts again, \"I'll take .101\", so any other server that made an offer knows it lost. **Ack**: the server confirms. The address is the phone's for a **{leaseHours}-hour lease**.",
+      "**Request**: the phone broadcasts again, \"I'll take .101\", so any other server that made an offer knows it lost. **Ack**: the server confirms. The address is the phone's on a lease of **{leaseHours} {leaseHours:hour|hours}**.",
     ],
     note: { kind: "tip", text: "Discover, Offer, Request, Ack: people remember it as DORA." },
     changed: [{ kind: "add", label: "DHCP", value: "4 messages" }],

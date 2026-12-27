@@ -11,7 +11,7 @@ export const emailServiceQuestions: Question[] = [
     options: [
       { text: "Shard whole mailboxes by user, with attachments in object storage by hash", why: "Everything a person touches is in one shard, storage sets the shard count, and a file sent to many people is stored once." },
       { text: "Shard by the date each message arrived, so old mail moves to cheap shards", why: "Every new message lands on today's shard, and showing one inbox has to ask every shard." },
-      { text: "Keep one database, and add read replicas as people read more mail", why: "Replicas add reads, not 1.4 million writes a second or nearly 3,000 PB a year." },
+      { text: "Keep one database, and add read replicas as people read more mail", why: "Replicas add reads, not 1.4 million writes a second or about 4,600 PB a year." },
     ],
     answer: 0,
   },

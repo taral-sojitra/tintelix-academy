@@ -34,7 +34,7 @@ export const bandwidthSteps: Step[] = [
     title: "Filling a long pipe",
     short: "Fill the pipe",
     text: [
-      "TCP can only send so much before it needs an ACK back. To keep a {bandwidthMbps} Mbit/s pipe full across a round trip of {rttMs}, **{bdpKB} KB** must be on its way at once: the **bandwidth-delay product**. The longer the round trip, the more must be in flight.",
+      "TCP can only send so much before it needs an ACK back. To keep a pipe of {bandwidthMbps} Mbit/s full across a round trip of {rttMs}, **{bdpKB} KB** must be on its way at once: the **bandwidth-delay product**. The longer the round trip, the more must be in flight.",
       "TCP doesn't start there. It sends about 14 KB, then doubles each round trip, called slow start. A short download can finish before it ever gets near full speed.",
     ],
     controls: ["rttMs", "bandwidthMbps"],
