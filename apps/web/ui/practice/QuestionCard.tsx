@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Answer } from "@tintelix/schema";
 import { Md } from "../sql/Md";
 import type { SessionCard } from "./data";
@@ -49,12 +49,15 @@ export function QuestionCard({ card, result, onAnswer }: { card: SessionCard; re
     [next[i], next[i + by]] = [next[i + by]!, next[i]!];
     return next;
   });
+  // A card is shown in place of the button that was pressed (Start review, Next), so it takes the focus.
+  const root = useRef<HTMLElement>(null);
+  useEffect(() => root.current?.focus(), []);
   const submitNumber = (e: FormEvent) => {
     e.preventDefault();
     if (typed.trim() !== "") onAnswer(typed);
   };
   return (
-    <article className={`px-card${answered ? (result.correct ? " right" : " wrong") : ""}`}>
+    <article ref={root} tabIndex={-1} className={`px-card${answered ? (result.correct ? " right" : " wrong") : ""}`}>
       <span className="eyebrow">
         {card.subject} · {card.topic}
       </span>

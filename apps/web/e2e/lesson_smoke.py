@@ -3045,6 +3045,87 @@ async def pref_saved(page, key):
     )
 
 
+async def lesson_reached(page, lesson_id, step):
+    """Waits until the device store has saved the lesson's furthest step, so the next page reads it."""
+    await page.wait_for_function(
+        """([id, step]) => new Promise(done => {
+            const r = indexedDB.open('tintelix');
+            r.onsuccess = () => {
+                const db = r.result;
+                const g = db.transaction('progress').objectStore('progress').get(id);
+                g.onsuccess = () => { db.close(); done((g.result?.furthestStep ?? -1) >= step); };
+                g.onerror = () => { db.close(); done(false); };
+            };
+            r.onerror = () => done(false);
+        })""",
+        arg=[lesson_id, step],
+        timeout=5000,
+    )
+
+
+async def practice_flow(page):
+    """Practice: a lesson's steps unlock its questions, a review session marks and links back, and a SQL prediction adds SQL to Mastery."""
+    await page.goto(BASE + "/practice", wait_until="load")
+    await expect(page.get_by_role("heading", name="No cards yet")).to_be_visible(timeout=10000)
+    await page.goto(BASE + "/system-design/latency-percentiles", wait_until="load")
+    await page.wait_for_selector(STAGE_READY, timeout=10000)
+    for _ in range(5):
+        await page.keyboard.press("ArrowRight")
+    await expect(page.locator(".narr h2")).to_have_text("What the tail taught us")
+    await lesson_reached(page, "latency-percentiles", 5)
+    await page.get_by_role("navigation", name="Sections").get_by_role("link", name="Practice").click()
+    await expect(page).to_have_url(BASE + "/practice")
+    await expect(page.get_by_role("heading", name="Due today: 3 cards")).to_be_visible(timeout=10000)
+    await expect(page.get_by_text("3 new from lessons you've reached")).to_be_visible()
+    await page.get_by_role("button", name="Start review").click()
+    session = page.locator(".px-session")
+    await expect(session.locator(".px-bar")).to_contain_text("1 of 3")
+    card = session.locator(".px-card")
+    first = card.locator(".px-opts .btn").first
+    if await first.count():
+        await first.click()
+    else:
+        await card.get_by_role("textbox", name="Your answer").fill("10")
+        await card.get_by_role("button", name="Check").click()
+    await expect(card.locator(".px-verdict")).to_be_visible()
+    link = session.get_by_role("link", name="Go to the lesson step")
+    href = await link.get_attribute("href")
+    assert href and href.startswith("/system-design/latency-percentiles?step="), f"step link was {href}"
+    await session.get_by_role("button", name="End session").click()
+    await expect(page.get_by_role("heading", name=re.compile(r"^You got [01] of 1 right\.$"))).to_be_visible()
+    await expect(page.get_by_text("2 cards weren't answered: they stay due.")).to_be_visible()
+    await page.get_by_role("link", name="Back to Practice").click()
+    # The answered card isn't due again today, so two stay due.
+    await expect(page.get_by_role("heading", name="Due today: 2 cards")).to_be_visible(timeout=10000)
+    await page.goto(BASE + "/", wait_until="load")
+    home = page.locator(".px-duecard")
+    await expect(home).to_contain_text("2 cards to review", timeout=10000)
+    await home.get_by_role("link", name="Review now").click()
+    await expect(page).to_have_url(BASE + "/practice")
+    await page.goto(BASE + "/sql/app-and-database", wait_until="load")
+    walk = page.locator(".walk")
+    await expect(walk.locator("[data-panel='database']")).to_contain_text("Wireless Earbuds", timeout=30000)
+    await walk.get_by_role("button", name="Step 5: An order points at its customer").click()
+    await walk.get_by_role("button", name="1", exact=True).click()
+    await expect(walk.locator(".walk-verdict")).to_contain_text("Right.")
+    await page.wait_for_timeout(500)
+    await page.goto(BASE + "/practice", wait_until="load")
+    mastery = page.locator(".px-mastery")
+    await expect(mastery.locator("summary")).to_have_count(2, timeout=10000)
+    await expect(mastery.locator("summary", has_text="SQL")).to_contain_text("100%")
+    await expect(page.get_by_role("heading", name="Due today: 2 cards")).to_be_visible()
+    await page.set_viewport_size({"width": 390, "height": 844})
+    await expect(page.get_by_role("button", name="Start review")).to_be_visible()
+    # The card's link opens its step, then drops ?step= so a reload resumes where the learner was.
+    titles = {"watch-the-tail": "Watch p99, not the average", "fan-out": "Ten calls, and one is slow", "hedge": "Ask twice, keep the first answer"}
+    await page.set_viewport_size({"width": 1440, "height": 900})
+    await page.goto(BASE + href, wait_until="load")
+    await page.wait_for_selector(STAGE_READY, timeout=10000)
+    await expect(page.locator(".narr h2")).to_have_text(titles[href.split("?step=")[1]])
+    await expect(page).to_have_url(BASE + "/system-design/latency-percentiles")
+    return "Practice: empty at first; the latency lesson's 6 steps unlock 3 cards; a session marks an answer and its ?step= link opens that step; ending it leaves 2 due on Practice and Home; a SQL prediction puts SQL at 100% under Mastery"
+
+
 async def dsa_subject(page):
     await page.goto(BASE + "/dsa", wait_until="load")
     await expect(page.get_by_text("24 lessons in 8 modules · 24 open now")).to_be_visible()
@@ -4046,7 +4127,7 @@ async def main() -> None:
     failed = 0
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
-        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, ms_module2, ms_module3, ms_module4, ms_module5, ms_module6, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow]:
+        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, ms_module2, ms_module3, ms_module4, ms_module5, ms_module6, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow, practice_flow]:
             ctx = await browser.new_context(viewport={"width": 1440, "height": 900})
             page = await ctx.new_page()
             errors: list[str] = []

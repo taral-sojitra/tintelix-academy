@@ -21,6 +21,7 @@
 .px-session { display: grid; gap: 14px; }
 .px-bar { display: flex; justify-content: space-between; align-items: center; font-family: var(--mono); font-size: 13px; color: var(--muted); }
 .px-card { display: grid; gap: 12px; padding: 18px 20px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); }
+.px-card:focus:not(:focus-visible) { outline: none; }
 .px-card.right { border-color: var(--green); }
 .px-card.wrong { border-color: var(--red); }
 .px-card .eyebrow { color: var(--primary-ink); }
@@ -33,6 +34,8 @@
 .px-opts .btn { text-align: left; white-space: normal; }
 .px-opts .btn.ans { border-color: var(--green); color: var(--green-ink); background: var(--green-soft); }
 .px-opts .btn.miss { border-color: var(--red); color: var(--red-ink); background: var(--red-soft); }
+/* Once answered, the buttons are disabled; the right answer and the learner's pick stay at full strength. */
+.px-opts .btn.ans:disabled, .px-opts .btn.miss:disabled { opacity: 1; }
 .px-number { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .px-number input { width: 10em; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font: 16px var(--mono); }
 .px-order { display: grid; gap: 10px; justify-items: start; }
@@ -46,5 +49,5 @@
 .px-whys li.best b { color: var(--green-ink); }
 .px-next { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 
-.px-duecard { margin-bottom: 22px; }
+.px-duecard { margin-top: 16px; }
 .px-duecard .eyebrow { display: inline-flex; align-items: center; gap: 6px; color: var(--primary-ink); }

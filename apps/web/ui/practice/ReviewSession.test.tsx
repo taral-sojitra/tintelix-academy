@@ -22,6 +22,11 @@ describe("a review session", () => {
     expect(screen.getByRole("link", { name: "Go to the lesson step" }).getAttribute("href")).toBe("/system-design/latency-percentiles?step=watch-the-tail");
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(screen.getByText("2 of 2")).toBeTruthy();
+    // The Next button is gone, so focus moves to the new card rather than back to the page.
+    const focused = document.activeElement as HTMLElement;
+    expect(focused).not.toBe(document.body);
+    expect(screen.getByRole("region", { name: "Review session" }).contains(focused)).toBe(true);
+    expect(focused.textContent).toContain(practiceQuestions.find((q) => q.id === "estimation-average-rate")!.prompt);
     fireEvent.change(screen.getByRole("textbox", { name: "Your answer" }), { target: { value: "1,000" } });
     fireEvent.click(screen.getByRole("button", { name: "Check" }));
     expect(await screen.findByText("Right.")).toBeTruthy();
@@ -33,6 +38,19 @@ describe("a review session", () => {
       ["practice", true],
       ["practice", true],
     ]);
+  });
+
+  it("ending early counts only the cards answered, and says so when none were", () => {
+    const cards = [card("latency-which-number"), card("estimation-average-rate"), card("queueing-evening-fix")];
+    const { unmount } = render(<ReviewSession cards={cards} store={openStore(null)} now={() => now} onExit={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "p99, 200 ms" }));
+    fireEvent.click(screen.getByRole("button", { name: "End session" }));
+    expect(screen.getByText("You got 1 of 1 right.")).toBeTruthy();
+    expect(screen.getByText("2 cards weren't answered: they stay due.")).toBeTruthy();
+    unmount();
+    render(<ReviewSession cards={cards} store={openStore(null)} now={() => now} onExit={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "End session" }));
+    expect(screen.getByRole("heading", { name: "No cards answered." })).toBeTruthy();
   });
 
   it("shows a prediction card's step, explanation and code", () => {

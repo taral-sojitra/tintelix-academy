@@ -15,17 +15,18 @@ export function ReviewSession({ cards, store, now = () => new Date(), onExit, co
   const [at, setAt] = useState(0);
   const [result, setResult] = useState<CardResult | null>(null);
   const [right, setRight] = useState(0);
+  const [answered, setAnswered] = useState(0);
   const [done, setDone] = useState(false);
   const shownAt = useRef(Date.now());
   const card = cards[at];
 
   if (done || !card) {
+    const left = cards.length - answered;
     return (
       <section className="px-end">
-        <h2>
-          You got {right} of {cards.length} right.
-        </h2>
-        <p>Wrong answers come back tomorrow; right ones in a few days.</p>
+        <h2>{answered === 0 ? "No cards answered." : `You got ${right} of ${answered} right.`}</h2>
+        {answered > 0 && <p>Wrong answers come back tomorrow; right ones in a few days.</p>}
+        {left > 0 && <p>{left === 1 ? "1 card wasn't answered: it stays due." : `${left} cards weren't answered: they stay due.`}</p>}
         <Link className="btn primary" href="/practice" onClick={onExit}>
           Back to Practice
         </Link>
@@ -36,6 +37,7 @@ export function ReviewSession({ cards, store, now = () => new Date(), onExit, co
   const answer = (a: Answer) => {
     const correct = isRight(card, a);
     setResult({ correct, answer: a });
+    setAnswered((n) => n + 1);
     if (correct) setRight((r) => r + 1);
     void answerCard(store, card, a, Date.now() - shownAt.current, now(), countNew);
   };
