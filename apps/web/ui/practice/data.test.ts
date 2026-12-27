@@ -1,0 +1,32 @@
+// @vitest-environment jsdom
+import "fake-indexeddb/auto";
+import { IDBFactory } from "fake-indexeddb";
+import { schedule } from "@tintelix/practice";
+import { openStore } from "@tintelix/store";
+import { loadPractice, practiceIndex } from "./data";
+
+const now = new Date(2026, 11, 27, 10);
+
+describe("Practice's data", () => {
+  it("new questions come in site order, then step order", () => {
+    const ids = practiceIndex().questions.map((q) => q.id);
+    expect(ids.indexOf("queueing-the-last-few-percent")).toBeLessThan(ids.indexOf("queueing-ninety-busy"));
+    const lessonOf = practiceIndex().questions.map((q) => q.lesson);
+    expect(lessonOf.lastIndexOf("latency-percentiles")).toBeLessThan(lessonOf.indexOf("queueing"));
+  });
+
+  it("cards whose content is gone are left out", async () => {
+    const store = openStore(new IDBFactory());
+    const gone = schedule(null, { questionId: "q:gone-question", lessonId: "caching", subject: "System Design", topic: "Caching", level: 1 }, true, now);
+    await store.putCard({ ...gone, due: new Date(2026, 11, 30, 10).toISOString() });
+    for (const correct of [true, false, false]) {
+      await store.addAttempt({ questionId: "q:gone-question", source: "practice", answer: 0, correct, ms: 0, at: now.toISOString(), synced: false });
+    }
+    const data = await loadPractice(store, now);
+    expect(data.next).toBeNull();
+    expect(data.subjects.map((s) => s.subject)).not.toContain("System Design");
+    expect(data.weakest).toBeNull();
+    expect(data.cards).toEqual([]);
+    expect(data.topicCards("caching")).toEqual([]);
+  });
+});

@@ -1,4 +1,4 @@
-import { learnCards, lessonSteps, practiceQuestions, predictionCard, type PredictionCard } from "@tintelix/content";
+import { learnCards, lessonSteps, practiceQuestions, predictionCard, subjects, type PredictionCard } from "@tintelix/content";
 import { dueToday, mark, mastery, nextDue, schedule, weakest, type SubjectMastery, type TopicMastery } from "@tintelix/practice";
 import type { Answer, Question } from "@tintelix/schema";
 import type { Store } from "@tintelix/store";
@@ -47,8 +47,13 @@ const questions = new Map(practiceQuestions.map((q) => [q.id, q]));
 /** The content facts Home's card needs, built on the server and passed down (see due.ts). */
 let built: PracticeIndex | null = null;
 export function practiceIndex(): PracticeIndex {
-  return (built ??= {
-    questions: practiceQuestions.map((q) => ({ id: q.id, lesson: q.lesson, at: lessonsIndex().get(q.lesson)?.steps.indexOf(q.step) ?? -1 })),
+  if (built) return built;
+  // Site order: subject, module, lesson as the subject pages list them; then the step; ties keep file order.
+  const place = new Map(subjects.flatMap((s) => s.modules.flatMap((m) => m.lessons.map((l) => l.id))).map((id, i) => [id, i]));
+  const rank = (lesson: string) => place.get(lesson) ?? Number.MAX_SAFE_INTEGER;
+  const questions = practiceQuestions.map((q) => ({ id: q.id, lesson: q.lesson, at: lessonsIndex().get(q.lesson)?.steps.indexOf(q.step) ?? -1 }));
+  return (built = {
+    questions: questions.map((q, i) => ({ q, i })).sort((a, b) => rank(a.q.lesson) - rank(b.q.lesson) || a.q.at - b.q.at || a.i - b.i).map(({ q }) => q),
     cards: [...practiceQuestions.map((q) => `q:${q.id}`), ...learnCards.map((id) => `learn:${id}`)],
   });
 }
@@ -82,26 +87,26 @@ const present = (c: SessionCard | null): c is SessionCard => c !== null;
 export async function loadPractice(store: Store, now: Date): Promise<PracticeData> {
   const [available, cards, attempts, progress, newPref] = await Promise.all([store.available(), store.allCards(), store.allAttempts(), store.allProgress(), store.getPref(NEW_PREF, { day: "", count: 0 })]);
   const furthest = new Map(progress.map((p) => [p.lessonId, p.furthestStep]));
-  const reached = (q: Question) => {
-    const at = lessonsIndex().get(q.lesson)?.steps.indexOf(q.step) ?? -1;
-    return at >= 0 && (furthest.get(q.lesson) ?? -1) >= at;
-  };
+  // Every stored id counts as seen, so a removed question's card is never offered as new again; the rest of the page
+  // reads only cards whose question or prediction still exists.
   const seen = new Set(cards.map((c) => c.questionId));
+  const live = cards.filter((c) => toSessionCard(c.questionId) !== null);
   const introduced = newPref.day === dayKey(now) ? newPref.count : 0;
-  const m = mastery(attempts, cards, now);
-  const soonest = [...cards].sort((a, b) => a.due.localeCompare(b.due));
+  const m = mastery(attempts, live, now);
+  const soonest = [...live].sort((a, b) => a.due.localeCompare(b.due));
+  const index = practiceIndex();
   return {
     available,
-    due: dueToday(cards, now).map((c) => toSessionCard(c.questionId)).filter(present),
-    fresh: freshQuestions(practiceIndex(), seen, furthest, introduced).map((q) => toSessionCard(`q:${q.id}`)).filter(present),
-    next: nextDue(cards, now),
+    due: dueToday(live, now).map((c) => toSessionCard(c.questionId)).filter(present),
+    fresh: freshQuestions(index, seen, furthest, introduced).map((q) => toSessionCard(`q:${q.id}`)).filter(present),
+    next: nextDue(live, now),
     topics: m.topics,
     subjects: m.subjects,
     weakest: weakest(m.topics),
     cards: soonest.map((c) => toSessionCard(c.questionId)).filter(present),
     topicCards: (lessonId) => [
       ...soonest.filter((c) => c.lessonId === lessonId).map((c) => toSessionCard(c.questionId)),
-      ...practiceQuestions.filter((q) => q.lesson === lessonId && !seen.has(`q:${q.id}`) && reached(q)).map((q) => toSessionCard(`q:${q.id}`)),
+      ...index.questions.filter((q) => q.lesson === lessonId && !seen.has(`q:${q.id}`) && q.at >= 0 && (furthest.get(lessonId) ?? -1) >= q.at).map((q) => toSessionCard(`q:${q.id}`)),
     ].filter(present),
   };
 }

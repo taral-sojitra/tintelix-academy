@@ -2,7 +2,9 @@ import { NUMBER_TOLERANCE, type Answer, type Question } from "@tintelix/schema";
 import type { Attempt, CardState } from "@tintelix/store";
 import { createEmptyCard, fsrs, generatorParameters, Rating, type Card } from "ts-fsrs";
 
-export { dueToday, NEW_PER_DAY, nextDue, pickNew } from "./due";
+import { nextMidnight } from "./due";
+
+export { dueToday, NEW_PER_DAY, nextDue, nextMidnight, pickNew } from "./due";
 
 /** FSRS with short-term learning steps off, so no card comes back the same day (spec §Scheduling). */
 const scheduler = fsrs(generatorParameters({ enable_short_term: false }));
@@ -60,9 +62,11 @@ const toCard = (c: CardState): Card => ({
 /** The card after one review: wrong is rated Again, right is rated Good. */
 export function schedule(prev: CardState | null, meta: Pick<CardState, "questionId" | "lessonId" | "subject" | "topic" | "level">, correct: boolean, now: Date): CardState {
   const next = scheduler.next(prev ? toCard(prev) : createEmptyCard(now), now, correct ? Rating.Good : Rating.Again).card;
+  // FSRS counts days as 24 hours; on a 25-hour day that can land before midnight, so never earlier than tomorrow.
+  const due = new Date(Math.max(next.due.getTime(), nextMidnight(now).getTime()));
   return {
     ...meta,
-    due: next.due.toISOString(),
+    due: due.toISOString(),
     stability: next.stability,
     difficulty: next.difficulty,
     elapsedDays: next.elapsed_days,

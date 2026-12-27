@@ -9,7 +9,7 @@ import type { CardState } from "@tintelix/store";
 export const NEW_PER_DAY = 10;
 
 /** The start of tomorrow on this device. */
-const nextMidnight = (now: Date) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+export const nextMidnight = (now: Date) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
 
 /** Cards due before the next local midnight, earliest first. */
 export function dueToday(cards: CardState[], now: Date): CardState[] {

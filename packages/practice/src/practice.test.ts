@@ -36,6 +36,18 @@ describe("marking", () => {
 });
 
 describe("scheduling", () => {
+  it("never brings a card back the same day across a clock change", () => {
+    const tz = process.env.TZ;
+    process.env.TZ = "America/New_York";
+    try {
+      // 1 Nov 2026 has 25 hours in New York, so "a day later" from 00:30 is 23:30 the same day.
+      const wrong = schedule(null, meta("q:a"), false, new Date(2026, 10, 1, 0, 30));
+      expect(new Date(wrong.due).getTime()).toBeGreaterThanOrEqual(new Date(2026, 10, 2).getTime());
+    } finally {
+      process.env.TZ = tz;
+    }
+  });
+
   it("never brings a card back the same day", () => {
     const now = at(2026, 12, 27, 10);
     const right = schedule(null, meta("q:a"), true, now);
