@@ -2607,22 +2607,24 @@ async def walk_reached_waits(page):
 
 
 async def linux_practice_flow(page):
-    """Linux questions unlock as the walkthrough is read: none on step 1, the lesson's first one once step 2 is open."""
-    await page.goto(BASE + "/linux/file-system", wait_until="load")
-    await walk_reached(page, "linux-file-system", 0)
+    """Linux questions unlock as the walkthrough is read: none on step 3, the lesson's first one once step 4 is open."""
+    term = page.locator(".walk [data-panel='terminal']")
+    await page.goto(BASE + "/linux/file-system?step=where-you-start", wait_until="load")
+    await expect(term).to_contain_text("/home/dev", timeout=15000)
+    await walk_reached(page, "linux-file-system", 2)
     await page.goto(BASE + "/practice", wait_until="load")
-    # This lesson's first question is on step 2, the folders at the top.
+    # This lesson's first question is on step 4, settings in /etc.
     await expect(page.get_by_role("heading", name="No cards yet")).to_be_visible(timeout=10000)
-    await page.goto(BASE + "/linux/file-system?step=the-root", wait_until="load")
-    await expect(page.locator(".walk [data-panel='terminal']")).to_contain_text("dev@shop-server:~$ ls /", timeout=15000)
-    await walk_reached(page, "linux-file-system", 1)
+    await page.goto(BASE + "/linux/file-system?step=settings", wait_until="load")
+    await expect(term).to_contain_text("shop-server", timeout=15000)
+    await walk_reached(page, "linux-file-system", 3)
     await page.goto(BASE + "/practice", wait_until="load")
     await expect(page.get_by_role("heading", name="Due today: 1 card")).to_be_visible(timeout=10000)
     await page.get_by_role("button", name="Start review").click()
     card = page.locator(".px-session .px-card")
     await expect(card).to_contain_text("Linux")
-    await expect(card).to_contain_text("for every job it runs")
-    return "Linux walkthrough: on step 1 Practice has no cards; on step 2 it offers that step's one question"
+    await expect(card).to_contain_text("a setting for the whole machine")
+    return "Linux walkthrough: on step 3 Practice has no cards; on step 4 it offers that step's one question"
 
 
 async def api_walkthrough(page):
