@@ -232,3 +232,9 @@ describe("testCond", () => {
     expect(testCond({ output: "missing", above: 0 }, {})).toBe(false);
   });
 });
+
+describe("quotedOutputs word choice", () => {
+  it("names the output in {name:one|many} too", () => {
+    expect(quotedOutputs("**{calls}** {calls:call|calls} a page, {hops:hop|hops}")).toEqual(["calls", "calls", "hops"]);
+  });
+});

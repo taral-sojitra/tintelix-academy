@@ -7,7 +7,7 @@ export const MAX_TITLE = 40;
 
 /** Names quoted as {name} in content text, in order of appearance. */
 export function quotedOutputs(text: string): string[] {
-  return [...text.matchAll(/\{([A-Za-z][A-Za-z0-9]*)\}/g)].map((m) => m[1]!);
+  return [...text.matchAll(/\{([A-Za-z][A-Za-z0-9]*)(?::[^{}|]*\|[^{}]*)?\}/g)].map((m) => m[1]!);
 }
 
 /** Every rule the content build enforces. An empty result means the content is valid. */

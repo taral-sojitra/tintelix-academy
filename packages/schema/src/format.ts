@@ -79,7 +79,14 @@ export function formatOutput(name: string, value: number): string {
   return grouped.format(value);
 }
 
-/** Replaces {name} placeholders with formatted outputs; unknown names stay as they are. */
+/**
+ * Replaces {name} placeholders with formatted outputs, and {name:one|many} with `one` when the output shows as "1",
+ * else `many` ("{calls} {calls:call|calls}" reads "1 call", "5 calls"); unknown names stay as they are.
+ */
 export function fillOutputs(text: string, outputs: Outputs): string {
-  return text.replace(/\{([A-Za-z][A-Za-z0-9]*)\}/g, (all, name: string) => (name in outputs ? formatOutput(name, outputs[name]!) : all));
+  return text.replace(/\{([A-Za-z][A-Za-z0-9]*)(?::([^{}|]*)\|([^{}]*))?\}/g, (all, name: string, one?: string, many?: string) => {
+    if (!(name in outputs)) return all;
+    const shown = formatOutput(name, outputs[name]!);
+    return one === undefined ? shown : shown === "1" ? one : many!;
+  });
 }

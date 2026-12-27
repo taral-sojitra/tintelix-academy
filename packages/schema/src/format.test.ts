@@ -260,3 +260,18 @@ describe("formatOutput for the availability lesson", () => {
     expect(formatOutput("pageSlowPct", 0.09996)).toBe("0.1%");
   });
 });
+
+describe("fillOutputs word choice", () => {
+  it("{name:one|many} picks the word by how the number shows", () => {
+    expect(fillOutputs("{n} {n:call|calls}", { n: 1 })).toBe("1 call");
+    expect(fillOutputs("{n} {n:call|calls}", { n: 5 })).toBe("5 calls");
+    expect(fillOutputs("{n} {n:call|calls}", { n: 1.2 })).toBe("1.2 calls");
+    expect(fillOutputs("{n} {n:call|calls}", { n: 1.04 })).toBe("1 call");
+    expect(fillOutputs("{n} {n:copy|copies}", { n: 0 })).toBe("0 copies");
+  });
+
+  it("leaves unknown names and JSON braces as they are", () => {
+    expect(fillOutputs("{gone:call|calls}", {})).toBe("{gone:call|calls}");
+    expect(fillOutputs('{"id":7}', { id: 1 })).toBe('{"id":7}');
+  });
+});
