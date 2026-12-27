@@ -146,7 +146,7 @@
   - Use ts-fsrs `fsrs(generatorParameters({ enable_short_term: false }))`.
   - Rate `Rating.Again` for wrong and `Rating.Good` for right.
   - Map the `Card` fields to and from `CardState`, with dates as ISO strings.
-  - Mastery weight is `level × 0.5^(ageDays / 14)`. Only attempts whose `questionId` has a card count (reviews). The percentage is `round(100 × Σw·correct / Σw)`.
+  - Mastery weight is `level × 0.5^(ageDays / 14)`. Reviews only count: every `practice` attempt, plus the first `predict` attempt of each `questionId` that has a card (later lesson re-answers don't count). The percentage is `round(100 × Σw·correct / Σw)`.
 - [ ] **Step 4: Run the tests and watch them pass.**
   Run `pnpm vitest run packages/practice packages/schema`. Expected: PASS.
 - [ ] **Step 5: Commit**
