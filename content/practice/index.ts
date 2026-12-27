@@ -64,6 +64,12 @@ import { ipAddressingQuestions } from "./networks/ip-addressing";
 import { osiModelQuestions } from "./networks/osi-model";
 import { subnettingQuestions } from "./networks/subnetting";
 import { tcpIpModelQuestions } from "./networks/tcp-ip-model";
+import { dnsQuestions } from "./networks/dns";
+import { handshakeQuestions } from "./networks/handshake";
+import { httpQuestions } from "./networks/http";
+import { portsSocketsQuestions } from "./networks/ports-sockets";
+import { tcpVsUdpQuestions } from "./networks/tcp-vs-udp";
+import { tlsQuestions } from "./networks/tls";
 
 export { learnCards } from "./learn";
 
@@ -149,4 +155,12 @@ export const practiceQuestions: Question[] = [
   ...subnettingQuestions,
   ...arpQuestions,
   ...dhcpQuestions,
+  // Networks, module 3: Transport
+  ...tcpVsUdpQuestions,
+  ...handshakeQuestions,
+  ...portsSocketsQuestions,
+  // Networks, module 4: Application
+  ...dnsQuestions,
+  ...httpQuestions,
+  ...tlsQuestions,
 ];
