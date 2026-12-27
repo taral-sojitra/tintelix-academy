@@ -2566,18 +2566,31 @@ async def walk_reached(page, lesson_id, step):
 
 
 async def api_practice_flow(page):
-    """APIs questions unlock as the walkthrough is read: opening a lesson records step 1, walking on records the rest."""
+    """APIs questions unlock as the walkthrough is read: none before their step, one once step 6 is reached."""
     await page.goto(BASE + "/apis/what-is-an-api", wait_until="load")
     walk = page.locator(".walk")
     await expect(walk.locator(".walk-count")).to_have_text("Step 1 of 8", timeout=10000)
     await walk_reached(page, "api-what-is-an-api", 0)
-    for _ in range(2):
+    for _ in range(4):
         await page.keyboard.press("ArrowRight")
-    await expect(walk.locator(".walk-count")).to_have_text("Step 3 of 8")
-    await walk_reached(page, "api-what-is-an-api", 2)
+    await expect(walk.locator(".walk-count")).to_have_text("Step 5 of 8")
+    await walk_reached(page, "api-what-is-an-api", 4)
     await page.goto(BASE + "/practice", wait_until="load")
+    # This lesson's first question is on step 6.
     await expect(page.get_by_role("heading", name="No cards yet")).to_be_visible(timeout=10000)
-    return "APIs walkthrough: opening records step 1, walking to step 3 records it; with no APIs questions yet, Practice has no cards"
+    await page.goto(BASE + "/apis/what-is-an-api", wait_until="load")
+    await expect(walk.locator(".walk-count")).to_have_text("Step 1 of 8", timeout=10000)
+    for _ in range(5):
+        await page.keyboard.press("ArrowRight")
+    await expect(walk.locator(".walk-count")).to_have_text("Step 6 of 8")
+    await walk_reached(page, "api-what-is-an-api", 5)
+    await page.goto(BASE + "/practice", wait_until="load")
+    await expect(page.get_by_role("heading", name="Due today: 1 card")).to_be_visible(timeout=10000)
+    await page.get_by_role("button", name="Start review").click()
+    card = page.locator(".px-session .px-card")
+    await expect(card).to_contain_text("APIs")
+    await expect(card).to_contain_text("staff table")
+    return "APIs walkthrough: at step 5 Practice has no cards; at step 6 it offers that step's one question"
 
 
 async def api_walkthrough(page):

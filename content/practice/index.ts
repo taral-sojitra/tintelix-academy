@@ -70,6 +70,12 @@ import { httpQuestions } from "./networks/http";
 import { portsSocketsQuestions } from "./networks/ports-sockets";
 import { tcpVsUdpQuestions } from "./networks/tcp-vs-udp";
 import { tlsQuestions } from "./networks/tls";
+import { whatIsAnApiQuestions } from "./apis/what-is-an-api";
+import { requestAndResponseQuestions } from "./apis/request-and-response";
+import { httpMethodsQuestions } from "./apis/http-methods";
+import { statusCodesQuestions } from "./apis/status-codes";
+import { headersQuestions } from "./apis/headers";
+import { jsonQuestions } from "./apis/json";
 import { dockerQuestions } from "./microservices/docker";
 import { kubernetesQuestions } from "./microservices/kubernetes";
 import { serviceMeshQuestions } from "./microservices/service-mesh";
@@ -194,6 +200,13 @@ export const practiceQuestions: Question[] = [
   // Networks, module 6: Performance
   ...latencyQuestions,
   ...bandwidthQuestions,
+  // APIs, HTTP basics
+  ...whatIsAnApiQuestions,
+  ...requestAndResponseQuestions,
+  ...httpMethodsQuestions,
+  ...statusCodesQuestions,
+  ...headersQuestions,
+  ...jsonQuestions,
   // Microservices, Foundations (monolith vs microservices is shared with System Design)
   ...serviceBoundariesQuestions,
   ...databasePerServiceQuestions,
