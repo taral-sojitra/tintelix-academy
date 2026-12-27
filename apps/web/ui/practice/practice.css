@@ -20,6 +20,8 @@
 
 .px-session { display: grid; gap: 14px; }
 .px-bar { display: flex; justify-content: space-between; align-items: center; font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.px-count { margin: 0; font: inherit; }
+.px-end h2:focus:not(:focus-visible) { outline: none; }
 .px-card { display: grid; gap: 12px; padding: 18px 20px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); }
 .px-card:focus:not(:focus-visible) { outline: none; }
 .px-card.right { border-color: var(--green); }

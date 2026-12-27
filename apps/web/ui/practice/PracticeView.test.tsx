@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { schedule } from "@tintelix/practice";
 import { openStore, type Store } from "@tintelix/store";
+import { PRACTICE_HOME } from "./events";
 import { PracticeView } from "./PracticeView";
 
 const now = new Date(2026, 11, 27, 10);
@@ -50,5 +51,26 @@ describe("the Practice page", () => {
     expect(await screen.findByText("Weakest topic: NULL · 50%")).toBeTruthy();
     const subjects = screen.getAllByRole("group").map((g) => g.querySelector("summary")?.textContent);
     expect(subjects).toEqual(["SQL50%", "APIs100%"]);
+  });
+
+  it("names each topic's button for its topic", async () => {
+    const store = openStore(new IDBFactory());
+    await withDueCards(store);
+    render(<PracticeView store={store} now={now} />);
+    expect(await screen.findByRole("button", { name: "Practise NULL" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Practise JSON" })).toBeTruthy();
+  });
+
+  it("leaves a session for the overview when the top bar's Practice tab is clicked", async () => {
+    const store = openStore(new IDBFactory());
+    await withDueCards(store);
+    render(<PracticeView store={store} now={now} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start review" }));
+    expect(screen.getByRole("heading", { name: "Card 1 of 2" })).toBeTruthy();
+    act(() => {
+      window.dispatchEvent(new Event(PRACTICE_HOME));
+    });
+    expect(await screen.findByRole("button", { name: "Start review" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Practice" })).toBeTruthy();
   });
 });

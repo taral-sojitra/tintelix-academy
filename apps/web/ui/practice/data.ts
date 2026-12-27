@@ -111,6 +111,15 @@ export async function loadPractice(store: Store, now: Date): Promise<PracticeDat
   };
 }
 
+/** When the next card is due, as the Practice page and a session's end say it: "tomorrow", "in 3 days", or a date. */
+export function nextCardText(next: Date, now: Date): string {
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((day(next) - day(now)) / 86_400_000);
+  if (days <= 1) return "tomorrow";
+  if (days <= 6) return `in ${days} days`;
+  return next.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+}
+
 /** Whether an answer to a card is right. */
 export function isRight(card: SessionCard, answer: Answer): boolean {
   return card.content.kind === "question" ? mark(card.content.question, answer) : answer === card.content.prediction.answer;

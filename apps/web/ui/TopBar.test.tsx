@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { PRACTICE_HOME } from "./practice/events";
 import { TopBar } from "./TopBar";
 
 let path = "/";
@@ -31,6 +32,21 @@ describe("TopBar Practice tab", () => {
     path = "/";
     render(<TopBar />);
     expect(screen.getByRole("link", { name: "Practice" }).getAttribute("href")).toBe("/practice");
+  });
+
+  it("tells an open session to close when clicked on the Practice page, and only there", () => {
+    const sent = vi.spyOn(window, "dispatchEvent");
+    path = "/practice";
+    const { unmount } = render(<TopBar />);
+    fireEvent.click(screen.getByRole("link", { name: "Practice" }));
+    expect(sent.mock.calls.map(([e]) => e.type)).toContain(PRACTICE_HOME);
+    unmount();
+    sent.mockClear();
+    path = "/";
+    render(<TopBar />);
+    fireEvent.click(screen.getByRole("link", { name: "Practice" }));
+    expect(sent.mock.calls.map(([e]) => e.type)).not.toContain(PRACTICE_HOME);
+    sent.mockRestore();
   });
 
   it("is the only current tab on /practice", () => {

@@ -99,7 +99,7 @@ export function QuestionCard({ card, result, onAnswer }: { card: SessionCard; re
           <input
             type="text"
             inputMode="decimal"
-            aria-label="Your answer"
+            aria-label={q.unit ? `Your answer, in ${q.unit}` : "Your answer"}
             aria-invalid={notNumber || undefined}
             aria-describedby={notNumber ? `${card.id}-hint` : undefined}
             value={typed}
