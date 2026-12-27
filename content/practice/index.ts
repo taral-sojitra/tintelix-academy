@@ -7,12 +7,15 @@ import { capTheoremQuestions } from "./system-design/cap-theorem";
 import { cdnQuestions } from "./system-design/cdn";
 import { consistencyModelsQuestions } from "./system-design/consistency-models";
 import { consistentHashingQuestions } from "./system-design/consistent-hashing";
+import { designMethodQuestions } from "./system-design/design-method";
+import { distributedRateLimiterQuestions } from "./system-design/distributed-rate-limiter";
 import { distributedTransactionsQuestions } from "./system-design/distributed-transactions";
 import { estimationQuestions } from "./system-design/estimation";
 import { fanOutQuestions } from "./system-design/fan-out";
 import { healthChecksQuestions } from "./system-design/health-checks";
 import { idempotencyQuestions } from "./system-design/idempotency";
 import { indexingQuestions } from "./system-design/indexing";
+import { keyValueStoreQuestions } from "./system-design/key-value-store";
 import { latencyPercentilesQuestions } from "./system-design/latency-percentiles";
 import { leaderElectionQuestions } from "./system-design/leader-election";
 import { loadBalancingQuestions } from "./system-design/load-balancing";
@@ -25,10 +28,15 @@ import { queueingQuestions } from "./system-design/queueing";
 import { rateLimitingQuestions } from "./system-design/rate-limiting";
 import { replicationQuestions } from "./system-design/replication";
 import { retriesAndCircuitBreakersQuestions } from "./system-design/retries-and-circuit-breakers";
+import { searchAutocompleteQuestions } from "./system-design/search-autocomplete";
+import { searchEngineQuestions } from "./system-design/search-engine";
 import { shardingQuestions } from "./system-design/sharding";
 import { sqlVsNosqlQuestions } from "./system-design/sql-vs-nosql";
 import { statelessServicesQuestions } from "./system-design/stateless-services";
+import { uniqueIdsQuestions } from "./system-design/unique-ids";
+import { urlShortenerQuestions } from "./system-design/url-shortener";
 import { verticalHorizontalScalingQuestions } from "./system-design/vertical-horizontal-scaling";
+import { webCrawlerQuestions } from "./system-design/web-crawler";
 
 export { learnCards } from "./learn";
 
@@ -72,4 +80,13 @@ export const practiceQuestions: Question[] = [
   ...retriesAndCircuitBreakersQuestions,
   ...leaderElectionQuestions,
   ...multiRegionQuestions,
+  // Module 9, Case studies: the method and the classics
+  ...designMethodQuestions,
+  ...urlShortenerQuestions,
+  ...uniqueIdsQuestions,
+  ...keyValueStoreQuestions,
+  ...distributedRateLimiterQuestions,
+  ...webCrawlerQuestions,
+  ...searchEngineQuestions,
+  ...searchAutocompleteQuestions,
 ];
