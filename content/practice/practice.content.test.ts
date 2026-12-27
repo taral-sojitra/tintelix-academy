@@ -12,7 +12,7 @@ describe("the Practice question bank", () => {
   const COVERED: Record<string, string[]> = {
     "system-design": ["Measuring systems", "Scaling out", "Speed", "Data storage", "Consistency", "Messaging and reliability", "Services", "Staying up", "Case studies: the method and the classics", "Case studies: social and real time", "Case studies: media and files", "Case studies: data pipelines", "Case studies: money and orders"],
     networks: ["Models", "Addressing", "Transport", "Application", "Moving packets", "Performance"],
-    microservices: ["Foundations", "Communication", "Resilience"],
+    microservices: ["Foundations", "Communication", "Events", "Resilience"],
   };
   /** Subjects that must have every module covered. */
   const COMPLETE = ["system-design", "networks"];
@@ -54,6 +54,14 @@ describe("the Practice question bank", () => {
     "grpc-h1-connections": [1, 1200],
     // Only the 20 s heartbeat wait; only the 30 s cache.
     "sd-crash-failures": [200, 300],
+    // 50 × 7 with no minutes in a day; forgetting the 24 hours (50 × 60 × 7).
+    "mq-kafka-stored": [350, 21000],
+    // A minute's duplicates; an hour's.
+    "ed-duplicates-day": [0.3, 18],
+    // Cores rather than seconds (360 ÷ 60); 40 ms read as 0.004 s.
+    "cqrs-join-work": [6, 36],
+    // The lesson's 1,000-event tail; the number of snapshots × 0.02.
+    "es-snapshot-load": [20, 1.2],
   };
 
   it("keeps the likely slips outside the margin, not just the trap", () => {

@@ -70,6 +70,11 @@ import { httpQuestions } from "./networks/http";
 import { portsSocketsQuestions } from "./networks/ports-sockets";
 import { tcpVsUdpQuestions } from "./networks/tcp-vs-udp";
 import { tlsQuestions } from "./networks/tls";
+import { kafkaRabbitmqQuestions } from "./microservices/kafka-rabbitmq";
+import { eventDrivenQuestions } from "./microservices/event-driven";
+import { sagaQuestions } from "./microservices/saga";
+import { cqrsQuestions } from "./microservices/cqrs";
+import { eventSourcingQuestions } from "./microservices/event-sourcing";
 import { databasePerServiceQuestions } from "./microservices/database-per-service";
 import { restVsGrpcQuestions } from "./microservices/rest-vs-grpc";
 import { serviceBoundariesQuestions } from "./microservices/service-boundaries";
@@ -191,4 +196,10 @@ export const practiceQuestions: Question[] = [
   ...syncVsAsyncQuestions,
   ...restVsGrpcQuestions,
   ...serviceDiscoveryQuestions,
+  // Microservices, Events
+  ...kafkaRabbitmqQuestions,
+  ...eventDrivenQuestions,
+  ...sagaQuestions,
+  ...cqrsQuestions,
+  ...eventSourcingQuestions,
 ];
