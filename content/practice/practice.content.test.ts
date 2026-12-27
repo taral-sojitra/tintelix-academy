@@ -1,0 +1,52 @@
+import { checkQuestions } from "@tintelix/schema";
+import { lessons, learnCards, lessonSteps, practiceQuestions, predictionCard } from "../index";
+
+describe("the Practice question bank", () => {
+  const steps = new Map([...lessonSteps()].map(([id, l]) => [id, l.steps]));
+
+  it("passes every question check", () => {
+    expect(checkQuestions(practiceQuestions, steps)).toEqual([]);
+  });
+
+  it("has 3 questions for each lesson of System Design module 1, using all four types", () => {
+    for (const lesson of ["latency-percentiles", "queueing", "availability", "estimation"]) {
+      expect(practiceQuestions.filter((q) => q.lesson === lesson), lesson).toHaveLength(3);
+    }
+    expect(new Set(practiceQuestions.map((q) => q.type))).toEqual(new Set(["choice", "tradeoff", "number", "order"]));
+  });
+
+  it("matches each number question to its lesson's model, to the answer's precision", () => {
+    for (const q of practiceQuestions) {
+      if (q.type !== "number" || !q.model) continue;
+      const l = lessons.find((x) => x.id === q.lesson)!;
+      const out = l.model.run({ ...l.model.defaults, ...q.model.inputs })[q.model.output]!;
+      const decimals = (String(q.answer).split(".")[1] ?? "").length;
+      expect(Math.abs(q.answer - out), q.id).toBeLessThanOrEqual(0.5 * 10 ** -decimals + 1e-9);
+    }
+    expect(practiceQuestions.filter((q) => q.type === "number" && !q.model)).toEqual([]);
+  });
+
+  it("knows every lesson's steps and page", () => {
+    expect(lessonSteps().get("latency-percentiles")).toMatchObject({ subject: "System Design", topic: "Latency percentiles", href: "/system-design/latency-percentiles" });
+    expect(lessonSteps().get("sql-having")?.href).toBe("/sql/having");
+    expect(lessonSteps().get("sql-having")?.steps).toContain("both");
+  });
+});
+
+describe("prediction cards", () => {
+  it("names only real SQL, API and Linux predict steps, each with code to show", () => {
+    expect(learnCards.length).toBeGreaterThan(30);
+    for (const id of learnCards) {
+      const card = predictionCard(id);
+      expect(card, id).not.toBeNull();
+      expect(card!.code.length, id).toBeGreaterThan(0);
+      expect(id).toMatch(/^(sql|api|linux)-/);
+    }
+    expect(new Set(learnCards).size).toBe(learnCards.length);
+  });
+
+  it("builds a card from a step", () => {
+    expect(predictionCard("sql-null/not-mumbai")).toMatchObject({ lessonId: "sql-null", stepId: "not-mumbai", answer: 2, options: ["18", "16", "14"] });
+    expect(predictionCard("sql-null/nope")).toBeNull();
+  });
+});

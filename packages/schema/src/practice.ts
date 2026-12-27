@@ -24,3 +24,26 @@ export type Question = z.infer<typeof Question>;
 
 /** An answer: an option's index, typed text (napkin math), or the items in the learner's order. */
 export type Answer = number | string | string[];
+
+/**
+ * Every problem with a question bank, one line per problem naming the question: an unknown lesson or step, a repeated
+ * id, an answer that isn't an option, a field the schema rejects, a number answer that is 0 or not finite.
+ * `steps` maps each lesson id to its step ids.
+ */
+export function checkQuestions(questions: Question[], steps: ReadonlyMap<string, readonly string[]>): string[] {
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  for (const q of questions) {
+    const say = (what: string) => problems.push(`question ${q.id}: ${what}`);
+    const lessonSteps = steps.get(q.lesson);
+    if (!lessonSteps) say(`lesson ${q.lesson} does not exist`);
+    else if (!lessonSteps.includes(q.step)) say(`lesson ${q.lesson} has no step ${q.step}`);
+    if (seen.has(q.id)) say("duplicate id");
+    seen.add(q.id);
+    if ((q.type === "choice" || q.type === "tradeoff") && q.answer >= q.options.length) say(`answer ${q.answer} is not one of its ${q.options.length} options`);
+    const issues = (Question.safeParse(q).error?.issues ?? []).filter((i) => !(q.type === "number" && i.path[0] === "answer"));
+    if (issues[0]) say(`invalid (${issues[0].path.join(".")})`);
+    if (q.type === "number" && (!Number.isFinite(q.answer) || q.answer === 0)) say("the answer must be a finite number other than 0");
+  }
+  return problems;
+}

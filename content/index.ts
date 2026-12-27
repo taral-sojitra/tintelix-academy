@@ -289,3 +289,40 @@ export function lessonSummaries(subjectId: string): LessonSummary[] {
     })),
   );
 }
+
+export { learnCards, practiceQuestions } from "./practice";
+
+/** Every written lesson of every kind, by id: its subject's name, topic, page and step ids in order. */
+export function lessonSteps(): Map<string, { subject: string; topic: string; href: string; steps: string[] }> {
+  const name = new Map<string, string>(subjects.map((s) => [s.id, s.title]));
+  const out = new Map<string, { subject: string; topic: string; href: string; steps: string[] }>();
+  const add = (l: { id: string; home: string; slug: string; topic: string }, steps: { id: string }[]) =>
+    out.set(l.id, { subject: name.get(l.home) ?? l.home, topic: l.topic, href: `/${l.home}/${l.slug}`, steps: steps.map((s) => s.id) });
+  for (const l of lessons) add(l, l.steps);
+  for (const l of [...sqlLessons, ...apiLessons, ...linuxLessons]) add(l, l.walk);
+  for (const l of allDsaLessons) add(l, l.steps);
+  return out;
+}
+
+/** A lesson prediction as a Practice card: what its step shows and asks. `id` is "<lesson id>/<step id>". */
+export interface PredictionCard {
+  lessonId: string;
+  stepId: string;
+  title: string;
+  body: string;
+  code: string;
+  ask: string;
+  options: string[];
+  answer: number;
+  why: string;
+}
+
+/** The card for a SQL, API or Linux prediction, or null when the id names no predict step. */
+export function predictionCard(id: string): PredictionCard | null {
+  const [lessonId, stepId] = id.split("/");
+  const lesson = [...sqlLessons, ...apiLessons, ...linuxLessons].find((l) => l.id === lessonId);
+  const step = (lesson?.walk as { id: string; title: string; body: string; sql?: string; request?: string; commands?: string; predict?: { ask: string; options: string[]; answer: number; why: string } }[] | undefined)?.find((s) => s.id === stepId);
+  if (!lesson || !step?.predict) return null;
+  const { ask, options, answer, why } = step.predict;
+  return { lessonId: lesson.id, stepId: step.id, title: step.title, body: step.body, code: step.sql ?? step.request ?? step.commands ?? "", ask, options, answer, why };
+}
