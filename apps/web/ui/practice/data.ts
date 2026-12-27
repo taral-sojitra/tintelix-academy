@@ -44,11 +44,13 @@ let index: ReturnType<typeof lessonSteps> | null = null;
 const lessonsIndex = () => (index ??= lessonSteps());
 const questions = new Map(practiceQuestions.map((q) => [q.id, q]));
 
-/** The content facts Home's card needs, built on the server and passed down (see due.ts). */
 /** Subjects taught by a walkthrough then tasks, whose questions sit on walkthrough steps. */
 const WALK_SUBJECTS = ["apis", "sql", "linux"];
+/** A lesson that lives in this subject: no home set, or this subject's own (a lesson shared from elsewhere lives there). */
+const isOwn = (l: { home?: string }, subject: string) => !l.home || l.home === subject;
 
 let built: PracticeIndex | null = null;
+/** The content facts Home's card needs, built on the server and passed down (see due.ts). */
 export function practiceIndex(): PracticeIndex {
   if (built) return built;
   // Site order: subject, module, lesson as the subject pages list them; then the step; ties keep file order.
@@ -63,7 +65,7 @@ export function practiceIndex(): PracticeIndex {
       .sort((a, b) => rank(a.q.lesson) - rank(b.q.lesson) || a.q.lesson.localeCompare(b.q.lesson) || a.q.at - b.q.at || a.i - b.i)
       .map(({ q }) => q),
     cards: [...practiceQuestions.map((q) => `q:${q.id}`), ...learnCards.map((id) => `learn:${id}`)],
-    walk: subjects.filter((x) => WALK_SUBJECTS.includes(x.id)).flatMap((x) => x.modules.flatMap((m) => m.lessons.filter((l) => !l.home).map((l) => l.id))),
+    walk: subjects.filter((x) => WALK_SUBJECTS.includes(x.id)).flatMap((x) => x.modules.flatMap((m) => m.lessons.filter((l) => isOwn(l, x.id)).map((l) => l.id))),
   });
 }
 

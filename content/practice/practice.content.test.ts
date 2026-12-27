@@ -1,5 +1,5 @@
 import { checkQuestions, NUMBER_TOLERANCE } from "@tintelix/schema";
-import { apiLessons, lessons, learnCards, lessonSteps, practiceQuestions, predictionCard, subjects } from "../index";
+import { apiLessons, lessons, linuxLessons, learnCards, lessonSteps, practiceQuestions, predictionCard, subjects } from "../index";
 
 describe("the Practice question bank", () => {
   const steps = new Map([...lessonSteps()].map(([id, l]) => [id, l.steps]));
@@ -52,7 +52,7 @@ describe("the Practice question bank", () => {
   });
 
   /** Subjects whose number questions list their likely slips. */
-  const SLIP_CHECKED = ["microservices", "apis"];
+  const SLIP_CHECKED = ["microservices", "apis", "linux"];
   /** Per number question, the slips a learner is likely to make besides the trap. Each must fall outside the margin. */
   const SLIPS: Record<string, number[]> = {
     // Only the changes needing both services; every change deploying both.
@@ -108,29 +108,43 @@ describe("the Practice question bank", () => {
     expect(practiceQuestions.filter((q) => q.type === "number" && !q.model && !WALK_FIGURES[q.id]).map((q) => q.id)).toEqual([]);
   });
 
-  /** Number questions on walkthrough lessons: the step whose checked figure (item count or reply header) is the answer. */
-  const WALK_FIGURES: Record<string, { step: string; items?: true; header?: string }> = {
+  /**
+   * Number questions on walkthrough lessons: the step whose checked figure is the answer. An APIs step's figure is its
+   * item count or a reply header; a Linux step's is what its last command printed, a bare number (`stdout`), never an
+   * exit status or a permission, which are asked as choices.
+   */
+  const WALK_FIGURES: Record<string, { step: string; items?: true; header?: string; stdout?: true }> = {
     "pg-last-page": { step: "loop", items: true },
     "rl-retry-after": { step: "too-fast", header: "Retry-After" },
   };
 
-  it("pins each walkthrough lesson's number question to a figure its walkthrough checks against the shop", () => {
+  it("pins each walkthrough lesson's number question to a figure its walkthrough checks against the shop or the machine", () => {
     for (const [id, f] of Object.entries(WALK_FIGURES)) {
       const q = practiceQuestions.find((x) => x.id === id);
       expect(q?.type, id).toBe("number");
       if (q?.type !== "number") continue;
       // Linked to that step, so it's offered only once the figure has been shown.
       expect(q.step, id).toBe(f.step);
-      const step = apiLessons.find((l) => l.id === q.lesson)?.walk.find((s) => s.id === f.step);
-      expect(step, `${id}: step ${f.step}`).toBeDefined();
-      const header = f.header ? Object.entries(step!.expect?.headers ?? {}).find(([k]) => k.toLowerCase() === f.header!.toLowerCase())?.[1] : undefined;
-      expect(f.items ? step!.expect?.items : Number(header), id).toBe(q.answer);
+      const api = apiLessons.find((l) => l.id === q.lesson)?.walk.find((s) => s.id === f.step);
+      const shell = linuxLessons.find((l) => l.id === q.lesson)?.walk.find((s) => s.id === f.step);
+      expect(api ?? shell, `${id}: step ${f.step}`).toBeDefined();
+      if (shell) {
+        expect(f, `${id}: a Linux figure is what the step printed`).toEqual({ step: f.step, stdout: true });
+        const printed = shell.expect?.stdout?.trim() ?? "";
+        expect(printed, `${id}: prints a bare number`).toMatch(/^\d+(\.\d+)?$/);
+        expect(Number(printed), id).toBe(q.answer);
+        continue;
+      }
+      expect(f.stdout, `${id}: an APIs figure is an item count or a header`).toBeUndefined();
+      const header = f.header ? Object.entries(api!.expect?.headers ?? {}).find(([k]) => k.toLowerCase() === f.header!.toLowerCase())?.[1] : undefined;
+      expect(f.items ? api!.expect?.items : Number(header), id).toBe(q.answer);
     }
   });
 
-  it("asks APIs questions of its own, not a walkthrough's predict step or a task again", () => {
+  it("asks walkthrough-lesson questions of their own, never a predict step or a task word for word", () => {
+    // Word for word once case, spaces and punctuation are set aside; a reworded repeat is the content check's to catch.
     const squash = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
-    for (const l of apiLessons) {
+    for (const l of [...apiLessons, ...linuxLessons]) {
       const theirs = new Set([...l.walk.flatMap((s) => (s.predict ? [squash(s.predict.ask)] : [])), ...l.tasks.map((t) => squash(t.prompt))]);
       for (const q of practiceQuestions.filter((x) => x.lesson === l.id)) expect(theirs.has(squash(q.prompt)), q.id).toBe(false);
     }

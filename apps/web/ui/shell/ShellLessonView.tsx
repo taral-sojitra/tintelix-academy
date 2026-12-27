@@ -64,7 +64,9 @@ export function ShellLessonView({ slug }: { slug: string }) {
       if (!live) return;
       // Saved progress can arrive after the learner has already typed: merge it, and leave their place alone.
       setSolved((now) => [...new Set([...done, ...now])]);
-      if (!acted.current) setCurrent(Math.max(0, lesson.tasks.findIndex((t) => !done.includes(t.id))));
+      // Checked again when the update is drawn: typing between now and then keeps the learner where they typed.
+      const saved = Math.max(0, lesson.tasks.findIndex((t) => !done.includes(t.id)));
+      if (!acted.current) setCurrent((now) => (acted.current ? now : saved));
       if (!(await store.getProgress(lesson.id))) void store.saveStep(lesson.id, 0, lesson.tasks.length);
     })();
     return () => {
