@@ -113,8 +113,8 @@ describe("the Practice question bank", () => {
 
   /**
    * Number questions on walkthrough lessons: the step whose checked figure is the answer. An APIs step's figure is its
-   * item count or a reply header; a Linux step's is what its last command printed, a bare number (`stdout`), never an
-   * exit status or a permission, which are asked as choices.
+   * item count or a reply header; a Linux step's is the bare number its last command printed (`stdout`), and that
+   * command must count (wc -l, grep -c): an exit status, a status code or a permission is asked as a choice.
    */
   const WALK_FIGURES: Record<string, { step: string; items?: true; header?: string; stdout?: true }> = {
     "pg-last-page": { step: "loop", items: true },
@@ -134,6 +134,9 @@ describe("the Practice question bank", () => {
       expect(api ?? shell, `${id}: step ${f.step}`).toBeDefined();
       if (shell) {
         expect(f, `${id}: a Linux figure is what the step printed`).toEqual({ step: f.step, stdout: true });
+        // A count the step's last command made, never an exit status (echo $?), a status code (%{http_code}) or a mode.
+        const last = shell.commands?.trim().split("\n").at(-1) ?? "";
+        expect(last, `${id}: a count, from wc -l or grep -c`).toMatch(/\bwc -l\b|\bgrep -c\b/);
         const printed = shell.expect?.stdout?.trim() ?? "";
         expect(printed, `${id}: prints a bare number`).toMatch(/^\d+(\.\d+)?$/);
         expect(Number(printed), id).toBe(q.answer);
