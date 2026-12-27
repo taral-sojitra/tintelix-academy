@@ -12,7 +12,7 @@ describe("the Practice question bank", () => {
   const COVERED: Record<string, string[]> = {
     "system-design": ["Measuring systems", "Scaling out", "Speed", "Data storage", "Consistency", "Messaging and reliability", "Services", "Staying up", "Case studies: the method and the classics", "Case studies: social and real time", "Case studies: media and files", "Case studies: data pipelines", "Case studies: money and orders"],
     networks: ["Models", "Addressing", "Transport", "Application", "Moving packets", "Performance"],
-    microservices: ["Resilience"],
+    microservices: ["Foundations", "Communication", "Resilience"],
   };
   /** Subjects that must have every module covered. */
   const COMPLETE = ["system-design", "networks"];
@@ -45,7 +45,16 @@ describe("the Practice question bank", () => {
   /** Subjects whose number questions list their likely slips. */
   const SLIP_CHECKED = ["microservices"];
   /** Per number question, the slips a learner is likely to make besides the trap. Each must fall outside the margin. */
-  const SLIPS: Record<string, number[]> = {};
+  const SLIPS: Record<string, number[]> = {
+    // Only the changes needing both services; every change deploying both.
+    "sb-split-deploys": [12, 60],
+    // The minutes alone; 60 ÷ 15.
+    "sync-backlog": [15, 4],
+    // One connection, as on HTTP/2; one connection per call a second.
+    "grpc-h1-connections": [1, 1200],
+    // Only the 20 s heartbeat wait; only the 30 s cache.
+    "sd-crash-failures": [200, 300],
+  };
 
   it("keeps the likely slips outside the margin, not just the trap", () => {
     const checked = new Set(subjects.filter((s) => SLIP_CHECKED.includes(s.id)).flatMap((s) => s.modules.flatMap((m) => m.lessons.filter((l) => !l.home).map((l) => l.id))));
