@@ -21,7 +21,7 @@ export const replication: Lesson = {
       min: 1,
       max: 3,
       step: 1,
-      readout: "With **{replicas}** replicas, each serves **{perReplicaReads}** reads a second (**{replicaBusyPct}** busy); writes stay at **{writeRps}** on the primary.",
+      readout: "With **{replicas}** {replicas:replica|replicas}, each serves **{perReplicaReads}** reads a second (**{replicaBusyPct}** busy); writes stay at **{writeRps}** on the primary.",
     },
     lagMs: {
       label: "Replica lag",

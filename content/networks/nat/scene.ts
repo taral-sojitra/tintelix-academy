@@ -73,9 +73,9 @@ export const natScene: SceneSpec = {
         flows: [{ flow: "laptop", weight: 1 }, { flow: "phone", weight: 1 }, { flow: "tv", weight: 1 }],
         rate: 2.5,
         tiles: [
-          { id: "a", label: "Table entries", icon: "list", hue: "violet", value: "{natEntries}", note: "{devices} devices × {connsPerDevice}" },
+          { id: "a", label: "Table entries", icon: "list", hue: "violet", value: "{natEntries}", note: "{devices} {devices:device|devices} × {connsPerDevice}" },
           { id: "b", label: "Ports used", icon: "gauge", hue: "cyan", value: "{portsUsedPct}", note: "of {natPorts}" },
-          { id: "c", label: "Most devices", icon: "users", hue: "green", value: "{maxDevices}", note: "at {connsPerDevice} connections each" },
+          { id: "c", label: "Most devices", icon: "users", hue: "green", value: "{maxDevices}", note: "at {connsPerDevice} {connsPerDevice:connection|connections} each" },
         ],
       },
       {

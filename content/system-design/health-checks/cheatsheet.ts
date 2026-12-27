@@ -12,7 +12,7 @@ export const healthCheatsheet: Lesson["cheatsheet"] = [
   {
     heading: "Cascading ejection",
     text: [
-      "Ejecting one server moves its load to the rest: {servers} servers at {rps} a second become {survivors} at {afterOneLoad} each. Near the limit ({capRps}), that pushes them past the check's timeout and they are ejected too.",
+      "Ejecting one server moves its load to the rest: {servers} {servers:server|servers} at {rps} a second become {survivors} at {afterOneLoad} each. Near the limit ({capRps}), that pushes them past the check's timeout and they are ejected too.",
       "Cap ejections (Envoy's max_ejection_percent) and consider failing open when everything looks down.",
     ],
   },

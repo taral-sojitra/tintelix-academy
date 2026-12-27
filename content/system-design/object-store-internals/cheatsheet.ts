@@ -7,7 +7,7 @@ export const objectStoreCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "Survive failures",
-    text: ["Three copies in three racks survive 2 failures at 3× the disk. Erasure coding {dataPieces} + {parity}: any {dataPieces} pieces rebuild the object; survives {tolerance} failures at {overheadX}× ({storedPb} PB). Repair must outrun failures; a rebuild reads {dataPieces} pieces."],
+    text: ["Three copies in three racks survive 2 failures at 3× the disk. Erasure coding {dataPieces} + {parity}: any {dataPieces} pieces rebuild the object; survives {tolerance} {tolerance:failure|failures} at {overheadX}× ({storedPb} PB). Repair must outrun failures; a rebuild reads {dataPieces} pieces."],
   },
   {
     heading: "Names and files",

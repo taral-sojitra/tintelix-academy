@@ -3,7 +3,7 @@ import type { Lesson } from "@tintelix/schema";
 export const methodCheatsheet: Lesson["cheatsheet"] = [
   {
     heading: "The seven steps",
-    text: ["1 requirements (what it does, how well, in numbers) · 2 estimates (rates, storage) · 3 API · 4 data · 5 a simple design · 6 a deep dive on the part that breaks · 7 bottlenecks and single points of failure. Each answer feeds the next step."],
+    text: ["1. requirements (what it does, how well, in numbers) · 2. estimates (rates, storage) · 3. API · 4. data · 5. a simple design · 6. a deep dive on the part that breaks · 7. bottlenecks and single points of failure. Each answer feeds the next step."],
   },
   {
     heading: "The 45 minutes",

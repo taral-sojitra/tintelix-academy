@@ -7,7 +7,7 @@ export const syncCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "Send only what changed",
-    text: ["Chunks named by hash; a version is a list of hashes; ask which are missing, upload those, commit. Cut by content (rolling hash), not fixed offsets: an edit resends about {changedChunks} chunks ({sentMb} MB after duplicates), not {fixedMovedMb} MB."],
+    text: ["Chunks named by hash; a version is a list of hashes; ask which are missing, upload those, commit. Cut by content (rolling hash), not fixed offsets: an edit resends about {changedChunks} {changedChunks:chunk|chunks} ({sentMb} MB after duplicates), not {fixedMovedMb} MB."],
   },
   {
     heading: "Feed and conflicts",

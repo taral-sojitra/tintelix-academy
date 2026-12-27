@@ -64,7 +64,7 @@ export const objectStoreScene: SceneSpec = {
         rate: 7,
         tiles: [
           { id: "a", label: "On disk", icon: "db", hue: "amber", value: "{storedPb} PB", note: "3 × {rawPb} PB" },
-          { id: "b", label: "Survives", icon: "check", hue: "green", value: "{tolerance} failures", note: "per object, before repair", mood: "good" },
+          { id: "b", label: "Survives", icon: "check", hue: "green", value: "{tolerance} {tolerance:failure|failures}", note: "per object, before repair", mood: "good" },
           { id: "c", label: "Disks dying", icon: "alert", hue: "cyan", value: "{failuresPerDay}/day", note: "re-copied from survivors" },
         ],
       },
@@ -73,7 +73,7 @@ export const objectStoreScene: SceneSpec = {
         rate: 7,
         tiles: [
           { id: "a", label: "On disk", icon: "db", hue: "green", value: "{storedPb} PB", note: "{overheadX}×, {savedPb} PB saved", mood: "good" },
-          { id: "b", label: "Survives", icon: "check", hue: "green", value: "{tolerance} failures", note: "any {dataPieces} pieces rebuild it", mood: "good" },
+          { id: "b", label: "Survives", icon: "check", hue: "green", value: "{tolerance} {tolerance:failure|failures}", note: "any {dataPieces} pieces rebuild it", mood: "good" },
           { id: "c", label: "Rebuilding a piece", icon: "wrench", hue: "amber", value: "{dataPieces} reads", note: "repair costs bandwidth" },
         ],
       },

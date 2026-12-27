@@ -48,7 +48,7 @@ export const walletSteps: Step[] = [
     title: "Shard by wallet, transfer as a saga",
     short: "Shards",
     text: [
-      "Split wallets across **{shards} shards** by wallet ID: each shard is **{shardBusyPct}** busy. But now **{crossShardPct}** of transfers have their two wallets on different shards, so one local transaction can't cover both.",
+      "Split wallets across **{shards} {shards:shard|shards}** by wallet ID: each shard is **{shardBusyPct}** busy. But now **{crossShardPct}** of transfers have their two wallets on different shards, so one local transaction can't cover both.",
       "Run each as a saga: reserve the amount on the sender's shard, credit the receiver's, then settle the reservation; if the credit fails, release the reservation. Money is always either reserved or moved, never lost in between. Try it: change the number of shards.",
     ],
     changed: [{ kind: "add", label: "Shards" }, { kind: "add", label: "Transfer saga" }],

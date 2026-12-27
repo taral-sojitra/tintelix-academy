@@ -11,6 +11,6 @@ export const ringCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "Virtual nodes",
-    text: ["One point per server gives uneven arcs (largest {maxSharePct} against a fair {fairPct} with {vnodes} points each). Many points per server even out the shares, and a bigger server can take more points."],
+    text: ["One point per server gives uneven arcs (largest {maxSharePct} against a fair {fairPct} with {vnodes} {vnodes:point|points} each). Many points per server even out the shares, and a bigger server can take more points."],
   },
 ];

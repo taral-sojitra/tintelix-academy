@@ -22,7 +22,7 @@ export const switchLesson: Lesson = {
       max: 48,
       step: 1,
       unit: "devices",
-      readout: "A hub copies each frame **{hubCopies}** times; **{wastedPct}** of the copies are wasted. A switch: once.",
+      readout: "A hub copies each frame **{hubCopies}** {hubCopies:time|times}; **{wastedPct}** of the copies are wasted. A switch: once.",
     },
   },
   steps: switchSteps,

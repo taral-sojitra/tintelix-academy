@@ -22,7 +22,7 @@ export const objectStoreInternals: Lesson = {
       max: 6,
       step: 1,
       unit: "pieces",
-      readout: "Survives **{tolerance}** failures in **{storedPb} PB**, {overheadX}× the data.",
+      readout: "Survives **{tolerance}** {tolerance:failure|failures} in **{storedPb} PB**, {overheadX}× the data.",
     },
   },
   steps: objectStoreSteps,

@@ -21,14 +21,14 @@ export const availability: Lesson = {
       min: 1,
       max: 6,
       step: 1,
-      readout: "With **{services}** services in a row, checkout is up **{pathAvail}**: down **{pathDowntime}** a month.",
+      readout: "With **{services}** {services:service|services} in a row, checkout is up **{pathAvail}**: down **{pathDowntime}** a month.",
     },
     copies: {
       label: "Copies of each",
       min: 1,
       max: 3,
       step: 1,
-      readout: "With **{copies}** copies of each service, checkout is up **{pathAvail}**: down **{pathDowntime}** a month.",
+      readout: "With **{copies}** {copies:copy|copies} of each service, checkout is up **{pathAvail}**: down **{pathDowntime}** a month.",
     },
     sharedPct: {
       label: "Shared failure",

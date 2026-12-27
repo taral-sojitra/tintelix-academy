@@ -3,7 +3,7 @@ import type { Lesson } from "@tintelix/schema";
 export const replCheatsheet: Lesson["cheatsheet"] = [
   {
     heading: "Reads scale, writes don't",
-    text: ["Single-leader replication: {readRps} reads a second over {replicas} replicas is {perReplicaReads} each, but all {writeRps} writes still pass through the primary. Only sharding adds write capacity."],
+    text: ["Single-leader replication: {readRps} reads a second over {replicas} {replicas:replica|replicas} is {perReplicaReads} each, but all {writeRps} writes still pass through the primary. Only sharding adds write capacity."],
   },
   {
     heading: "Replication lag",

@@ -28,7 +28,7 @@ export const scaling: Lesson = {
       min: 1,
       max: 100,
       step: 1,
-      readout: "With **{nodes}** servers the fleet handles **{capacity}** a second: **{speedup}×** one server, **{servedPct}** served.",
+      readout: "With **{nodes}** {nodes:server|servers} the fleet handles **{capacity}** a second: **{speedup}×** one server, **{servedPct}** served.",
     },
   },
   steps: scalingSteps,

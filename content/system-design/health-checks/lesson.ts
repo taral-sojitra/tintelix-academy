@@ -29,7 +29,7 @@ export const healthChecks: Lesson = {
       max: 100,
       step: 10,
       unit: "%",
-      readout: "With at most **{maxEjectPct}** ejected, **{inRotation}** servers stay in and **{servedPct}** of requests are served.",
+      readout: "With at most **{maxEjectPct}** ejected, **{inRotation}** {inRotation:server stays|servers stay} in and **{servedPct}** of requests are served.",
     },
   },
   steps: healthSteps,

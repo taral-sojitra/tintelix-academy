@@ -30,7 +30,7 @@ export const httpScene: SceneSpec = {
     s2: { x: 760, y: 134, w: 210, h: 56, kind: "origin", label: "example.com", sub: "TCP + TLS" },
     b3: { x: 110, y: 224, w: 200, h: 56, kind: "users", label: "Browser", sub: "1 connection" },
     s3: { x: 760, y: 224, w: 210, h: 56, kind: "origin", label: "example.com", sub: "QUIC on UDP" },
-    load: { x: 20, y: 298, w: 960, h: 152, kind: "curve", label: "Loading the page", sub: "{resources} files after the HTML" },
+    load: { x: 20, y: 298, w: 960, h: 152, kind: "curve", label: "Loading the page", sub: "{resources} {resources:file|files} after the HTML" },
   },
   wires: {
     w1: { from: [310, 72], to: [760, 72], label: "one request at a time per connection" },
@@ -63,7 +63,7 @@ export const httpScene: SceneSpec = {
         ],
         [
           { id: "a", label: "Connections", icon: "shuffle", hue: "violet" as const, value: "{h1Conns}", note: "per site" },
-          { id: "b", label: "Rounds of requests", icon: "list", hue: "amber" as const, value: "{h1Rounds}", note: "{resources} files ÷ 6" },
+          { id: "b", label: "Rounds of requests", icon: "list", hue: "amber" as const, value: "{h1Rounds}", note: "{resources} {resources:file|files} ÷ 6" },
           { id: "c", label: "HTTP/1.1 load", icon: "timer", hue: "cyan" as const, value: "{h1Ms}", note: "" },
         ],
         [
@@ -84,6 +84,6 @@ export const httpScene: SceneSpec = {
       ][m]!,
     })),
     widgets: { load: [{ kind: "custom", name: "waterfall" }] },
-    subs: { load: "{resources} files after the HTML" },
+    subs: { load: "{resources} {resources:file|files} after the HTML" },
   },
 };

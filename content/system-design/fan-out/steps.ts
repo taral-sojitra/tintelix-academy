@@ -36,7 +36,7 @@ export const fanoutSteps: Step[] = [
     short: "Pull",
     text: [
       "Fan-out on read: copy nothing. When someone opens the app, fetch the latest posts from all {follows} accounts they follow and merge them.",
-      "Celebrities cost nothing extra now, but every open does **{perOpen}** lookups: **{lookups}** a second, and feeds load slowly.",
+      "Celebrities cost nothing extra now, but every open does **{perOpen}** {perOpen:lookup|lookups}: **{lookups}** a second, and feeds load slowly.",
     ],
     note: { kind: "watch", text: "Purple requests go back to the authors every time a feed is opened." },
     changed: [{ kind: "mod", label: "Feeds", value: "built on read" }],
@@ -65,7 +65,7 @@ export const fanoutSteps: Step[] = [
     title: "What fan-out taught us",
     short: "Recap",
     text: [
-      "Fan-out on write makes reads cheap ({perOpen} lookups here) but a celebrity's post becomes millions of writes. Fan-out on read makes writes cheap but every open expensive.",
+      "Fan-out on write makes reads cheap ({perOpen} {perOpen:lookup|lookups} here) but a celebrity's post becomes millions of writes. Fan-out on read makes writes cheap but every open expensive.",
       "Most large feeds do both: push for the many, pull for the few with huge followings.",
     ],
     note: { kind: "next", text: "Coming up in API gateway: one front door for many services." },

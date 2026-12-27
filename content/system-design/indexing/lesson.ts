@@ -29,7 +29,7 @@ export const indexing: Lesson = {
       min: 0,
       max: 6,
       step: 1,
-      readout: "With **{secondary}** extra indexes, each insert updates **{trees}** trees: **{insertRate}** inserts a second.",
+      readout: "With **{secondary}** extra {secondary:index|indexes}, each insert updates **{trees}** {trees:tree|trees}: **{insertRate}** inserts a second.",
     },
   },
   steps: indexSteps,

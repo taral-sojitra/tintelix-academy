@@ -9,7 +9,7 @@ export const healthSteps: Step[] = [
     title: "A dead server still gets traffic",
     short: "Silent death",
     text: [
-      "{servers} servers share {rps} requests a second, {perServer} each. One of them dies without a sound: no error page, no alarm.",
+      "{servers} {servers:server shares|servers share} {rps} requests a second, {perServer} each. One of them dies without a sound: no error page, no alarm.",
       "The balancer doesn't know, so it keeps sending that server its share: **{failedPct}** of requests fail, {failedPerSec} every second, for as long as nobody notices.",
     ],
     note: { kind: "watch", text: "Every red reply comes from the same server. Nothing on the balancer's side looks wrong." },

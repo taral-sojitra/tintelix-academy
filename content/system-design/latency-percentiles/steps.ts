@@ -57,7 +57,7 @@ export const latencySteps: Step[] = [
     title: "Ten calls, and one is slow",
     short: "Fan-out",
     text: [
-      "The product page isn't one call. It asks **{calls}** services at once, for the price, the stock, the reviews and more, and waits for the last answer.",
+      "The product page isn't one call. It asks **{calls}** {calls:service|services} at once, for the price, the stock, the reviews and more, and waits for the last answer.",
       "Each call is slow only **{slowPct}** of the time. But a page is slow if any of its calls is, so **{pageSlowPct}** of pages wait {slowMs}, and page p99 is **{pageP99Ms}**.",
     ],
     note: { kind: "turn", text: "Try 100 calls. The tail stops being rare: most pages hit it, and even the typical page is slow." },

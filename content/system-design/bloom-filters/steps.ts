@@ -36,7 +36,7 @@ export const bloomSteps: Step[] = [
     title: "Most misses never touch the disk",
     short: "Sizing",
     text: [
-      "Give the filter {bitsPerKey} bits per key with {hashes} hashes: only **{fpPct}** of missing keys get a false \"maybe\". Disk reads drop to **{diskReads}** a second, {savedPct} fewer.",
+      "Give the filter {bitsPerKey} bits per key with {hashes} {hashes:hash|hashes}: only **{fpPct}** of missing keys get a false \"maybe\". Disk reads drop to **{diskReads}** a second, {savedPct} fewer.",
       "For {keys} keys that takes {filterMb} MB of memory, against {keysMb} MB to hold the keys themselves. Try it: change the bits per key.",
     ],
     note: { kind: "tip", text: "Twice the bits per key doesn't halve the false positives; it cuts them about a hundredfold." },

@@ -7,7 +7,7 @@ export const natCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "Limits",
-    text: ["One public address has {natPorts} ports to hand out. {devices} devices × {connsPerDevice} connections = {natEntries} entries ({portsUsedPct})."],
+    text: ["One public address has {natPorts} ports to hand out. {devices} {devices:device|devices} × {connsPerDevice} {connsPerDevice:connection|connections} = {natEntries} {natEntries:entry|entries} ({portsUsedPct})."],
   },
   {
     heading: "Inbound",

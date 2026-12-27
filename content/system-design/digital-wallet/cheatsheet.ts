@@ -3,7 +3,7 @@ import type { Lesson } from "@tintelix/schema";
 export const walletCheatsheet: Lesson["cheatsheet"] = [
   {
     heading: "The numbers",
-    text: ["{walletsM} million wallets, {peakTransfers} transfers a second at peak. One database: {dbCap} a second. {shards} shards by wallet ID: {shardBusyPct} busy each; {crossShardPct} of transfers cross shards."],
+    text: ["{walletsM} million wallets, {peakTransfers} transfers a second at peak. One database: {dbCap} a second. {shards} {shards:shard|shards} by wallet ID: {shardBusyPct} busy each; {crossShardPct} of transfers cross shards."],
   },
   {
     heading: "Transfers",

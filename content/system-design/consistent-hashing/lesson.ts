@@ -28,7 +28,7 @@ export const consistentHashing: Lesson = {
       min: 1,
       max: 200,
       step: 1,
-      readout: "With **{vnodes}** points per server, the largest owns **{maxSharePct}** of keys (fair: **{fairPct}**).",
+      readout: "With **{vnodes}** {vnodes:point|points} per server, the largest owns **{maxSharePct}** of keys (fair: **{fairPct}**).",
     },
   },
   steps: ringSteps,

@@ -8,7 +8,7 @@ export const rideSteps: Step[] = [
     short: "The ask",
     text: [
       "A rider asks for a car and is matched to a nearby free driver within a few seconds; both see each other moving until the trip ends; every step of the trip is recorded. Two riders must never be given the same driver, and a driver's phone losing signal mid-trip must not wreck the trip.",
-      "The numbers hide a surprise: **{driversM} million** drivers on shift, each sending a ping every {pingEvery} seconds, is **{pingRate}** writes a second, against **{tripWriteRate}** trip writes. Pings outnumber trip writes about **{pingRatio}** to one.",
+      "The numbers hide a surprise: **{driversM} million** drivers on shift, each sending a ping every {pingEvery} {pingEvery:second|seconds}, is **{pingRate}** writes a second, against **{tripWriteRate}** trip writes. Pings outnumber trip writes about **{pingRatio}** to one.",
     ],
     note: { kind: "idea", text: "The biggest load has nothing to do with trips. It's background telemetry from every driver on the road." },
     sim: { mode: "none", speed: 1 },
@@ -64,7 +64,7 @@ export const rideSteps: Step[] = [
     short: "Matching",
     text: [
       "Rank the candidates by arrival time, then **claim** the best one with an atomic change (free to claimed, or fail if someone else got there first), and only then offer the trip. Offer first and claim second, and two riders can both be told they have driver 37.",
-      "Matching takes about {matchTime} seconds (ranking, waiting for an accept), so at {matchRate} requests a second about **{inFlight}** matches are in progress at once (Little's Law). Try it: slower matching means more in flight, not just slower answers.",
+      "Matching takes about {matchTime} {matchTime:second|seconds} (ranking, waiting for an accept), so at {matchRate} requests a second about **{inFlight}** matches are in progress at once (Little's Law). Try it: slower matching means more in flight, not just slower answers.",
     ],
     scene: { add: ["dispatch"] },
     changed: [{ kind: "add", label: "Atomic claim" }],

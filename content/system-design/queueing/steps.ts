@@ -76,7 +76,7 @@ export const queueSteps: Step[] = [
     text: [
       "Waiting depends on how busy a server is, not just on how fast it is. Up to half busy the line stays short; near full it explodes.",
       "Little's law ties it together: requests inside = arrivals a second × time each stays. Use it to size pools and connection limits, with room above the average.",
-      "Keep headroom. With {workers} workers, {traffic} requests a second take **{responseMs}** each.",
+      "Keep headroom. With {workers} {workers:worker|workers}, {traffic} requests a second take **{responseMs}** each.",
     ],
     note: { kind: "next", text: "Coming up in Availability: why three reliable services in a row are less reliable than one." },
     sim: { mode: "steady", speed: 1 },

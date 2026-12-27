@@ -63,7 +63,7 @@ export const syncSteps: Step[] = [
     title: "Cut where the content says",
     short: "Content chunks",
     text: [
-      "Run a rolling hash over the bytes and cut wherever it hits a pattern (rsync's idea; backup tools like restic and Borg cut this way). Boundaries follow the content, so after an insert they fall back into place within a chunk: about {changedChunks} chunks change, and {dedupPct} of new chunks are already stored. **{sentMb} MB** a save; the upload tier is **{uploadBusyPct}** busy.",
+      "Run a rolling hash over the bytes and cut wherever it hits a pattern (rsync's idea; backup tools like restic and Borg cut this way). Boundaries follow the content, so after an insert they fall back into place within a chunk: about {changedChunks} {changedChunks:chunk|chunks} change, and {dedupPct} of new chunks are already stored. **{sentMb} MB** a save; the upload tier is **{uploadBusyPct}** busy.",
       "The other devices follow a change feed: each keeps a cursor and asks what changed since, then downloads only the new chunks. Try it: the bigger the file, the bigger the saving.",
     ],
     scene: { add: ["feed"] },

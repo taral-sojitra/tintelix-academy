@@ -7,7 +7,7 @@ export const ragCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "Retrieve, then generate",
-    text: ["Embed passages once; nearest-neighbour search finds the top {topK} in about {retrievalMs}. Batch about {perGpu} answers a GPU: {gpusNeeded} GPUs, not {unbatchedGpus}. Stream tokens; return sources."],
+    text: ["Embed passages once; nearest-neighbour search finds the top {topK} in about {retrievalMs}. Batch about {perGpu} {perGpu:answer|answers} a GPU: {gpusNeeded} GPUs, not {unbatchedGpus}. Stream tokens; return sources."],
   },
   {
     heading: "Fresh and safe",

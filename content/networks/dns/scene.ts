@@ -71,7 +71,7 @@ export const dnsScene: SceneSpec = {
         flows: [{ flow: "hit", weight: "hitPct" }, { flow: "miss", weight: "missPct" }, { flow: "visit", weight: 50 }],
         rate: 2.5,
         tiles: [
-          { id: "a", label: "From the cache", icon: "check", hue: "green", value: "{hitPct}", note: "{missesPerHour} misses an hour" },
+          { id: "a", label: "From the cache", icon: "check", hue: "green", value: "{hitPct}", note: "{missesPerHour} {missesPerHour:miss|misses} an hour" },
           { id: "b", label: "Average lookup", icon: "timer", hue: "cyan", value: "{avgMs}", note: "{lookupsPerHour} an hour" },
           { id: "c", label: "A change reaches all", icon: "alert", hue: "amber", value: "{changeMin} min", note: "worst case, one TTL" },
         ],

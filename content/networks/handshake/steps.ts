@@ -63,7 +63,7 @@ export const handshakeSteps: Step[] = [
     title: "Open once, ask many times",
     short: "Reuse it",
     text: [
-      "A page needs many requests. Open a new connection for each and every one pays the handshake: {requests} requests take **{newEachMs}**. Keep one connection open and only the first does: **{reusedMs}**, **{savedPct}** faster.",
+      "A page needs many requests. Open a new connection for each and every one pays the handshake: {requests} {requests:request takes|requests take} **{newEachMs}**. Keep one connection open and only the first does: **{reusedMs}**, **{savedPct}** faster.",
       "That's why browsers keep connections alive, and why servers and databases use **connection pools**: the handshake is paid once and the connection is lent out again and again.",
     ],
     note: { kind: "watch", text: "A SYN flood sends thousands of SYNs and never ACKs, filling the server's half-open list. SYN cookies let a server answer without keeping that list." },

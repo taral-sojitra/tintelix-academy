@@ -23,7 +23,7 @@ export const availabilitySteps: Step[] = [
     short: "Every hop",
     text: [
       "Try it: change how many services the checkout crosses. Each one multiplies in its own chance of being down.",
-      "For the whole checkout to keep the promise one service makes, each of the {services} services would need **{neededEachAvail}**.",
+      "For the whole checkout to keep the promise one service makes, each of the {services} {services:service|services} would need **{neededEachAvail}**.",
     ],
     note: { kind: "idea", text: "Users never see one service's availability. They see the path their request takes." },
     sim: { mode: "steady", speed: 1 },

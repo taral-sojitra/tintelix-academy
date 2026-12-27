@@ -22,7 +22,7 @@ export const subnetLesson: Lesson = {
       max: 30,
       step: 1,
       unit: "bits",
-      readout: "**{subnets}** subnets of **{subnetSize}** addresses, {usable} for devices.",
+      readout: "**{subnets}** {subnets:subnet|subnets} of **{subnetSize}** addresses, {usable} for devices.",
     },
     hostB: {
       label: "Host B's last number",

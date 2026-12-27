@@ -30,7 +30,7 @@ export const dnsLesson: Lesson = {
       max: 5000,
       step: 10,
       unit: "an hour",
-      readout: "**{missesPerHour}** misses an hour: **{hitPct}** answered from the cache.",
+      readout: "**{missesPerHour}** {missesPerHour:miss|misses} an hour: **{hitPct}** answered from the cache.",
     },
   },
   steps: dnsSteps,

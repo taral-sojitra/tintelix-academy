@@ -29,7 +29,7 @@ export const latencyPercentiles: Lesson = {
       min: 1,
       max: 100,
       step: 1,
-      readout: "With **{calls}** calls a page, **{pageSlowPct}** of pages wait on a slow call. Page p50 is **{pageP50Ms}**; page p99 is **{pageP99Ms}**.",
+      readout: "With **{calls}** {calls:call|calls} a page, **{pageSlowPct}** of pages wait on a slow call. Page p50 is **{pageP50Ms}**; page p99 is **{pageP99Ms}**.",
     },
     hedgeMs: {
       label: "Hedge after",

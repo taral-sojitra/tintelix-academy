@@ -108,7 +108,7 @@ export function createScaleScene(o: { fx: Effects; rand: () => number; scene: Sc
         { id: "traffic", label: "Traffic", icon: "activity", hue: "blue", value: rps("traffic", d), note: "at the busiest hour", mood: "" },
         { id: "capacity", label: "Capacity", icon: "gauge", hue: "cyan", value: rps("capacity", d), note: h ? `${formatOutput("linearCapacity", d.linearCapacity ?? 0)}/s if perfectly linear` : `biggest box: ${rps("maxVerticalCapacity", d)}`, mood: (d.capacity ?? 0) >= (d.traffic ?? 0) ? "good" : "bad" },
         { id: "served", label: "Served", icon: "check", hue: "green", value: formatOutput("servedPct", served), note: served < 100 ? "the rest are dropped" : "every request", mood: served < 100 ? "bad" : "good" },
-        { id: "size", label: h ? "Servers" : "Cores", icon: "server", hue: "violet", value: h ? `${formatOutput("nodes", d.nodes ?? 0)} servers` : `${formatOutput("cores", d.cores ?? 0)} cores`, note: h ? `${formatOutput("nodeCores", d.nodeCores ?? 0)} cores each` : `up to ${formatOutput("maxCores", d.maxCores ?? 0)}`, mood: "" },
+        { id: "size", label: h ? "Servers" : "Cores", icon: "server", hue: "violet", value: h ? `${formatOutput("nodes", d.nodes ?? 0)} ${(d.nodes ?? 0) === 1 ? "server" : "servers"}` : `${formatOutput("cores", d.cores ?? 0)} cores`, note: h ? `${formatOutput("nodeCores", d.nodeCores ?? 0)} cores each` : `up to ${formatOutput("maxCores", d.maxCores ?? 0)}`, mood: "" },
         { id: "speedup", label: "Speedup", icon: "bolt", hue: "amber", value: h ? `${formatOutput("speedup", d.speedup ?? 0)}×` : "—", note: h ? `${formatOutput("efficiencyPct", d.efficiencyPct ?? 0)} efficient` : "one machine", mood: "" },
       ];
     },
@@ -146,7 +146,7 @@ export function createScaleScene(o: { fx: Effects; rand: () => number; scene: Sc
       els.cores.forEach((el, i) => el.classList.toggle("on", i < cores));
       els.servers.forEach((el, i) => el.classList.toggle("on", i < nodes));
       text(els.bigNote, `${formatOutput("cores", cores)} cores · ${rps("verticalCapacity", d)}${cores >= (d.maxCores ?? 64) ? " · the biggest machine" : ""}`);
-      text(els.fleetNote, `${formatOutput("nodes", nodes)} servers · ${formatOutput("speedup", d.speedup ?? 0)}× of ${formatOutput("nodes", nodes)}`);
+      text(els.fleetNote, `${formatOutput("nodes", nodes)} ${nodes === 1 ? "server" : "servers"} · ${formatOutput("speedup", d.speedup ?? 0)}× of ${formatOutput("nodes", nodes)}`);
       const key = `${d.sigmaPct}|${d.kappaPct}|${d.nodeCores}|${d.perCore}`;
       if (key !== curveKey && els.curve) {
         curveKey = key;
@@ -162,7 +162,7 @@ export function createScaleScene(o: { fx: Effects; rand: () => number; scene: Sc
       }
       els.dot?.setAttribute("cx", xOf(nodes).toFixed(1));
       els.dot?.setAttribute("cy", yOf(d.horizontalCapacity ?? 0).toFixed(1));
-      text(els.label, `${formatOutput("nodes", nodes)} servers → ${rps("horizontalCapacity", d)}`);
+      text(els.label, `${formatOutput("nodes", nodes)} ${nodes === 1 ? "server" : "servers"} → ${rps("horizontalCapacity", d)}`);
       for (const [id, el] of Object.entries(els.nodes)) el.style.setProperty("--ping", (state.pings[id] ?? 0).toFixed(2));
     },
 
