@@ -9,14 +9,24 @@ describe("the Practice question bank", () => {
   });
 
   /** System Design modules whose lessons have their questions. */
-  const COVERED = ["Measuring systems", "Scaling out", "Speed", "Data storage", "Consistency", "Messaging and reliability", "Services", "Staying up", "Case studies: the method and the classics", "Case studies: social and real time", "Case studies: media and files", "Case studies: data pipelines", "Case studies: money and orders"];
+  /** Per subject, the modules whose lessons have their questions. */
+  const COVERED: Record<string, string[]> = {
+    "system-design": ["Measuring systems", "Scaling out", "Speed", "Data storage", "Consistency", "Messaging and reliability", "Services", "Staying up", "Case studies: the method and the classics", "Case studies: social and real time", "Case studies: media and files", "Case studies: data pipelines", "Case studies: money and orders"],
+    networks: [],
+  };
+  /** Subjects that must have every module covered. */
+  const COMPLETE = ["system-design"];
+  const coveredModules = () =>
+    Object.entries(COVERED).flatMap(([id, titles]) => subjects.find((x) => x.id === id)!.modules.filter((m) => titles.includes(m.title)));
 
   it("has 3 questions on 3 different steps for each covered lesson, and every type in each covered module", () => {
-    const modules = subjects.find((x) => x.id === "system-design")!.modules.filter((m) => COVERED.includes(m.title));
-    expect(modules.map((m) => m.title)).toEqual(COVERED);
-    // Every System Design module is covered, so every one of its lessons has its questions.
-    expect(COVERED).toHaveLength(subjects.find((x) => x.id === "system-design")!.modules.length);
-    for (const m of modules) {
+    for (const [id, titles] of Object.entries(COVERED)) {
+      const modules = subjects.find((x) => x.id === id)!.modules;
+      expect(modules.filter((m) => titles.includes(m.title)).map((m) => m.title), id).toEqual(titles);
+      // A complete subject covers every module, so every one of its lessons has its questions.
+      if (COMPLETE.includes(id)) expect(titles, id).toHaveLength(modules.length);
+    }
+    for (const m of coveredModules()) {
       const inModule = practiceQuestions.filter((q) => m.lessons.some((l) => l.id === q.lesson));
       for (const l of m.lessons) {
         const qs = inModule.filter((q) => q.lesson === l.id);
@@ -49,8 +59,7 @@ describe("the Practice question bank", () => {
   });
 
   it("doesn't let the longest option give the answer away: in each module it's the right one at most half the time", () => {
-    const sd = subjects.find((x) => x.id === "system-design")!.modules;
-    for (const m of sd) {
+    for (const m of coveredModules()) {
       const optioned = practiceQuestions.filter((q) => (q.type === "choice" || q.type === "tradeoff") && m.lessons.some((l) => l.id === q.lesson));
       const longest = optioned.filter((q) => {
         if (q.type !== "choice" && q.type !== "tradeoff") return false;
@@ -70,6 +79,10 @@ describe("the Practice question bank", () => {
     expect(atomic.type === "choice" && atomic.options[atomic.answer]).toContain("expiry");
     // A search from the start covers at least a circle as wide as the trip.
     expect(step("maps-navigation", "every-road")).toContain("as wide as the trip");
+    const maps = lessons.find((l) => l.id === "maps-navigation")!;
+    expect(JSON.stringify(maps.controls ?? maps)).toMatch(/at least \*?\*?\{naiveExplored\}/);
+    expect(JSON.stringify(maps.cheatsheet)).toContain("at least");
+    expect(step("distributed-rate-limiter", "shared-counter")).toContain("no two requests get the same count");
     // A race has two guests; the second one's room is the one sold twice, so count second guests, not races.
     expect(step("hotel-booking", "race")).toContain("the second guest in such a race");
     const race = practiceQuestions.find((q) => q.id === "hotel-race")!;
@@ -82,6 +95,15 @@ describe("the Practice question bank", () => {
   it("gives every figure a number question's answer needs: the CDN page time includes the server's 20 ms", () => {
     const q = practiceQuestions.find((x) => x.id === "cdn-round-trips")!;
     expect(q.prompt).toContain("20 ms");
+  });
+
+  it("makes each trap a mistake a learner would make", () => {
+    const trap = (id: string) => {
+      const q = practiceQuestions.find((x) => x.id === id)!;
+      return q.type === "number" ? q.trap : undefined;
+    };
+    // 6% read as 0.6%; 0.5% read as 5%; dividing by 20,000 instead of 200,000.
+    expect([trap("email-bounces"), trap("clicks-twice"), trap("photos-celebrity")]).toEqual([3000, 400, 4000]);
   });
 
   it("names each number question's common wrong answer, so the check can make sure it's marked wrong", () => {

@@ -21,7 +21,7 @@ export const photoFeedQuestions: Question[] = [
     prompt: "An account with 80 million followers posts, and the fan-out tier writes 200,000 feed entries a second. How many seconds does pushing that one post take?",
     answer: 400,
     unit: "s",
-    trap: 4,
+    trap: 4000,
     why: "80,000,000 ÷ 200,000 = 400 s, nearly 7 minutes, while everyone else's posts wait for the same workers.",
     model: { inputs: { mode: 4 }, output: "celebDrainSec" },
   },

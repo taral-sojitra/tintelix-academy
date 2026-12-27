@@ -11,6 +11,6 @@ export const mapsCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "Routing: a prepared graph",
-    text: ["A plain search on a {tripKm} km trip touches {naiveExplored} intersections ({coresNaive} cores). Shortcut edges (contraction hierarchies) cut it to about {hierExplored} ({coresHier} cores). Weight roads by live speeds from {pingRate} pings a second; reroute when the road ahead slows."],
+    text: ["A plain search on a {tripKm} km trip touches at least {naiveExplored} intersections (at least {coresNaive} cores). Shortcut edges (contraction hierarchies) cut it to about {hierExplored} ({coresHier} cores). Weight roads by live speeds from {pingRate} pings a second; reroute when the road ahead slows."],
   },
 ];

@@ -35,7 +35,7 @@ export const emailServiceQuestions: Question[] = [
     prompt: "A campaign goes to 500,000 old addresses, and 6% of them no longer exist. How many hard bounces come back?",
     answer: 30000,
     unit: "bounces",
-    trap: 6000,
+    trap: 3000,
     why: "6% of 500,000 is 30,000 hard bounces in about an hour: enough to get the domain throttled. Suppress every hard-bounced address for good.",
     model: { inputs: { mode: 5 }, output: "hardBounces" },
   },

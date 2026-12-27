@@ -30,7 +30,7 @@ export const mapsNavigation: Lesson = {
       max: 120,
       step: 5,
       unit: "km",
-      readout: "Searching every road touches **{naiveExplored}** intersections; with shortcuts, about **{hierExplored}**.",
+      readout: "Searching every road touches at least **{naiveExplored}** intersections; with shortcuts, about **{hierExplored}**.",
     },
   },
   steps: mapsSteps,

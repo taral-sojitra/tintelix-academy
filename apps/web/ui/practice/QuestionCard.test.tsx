@@ -5,7 +5,7 @@ import { toSessionCard } from "./data";
 import { answerLabel, QuestionCard } from "./QuestionCard";
 
 describe("a question card", () => {
-  it("doesn't give the answer away by position: options show in a fixed shuffled order per question", () => {
+  it("doesn't give the answer away by position: options show shuffled, the same way all day for one question", () => {
     const optioned = practiceQuestions.filter((q) => q.type === "choice" || q.type === "tradeoff");
     const firstIsRight: string[] = [];
     const positions = [0, 0, 0, 0, 0];
@@ -13,7 +13,7 @@ describe("a question card", () => {
       const right = q.type === "choice" ? q.options[q.answer]! : q.type === "tradeoff" ? q.options[q.answer]!.text : "";
       render(<QuestionCard card={toSessionCard(`q:${q.id}`)!} day="2026-12-27" result={null} onAnswer={() => {}} />);
       const shown = screen.getAllByRole("button").map((b) => b.textContent);
-      // The same question always shows the same order.
+      // On one day, the same question always shows the same order.
       cleanup();
       render(<QuestionCard card={toSessionCard(`q:${q.id}`)!} day="2026-12-27" result={null} onAnswer={() => {}} />);
       expect(screen.getAllByRole("button").map((b) => b.textContent), q.id).toEqual(shown);
