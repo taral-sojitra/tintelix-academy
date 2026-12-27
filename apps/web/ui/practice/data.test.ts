@@ -4,7 +4,7 @@ import { IDBFactory } from "fake-indexeddb";
 import { schedule } from "@tintelix/practice";
 import { openStore } from "@tintelix/store";
 import { subjects } from "@tintelix/content";
-import { loadPractice, practiceIndex } from "./data";
+import { loadPractice, nextCardText, practiceIndex } from "./data";
 
 const now = new Date(2026, 11, 27, 10);
 
@@ -20,6 +20,12 @@ describe("Practice's data", () => {
     const order = subjects.find((x) => x.id === "system-design")!.modules.flatMap((m) => m.lessons.map((l) => l.id));
     const lessons = [...new Set(practiceIndex().questions.map((q) => q.lesson))];
     expect(lessons).toEqual(order.filter((id) => lessons.includes(id)));
+  });
+
+  it("says when the next card is due as tomorrow, in N days, or a date", () => {
+    expect(nextCardText(new Date(2026, 11, 28, 9), now)).toBe("tomorrow");
+    expect(nextCardText(new Date(2026, 11, 31, 23), now)).toBe("in 4 days");
+    expect(nextCardText(new Date(2027, 0, 4, 10), now)).toBe("Monday 4 January");
   });
 
   it("cards whose content is gone are left out", async () => {

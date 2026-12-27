@@ -31,7 +31,7 @@ describe("a review session", () => {
     expect(focused).not.toBe(document.body);
     expect(screen.getByRole("region", { name: "Review session" }).contains(focused)).toBe(true);
     expect(focused.textContent).toContain(practiceQuestions.find((q) => q.id === "estimation-average-rate")!.prompt);
-    fireEvent.change(screen.getByRole("textbox", { name: "Your answer, in a second" }), { target: { value: "1,000" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Your answer (per second)" }), { target: { value: "1,000" } });
     fireEvent.click(screen.getByRole("button", { name: "Check" }));
     expect(await screen.findByText("Right.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Finish" }));

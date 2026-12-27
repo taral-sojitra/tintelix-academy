@@ -10,6 +10,18 @@ const order: Question = { ...base, id: "o", type: "order", items: ["DNS", "TCP",
 
 const meta = (questionId: string, topic = "Caching", level = 1) => ({ questionId, lessonId: "caching", subject: "System Design", topic, level });
 const at = (y: number, m: number, d: number, h = 10, min = 0) => new Date(y, m - 1, d, h, min);
+
+/** Runs `fn` with the process in time zone `tz`, then puts TZ back exactly as it was, unset included. */
+function inTimeZone(tz: string, fn: () => void) {
+  const saved = process.env.TZ;
+  process.env.TZ = tz;
+  try {
+    fn();
+  } finally {
+    if (saved === undefined) delete process.env.TZ;
+    else process.env.TZ = saved;
+  }
+}
 const card = (questionId: string, due: Date, topic = "Caching", level = 1): CardState => ({ ...meta(questionId, topic, level), due: due.toISOString(), stability: 1, difficulty: 5, elapsedDays: 0, scheduledDays: 1, reps: 1, lapses: 0, state: 2, lastReview: null });
 const attempt = (questionId: string, correct: boolean, when: Date, source: Attempt["source"] = "practice"): Attempt => ({ questionId, source, answer: 0, correct, ms: 1000, at: when.toISOString(), synced: false });
 
@@ -37,14 +49,22 @@ describe("marking", () => {
 
 describe("scheduling", () => {
   it("never brings a card back the same day across a clock change", () => {
-    const tz = process.env.TZ;
-    process.env.TZ = "America/New_York";
-    try {
+    inTimeZone("America/New_York", () => {
       // 1 Nov 2026 has 25 hours in New York, so "a day later" from 00:30 is 23:30 the same day.
       const wrong = schedule(null, meta("q:a"), false, new Date(2026, 10, 1, 0, 30));
       expect(new Date(wrong.due).getTime()).toBeGreaterThanOrEqual(new Date(2026, 10, 2).getTime());
+    });
+  });
+
+  it("puts an unset time zone back as unset, not as the text \"undefined\"", () => {
+    const saved = process.env.TZ;
+    delete process.env.TZ;
+    try {
+      inTimeZone("America/New_York", () => undefined);
+      expect(process.env.TZ).toBeUndefined();
     } finally {
-      process.env.TZ = tz;
+      if (saved === undefined) delete process.env.TZ;
+      else process.env.TZ = saved;
     }
   });
 

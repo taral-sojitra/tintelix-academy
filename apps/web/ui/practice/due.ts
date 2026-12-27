@@ -9,7 +9,8 @@ export const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1
 
 /**
  * What counting due cards needs to know about the content, small enough to hand from the server to Home: each bank
- * question with its lesson and step position (in bank order), and every card id that still has content.
+ * question with its lesson and step position (in site order: subject, module, lesson, step), and every card id that
+ * still has content.
  */
 export interface PracticeIndex {
   questions: { id: string; lesson: string; at: number }[];
