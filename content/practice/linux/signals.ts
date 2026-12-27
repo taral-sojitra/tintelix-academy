@@ -4,7 +4,7 @@ export const signalsQuestions: Question[] = [
   {
     id: "sig-stop-order",
     lesson: "linux-signals",
-    step: "term",
+    step: "by-name",
     level: 2,
     type: "order",
     prompt: "Put the careful way to stop a runaway process in order.",

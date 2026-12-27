@@ -21,7 +21,7 @@ export const usersGroupsQuestions: Question[] = [
     prompt: 'sudo echo "127.0.0.1 shop.local" >> /etc/hosts fails with Permission denied. Why?',
     options: ["Your shell, still dev, opens the file first", "sudo needed a password, and none was given", "echo can print to the screen but not to files"],
     answer: 0,
-    why: "The >> belongs to your own shell, which opens /etc/hosts before sudo even starts. Only the command after sudo runs as root.",
+    why: "The >> belongs to your own shell, which opens /etc/hosts before sudo even starts. Only the command after sudo runs as root, and this server's sudo asks no password.",
   },
   {
     id: "ug-check-as-api",

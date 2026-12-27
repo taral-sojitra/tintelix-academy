@@ -74,7 +74,7 @@ export const systemdLesson: ShellLesson = {
       id: "journal",
       tag: "pattern",
       title: "journalctl -u: what a service logged",
-      body: "`journalctl -u` prints a unit's lines from the journal, and `-n` keeps only the last few. Read up from the bottom: node listening again, systemd starting it, the restart job, the CPU time the old process had used.",
+      body: "`journalctl -u` prints a unit's lines from the journal, and `-n` keeps only the last few. Read up from the bottom: node listening again, systemd starting it, the old one stopped, the restart job, and the CPU time the old process had used.",
       commands: "sudo kill -9 812\njournalctl -u shop-api -n 5",
       expect: {
         stdout:

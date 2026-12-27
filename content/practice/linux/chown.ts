@@ -7,7 +7,7 @@ export const chownQuestions: Question[] = [
     step: "give-away",
     level: 2,
     type: "order",
-    prompt: "Put the setup of a folder the API can save photos to in order.",
+    prompt: "Put these steps in order, to set up a folder the API can save photos in.",
     items: ["sudo mkdir /var/www/uploads", "ls -ld shows root owns it, so only root may add files", "sudo chown www-data:www-data /var/www/uploads", "The API, as www-data, saves photos there"],
     why: "What sudo makes, root owns, so the API can't write there yet. Handing the folder to www-data with chown fixes that without opening it to everyone.",
   },

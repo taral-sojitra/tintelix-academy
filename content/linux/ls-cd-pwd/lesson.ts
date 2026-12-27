@@ -25,7 +25,7 @@ export const lsCdPwdLesson: ShellLesson = {
       id: "hidden",
       tag: "command",
       title: "Names starting with a dot are hidden",
-      body: "Plain `ls` skips names that start with a dot. `ls -a` shows them all: your shell's settings in `.bashrc` and `.profile`, `.ssh` with the key you logged in with, plus `.` for this folder and `..` for the one above.",
+      body: "Plain `ls` skips names that start with a dot. `ls -a` shows them all: your shell's settings in `.bashrc` and `.profile`, `.ssh` with the public key that lets you log in, plus `.` for this folder and `..` for the one above.",
       commands: "ls\nls -a",
       hl: [2],
       expect: { stdout: ".  ..  .bashrc  .profile  .ssh  shop\n" },

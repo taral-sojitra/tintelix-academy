@@ -4,7 +4,7 @@ export const fileSystemQuestions: Question[] = [
   {
     id: "fs-tool-logs",
     lesson: "linux-file-system",
-    step: "the-root",
+    step: "programs",
     level: 1,
     type: "tradeoff",
     prompt: "A new tool on the server writes a line to its log for every job it runs. Where should its log files go?",
@@ -24,7 +24,7 @@ export const fileSystemQuestions: Question[] = [
     prompt: "How does a Linux server keep a setting for the whole machine, like its name?",
     options: ["As a line in a text file under /etc", "As a program in /usr/bin that prints it", "As a log line written under /var/log"],
     answer: 0,
-    why: "/etc holds the machine's settings as plain text: the server's name is one line in /etc/hostname, and cat prints it.",
+    why: "/etc holds the machine's settings as plain text: the server's name is one line in /etc/hostname. /usr/bin holds programs, and /var/log what they write as they run.",
   },
   {
     id: "fs-relative-path",

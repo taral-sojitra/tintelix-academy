@@ -19,9 +19,9 @@ export const grepQuestions: Question[] = [
     level: 2,
     type: "choice",
     prompt: "You want the lines of the error log with payment provider in them. Which command?",
-    options: ["grep 'payment provider' /var/log/shop/error.log", "grep payment provider /var/log/shop/error.log", "grep -E payment|provider /var/log/shop/error.log"],
+    options: ["grep 'payment provider' /var/log/shop/error.log", "grep payment provider /var/log/shop/error.log", "grep payment /var/log/shop/error.log"],
     answer: 0,
-    why: "Quoted, the two words reach grep as one pattern. Unquoted, grep takes payment as the pattern and provider as a file, and an unquoted | becomes a pipe.",
+    why: "Quoted, the two words reach grep as one pattern. Unquoted, grep takes payment as the pattern and provider as a file. grep payment alone also prints the WARN line about retrying, which has no payment provider in it.",
   },
   {
     id: "grep-either",

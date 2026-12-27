@@ -4,7 +4,7 @@ export const sshQuestions: Question[] = [
   {
     id: "ssh-which-half",
     lesson: "linux-ssh",
-    step: "keys",
+    step: "pair",
     level: 1,
     type: "choice",
     prompt: "Which half of your key pair goes on the server, in ~/.ssh/authorized_keys?",
@@ -37,7 +37,7 @@ export const sshQuestions: Question[] = [
     options: [
       { text: "Check it against the admin's, then yes", why: "A matching fingerprint shows it's the real server; once it's filed, ssh refuses if that key ever changes." },
       { text: "Type yes: it's only asked once", why: "Yes without checking trusts whatever answered, an impostor included, and files its key as genuine." },
-      { text: "Say no, and log in with a password", why: "Ubuntu's cloud servers turn password logins off, so the key is the only way in." },
+      { text: "Say no, and log in with a password", why: "No ends the connection: ssh checks the server's key before any login, password or key. And Ubuntu's cloud servers turn passwords off anyway." },
     ],
     answer: 0,
   },

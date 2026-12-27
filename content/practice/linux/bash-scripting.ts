@@ -28,10 +28,10 @@ export const bashScriptingQuestions: Question[] = [
     step: "for",
     level: 2,
     type: "tradeoff",
-    prompt: "A for loop goes over ~/shop/data/*.csv, and one file is called old orders.csv. How should the loop's body use $f?",
+    prompt: "A for loop goes over ~/shop/data/*.csv, and one file is called march export.csv. How should the loop's body use $f?",
     options: [
       { text: 'Quoted, as "$f"', why: "The name stays one word, space and all, so commands get the real file." },
-      { text: "Unquoted, as $f", why: "bash splits it at the space into old and orders.csv, two names that don't exist." },
+      { text: "Unquoted, as $f", why: "bash splits it at the space into two words, .../march and export.csv, and neither is the file." },
       { text: "As ${f}", why: "Braces mark where the name ends, but they don't stop the split at the space." },
     ],
     answer: 0,

@@ -8,9 +8,9 @@ export const readingFilesQuestions: Question[] = [
     level: 1,
     type: "choice",
     prompt: "Before working with a big export, you want its column names and its first two rows. Which command?",
-    options: ["head -n 3 file", "tail -n 3 file", "cat file"],
+    options: ["head -n 3 file", "head -n 2 file", "cat file"],
     answer: 0,
-    why: "head counts from the top, so three lines are the column names and two rows. tail gives the last three; cat, the whole file.",
+    why: "The column names take line 1, so three lines are the names and two rows. head -n 2 stops after the first row, and cat prints the whole file.",
   },
   {
     id: "rf-flood",
@@ -33,7 +33,7 @@ export const readingFilesQuestions: Question[] = [
     options: [
       { text: "tail -f /var/log/shop/access.log", why: "It prints the last ten lines, then each new line as the shop writes it, until Ctrl+C." },
       { text: "cat /var/log/shop/access.log", why: "cat prints what's there now and stops, so you'd run it again after every request." },
-      { text: "less /var/log/shop/access.log", why: "less pages through the file as it stands; it doesn't print each new line as it's written." },
+      { text: "less /var/log/shop/access.log", why: "Plain less shows the file as it is when you open it; it doesn't keep printing new lines." },
     ],
     answer: 0,
   },

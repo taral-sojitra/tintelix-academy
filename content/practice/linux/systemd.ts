@@ -32,7 +32,7 @@ export const systemdQuestions: Question[] = [
     step: "boot",
     level: 1,
     type: "choice",
-    prompt: "shop-api is stopped. You run sudo systemctl enable shop-api. Is it running now?",
+    prompt: "shop-api is stopped and disabled. You run sudo systemctl enable shop-api. Is it running now?",
     options: ["No: it starts at the next boot", "Yes, enable starts it right away", "Yes, but only until you log out"],
     answer: 0,
     why: "enable only adds the link that starts it at boot. start runs it now, and enable --now does both.",

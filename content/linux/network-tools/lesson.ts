@@ -50,7 +50,7 @@ export const networkToolsLesson: ShellLesson = {
       id: "local-only",
       tag: "predict",
       title: "Which ports does the world see?",
-      body: "A port is reachable from outside only if a program listens on an address outside traffic arrives at. Read the Local Address column again.",
+      body: "A port is reachable from outside only if a program listens on an address that traffic from outside can reach. Read the Local Address column again.",
       commands: "ss -tln",
       expect: { exit: 0, contains: ["127.0.0.1:3000"] },
       predict: {

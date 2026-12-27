@@ -8,9 +8,9 @@ export const cronQuestions: Question[] = [
     level: 1,
     type: "choice",
     prompt: "Which cron schedule runs a job at 6:45 every morning?",
-    options: ["45 6 * * *", "6 45 * * *", "*/45 6 * * *"],
+    options: ["45 6 * * *", "6 45 * * *", "45 18 * * *"],
     answer: 0,
-    why: "Minute comes first, then hour, so 45 6 is 6:45. 6 45 asks for hour 45, which doesn't exist, and */45 6 runs at 6:00 and 6:45.",
+    why: "Minute comes first, then hour, on a 24-hour clock: 45 6 is 6:45 in the morning. 6 45 asks for hour 45, which doesn't exist, and 45 18 is 6:45 in the evening.",
   },
   {
     id: "cron-silent-order",

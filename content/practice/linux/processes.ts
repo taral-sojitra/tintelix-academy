@@ -18,10 +18,10 @@ export const processesQuestions: Question[] = [
     step: "grep-finds-itself",
     level: 2,
     type: "choice",
-    prompt: "export.py is the only python3 running. What does ps aux | grep python3 print?",
-    options: ["Two lines, as grep's own is listed", "One line, the one for export.py", "Nothing, since grep starts after ps ends"],
+    prompt: "ps aux | grep python3 | wc -l prints 2. How many python3 processes are running?",
+    options: ["One; the other line is grep's own", "Two: wc counted two python3 lines", "None; both lines are grep's"],
     answer: 0,
-    why: "grep starts at the same moment as ps, so ps lists it too, and its command line contains python3. pgrep python3 has no such extra line.",
+    why: "grep starts at the same moment as ps, so ps lists it too, and its command line holds python3. One line is grep: one python3 is running. pgrep python3 counts it right.",
   },
   {
     id: "proc-top-share",
@@ -32,6 +32,6 @@ export const processesQuestions: Question[] = [
     prompt: "On this two-CPU server, top shows python3 at 99.7% CPU. How much of the whole machine is that?",
     options: ["About half", "Nearly all of it", "About a quarter"],
     answer: 0,
-    why: "In top's list, 100% is one whole CPU. With two CPUs, 99.7% is about half the machine, which is why the summary reads 50.0 us.",
+    why: "In top's list, 100% is one whole CPU. With two CPUs, 99.7% is about half the machine, which is why top's %Cpu(s) line shows 50.0.",
   },
 ];

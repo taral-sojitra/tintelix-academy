@@ -7,10 +7,10 @@ export const packagesQuestions: Question[] = [
     step: "needs-root",
     level: 1,
     type: "choice",
-    prompt: "As dev, apt install jq fails: it can't take dpkg's lock. Why?",
+    prompt: "As dev, apt install jq fails: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), are you root? Why?",
     options: ["Installing needs root, and dev isn't", "Another install is running right now", "jq isn't in Ubuntu's repository"],
     answer: 0,
-    why: "A package changes files everyone uses, in /usr, so apt needs root; as dev it can't even take the lock. sudo apt install jq would get past it.",
+    why: "A package changes files everyone uses, in /usr, so apt needs root; as dev it can't even take the lock. If another install held it, apt would say which process has it.",
   },
   {
     id: "pkg-remove",
