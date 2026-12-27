@@ -1,6 +1,5 @@
 import { formatOutput } from "@tintelix/schema/format";
 import { rideModel } from "./model";
-import { rideSteps } from "./steps";
 
 const run = (extra: Record<string, number> = {}) => rideModel.run({ ...rideModel.defaults, ...extra }) as Record<string, number>;
 const show = (extra: Record<string, number>, name: string) => formatOutput(name, run(extra)[name]!);
