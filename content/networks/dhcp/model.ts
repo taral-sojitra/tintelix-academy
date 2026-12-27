@@ -31,6 +31,8 @@ export const dhcpModel: Model = {
       held,
       poolUsedPct: Math.min(100, (held / poolSize) * 100),
       failPct: held > poolSize ? (1 - poolSize / held) * 100 : 0,
+      // With day-long leases, every visitor of the day holds an address at once.
+      dayFailPct: visitorsPerDay > poolSize ? (1 - poolSize / visitorsPerDay) * 100 : 0,
     };
   },
 };

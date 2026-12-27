@@ -7,7 +7,7 @@ export const firewallsQuestions: Question[] = [
     step: "stateful",
     level: 2,
     type: "choice",
-    prompt: "A firewall lets in only TCP to port 443. The web server asks an update server for news, and the reply comes back to port 51000. How does a stateful firewall let it in without opening 51000 to everyone?",
+    prompt: "A firewall lets in only TCP to port 443. The web server checks an update server for updates, and the reply comes back to port 51000. How does a stateful firewall let it in without opening 51000 to everyone?",
     options: ["It matches a connection the server opened", "It allows any packet coming from port 443", "It asks the web server whether to allow it"],
     answer: 0,
     why: "It remembers every connection started inside, so the reply matches one and gets in. A stranger's packet to port 51000 matches nothing and is dropped.",

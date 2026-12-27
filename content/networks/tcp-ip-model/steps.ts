@@ -66,7 +66,7 @@ export const tcpIpSteps: Step[] = [
     title: "End to end, or hop by hop",
     short: "End to end",
     text: [
-      "A trip to a server across the world passes about **{hops} {hops:router|routers}**, so **{links} links**. Ethernet is rewritten on every one of them, {linkWrites} times. IP is read at every router, and its TTL ends at **{ttlLeft}**. TCP and HTTP are read only at the two ends.",
+      "A trip to a server across the world passes about **{hops} {hops:router|routers}**, so **{links} links**. Every link gets a fresh Ethernet header, {linkWrites} in all. IP is read at every router, and its TTL ends at **{ttlLeft}**. TCP and HTTP are read only at the two ends.",
       "That's the split to remember. **Link and Internet work hop by hop**; **Transport and Application work end to end**. The routers in the middle don't need to understand TCP or HTTP at all, which is why the internet can carry protocols invented long after those routers were built.",
     ],
     note: { kind: "turn", text: "Drag the routers past 64. TTL exists so a packet stuck going round in a loop dies instead of circling forever." },

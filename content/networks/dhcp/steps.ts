@@ -63,7 +63,7 @@ export const dhcpSteps: Step[] = [
     short: "The pool",
     text: [
       "The café's pool has **{poolSize}** addresses and **{visitorsPerDay}** visitors a day, each staying under an hour. An address stays taken for the whole lease after its visitor arrives, gone or not. With {leaseHours}-hour leases about **{held}** are held at once: **{poolUsedPct}** of the pool.",
-      "Stretch the lease to a day and departed customers' leases pile up: **{failPct}** of newcomers find no address left. Busy guest networks use short leases; an office, where the same laptops come back daily, can use long ones.",
+      "Stretch the lease to a day and departed customers' leases pile up: **{dayFailPct}** of newcomers find no address left. With {leaseHours}-hour leases, **{failPct}** do. Busy guest networks use short leases; an office, where the same laptops come back daily, can use long ones.",
     ],
     note: { kind: "turn", text: "Drag the lease up to 24 hours and watch newcomers start failing." },
     controls: ["leaseHours", "visitorsPerDay"],

@@ -21,7 +21,7 @@ export const ipAddressingQuestions: Question[] = [
     prompt: "A network is a /22. How many addresses can its devices use?",
     answer: 1022,
     unit: "addresses",
-    trap: 254,
+    trap: 62,
     why: "A /22 leaves 10 host bits: 2^10 = 1,024 addresses. The first names the network and the last is the broadcast address, so 1,022 are left for devices.",
     model: { inputs: { mode: 2, prefixLen: 22 }, output: "hosts" },
   },

@@ -18,9 +18,9 @@ export const osiModelQuestions: Question[] = [
     level: 2,
     type: "choice",
     prompt: "A \"layer 7 load balancer\" picks a server by reading what?",
-    options: ["The HTTP request: its path, headers or cookies", "Only the IP addresses and port numbers it sees", "The Ethernet hardware address of each frame"],
+    options: ["The HTTP request: its path, headers or cookies", "Only the IP and TCP headers, not the data inside", "The Ethernet hardware address of each frame"],
     answer: 0,
-    why: "The layer number says what a box reads to decide. HTTP is layer 7; ports are layer 4, IP is layer 3 and Ethernet is layer 2.",
+    why: "The layer number says what a box reads to decide. HTTP is layer 7; TCP is layer 4, IP is layer 3 and Ethernet is layer 2.",
   },
   {
     id: "osi-header-share",

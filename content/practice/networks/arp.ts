@@ -22,7 +22,7 @@ export const arpQuestions: Question[] = [
     options: [
       { text: "About a minute", why: "Packets in that time go straight out with no question, and if the router is replaced its new MAC is learned within a minute." },
       { text: "Forever, so it never has to ask the same question twice", why: "A replaced router's new MAC would never be learned, and frames would keep going to a card that's gone." },
-      { text: "Not at all: ask afresh before sending every packet", why: "Every question wakes every device: 11,400 frames a minute here for them to read and throw away." },
+      { text: "Not at all: ask afresh before sending every packet", why: "Every packet needs a broadcast that wakes every device: in the lesson's 20-device network, 11,400 frames a minute to read and throw away." },
     ],
     answer: 0,
   },

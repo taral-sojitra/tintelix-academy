@@ -35,7 +35,7 @@ export const tcpVsUdpQuestions: Question[] = [
     options: [
       { text: "UDP, and let a lost update go", why: "A newer position arrives 33 ms later anyway, so a lost one costs nothing and nothing waits for it." },
       { text: "TCP, so no position update is ever lost", why: "One lost packet holds up every update behind it for a round trip and a half: everyone freezes, then jumps." },
-      { text: "UDP, resending each update until it's acknowledged", why: "By the time a resend lands, two newer positions have arrived: it spends bandwidth on news that's out of date." },
+      { text: "UDP, resending each update until it's acknowledged", why: "By the time a resend lands, several newer positions have arrived: it spends bandwidth on news that's out of date." },
     ],
     answer: 0,
   },

@@ -1529,7 +1529,7 @@ async def net_tcpip_flow(page):
     await set_range(page, "#ctl-hops", 70)
     await expect(hops.locator(".try-readout")).to_contain_text("TTL ends at 0")
     await expect(page.locator("[data-node='tally']")).to_contain_text("packet dropped")
-    return "TCP/IP lesson: 4 layers; 12 routers rewrite Ethernet 13 times; at 70 routers the TTL runs out and the packet is dropped"
+    return "TCP/IP lesson: 4 layers; 12 routers mean 13 fresh Ethernet headers; at 70 routers the TTL runs out and the packet is dropped"
 
 
 async def net_ip_flow(page):

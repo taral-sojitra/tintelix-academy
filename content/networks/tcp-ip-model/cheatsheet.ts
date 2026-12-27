@@ -11,6 +11,6 @@ export const tcpIpCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "Hop by hop vs end to end",
-    text: ["Routers run Internet and Link only. Across {hops} {hops:router|routers} the Ethernet header is rewritten {linkWrites} times and the TTL drops from {ttl} to {ttlLeft}; TCP and HTTP are read only by the two ends."],
+    text: ["Routers run Internet and Link only. Across {hops} {hops:router|routers} each of the {linkWrites} links gets a fresh Ethernet header and the TTL drops from {ttl} to {ttlLeft}; TCP and HTTP are read only by the two ends."],
   },
 ];

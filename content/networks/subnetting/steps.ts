@@ -54,7 +54,7 @@ export const subnetSteps: Step[] = [
     short: "The mask test",
     text: [
       "Before sending, A asks one question: is B on my subnet? It ANDs its own address with the mask and B's address with the mask, bit by bit. With /{subPrefix}, A gets .{aNet} and B gets .{bNet}.",
-      "Same result: same subnet, so A finds B's hardware address and sends straight across the switch. Different: A sends the packet to its **default gateway**, the router, which forwards it into B's subnet. Router hops on this trip: **{routerHops}**.",
+      "If the results match, they share a subnet, so A finds B's hardware address and sends straight across the switch. If they differ, A sends the packet to its **default gateway**, the router, which forwards it into B's subnet. Router hops on this trip: **{routerHops}**.",
     ],
     note: { kind: "turn", text: "Move B's address. With a /26, anything from .1 to .62 shares A's subnet; anything else needs the router." },
     controls: ["hostB", "subPrefix"],

@@ -22,7 +22,7 @@ export const latencyQuestions: Question[] = [
     type: "order",
     prompt: "Put the round trips of a first visit to an HTTPS site in order, up to the first byte of the page.",
     items: ["DNS lookup for the site's address", "TCP handshake", "TLS handshake", "The request and the first byte back"],
-    why: "Each needs the one before: no address, no connection; no connection, no keys; no keys, no request. Four round trips, 331 ms at 83 ms each.",
+    why: "Each needs the one before: no address, no connection; no connection, no keys; no keys, no request. Four round trips: 331 ms on the lesson's Mumbai to London trip.",
   },
   {
     id: "lat-cut-it",

@@ -31,9 +31,9 @@ export const bandwidthQuestions: Question[] = [
     step: "what-helps",
     level: 2,
     type: "tradeoff",
-    prompt: "A 100 MB download from a server 80 ms away runs at 5.6 Mbit/s on a 100 Mbit/s plan, held back by 0.1% loss. Which change speeds it up most?",
+    prompt: "A 100 MB download from a server an 80 ms round trip away runs at 5.6 Mbit/s on a 100 Mbit/s plan, held back by 0.1% loss. Which change speeds it up most?",
     options: [
-      { text: "Download from a mirror 10 ms away", why: "An eighth of the round trip is eight times the speed: about 45 Mbit/s, so the file takes 18 s instead of 2 min." },
+      { text: "Download from a mirror with a 10 ms round trip", why: "An eighth of the round trip is eight times the speed: about 45 Mbit/s, so the file takes 18 s instead of 2 min." },
       { text: "Upgrade the plan to 1 Gbit/s", why: "The plan wasn't the limit: one connection still tops out at 5.6 Mbit/s, using half a percent of the new pipe." },
       { text: "Open 4 connections to the same server", why: "Each gets its own share, so about 22 Mbit/s: four times faster, but half what the nearby mirror gives." },
     ],

@@ -18,7 +18,7 @@ export const switchesRoutersQuestions: Question[] = [
     step: "router",
     level: 2,
     type: "choice",
-    prompt: "A1, at 10.0.1.11/24, sends a packet to B1 at 10.0.2.21. Whose MAC address goes on the frame A1 sends?",
+    prompt: "A1, at 10.0.1.11/24, sends a packet to B1 at 10.0.2.21. Which destination MAC address does A1 put on the frame?",
     options: ["The router's, its default gateway", "B1's, found with an ARP question", "Switch A's, as it knows every device"],
     answer: 0,
     why: "The mask test says B1 is on another network, so A1 never looks for B1's MAC. It sends to the router, which writes a new Ethernet header for network B.",

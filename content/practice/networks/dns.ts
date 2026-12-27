@@ -28,9 +28,9 @@ export const dnsQuestions: Question[] = [
     step: "ttl",
     level: 2,
     type: "tradeoff",
-    prompt: "A site will move to a new IP address tomorrow. Its DNS answer has a TTL of a day. What should the team do today?",
+    prompt: "A site will move to a new IP address next week. Its DNS answer has a TTL of a day. What should the team do a few days before the move?",
     options: [
-      { text: "Lower the TTL to a minute, raise it after the move", why: "Within a minute of the switch every resolver has the new address, and a longer TTL afterwards brings back fast cached lookups." },
+      { text: "Lower the TTL to a minute, raise it after the move", why: "Once the old day-long copies run out, resolvers ask every minute, so within a minute of the switch they all have the new address. A longer TTL afterwards brings back fast cached lookups." },
       { text: "Leave it at a day so lookups stay fast", why: "Resolvers keep handing out the old address for up to a day after the move, so visitors reach a server that's gone." },
       { text: "Lower it to a minute and keep it there for good", why: "Changes spread fast, but every resolver asks again each minute: more misses, slower lookups and more load on the name servers." },
     ],

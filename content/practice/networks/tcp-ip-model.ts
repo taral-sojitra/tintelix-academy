@@ -18,7 +18,7 @@ export const tcpIpModelQuestions: Question[] = [
     step: "through-a-router",
     level: 2,
     type: "choice",
-    prompt: "A packet passes through a router. What changes?",
+    prompt: "A packet passes through a router on the internet. What changes?",
     options: ["The Ethernet header is rewritten and the IP TTL drops by one", "The IP addresses are rewritten for the next network on the way", "TCP's sequence numbers are renumbered for the next hop"],
     answer: 0,
     why: "A router climbs only to its Internet layer. Each link has its own hardware addresses, so Ethernet is rewritten, and TTL goes down by one. IP addresses, TCP and HTTP pass through untouched.",

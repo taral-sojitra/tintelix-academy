@@ -33,7 +33,7 @@ export const subnettingQuestions: Question[] = [
     answer: 97,
     unit: "%",
     trap: 3,
-    why: "(65,536 − 2,000) ÷ 65,536 ≈ 97% spare. CIDR lets it have a /21 instead: 2,048 addresses, about 2% spare.",
+    why: "(65,536 − 2,000) ÷ 65,536 ≈ 97% spare. CIDR lets it have a /21 instead: 2,048 addresses, 2.3% spare.",
     model: { inputs: { mode: 3 }, output: "classWastePct" },
   },
 ];

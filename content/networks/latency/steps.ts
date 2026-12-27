@@ -65,7 +65,7 @@ export const latencySteps: Step[] = [
     title: "Move closer, or ask less often",
     short: "Cutting it",
     text: [
-      "You can't speed up light, so there are two moves. **Move closer**: a CDN keeps copies on edge servers near users; one **{edgeKm} km** away has a **{edgeRttMs}** round trip and loads the page in **{edgePageMs}**, against {pageMs} from London. **Ask less often**: fewer round trips, by reusing connections, caching, and protocols that need fewer handshakes.",
+      "You can't speed up light, so there are two moves. **Move closer**: a CDN keeps copies on edge servers near users; one **{edgeKm} km** away has a round trip of **{edgeRttMs}** and loads the page in **{edgePageMs}**, against {pageMs} from London. **Ask less often**: fewer round trips, by reusing connections, caching, and protocols that need fewer handshakes.",
       "Bandwidth, the size of the pipe, barely mattered here. When it does matter is the next lesson.",
     ],
     controls: ["distanceKm", "queueMs"],
