@@ -58,6 +58,25 @@ import { urlShortenerQuestions } from "./system-design/url-shortener";
 import { verticalHorizontalScalingQuestions } from "./system-design/vertical-horizontal-scaling";
 import { videoStreamingQuestions } from "./system-design/video-streaming";
 import { webCrawlerQuestions } from "./system-design/web-crawler";
+import { arpQuestions } from "./networks/arp";
+import { dhcpQuestions } from "./networks/dhcp";
+import { ipAddressingQuestions } from "./networks/ip-addressing";
+import { osiModelQuestions } from "./networks/osi-model";
+import { subnettingQuestions } from "./networks/subnetting";
+import { tcpIpModelQuestions } from "./networks/tcp-ip-model";
+import { dnsQuestions } from "./networks/dns";
+import { handshakeQuestions } from "./networks/handshake";
+import { httpQuestions } from "./networks/http";
+import { portsSocketsQuestions } from "./networks/ports-sockets";
+import { tcpVsUdpQuestions } from "./networks/tcp-vs-udp";
+import { tlsQuestions } from "./networks/tls";
+import { bandwidthQuestions } from "./networks/bandwidth";
+import { firewallsQuestions } from "./networks/firewalls";
+import { latencyQuestions } from "./networks/latency";
+import { natQuestions } from "./networks/nat";
+import { proxiesVpnsQuestions } from "./networks/proxies-vpns";
+import { routingQuestions } from "./networks/routing";
+import { switchesRoutersQuestions } from "./networks/switches-routers";
 
 export { learnCards } from "./learn";
 
@@ -135,4 +154,29 @@ export const practiceQuestions: Question[] = [
   ...paymentSystemQuestions,
   ...digitalWalletQuestions,
   ...stockExchangeQuestions,
+  // Networks, module 1: Models
+  ...osiModelQuestions,
+  ...tcpIpModelQuestions,
+  // Networks, module 2: Addressing
+  ...ipAddressingQuestions,
+  ...subnettingQuestions,
+  ...arpQuestions,
+  ...dhcpQuestions,
+  // Networks, module 3: Transport
+  ...tcpVsUdpQuestions,
+  ...handshakeQuestions,
+  ...portsSocketsQuestions,
+  // Networks, module 4: Application
+  ...dnsQuestions,
+  ...httpQuestions,
+  ...tlsQuestions,
+  // Networks, module 5: Moving packets (load balancing is shared with System Design)
+  ...switchesRoutersQuestions,
+  ...routingQuestions,
+  ...natQuestions,
+  ...firewallsQuestions,
+  ...proxiesVpnsQuestions,
+  // Networks, module 6: Performance
+  ...latencyQuestions,
+  ...bandwidthQuestions,
 ];

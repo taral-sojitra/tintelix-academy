@@ -1,5 +1,6 @@
 import { formatOutput } from "@tintelix/schema/format";
 import { idsModel } from "./model";
+import { idsSteps } from "./steps";
 
 const run = (extra: Record<string, number> = {}) => idsModel.run({ ...idsModel.defaults, ...extra }) as Record<string, number>;
 const show = (extra: Record<string, number>, name: string) => formatOutput(name, run(extra)[name]!);
@@ -49,5 +50,10 @@ describe("unique ID generator model", () => {
   it("guards against nonsense inputs", () => {
     const out = run({ servers: -3, perServerRate: Number.NaN, machineBits: 40, counterCapacity: 0 });
     for (const v of Object.values(out)) expect(Number.isFinite(v)).toBe(true);
+  });
+
+  it("names the sign bit that makes 41 + 10 + 12 add up to 64", () => {
+    const step = idsSteps.find((x) => x.id === "time-machine-seq")!.text.join(" ");
+    expect(step).toContain("sign bit");
   });
 });

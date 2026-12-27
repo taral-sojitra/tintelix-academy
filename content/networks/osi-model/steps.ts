@@ -7,7 +7,7 @@ export const osiSteps: Step[] = [
     title: "One request, a long way to go",
     short: "The question",
     text: [
-      "You type an address and press Enter. Your browser writes a short message, **GET /** plus a few headers, about {payloadBytes} bytes. That message has to reach a server that may be on another continent, over Wi-Fi, copper and glass, through machines that know nothing about web pages.",
+      "You type an address and press Enter. Your browser writes a short message, **GET /** with its headers and cookies, about {payloadBytes} bytes. That message has to reach a server that may be on another continent, over Wi-Fi, copper and glass, through machines that know nothing about web pages.",
       "No single program could handle all of that. So networking splits the job into **layers**: each one does one job, uses the layer below it, and serves the layer above.",
     ],
     note: { kind: "idea", text: "Layers let each part change on its own. Your browser works the same over Wi-Fi or a cable, because only the bottom layers know which one it is." },

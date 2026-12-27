@@ -21,7 +21,7 @@ export const dhcpSteps: Step[] = [
     short: "Four messages",
     text: [
       "**DHCP** (Dynamic Host Configuration Protocol) takes four messages. **Discover**: the phone, with no address of its own, broadcasts to everyone: is there a DHCP server? **Offer**: the server picks a free address from its pool and offers it, 192.168.1.101.",
-      "**Request**: the phone broadcasts again, \"I'll take .101\", so any other server that made an offer knows it lost. **Ack**: the server confirms. The address is the phone's for a **{leaseHours}-hour lease**.",
+      "**Request**: the phone broadcasts again, \"I'll take .101\", so any other server that made an offer knows it lost. **Ack**: the server confirms. The address is the phone's on a lease of **{leaseHours} {leaseHours:hour|hours}**.",
     ],
     note: { kind: "tip", text: "Discover, Offer, Request, Ack: people remember it as DORA." },
     changed: [{ kind: "add", label: "DHCP", value: "4 messages" }],
@@ -63,7 +63,7 @@ export const dhcpSteps: Step[] = [
     short: "The pool",
     text: [
       "The café's pool has **{poolSize}** addresses and **{visitorsPerDay}** visitors a day, each staying under an hour. An address stays taken for the whole lease after its visitor arrives, gone or not. With {leaseHours}-hour leases about **{held}** are held at once: **{poolUsedPct}** of the pool.",
-      "Stretch the lease to a day and departed customers' leases pile up: **{failPct}** of newcomers find no address left. Busy guest networks use short leases; an office, where the same laptops come back daily, can use long ones.",
+      "Stretch the lease to a day and departed customers' leases pile up: **{dayFailPct}** of newcomers find no address left. With {leaseHours}-hour leases, **{failPct}** do. Busy guest networks use short leases; an office, where the same laptops come back daily, can use long ones.",
     ],
     note: { kind: "turn", text: "Drag the lease up to 24 hours and watch newcomers start failing." },
     controls: ["leaseHours", "visitorsPerDay"],

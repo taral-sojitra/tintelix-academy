@@ -65,7 +65,7 @@ export const natSteps: Step[] = [
     title: "Sharing at ISP scale",
     short: "Carrier NAT",
     text: [
-      "IPv4 ran short, so many ISPs, especially mobile ones, do NAT again on their side: **carrier-grade NAT**. Your home's \"public\" address is shared with about **{homesPerIp}** other homes, each given a block of **{portsPerHome}** ports. Your home is using {homePortsUsedPct} of its block.",
+      "IPv4 ran short, so many ISPs, especially mobile ones, do NAT again on their side: **carrier-grade NAT**. Your home's \"public\" address is shared by about **{homesPerIp}** homes, each given a block of **{portsPerHome}** ports. Your home is using {homePortsUsedPct} of its block.",
       "It works, but it breaks things that need to be reached from outside, like hosting a game. The real fix is **IPv6**: enough addresses for every device, so nothing needs translating.",
     ],
     controls: ["devices", "connsPerDevice"],

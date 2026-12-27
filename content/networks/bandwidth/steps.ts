@@ -34,7 +34,7 @@ export const bandwidthSteps: Step[] = [
     title: "Filling a long pipe",
     short: "Fill the pipe",
     text: [
-      "TCP can only send so much before it needs an ACK back. To keep a {bandwidthMbps} Mbit/s pipe full across a {rttMs} round trip, **{bdpKB} KB** must be on its way at once: the **bandwidth-delay product**. The longer the round trip, the more must be in flight.",
+      "TCP can only send so much before it needs an ACK back. To keep a pipe of {bandwidthMbps} Mbit/s full across a round trip of {rttMs}, **{bdpKB} KB** must be on its way at once: the **bandwidth-delay product**. The longer the round trip, the more must be in flight.",
       "TCP doesn't start there. It sends about 14 KB, then doubles each round trip, called slow start. A short download can finish before it ever gets near full speed.",
     ],
     controls: ["rttMs", "bandwidthMbps"],
@@ -49,7 +49,7 @@ export const bandwidthSteps: Step[] = [
     short: "Loss",
     text: [
       "TCP reads every lost packet as a sign the network is congested, and cuts its pace in half before building up again. The classic formula for how fast one connection can go: about the segment size over the round trip, times 1.22 over the square root of the loss rate.",
-      "At **{lossPct}** loss and a **{rttMs}** round trip that's **{lossLimitMbps} Mbit/s**: just **{utilPct}** of the pipe. Halve the round trip and it doubles; quarter the loss and it doubles too.",
+      "At **{lossPct}** loss and a round trip of **{rttMs}**, that's **{lossLimitMbps} Mbit/s**: just **{utilPct}** of the pipe. Halve the round trip and it doubles; quarter the loss and it doubles too.",
     ],
     note: { kind: "turn", text: "Drag the loss and the round trip. Watch which bar is narrowest; that one sets the speed." },
     controls: ["lossPct", "rttMs"],

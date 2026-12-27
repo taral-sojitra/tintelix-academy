@@ -58,6 +58,7 @@ describe("TopBar Practice tab", () => {
     fireEvent.click(tab, { ctrlKey: true });
     fireEvent.click(tab, { metaKey: true });
     fireEvent.click(tab, { shiftKey: true });
+    fireEvent.click(tab, { altKey: true });
     fireEvent.click(tab, { button: 1 });
     expect(sent.mock.calls.map(([e]) => e.type)).not.toContain(PRACTICE_HOME);
     sent.mockRestore();

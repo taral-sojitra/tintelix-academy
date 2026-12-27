@@ -21,7 +21,7 @@ export const httpSteps: Step[] = [
     short: "HTTP/1.1",
     text: [
       "An HTTP/1.1 request is readable text: a line like **GET /style.css HTTP/1.1**, then headers such as Host and Accept. The answer starts with a status like **200 OK** or **404 Not Found**, then headers, then the file.",
-      "On one connection, the next request waits for the last answer. So browsers open **{h1Conns} connections** per site and run 6 requests at a time: {resources} {resources:file takes|files take} **{h1Rounds} {h1Rounds:round|rounds}**, and the page loads in **{h1Ms}**.",
+      "On one connection, the next request waits for the last answer. So browsers open **{h1Conns} connections** per site and run 6 requests at a time: {resources} {resources:file takes|files take} **{h1Rounds} {h1Rounds:round|rounds}**. Opening the other 5 connections takes 2 more round trips, their own TCP and TLS handshakes, so with the first connection's setup and the HTML the page loads in **{h1Ms}**.",
     ],
     note: { kind: "idea", text: "Old tricks like bundling all scripts into one file and image sprites existed to dodge this limit." },
     scene: { focus: ["b1", "s1", "load"] },

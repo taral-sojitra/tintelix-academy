@@ -48,7 +48,7 @@ export const limiterSteps: Step[] = [
     title: "One counter every gateway shares",
     short: "Shared counter",
     text: [
-      "Keep the count in one shared store, **Redis**: each request runs INCR on the key's counter for the current window, and the first one sets it to expire when the window ends. INCR is atomic on its own, so each gateway gets its own count back. Run the increment and the expiry together as one small Lua script, so a gateway that dies between them can't leave a counter that never expires.",
+      "Keep the count in one shared store, **Redis**: each request runs INCR on the key's counter for the current window, and the first one sets it to expire when the window ends. INCR is atomic on its own, so no two requests get the same count. Run the increment and the expiry together as one small Lua script, so a gateway that dies between them can't leave a counter that never expires.",
       "Now the key gets exactly **{allowedRate}** a second and **{blockedPct}** of its requests get 429. The cost: about half a millisecond per request, and **{checkRate}** checks a second on one store, which is **{redisBusyPct}** busy.",
     ],
     scene: { remove: ["counters"], add: ["redis"] },
@@ -93,7 +93,7 @@ export const limiterSteps: Step[] = [
     title: "Tell clients where they stand",
     short: "Wrap-up",
     text: [
-      "A refused request gets **429** with **Retry-After**, and every response carries **X-RateLimit-Limit**, **-Remaining** and **-Reset**, as GitHub's and Stripe's APIs do. Well-behaved clients slow down before they hit the wall.",
+      "A refused request gets **429** with **Retry-After**, and every response carries **X-RateLimit-Limit**, **-Remaining** and **-Reset**, as GitHub's API does. Well-behaved clients slow down before they hit the wall.",
       "The design: count per key, not per server; one atomic shared counter; counters sharded by key; fail open unless the limit guards money or safety. Built from **rate limiting** (lesson 24) and the **API gateway** (lesson 26).",
     ],
     note: { kind: "next", text: "Next, lesson 36: a crawler that reads the web without hammering any one site." },

@@ -10,7 +10,7 @@ export const clickAggregationQuestions: Question[] = [
     prompt: "8 billion ad clicks arrive a day, and phones retrying slow replies make 0.5% of them arrive twice. Counted as they come, how many million clicks a day are billed twice?",
     answer: 40,
     unit: "million a day",
-    trap: 4000,
+    trap: 400,
     why: "0.5% of 8,000,000,000 is 40,000,000: 40 million clicks a day billed twice, unless each click carries an ID that lets repeats be dropped.",
     model: { inputs: { mode: 2 }, output: "dupsM" },
   },

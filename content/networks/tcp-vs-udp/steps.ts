@@ -50,7 +50,7 @@ export const tcpUdpSteps: Step[] = [
     short: "When one is lost",
     text: [
       "Follow packet 4. TCP must hand bytes over in order, so when 4 is lost, 5 to 8 arrive and **wait** until 4 is resent, about **{stallMs}** later. That's **head-of-line blocking**: one loss holds up everything behind it.",
-      "Run a call over TCP and every loss is a {stallMs} freeze. At {lossPct} loss the call would be frozen **{tcpFrozenPct}** of the time. Over UDP, the same losses leave **{udpGapPct}** of the audio missing in 20 ms slivers.",
+      "Run a call over TCP and every loss freezes it for {stallMs}. At {lossPct} loss the call would be frozen **{tcpFrozenPct}** of the time. Over UDP, the same losses leave **{udpGapPct}** of the audio missing in 20 ms slivers.",
     ],
     note: { kind: "turn", text: "Drag the loss and the round trip up. TCP's freezes grow with both; UDP's gaps only with loss." },
     controls: ["lossPct", "rttMs"],

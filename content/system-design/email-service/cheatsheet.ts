@@ -3,7 +3,7 @@ import type { Lesson } from "@tintelix/schema";
 export const emailCheatsheet: Lesson["cheatsheet"] = [
   {
     heading: "The numbers",
-    text: ["{usersB} billion inboxes × {recvPerDay} a day = {recvRate} messages a second, {peakRecv} at peak. {totalPbYear} PB of new mail a year, {attachPbYear} PB of it attachments after duplicates."],
+    text: ["{usersB} billion inboxes × {recvPerDay} a day = {recvRate} messages a second, {peakRecv} at peak. {totalPbYear} PB of new mail a year, {attachPbYearRaw} PB of it attachments ({attachPbYear} PB once each file is stored once)."],
   },
   {
     heading: "Store and search",

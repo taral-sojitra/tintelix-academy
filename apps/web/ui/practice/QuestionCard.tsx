@@ -24,8 +24,8 @@ function startOrder(items: string[], id: string): string[] {
   return out;
 }
 
-/** A question's own fixed shuffle of 0..n-1, so where the right option sits says nothing, yet never changes. */
-function optionOrder(n: number, id: string): number[] {
+/** A seeded shuffle of 0..n-1: the same seed (a question and a day) always gives the same order. */
+export function optionOrder(n: number, id: string): number[] {
   let seed = [...id].reduce((h, ch) => Math.imul(h ^ ch.charCodeAt(0), 2654435761) >>> 0, 2166136261);
   const next = () => {
     // mulberry32
@@ -52,6 +52,7 @@ const SPOKEN: Record<string, string> = {
   "GB a second": "gigabytes a second",
   PB: "petabytes",
   Tbps: "terabits per second",
+  "Mbit/s": "megabits a second",
   "a second": "per second",
 };
 
@@ -80,7 +81,7 @@ export function QuestionCard({ card, day, result, onAnswer }: { card: SessionCar
   const [order, setOrder] = useState<string[]>(() => (q?.type === "order" ? startOrder(q.items, q.id) : []));
   const answered = result !== null;
   const options = c.kind === "prediction" ? c.prediction.options : q?.type === "choice" ? q.options : q?.type === "tradeoff" ? q.options.map((o) => o.text) : null;
-  // Bank questions show their options shuffled (always the same way for one question); a lesson prediction keeps
+  // Bank questions show their options shuffled (the same way all day for one question); a lesson prediction keeps
   // its lesson's order. Answers are still given as the option's index in the question.
   // Seeded by the question and the day, so it changes between reviews; held for the card's life, so it never moves
   // under a learner, even at midnight.

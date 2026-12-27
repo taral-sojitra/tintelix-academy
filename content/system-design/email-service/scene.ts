@@ -51,7 +51,7 @@ export const emailScene: SceneSpec = {
         tiles: [
           { id: "a", label: "Inboxes", icon: "users", hue: "cyan", value: "{usersB} billion", note: "{recvPerDay} in, {sentPerDay} out a day" },
           { id: "b", label: "Mail arriving", icon: "activity", hue: "violet", value: "{peakRecv}/s", note: "at peak" },
-          { id: "c", label: "New mail a year", icon: "db", hue: "amber", value: "{totalPbYear} PB", note: "{attachPbYear} PB of it attachments" },
+          { id: "c", label: "New mail a year", icon: "db", hue: "amber", value: "{totalPbYear} PB", note: "{attachPbYearRaw} PB of it attachments" },
         ],
       },
       {

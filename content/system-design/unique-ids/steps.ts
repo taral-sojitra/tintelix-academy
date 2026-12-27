@@ -63,7 +63,7 @@ export const idsSteps: Step[] = [
     title: "Time, machine and sequence in 64 bits",
     short: "64-bit IDs",
     text: [
-      "Pack what makes an ID unique into 64 bits: **41 bits** of milliseconds since a chosen start date, enough for about {timeYears} years; **{machineBits} bits** of machine number; and **{seqBits} bits** of sequence for IDs made in the same millisecond. Time comes first, so IDs sort by time.",
+      "Pack what makes an ID unique into 64 bits, the first being an unused sign bit so IDs stay positive: **41 bits** of milliseconds since a chosen start date, enough for about {timeYears} years; **{machineBits} bits** of machine number; and **{seqBits} bits** of sequence for IDs made in the same millisecond. Time comes first, so IDs sort by time.",
       "No server asks anyone for an ID. Each can make **{perMachineRate}** a second, {headroomX} times what it needs, and {machines} machines can have numbers. Try it: move bits between machine number and sequence.",
     ],
     note: { kind: "tip", text: "This is the layout Twitter published as Snowflake in 2010. Discord, Instagram and many others use variants of it." },
