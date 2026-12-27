@@ -12,10 +12,10 @@ describe("the Practice question bank", () => {
   const COVERED: Record<string, string[]> = {
     "system-design": ["Measuring systems", "Scaling out", "Speed", "Data storage", "Consistency", "Messaging and reliability", "Services", "Staying up", "Case studies: the method and the classics", "Case studies: social and real time", "Case studies: media and files", "Case studies: data pipelines", "Case studies: money and orders"],
     networks: ["Models", "Addressing", "Transport", "Application", "Moving packets", "Performance"],
-    microservices: ["Foundations", "Communication", "Events", "Resilience"],
+    microservices: ["Foundations", "Communication", "Events", "Resilience", "Deploying", "Observability"],
   };
   /** Subjects that must have every module covered. */
-  const COMPLETE = ["system-design", "networks"];
+  const COMPLETE = ["system-design", "networks", "microservices"];
   const coveredModules = () =>
     Object.entries(COVERED).flatMap(([id, titles]) => subjects.find((x) => x.id === id)!.modules.filter((m) => titles.includes(m.title)));
   /** A module's own lessons: those whose home is this subject. A lesson shared from another subject is checked there. */
@@ -62,6 +62,12 @@ describe("the Practice question bank", () => {
     "cqrs-join-work": [6, 36],
     // The lesson's 1,000-event tail; the number of snapshots × 0.02.
     "es-snapshot-load": [20, 1.2],
+    // The calls sent to v2, not its errors; 4% read as 0.4%.
+    "mesh-canary-errors": [600, 2.4],
+    // Forgetting the 8 lines; forgetting both the services and the lines.
+    "log-volume": [3, 0.6],
+    // Every slow trace, as tail sampling keeps; 2% of the slow ones.
+    "trace-head-sampling": [40000, 800],
   };
 
   it("keeps the likely slips outside the margin, not just the trap", () => {
