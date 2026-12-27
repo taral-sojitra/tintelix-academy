@@ -9,6 +9,7 @@ export const estimationQuestions: Question[] = [
     type: "number",
     prompt: "10 million monthly users, 20% of them on a given day, 40 requests each. About how many requests a second is that on average?",
     answer: 926,
+    trap: 4630,
     unit: "a second",
     why: "2 million daily users × 40 = 80 million requests a day; a day has 86,400 seconds, so about 926 a second.",
     model: { inputs: {}, output: "avgRps" },

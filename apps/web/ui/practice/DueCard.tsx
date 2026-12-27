@@ -5,20 +5,23 @@ import { useEffect, useState } from "react";
 import type { Store } from "@tintelix/store";
 import { Icon } from "../Icon";
 import { getStore } from "../store";
-import { loadPractice } from "./data";
+import { countDue, type PracticeIndex } from "./due";
 
-/** Home's Due today card: shown only when this browser keeps answers and something is due. */
-export function DueCard({ store: given, now }: { store?: Store; now?: Date } = {}) {
+/**
+ * Home's Due today card: shown only when this browser keeps answers and something is due. It counts from the small
+ * index the page hands it, so Home loads no lesson content.
+ */
+export function DueCard({ index, store: given, now }: { index: PracticeIndex; store?: Store; now?: Date }) {
   const [count, setCount] = useState(0);
   useEffect(() => {
     let live = true;
-    void loadPractice(given ?? getStore(), now ?? new Date()).then((d) => {
-      if (live) setCount(d.available ? d.due.length + d.fresh.length : 0);
+    void countDue(given ?? getStore(), index, now ?? new Date()).then((n) => {
+      if (live) setCount(n);
     });
     return () => {
       live = false;
     };
-  }, [given, now]);
+  }, [index, given, now]);
   if (count === 0) return null;
   return (
     <section className="px-duecard" aria-labelledby="px-duecard">

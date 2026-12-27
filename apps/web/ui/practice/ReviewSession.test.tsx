@@ -19,6 +19,10 @@ describe("a review session", () => {
     fireEvent.click(screen.getByRole("button", { name: "p99, 200 ms" }));
     expect(await screen.findByText("Right.")).toBeTruthy();
     expect(screen.getByText(which.type === "choice" ? which.why : "")).toBeTruthy();
+    // The pressed button is now disabled, so focus moves to the verdict, which a screen reader then reads out.
+    const verdict = document.activeElement as HTMLElement;
+    expect(verdict).not.toBe(document.body);
+    expect(verdict.textContent).toMatch(/^Right\. /);
     expect(screen.getByRole("link", { name: "Go to the lesson step" }).getAttribute("href")).toBe("/system-design/latency-percentiles?step=watch-the-tail");
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(screen.getByText("2 of 2")).toBeTruthy();
@@ -38,6 +42,24 @@ describe("a review session", () => {
       ["practice", true],
       ["practice", true],
     ]);
+  });
+
+  it("asks again when the box isn't a number, takes a number typed with its unit, and shows units the way they're written", async () => {
+    const store = openStore(new IDBFactory());
+    render(<ReviewSession cards={[card("estimation-average-rate"), card("latency-fan-out-share")]} store={store} now={() => now} onExit={() => {}} />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Your answer" }), { target: { value: "lots" } });
+    fireEvent.click(screen.getByRole("button", { name: "Check" }));
+    expect(screen.getByText("Type a number, like 1,000.")).toBeTruthy();
+    expect(screen.queryByText(/Right\.|Not quite/)).toBeNull();
+    expect(await store.allAttempts()).toEqual([]);
+    fireEvent.change(screen.getByRole("textbox", { name: "Your answer" }), { target: { value: "926 a second" } });
+    expect(screen.queryByText("Type a number, like 1,000.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Check" }));
+    expect(await screen.findByText("Right.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Your answer" }), { target: { value: "50%" } });
+    fireEvent.click(screen.getByRole("button", { name: "Check" }));
+    expect(await screen.findByText("Not quite: it's 9.6%.")).toBeTruthy();
   });
 
   it("ending early counts only the cards answered, and says so when none were", () => {

@@ -1,7 +1,8 @@
-import { lessonSteps, practiceQuestions, predictionCard, type PredictionCard } from "@tintelix/content";
-import { dueToday, mark, mastery, nextDue, pickNew, schedule, weakest, type SubjectMastery, type TopicMastery } from "@tintelix/practice";
+import { learnCards, lessonSteps, practiceQuestions, predictionCard, type PredictionCard } from "@tintelix/content";
+import { dueToday, mark, mastery, nextDue, schedule, weakest, type SubjectMastery, type TopicMastery } from "@tintelix/practice";
 import type { Answer, Question } from "@tintelix/schema";
 import type { Store } from "@tintelix/store";
+import { dayKey, freshQuestions, NEW_PREF, type PracticeIndex } from "./due";
 
 /** What a card asks: a bank question, or a lesson prediction with its step. */
 export type CardContent = { kind: "question"; question: Question } | { kind: "prediction"; prediction: PredictionCard };
@@ -36,8 +37,6 @@ export interface PracticeData {
   topicCards(lessonId: string): SessionCard[];
 }
 
-/** The pref that counts today's new questions: `{ day: "YYYY-MM-DD", count }`. */
-const NEW_PREF = "practice.new";
 /** "Practise anyway" draws at most this many cards. */
 export const ANYWAY_LIMIT = 20;
 
@@ -45,7 +44,14 @@ let index: ReturnType<typeof lessonSteps> | null = null;
 const lessonsIndex = () => (index ??= lessonSteps());
 const questions = new Map(practiceQuestions.map((q) => [q.id, q]));
 
-const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** The content facts Home's card needs, built on the server and passed down (see due.ts). */
+let built: PracticeIndex | null = null;
+export function practiceIndex(): PracticeIndex {
+  return (built ??= {
+    questions: practiceQuestions.map((q) => ({ id: q.id, lesson: q.lesson, at: lessonsIndex().get(q.lesson)?.steps.indexOf(q.step) ?? -1 })),
+    cards: [...practiceQuestions.map((q) => `q:${q.id}`), ...learnCards.map((id) => `learn:${id}`)],
+  });
+}
 
 /** The link that opens a lesson at a step: DSA lessons read #id, every other lesson ?step=id. */
 export function stepLink(lessonId: string, stepId: string): string {
@@ -87,7 +93,7 @@ export async function loadPractice(store: Store, now: Date): Promise<PracticeDat
   return {
     available,
     due: dueToday(cards, now).map((c) => toSessionCard(c.questionId)).filter(present),
-    fresh: pickNew(practiceQuestions, seen, reached, introduced).map((q) => toSessionCard(`q:${q.id}`)).filter(present),
+    fresh: freshQuestions(practiceIndex(), seen, furthest, introduced).map((q) => toSessionCard(`q:${q.id}`)).filter(present),
     next: nextDue(cards, now),
     topics: m.topics,
     subjects: m.subjects,

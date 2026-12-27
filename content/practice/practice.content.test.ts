@@ -26,6 +26,10 @@ describe("the Practice question bank", () => {
     expect(practiceQuestions.filter((q) => q.type === "number" && !q.model)).toEqual([]);
   });
 
+  it("names each number question's common wrong answer, so the check can make sure it's marked wrong", () => {
+    expect(practiceQuestions.filter((q) => q.type === "number" && q.trap === undefined).map((q) => q.id)).toEqual([]);
+  });
+
   it("knows every lesson's steps and page", () => {
     expect(lessonSteps().get("latency-percentiles")).toMatchObject({ subject: "System Design", topic: "Latency percentiles", href: "/system-design/latency-percentiles" });
     expect(lessonSteps().get("sql-having")?.href).toBe("/sql/having");

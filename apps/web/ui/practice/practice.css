@@ -38,11 +38,14 @@
 .px-opts .btn.ans:disabled, .px-opts .btn.miss:disabled { opacity: 1; }
 .px-number { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .px-number input { width: 10em; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font: 16px var(--mono); }
+.px-number input[aria-invalid="true"] { border-color: var(--red); }
+.px-hint { flex-basis: 100%; margin: 0; color: var(--red-ink); font-size: 14px; }
 .px-order { display: grid; gap: 10px; justify-items: start; }
 .px-order ol { margin: 0; padding-left: 22px; display: grid; gap: 6px; width: 100%; }
 .px-order li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px; }
 .px-feedback { display: grid; gap: 8px; padding-top: 4px; border-top: 1px solid var(--border); }
 .px-verdict { margin: 0; }
+.px-verdict:focus:not(:focus-visible) { outline: none; }
 .px-card.right .px-verdict b { color: var(--green-ink); }
 .px-card.wrong .px-verdict b { color: var(--red-ink); }
 .px-whys { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--ink-2); }

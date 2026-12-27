@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": { ".": "./src/index.ts", "./due": "./src/due.ts" },
   "dependencies": {
     "@tintelix/schema": "workspace:*",
     "@tintelix/store": "workspace:*",

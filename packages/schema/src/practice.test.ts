@@ -8,6 +8,12 @@ describe("checkQuestions", () => {
     expect(checkQuestions([ok], steps)).toEqual([]);
   });
 
+  it("refuses a number question whose 25% margin takes in its common wrong answer", () => {
+    const chain: Question = { id: "chain", lesson: "caching", step: "fix", level: 1, prompt: "?", type: "number", answer: 99.5, trap: 99.9, why: "w" };
+    expect(checkQuestions([chain], steps)).toEqual(["question chain: its common wrong answer 99.9 is within 25% of 99.5, so it would be marked right"]);
+    expect(checkQuestions([{ ...chain, answer: 4990, trap: 1000 }], steps)).toEqual([]);
+  });
+
   it("names each problem with its question", () => {
     const bad: Question[] = [
       { ...ok, id: "no-lesson", lesson: "cdn" },

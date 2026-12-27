@@ -1,21 +1,29 @@
-import type { Answer, Question } from "@tintelix/schema";
+import { NUMBER_TOLERANCE, type Answer, type Question } from "@tintelix/schema";
 import type { Attempt, CardState } from "@tintelix/store";
 import { createEmptyCard, fsrs, generatorParameters, Rating, type Card } from "ts-fsrs";
+
+export { dueToday, NEW_PER_DAY, nextDue, pickNew } from "./due";
 
 /** FSRS with short-term learning steps off, so no card comes back the same day (spec §Scheduling). */
 const scheduler = fsrs(generatorParameters({ enable_short_term: false }));
 
-/** Napkin math is right within this share of the answer. */
-const TOLERANCE = 0.25;
-/** New bank questions a day, per device. */
-export const NEW_PER_DAY = 10;
 /** Mastery halves an answer's weight every this many days. */
 const HALF_LIFE_DAYS = 14;
 const DAY_MS = 86_400_000;
 
-/** A typed number: commas and spaces are ignored and "1e6" works; anything else is null. */
-export function parseNumber(text: string): number | null {
-  const s = text.replace(/[,\s]/g, "");
+/** Units a learner may type after the number, besides the question's own. */
+const UNITS = ["%", "ms", "/s", "a second", "per second"];
+const escape = (u: string) => u.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+
+/**
+ * A typed number: commas and spaces are ignored, "1e6" works, a leading ~ or ≈ is dropped, and so is one trailing
+ * unit (the question's own, or %, ms, /s, "a second"). Anything else is null.
+ */
+export function parseNumber(text: string, unit?: string): number | null {
+  let s = text.trim().replace(/^[~≈]\s*/, "");
+  const units = [...new Set([unit, ...UNITS].filter((u): u is string => !!u))].sort((a, b) => b.length - a.length);
+  const trailing = new RegExp(`\\s*(?:${units.map(escape).join("|")})$`, "i");
+  s = s.replace(trailing, "").replace(/[,\s]/g, "");
   if (s === "") return null;
   const n = Number(s);
   return Number.isFinite(n) ? n : null;
@@ -28,8 +36,8 @@ export function mark(q: Question, answer: Answer): boolean {
     case "tradeoff":
       return answer === q.answer;
     case "number": {
-      const given = typeof answer === "number" ? answer : typeof answer === "string" ? parseNumber(answer) : null;
-      return given !== null && Math.abs(given - q.answer) <= TOLERANCE * Math.abs(q.answer) + 1e-9;
+      const given = typeof answer === "number" ? answer : typeof answer === "string" ? parseNumber(answer, q.unit) : null;
+      return given !== null && Math.abs(given - q.answer) <= NUMBER_TOLERANCE * Math.abs(q.answer) + 1e-9;
     }
     case "order":
       return Array.isArray(answer) && answer.length === q.items.length && answer.every((item, i) => item === q.items[i]);
@@ -64,28 +72,6 @@ export function schedule(prev: CardState | null, meta: Pick<CardState, "question
     state: next.state,
     lastReview: next.last_review ? next.last_review.toISOString() : now.toISOString(),
   };
-}
-
-/** The start of tomorrow on this device. */
-const nextMidnight = (now: Date) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-
-/** Cards due before the next local midnight, earliest first. */
-export function dueToday(cards: CardState[], now: Date): CardState[] {
-  const cutoff = nextMidnight(now).getTime();
-  return cards.filter((c) => new Date(c.due).getTime() < cutoff).sort((a, b) => a.due.localeCompare(b.due));
-}
-
-/** When the next card after today is due, or null when none is. */
-export function nextDue(cards: CardState[], now: Date): Date | null {
-  const cutoff = nextMidnight(now).getTime();
-  const later = cards.map((c) => new Date(c.due).getTime()).filter((t) => t >= cutoff);
-  return later.length === 0 ? null : new Date(Math.min(...later));
-}
-
-/** Today's new bank questions: unseen, on reached steps, in the order given, up to what's left of the daily limit. */
-export function pickNew(questions: Question[], seen: ReadonlySet<string>, reached: (q: Question) => boolean, introducedToday: number, limit = NEW_PER_DAY): Question[] {
-  const left = Math.max(0, limit - introducedToday);
-  return questions.filter((q) => !seen.has(`q:${q.id}`) && reached(q)).slice(0, left);
 }
 
 export interface TopicMastery {

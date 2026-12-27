@@ -4,6 +4,7 @@ import { ContinueCard, type ContinueTarget } from "../ui/ContinueCard";
 import { Icon } from "../ui/Icon";
 import { SubjectCard } from "../ui/SubjectCard";
 import { DueCard } from "../ui/practice/DueCard";
+import { practiceIndex } from "../ui/practice/data";
 import "../ui/practice/practice.css";
 
 export default function Home() {
@@ -19,7 +20,7 @@ export default function Home() {
   return (
     <main className="page">
       <ContinueCard lessons={targets} />
-      <DueCard />
+      <DueCard index={practiceIndex()} />
       <section className="subjects" aria-labelledby="subjects-title">
         <div className="section-head">
           <div>

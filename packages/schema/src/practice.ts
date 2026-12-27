@@ -14,10 +14,14 @@ const base = {
 };
 
 /** One Practice question (spec §Content), in one of the four version 1 types. */
+/** A number answer is right within this share of the right one (napkin maths). */
+export const NUMBER_TOLERANCE = 0.25;
+
 export const Question = z.discriminatedUnion("type", [
   z.object({ ...base, type: z.literal("choice"), options: z.array(z.string().min(1)).min(2).max(5), answer: z.number().int().min(0), why: z.string().min(1) }),
   z.object({ ...base, type: z.literal("tradeoff"), options: z.array(z.object({ text: z.string().min(1), why: z.string().min(1) })).min(2).max(4), answer: z.number().int().min(0) }),
-  z.object({ ...base, type: z.literal("number"), answer: z.number(), unit: z.string().min(1).optional(), why: z.string().min(1) }),
+  // trap: a common wrong answer; the check makes sure the margin below would mark it wrong.
+  z.object({ ...base, type: z.literal("number"), answer: z.number(), unit: z.string().min(1).optional(), trap: z.number().optional(), why: z.string().min(1) }),
   z.object({ ...base, type: z.literal("order"), items: z.array(z.string().min(1)).min(3).max(8), why: z.string().min(1) }),
 ]);
 export type Question = z.infer<typeof Question>;
@@ -44,6 +48,8 @@ export function checkQuestions(questions: Question[], steps: ReadonlyMap<string,
     const issues = (Question.safeParse(q).error?.issues ?? []).filter((i) => !(q.type === "number" && i.path[0] === "answer"));
     if (issues[0]) say(`invalid (${issues[0].path.join(".")})`);
     if (q.type === "number" && (!Number.isFinite(q.answer) || q.answer === 0)) say("the answer must be a finite number other than 0");
+    if (q.type === "number" && q.trap !== undefined && Math.abs(q.trap - q.answer) <= NUMBER_TOLERANCE * Math.abs(q.answer))
+      say(`its common wrong answer ${q.trap} is within 25% of ${q.answer}, so it would be marked right`);
   }
   return problems;
 }

@@ -62,14 +62,15 @@ async def cheatsheet_numbers(page):
 
 
 async def light_pages_skip_engine(page):
-    engine_markers = ["ALL KEYS EXPIRED", "$ZodType"]
+    # The stage engine, Zod, and lesson content (a step title from the first lesson).
+    engine_markers = ["ALL KEYS EXPIRED", "$ZodType", "What the tail taught us"]
     for path in ["/", "/system-design", "/components"]:
         html = urllib.request.urlopen(BASE + path).read().decode()
         for src in set(re.findall(r'src="(/_next/static/[^"]+\.js)"', html)):
             body = urllib.request.urlopen(BASE + src).read().decode()
             hits = [m for m in engine_markers if m in body]
             assert not hits, f"{path} loads {src}, which contains {hits}"
-    return "Home, subject and components pages load neither the stage engine nor Zod"
+    return "Home, subject and components pages load neither the stage engine, Zod nor lesson content"
 
 
 async def cdn_flow(page):

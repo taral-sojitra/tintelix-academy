@@ -25,6 +25,14 @@ describe("marking", () => {
     expect([parseNumber("1,000"), parseNumber(" 42 "), parseNumber("1e6"), parseNumber("2.5")]).toEqual([1000, 42, 1e6, 2.5]);
     expect([parseNumber(""), parseNumber("abc"), parseNumber("   ")]).toEqual([null, null, null]);
   });
+
+  it("reads a number typed with its unit or an 'about' sign, and still refuses words", () => {
+    expect([parseNumber("99.5%", "%"), parseNumber("9.6 %", "%"), parseNumber("100ms", "ms"), parseNumber("100 ms", "ms")]).toEqual([99.5, 9.6, 100, 100]);
+    expect([parseNumber("926/s", "a second"), parseNumber("926 a second", "a second"), parseNumber("~926"), parseNumber("≈ 1,000")]).toEqual([926, 926, 926, 1000]);
+    expect([parseNumber("12 apples", "%"), parseNumber("%", "%"), parseNumber("ms")]).toEqual([null, null, null]);
+    const pct = { id: "p", lesson: "l", step: "s", level: 1, prompt: "?", type: "number", answer: 99.5, unit: "%", why: "w" } as const;
+    expect([mark(pct, "99.5%"), mark(pct, "99.5 %"), mark(pct, "50%")]).toEqual([true, true, false]);
+  });
 });
 
 describe("scheduling", () => {

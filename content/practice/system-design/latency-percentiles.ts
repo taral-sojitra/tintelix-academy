@@ -20,6 +20,7 @@ export const latencyPercentilesQuestions: Question[] = [
     type: "number",
     prompt: "Each backend call is slow 1% of the time. A page makes 10 calls at once and waits for all of them. What share of pages are slow?",
     answer: 9.6,
+    trap: 1,
     unit: "%",
     why: "A page is fast only if all 10 calls are: 0.99^10 ≈ 0.904, so about 9.6% of pages wait on a slow call, nearly ten times one call's 1%.",
     model: { inputs: { slowPct: 1, calls: 10 }, output: "pageSlowPct" },

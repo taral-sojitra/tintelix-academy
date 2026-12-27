@@ -9,6 +9,7 @@ export const queueingQuestions: Question[] = [
     type: "number",
     prompt: "A worker takes 10 ms per request and is 90% busy. With wait ≈ busy ÷ (1 − busy) × work, how long does a request take from arrival to answer?",
     answer: 100,
+    trap: 10,
     unit: "ms",
     why: "Wait ≈ 0.9 ÷ 0.1 × 10 ms = 90 ms, plus its own 10 ms of work: 100 ms, ten times the work itself.",
     model: { inputs: { traffic: 90 }, output: "responseMs" },

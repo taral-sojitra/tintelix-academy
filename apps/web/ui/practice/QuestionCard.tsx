@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { parseNumber } from "@tintelix/practice";
 import type { Answer } from "@tintelix/schema";
 import { Md } from "../sql/Md";
 import type { SessionCard } from "./data";
@@ -30,7 +31,7 @@ function rightAnswer(card: SessionCard): string {
   const q = c.question;
   if (q.type === "choice") return q.options[q.answer]!;
   if (q.type === "tradeoff") return q.options[q.answer]!.text;
-  if (q.type === "number") return `${q.answer.toLocaleString("en-US")}${q.unit ? ` ${q.unit}` : ""}`;
+  if (q.type === "number") return `${q.answer.toLocaleString("en-US")}${q.unit ? `${q.unit === "%" ? "" : " "}${q.unit}` : ""}`;
   return q.items.join(" → ");
 }
 
@@ -39,6 +40,7 @@ export function QuestionCard({ card, result, onAnswer }: { card: SessionCard; re
   const c = card.content;
   const q = c.kind === "question" ? c.question : null;
   const [typed, setTyped] = useState("");
+  const [notNumber, setNotNumber] = useState(false);
   const [order, setOrder] = useState<string[]>(() => (q?.type === "order" ? startOrder(q.items, q.id) : []));
   const answered = result !== null;
   const options = c.kind === "prediction" ? c.prediction.options : q?.type === "choice" ? q.options : q?.type === "tradeoff" ? q.options.map((o) => o.text) : null;
@@ -52,9 +54,17 @@ export function QuestionCard({ card, result, onAnswer }: { card: SessionCard; re
   // A card is shown in place of the button that was pressed (Start review, Next), so it takes the focus.
   const root = useRef<HTMLElement>(null);
   useEffect(() => root.current?.focus(), []);
+  // Answering disables the control that had the focus, so the verdict takes it and a screen reader reads it out.
+  const verdict = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (answered) verdict.current?.focus();
+  }, [answered]);
   const submitNumber = (e: FormEvent) => {
     e.preventDefault();
-    if (typed.trim() !== "") onAnswer(typed);
+    if (typed.trim() === "") return;
+    // Something that isn't a number is a slip, not a wrong answer: ask again and record nothing.
+    if (parseNumber(typed, q?.type === "number" ? q.unit : undefined) === null) setNotNumber(true);
+    else onAnswer(typed);
   };
   return (
     <article ref={root} tabIndex={-1} className={`px-card${answered ? (result.correct ? " right" : " wrong") : ""}`}>
@@ -86,11 +96,28 @@ export function QuestionCard({ card, result, onAnswer }: { card: SessionCard; re
       )}
       {q?.type === "number" && (
         <form className="px-number" onSubmit={submitNumber}>
-          <input type="text" inputMode="decimal" aria-label="Your answer" value={typed} disabled={answered} onChange={(e) => setTyped(e.target.value)} />
+          <input
+            type="text"
+            inputMode="decimal"
+            aria-label="Your answer"
+            aria-invalid={notNumber || undefined}
+            aria-describedby={notNumber ? `${card.id}-hint` : undefined}
+            value={typed}
+            disabled={answered}
+            onChange={(e) => {
+              setTyped(e.target.value);
+              setNotNumber(false);
+            }}
+          />
           {q.unit && <span>{q.unit}</span>}
           <button type="submit" className="btn primary" disabled={answered || typed.trim() === ""}>
             Check
           </button>
+          {notNumber && (
+            <p id={`${card.id}-hint`} className="px-hint" role="alert">
+              Type a number, like 1,000.
+            </p>
+          )}
         </form>
       )}
       {q?.type === "order" && (
@@ -115,7 +142,7 @@ export function QuestionCard({ card, result, onAnswer }: { card: SessionCard; re
       )}
       {answered && (
         <div className="px-feedback">
-          <p className="px-verdict">
+          <p ref={verdict} tabIndex={-1} className="px-verdict">
             <b>{result.correct ? "Right." : `Not quite: it's ${rightAnswer(card)}.`}</b> <Md text={why} />
           </p>
           {q?.type === "tradeoff" && (
