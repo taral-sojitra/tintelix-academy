@@ -6,31 +6,43 @@ import { cachingQuestions } from "./system-design/caching";
 import { capTheoremQuestions } from "./system-design/cap-theorem";
 import { cdnQuestions } from "./system-design/cdn";
 import { chatAppQuestions } from "./system-design/chat-app";
+import { clickAggregationQuestions } from "./system-design/click-aggregation";
 import { consistencyModelsQuestions } from "./system-design/consistency-models";
 import { consistentHashingQuestions } from "./system-design/consistent-hashing";
 import { designMethodQuestions } from "./system-design/design-method";
+import { digitalWalletQuestions } from "./system-design/digital-wallet";
 import { distributedRateLimiterQuestions } from "./system-design/distributed-rate-limiter";
 import { distributedTransactionsQuestions } from "./system-design/distributed-transactions";
+import { emailServiceQuestions } from "./system-design/email-service";
 import { estimationQuestions } from "./system-design/estimation";
 import { fanOutQuestions } from "./system-design/fan-out";
+import { fileSyncQuestions } from "./system-design/file-sync";
 import { healthChecksQuestions } from "./system-design/health-checks";
+import { hotelBookingQuestions } from "./system-design/hotel-booking";
 import { idempotencyQuestions } from "./system-design/idempotency";
 import { indexingQuestions } from "./system-design/indexing";
 import { keyValueStoreQuestions } from "./system-design/key-value-store";
 import { latencyPercentilesQuestions } from "./system-design/latency-percentiles";
 import { leaderElectionQuestions } from "./system-design/leader-election";
+import { leaderboardQuestions } from "./system-design/leaderboard";
 import { loadBalancingQuestions } from "./system-design/load-balancing";
 import { mapsNavigationQuestions } from "./system-design/maps-navigation";
+import { messageQueueDesignQuestions } from "./system-design/message-queue-design";
 import { messageQueuesQuestions } from "./system-design/message-queues";
+import { metricsAlertingQuestions } from "./system-design/metrics-alerting";
 import { monolithVsMicroservicesQuestions } from "./system-design/monolith-vs-microservices";
 import { multiRegionQuestions } from "./system-design/multi-region";
 import { nearbyFriendsQuestions } from "./system-design/nearby-friends";
 import { notificationServiceQuestions } from "./system-design/notification-service";
 import { objectStorageQuestions } from "./system-design/object-storage";
+import { objectStoreInternalsQuestions } from "./system-design/object-store-internals";
+import { ordersInventoryQuestions } from "./system-design/orders-inventory";
+import { paymentSystemQuestions } from "./system-design/payment-system";
 import { photoFeedQuestions } from "./system-design/photo-feed";
 import { proxiesQuestions } from "./system-design/proxies";
 import { proximityServiceQuestions } from "./system-design/proximity-service";
 import { queueingQuestions } from "./system-design/queueing";
+import { ragServingQuestions } from "./system-design/rag-serving";
 import { rateLimitingQuestions } from "./system-design/rate-limiting";
 import { replicationQuestions } from "./system-design/replication";
 import { retriesAndCircuitBreakersQuestions } from "./system-design/retries-and-circuit-breakers";
@@ -40,9 +52,11 @@ import { searchEngineQuestions } from "./system-design/search-engine";
 import { shardingQuestions } from "./system-design/sharding";
 import { sqlVsNosqlQuestions } from "./system-design/sql-vs-nosql";
 import { statelessServicesQuestions } from "./system-design/stateless-services";
+import { stockExchangeQuestions } from "./system-design/stock-exchange";
 import { uniqueIdsQuestions } from "./system-design/unique-ids";
 import { urlShortenerQuestions } from "./system-design/url-shortener";
 import { verticalHorizontalScalingQuestions } from "./system-design/vertical-horizontal-scaling";
+import { videoStreamingQuestions } from "./system-design/video-streaming";
 import { webCrawlerQuestions } from "./system-design/web-crawler";
 
 export { learnCards } from "./learn";
@@ -104,4 +118,21 @@ export const practiceQuestions: Question[] = [
   ...nearbyFriendsQuestions,
   ...rideHailingQuestions,
   ...mapsNavigationQuestions,
+  // Module 11, Case studies: media and files
+  ...videoStreamingQuestions,
+  ...fileSyncQuestions,
+  ...objectStoreInternalsQuestions,
+  ...emailServiceQuestions,
+  // Module 12, Case studies: data pipelines
+  ...messageQueueDesignQuestions,
+  ...metricsAlertingQuestions,
+  ...clickAggregationQuestions,
+  ...leaderboardQuestions,
+  ...ragServingQuestions,
+  // Module 13, Case studies: money and orders
+  ...hotelBookingQuestions,
+  ...ordersInventoryQuestions,
+  ...paymentSystemQuestions,
+  ...digitalWalletQuestions,
+  ...stockExchangeQuestions,
 ];
