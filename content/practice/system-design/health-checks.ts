@@ -31,7 +31,7 @@ export const healthChecksQuestions: Question[] = [
     level: 2,
     type: "choice",
     prompt: "A server loses its connection to the database, so its process is running but it can't serve requests right now. What should happen to that server?",
-    options: ["Take it out of rotation, without restarting it", "Restart its process right away", "Leave it in: its process is alive"],
+    options: ["Take it out of rotation, without restarting it", "Restart its process right away", "Leave it in rotation: its process is still alive and running"],
     answer: 0,
     why: "Keep two questions apart: is the process alive, and can it serve right now? A lost database connection answers only the second. A restart doesn't fix a database problem, and leaving it in rotation fails its requests.",
   },

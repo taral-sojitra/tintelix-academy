@@ -71,13 +71,16 @@ export function ReviewSession({ cards, store, now = () => new Date(), onExit, co
 function SessionEnd({ right, answered, left, saved, store, now, onExit }: { right: number; answered: number; left: number; saved: Promise<unknown>; store: Store; now: () => Date; onExit: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [next, setNext] = useState<Date | null>(null);
+  const [stillDue, setStillDue] = useState(0);
   useEffect(() => {
     heading.current?.focus();
     let live = true;
     void saved
       .then(() => loadPractice(store, now()))
       .then((d) => {
-        if (live) setNext(d.next);
+        if (!live) return;
+        setNext(d.next);
+        setStillDue(d.due.length + d.fresh.length);
       });
     return () => {
       live = false;
@@ -91,7 +94,7 @@ function SessionEnd({ right, answered, left, saved, store, now, onExit }: { righ
       </h2>
       {answered > 0 && <p>Wrong answers come back tomorrow; right ones in a few days.</p>}
       {left > 0 && <p>{left === 1 ? "1 card wasn't answered: it stays due." : `${left} cards weren't answered: they stay due.`}</p>}
-      {next && <p>Next card: {nextCardText(next, now())}</p>}
+      {stillDue > 0 ? <p>Still due today: {stillDue === 1 ? "1 card" : `${stillDue} cards`}</p> : next && <p>Next card: {nextCardText(next, now())}</p>}
       <Link className="btn primary" href="/practice" onClick={onExit}>
         Back to Practice
       </Link>

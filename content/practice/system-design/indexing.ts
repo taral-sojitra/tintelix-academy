@@ -21,7 +21,7 @@ export const indexingQuestions: Question[] = [
     prompt: "A dashboard lists the last hour's 1,000 orders using an index on created_at and takes about 101 ms, nearly all of it fetching each order's row from the table. What helps most?",
     options: [
       { text: "A covering index that also stores the columns the dashboard shows", why: "The query reads everything from the index's leaves and skips the 1,000 trips back to the table: about 1 ms." },
-      { text: "An index on every column the dashboard shows", why: "It doesn't remove the 1,000 fetches, and every extra index slows every insert." },
+      { text: "A separate index on each of the columns the dashboard filters or shows", why: "It doesn't remove the 1,000 fetches, and every extra index slows every insert." },
       { text: "Drop the index and scan the table in one pass", why: "A scan reads all 100,000 pages: about 10 s instead of 101 ms." },
     ],
     answer: 0,

@@ -8,7 +8,7 @@ export const retriesAndCircuitBreakersQuestions: Question[] = [
     level: 2,
     type: "choice",
     prompt: "The gateway gives the order service 800 ms. It spends 50 ms itself, then calls pricing and then tax, whose timeout is 250 ms. Which timeout for pricing fits?",
-    options: ["400 ms: 700 ms in all, leaving 100 ms spare", "600 ms, so pricing is never cut off", "No timeout: wait for pricing to finish"],
+    options: ["400 ms: 700 ms in all, leaving 100 ms spare", "600 ms, so a slow pricing call is never cut off", "No timeout: wait for pricing to finish"],
     answer: 0,
     why: "Each timeout must fit inside what its caller has left: 50 + 400 + 250 = 700 ms of the 800. At 600 ms the total passes 800, and with no timeout a slow call holds a thread forever.",
   },

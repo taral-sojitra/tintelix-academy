@@ -35,7 +35,7 @@ export const cdnQuestions: Question[] = [
     options: [
       { text: "Purge a page when its price changes, with short lifetimes as a backstop", why: "The change shows within about a second, and most reads still stay in Mumbai, because a busy page is asked for many times before its copy expires." },
       { text: "Stop caching product pages at the edge during the sale", why: "Every page goes back to about 787 ms, and the origin answers all 6,000 requests a second itself." },
-      { text: "Keep the 1-hour lifetime and let copies expire on their own", why: "Shoppers in Mumbai could see the old price for up to an hour after every change." },
+      { text: "Keep the 1-hour lifetime and let each edge copy expire on its own schedule", why: "Shoppers in Mumbai could see the old price for up to an hour after every change." },
     ],
     answer: 0,
   },

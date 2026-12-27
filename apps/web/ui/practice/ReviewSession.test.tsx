@@ -78,6 +78,17 @@ describe("a review session", () => {
     expect(screen.getByRole("heading", { name: "No cards answered." })).toBeTruthy();
   });
 
+  it("says what's still due today rather than a later next card, when a session ends early", async () => {
+    const store = openStore(new IDBFactory());
+    await store.saveStep("latency-percentiles", 5, 6);
+    const cards = [card("latency-which-number"), card("latency-fan-out-share"), card("latency-fix-the-tail")];
+    render(<ReviewSession cards={cards} store={store} now={() => now} onExit={() => {}} countNew />);
+    fireEvent.click(screen.getByRole("button", { name: "p99, 200 ms" }));
+    fireEvent.click(screen.getByRole("button", { name: "End session" }));
+    expect(await screen.findByText("Still due today: 2 cards")).toBeTruthy();
+    expect(screen.queryByText(/^Next card:/)).toBeNull();
+  });
+
   it("shows a prediction card's step, explanation and code", () => {
     render(<ReviewSession cards={[toSessionCard("learn:sql-null/not-mumbai")!]} store={openStore(null)} now={() => now} onExit={() => {}} />);
     expect(screen.getByText("Unknown isn't “not Mumbai”")).toBeTruthy();

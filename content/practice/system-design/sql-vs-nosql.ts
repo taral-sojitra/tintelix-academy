@@ -35,7 +35,7 @@ export const sqlVsNosqlQuestions: Question[] = [
     options: [
       { text: "In the database: a NOT NULL column or schema validation", why: "The bad writes fail at once, so the bug shows up in testing instead of in the data." },
       { text: "In the revenue report, which adds up every order", why: "By then 500 orders a day have no currency, found weeks later when the report breaks." },
-      { text: "In each service that writes orders, before it saves", why: "One path already forgot. A check in the store catches every path, including the next new one." },
+      { text: "In each service that writes orders, just before it saves one", why: "One path already forgot. A check in the store catches every path, including the next new one." },
     ],
     answer: 0,
   },

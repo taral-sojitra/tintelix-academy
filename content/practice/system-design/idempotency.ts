@@ -22,7 +22,7 @@ export const idempotencyQuestions: Question[] = [
     level: 3,
     type: "choice",
     prompt: "A double tap sends two requests with the same idempotency key at the same moment. Each looks the key up, finds nothing, and charges the card. What's missing?",
-    options: ["Claiming the key in one atomic step before charging", "Keeping each key for longer than 24 hours", "Giving each of the two requests its own key"],
+    options: ["Claiming the key in one atomic step before charging", "Keeping each key for longer than 24 hours after the payment", "Giving each of the two requests its own key"],
     answer: 0,
     why: "Looking up and then saving leaves a gap both requests slip through. A unique insert or set-if-absent lets only one claim the key; the other gets 'already in progress'. The key belongs to the payment, so both requests must share it.",
   },

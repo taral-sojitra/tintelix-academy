@@ -23,7 +23,7 @@ export const multiRegionQuestions: Question[] = [
     prompt: "US users wait 193 ms a round trip to Mumbai, and a Mumbai outage would stop writes for 90 s. What do you change?",
     options: [
       { text: "Serve from both regions, with a rule for clashing writes", why: "US users wait 10 ms, and when Mumbai goes dark there's nothing to promote: US users never notice, and Indian users move to Virginia once their DNS answers expire. Two regions can accept different writes before hearing of each other, so something must decide which wins." },
-      { text: "Keep one active region and shorten the DNS lifetime", why: "Clients switch a little sooner, but US users still pay 193 ms and writes still stop while the standby is promoted." },
+      { text: "Keep one active region and shorten the DNS lifetime to a few seconds", why: "Clients switch a little sooner, but US users still pay 193 ms and writes still stop while the standby is promoted." },
       { text: "Copy every write to Virginia before confirming it", why: "No writes are lost, but every write in Mumbai now waits for the ocean round trip, and US users still read from far away." },
     ],
     answer: 0,

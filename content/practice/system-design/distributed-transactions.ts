@@ -21,7 +21,7 @@ export const distributedTransactionsQuestions: Question[] = [
     level: 2,
     type: "choice",
     prompt: "Why is two-phase commit rarely used between services?",
-    options: ["If the coordinator dies after prepare, every service keeps its locks", "It leaves some orders half done when a service fails", "It needs every service to run the same database software"],
+    options: ["If the coordinator dies after prepare, every service keeps its locks", "It leaves some orders half done when a service fails", "It only works when every service runs the very same database software"],
     answer: 0,
     why: "Having voted yes, a service can't decide on its own whether to commit, so it holds its locks: here 30 s of a hot item locked and 900 orders blocked. That's why 2PC usually stays inside one database cluster.",
   },

@@ -35,7 +35,7 @@ export const messageQueuesQuestions: Question[] = [
     level: 2,
     type: "choice",
     prompt: "Behind a queue, how many workers do you need?",
-    options: ["Enough that the backlog from a spike drains in time", "Enough for the busiest second of the year", "Enough that the queue never holds a job"],
+    options: ["Enough that the backlog from a spike drains in time", "Enough to keep up with the busiest second of the whole year", "Enough that the queue never holds a job"],
     answer: 0,
     why: "The queue absorbs the spike, so the workers only need to clear it soon enough: here they take 300 a second more than the 200 still arriving, so a 45,000-job backlog is gone about 2.5 minutes after the sale.",
   },

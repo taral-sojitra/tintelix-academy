@@ -44,6 +44,8 @@ export const limitModel: Model = {
       burstAllowed: Math.min(burst, bucket),
       windowAllowed: Math.min(burst, limit),
       refillSec: bucket / limit,
+      // Refilling what a burst spent, so the bucket is full again: 30 tokens at 10 a second is 3 s.
+      burstRefillSec: Math.min(burst, bucket) / limit,
       sharedAllowed: Math.min(flooderRate, limit),
     };
   },

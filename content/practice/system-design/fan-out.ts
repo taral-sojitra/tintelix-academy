@@ -21,7 +21,7 @@ export const fanOutQuestions: Question[] = [
     level: 1,
     type: "choice",
     prompt: "With fan-out on read, nothing is copied when someone posts. What does it cost instead?",
-    options: ["Every app open fetches and merges posts from every followed account", "Every post is copied into every follower's feed", "A celebrity's post takes 20 s to reach everyone"],
+    options: ["Every app open fetches and merges posts from every followed account", "Every post is copied into every follower's feed", "A celebrity's post takes about 20 s to reach every one of their followers"],
     answer: 0,
     why: "Celebrities cost nothing extra, but someone following 200 accounts makes 200 lookups every time they open the app: 4,000,000 a second here, and feeds load slowly.",
   },

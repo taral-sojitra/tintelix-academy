@@ -34,7 +34,7 @@ export const statelessServicesQuestions: Question[] = [
     prompt: "Sticky sessions stop lost logins, but every deploy logs out one server's users. What's the lasting fix?",
     options: [
       { text: "Keep sessions in a shared store such as Redis", why: "Any server can then answer any user and the same deploy logs out no one. It costs about 1 ms a request for the extra hop." },
-      { text: "Deploy only at night, when few are logged in", why: "Fewer people notice, but every deploy, scale-in or crash still logs out a whole server's users." },
+      { text: "Deploy only at night, when few users are logged in", why: "Fewer people notice, but every deploy, scale-in or crash still logs out a whole server's users." },
       { text: "Make sessions last longer before they expire", why: "A longer session still lives in one server's memory, so it vanishes with that server all the same." },
     ],
     answer: 0,

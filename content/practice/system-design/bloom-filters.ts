@@ -8,7 +8,7 @@ export const bloomFiltersQuestions: Question[] = [
     level: 1,
     type: "choice",
     prompt: "A Bloom filter checks a key and finds every one of its bits set to 1. What does that tell you?",
-    options: ["The key is maybe there: check the disk to be sure", "The key is definitely there: read it from disk", "The key is definitely not there: skip the disk"],
+    options: ["The key is maybe there: check the disk to be sure", "The key is definitely there: read it straight from the disk", "The key is definitely not there: skip the disk"],
     answer: 0,
     why: "Other keys may have set those same bits, so all ones only means maybe. Only a 0 is certain: then the key was never stored.",
   },

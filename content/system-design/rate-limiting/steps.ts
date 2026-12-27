@@ -35,7 +35,7 @@ export const limitSteps: Step[] = [
     title: "Short bursts are allowed",
     short: "Bursts",
     text: [
-      "Opening a page fires {burst} requests at once. The bucket holds {bucket} tokens, so **{burstAllowed}** of them go straight through, and the bucket refills in {refillSec}.",
+      "Opening a page fires {burst} requests at once. The bucket holds {bucket} tokens, so **{burstAllowed}** of them go straight through, and the bucket is full again in {burstRefillSec}.",
       "A strict limit of {limit} per second would let only **{windowAllowed}** through and break the page. Try it: change the bucket size.",
     ],
     note: { kind: "watch", text: "The green bar is the page's bucket: it drops when the page loads and refills at the limit." },

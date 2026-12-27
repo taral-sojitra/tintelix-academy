@@ -35,7 +35,7 @@ export const objectStorageQuestions: Question[] = [
     level: 1,
     type: "choice",
     prompt: "Why upload a 2,000 MB video from a phone as a multipart upload?",
-    options: ["A dropped connection loses only the part in flight", "It compresses the video into smaller pieces", "It lets the app server check the video first"],
+    options: ["A dropped connection loses only the part in flight", "It compresses the video into smaller pieces", "It lets the app server check each part of the video first"],
     answer: 0,
     why: "Sent as one request, a drop at 90% means sending 1,800 MB again. In 100 MB parts, only the part in flight is lost: 100 MB, about 3 minutes.",
   },

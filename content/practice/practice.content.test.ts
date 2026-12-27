@@ -46,6 +46,19 @@ describe("the Practice question bank", () => {
     expect(long).toEqual([]);
   });
 
+  it("doesn't let the longest option give the answer away: in each module it's the right one at most half the time", () => {
+    const sd = subjects.find((x) => x.id === "system-design")!.modules;
+    for (const m of sd) {
+      const optioned = practiceQuestions.filter((q) => (q.type === "choice" || q.type === "tradeoff") && m.lessons.some((l) => l.id === q.lesson));
+      const longest = optioned.filter((q) => {
+        if (q.type !== "choice" && q.type !== "tradeoff") return false;
+        const texts = q.type === "choice" ? q.options : q.options.map((o) => o.text);
+        return texts.every((t, i) => i === q.answer || t.length < texts[q.answer]!.length);
+      });
+      expect(longest.length, `${m.title}: ${longest.map((q) => q.id).join(", ")}`).toBeLessThanOrEqual(optioned.length / 2);
+    }
+  });
+
   it("names each number question's common wrong answer, so the check can make sure it's marked wrong", () => {
     expect(practiceQuestions.filter((q) => q.type === "number" && q.trap === undefined).map((q) => q.id)).toEqual([]);
   });

@@ -33,9 +33,9 @@ export const capTheoremQuestions: Question[] = [
     type: "tradeoff",
     prompt: "To survive losing a region, the copies now sit in different regions, and a consistent write waits 66 ms instead of 2 ms. Like counts and bank balances live in the same database. What do you do?",
     options: [
-      { text: "Choose per request: consistent for balances, fast for likes", why: "Many databases let each request choose. Pay the round trip only where a stale answer would really hurt." },
+      { text: "Pick per request: consistent for balances, fast for likes", why: "Many databases let each request choose. Pay the round trip only where a stale answer would really hurt." },
       { text: "Make every write consistent, likes included", why: "Every like then pays 66 ms for a guarantee it doesn't need." },
-      { text: "Make every write fast and local, balances included", why: "A balance could then miss its latest payment, which is exactly what consistency is for." },
+      { text: "Make every write fast and local, bank balances included too", why: "A balance could then miss its latest payment, which is exactly what consistency is for." },
     ],
     answer: 0,
   },

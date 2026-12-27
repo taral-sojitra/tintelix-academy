@@ -34,7 +34,7 @@ export const leaderElectionQuestions: Question[] = [
     prompt: "A leader freezes for 5 s in a garbage-collection pause and a new one is elected. Then the old leader wakes and sends a write it was holding. What stops it overwriting newer data?",
     options: [
       { text: "Storage refuses writes whose term is older than the newest it has seen", why: "The term travels with every write as a fencing token, and the check happens where the write lands, so what the old leader believes doesn't matter: token 33 is refused once storage has seen 34." },
-      { text: "The old leader checks it's still leader before writing", why: "It believes it is. It was frozen, so its view is out of date, and it can be paused again right after checking." },
+      { text: "The old leader checks that it's still the leader right before it writes", why: "It believes it is. It was frozen, so its view is out of date, and it can be paused again right after checking." },
       { text: "A longer election timeout, so pauses rarely trigger one", why: "Failover gets slower, and a long enough pause still outlasts any timeout." },
     ],
     answer: 0,

@@ -3,6 +3,7 @@ import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { schedule } from "@tintelix/practice";
 import { openStore } from "@tintelix/store";
+import { subjects } from "@tintelix/content";
 import { loadPractice, practiceIndex } from "./data";
 
 const now = new Date(2026, 11, 27, 10);
@@ -13,6 +14,12 @@ describe("Practice's data", () => {
     expect(ids.indexOf("queueing-the-last-few-percent")).toBeLessThan(ids.indexOf("queueing-ninety-busy"));
     const lessonOf = practiceIndex().questions.map((q) => q.lesson);
     expect(lessonOf.lastIndexOf("latency-percentiles")).toBeLessThan(lessonOf.indexOf("queueing"));
+  });
+
+  it("puts System Design's questions in its own lesson order, even for lessons other subjects also list", () => {
+    const order = subjects.find((x) => x.id === "system-design")!.modules.flatMap((m) => m.lessons.map((l) => l.id));
+    const lessons = [...new Set(practiceIndex().questions.map((q) => q.lesson))];
+    expect(lessons).toEqual(order.filter((id) => lessons.includes(id)));
   });
 
   it("cards whose content is gone are left out", async () => {

@@ -49,11 +49,16 @@ let built: PracticeIndex | null = null;
 export function practiceIndex(): PracticeIndex {
   if (built) return built;
   // Site order: subject, module, lesson as the subject pages list them; then the step; ties keep file order.
-  const place = new Map(subjects.flatMap((s) => s.modules.flatMap((m) => m.lessons.map((l) => l.id))).map((id, i) => [id, i]));
+  // A lesson listed by more than one subject (load balancing, say) keeps its first place, under its home subject.
+  const place = new Map<string, number>();
+  for (const id of subjects.flatMap((x) => x.modules.flatMap((m) => m.lessons.map((l) => l.id)))) if (!place.has(id)) place.set(id, place.size);
   const rank = (lesson: string) => place.get(lesson) ?? Number.MAX_SAFE_INTEGER;
-  const questions = practiceQuestions.map((q) => ({ id: q.id, lesson: q.lesson, at: lessonsIndex().get(q.lesson)?.steps.indexOf(q.step) ?? -1 }));
+  const entries = practiceQuestions.map((q) => ({ id: q.id, lesson: q.lesson, at: lessonsIndex().get(q.lesson)?.steps.indexOf(q.step) ?? -1 }));
   return (built = {
-    questions: questions.map((q, i) => ({ q, i })).sort((a, b) => rank(a.q.lesson) - rank(b.q.lesson) || a.q.at - b.q.at || a.i - b.i).map(({ q }) => q),
+    questions: entries
+      .map((q, i) => ({ q, i }))
+      .sort((a, b) => rank(a.q.lesson) - rank(b.q.lesson) || a.q.lesson.localeCompare(b.q.lesson) || a.q.at - b.q.at || a.i - b.i)
+      .map(({ q }) => q),
     cards: [...practiceQuestions.map((q) => `q:${q.id}`), ...learnCards.map((id) => `learn:${id}`)],
   });
 }

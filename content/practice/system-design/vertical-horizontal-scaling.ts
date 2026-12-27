@@ -35,7 +35,7 @@ export const verticalHorizontalScalingQuestions: Question[] = [
     options: [
       { text: "Remove the shared part: cache the reads, split the data", why: "The shared part is what bends the curve. Taking it away lets each new server add close to its full share again." },
       { text: "Keep adding servers until traffic is covered", why: "It helps only up to a point: here throughput peaks at 44 servers, and past that every extra server makes the whole fleet slower." },
-      { text: "Go back to one bigger machine with more cores", why: "The biggest machine handles 12,800 a second, less than the 16,306 the 16 servers already manage, and it brings back a single point of failure." },
+      { text: "Go back to one bigger machine with as many cores as you can buy", why: "The biggest machine handles 12,800 a second, less than the 16,306 the 16 servers already manage, and it brings back a single point of failure." },
     ],
     answer: 0,
   },

@@ -21,7 +21,7 @@ export const cachingQuestions: Question[] = [
     options: [
       { text: "Give each key a slightly random lifetime, say 60 minutes ± 10%", why: "Keys then expire a few at a time across the hour, each costing one miss, and the database's load stays flat at about 17%." },
       { text: "Make every key's lifetime longer, say 6 hours", why: "The flood comes less often, but every key still expires in the same second when it does." },
-      { text: "Add database capacity to absorb the hourly flood", why: "You'd pay all hour for a few seconds of flood, and the keys would still expire together." },
+      { text: "Add enough database capacity to absorb the hourly flood of misses", why: "You'd pay all hour for a few seconds of flood, and the keys would still expire together." },
     ],
     answer: 0,
   },

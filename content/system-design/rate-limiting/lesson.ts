@@ -21,7 +21,7 @@ export const rateLimiting: Lesson = {
       min: 5,
       max: 100,
       step: 5,
-      readout: "A bucket of **{bucket}** lets **{burstAllowed}** of a {burst}-request burst through and refills in **{refillSec}**.",
+      readout: "A bucket of **{bucket}** lets **{burstAllowed}** of a {burst}-request burst through and is full again in **{burstRefillSec}**.",
     },
   },
   steps: limitSteps,

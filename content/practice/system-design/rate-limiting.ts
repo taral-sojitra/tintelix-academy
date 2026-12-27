@@ -22,7 +22,7 @@ export const rateLimitingQuestions: Question[] = [
     level: 2,
     type: "choice",
     prompt: "A token bucket refills at 10 tokens a second, holds up to 50, and is full. Opening a page fires 30 requests at once. What happens?",
-    options: ["All 30 go through, spending saved-up tokens", "Only 10 go through, and 20 get a 429", "All 30 wait a second and go together"],
+    options: ["All 30 go through, spending saved-up tokens", "Only 10 go through, and 20 get a 429", "All 30 wait for a second, then go through together"],
     answer: 0,
     why: "The bucket can save up to 50 tokens, so a short burst spends them at once and the bucket is full again 3 s later. A strict 10-a-second limit would let only 10 through and break the page.",
   },

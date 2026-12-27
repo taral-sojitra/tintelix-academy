@@ -32,7 +32,7 @@ export const apiGatewayQuestions: Question[] = [
     options: [
       { text: "Keep the gateway thin: pricing belongs in the Orders service", why: "A gateway that prices orders becomes a monolith every team must change, sitting in the one place every request touches." },
       { text: "Fine: it saves a call to Orders on every order", why: "It saves one hop, but every pricing change becomes a gateway deploy, and a pricing bug can break every request." },
-      { text: "Move all the business logic into it, in one place", why: "That rebuilds the monolith in the riskiest possible spot." },
+      { text: "Move all the business logic into it, so it all lives in one place", why: "That rebuilds the monolith in the riskiest possible spot." },
     ],
     answer: 0,
   },

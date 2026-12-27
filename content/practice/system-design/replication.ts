@@ -8,7 +8,7 @@ export const replicationQuestions: Question[] = [
     level: 1,
     type: "choice",
     prompt: "Writes are maxing out the primary. Will adding read replicas help?",
-    options: ["No: every write still goes through the one primary", "Yes: each replica takes a share of the writes", "Yes, as long as the replicas copy at once"],
+    options: ["No: every write still goes through the one primary", "Yes: each replica takes a share of the writes", "Yes, as long as the replicas copy each write the moment it lands"],
     answer: 0,
     why: "Replicas copy the primary's changes and spread the reads. More replicas add read capacity, never write capacity.",
   },
