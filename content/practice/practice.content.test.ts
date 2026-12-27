@@ -1,5 +1,5 @@
 import { checkQuestions } from "@tintelix/schema";
-import { lessons, learnCards, lessonSteps, practiceQuestions, predictionCard } from "../index";
+import { lessons, learnCards, lessonSteps, practiceQuestions, predictionCard, subjects } from "../index";
 
 describe("the Practice question bank", () => {
   const steps = new Map([...lessonSteps()].map(([id, l]) => [id, l.steps]));
@@ -8,11 +8,21 @@ describe("the Practice question bank", () => {
     expect(checkQuestions(practiceQuestions, steps)).toEqual([]);
   });
 
-  it("has 3 questions for each lesson of System Design module 1, using all four types", () => {
-    for (const lesson of ["latency-percentiles", "queueing", "availability", "estimation"]) {
-      expect(practiceQuestions.filter((q) => q.lesson === lesson), lesson).toHaveLength(3);
+  /** System Design modules whose lessons have their questions. */
+  const COVERED = ["Measuring systems", "Scaling out"];
+
+  it("has 3 questions on 3 different steps for each covered lesson, and every type in each covered module", () => {
+    const modules = subjects.find((x) => x.id === "system-design")!.modules.filter((m) => COVERED.includes(m.title));
+    expect(modules.map((m) => m.title)).toEqual(COVERED);
+    for (const m of modules) {
+      const inModule = practiceQuestions.filter((q) => m.lessons.some((l) => l.id === q.lesson));
+      for (const l of m.lessons) {
+        const qs = inModule.filter((q) => q.lesson === l.id);
+        expect(qs, l.id).toHaveLength(3);
+        expect(new Set(qs.map((q) => q.step)).size, `${l.id} steps`).toBe(3);
+      }
+      expect(new Set(inModule.map((q) => q.type)), m.title).toEqual(new Set(["choice", "tradeoff", "number", "order"]));
     }
-    expect(new Set(practiceQuestions.map((q) => q.type))).toEqual(new Set(["choice", "tradeoff", "number", "order"]));
   });
 
   it("matches each number question to its lesson's model, to the answer's precision", () => {
