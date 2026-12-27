@@ -19,7 +19,9 @@ describe("Microservices lesson text", () => {
     const partitions = text(kafkaRabbitSteps, "partitions");
     expect(partitions).toContain("The group can read up to **{groupRate}** messages a minute; consumers beyond the partitions would add nothing.");
     expect(partitions).not.toContain("More consumers than partitions adds nothing: the group");
-    expect(text(kafkaRabbitSteps, "replay")).toContain("One Analytics consumer processes {readRate} messages a minute");
+    const replay = text(kafkaRabbitSteps, "replay");
+    expect(replay).toContain("with one consumer for now");
+    expect(replay).toContain("One Analytics consumer processes {readRate} messages a minute");
   });
 
   it("Docker: says why 28 fit on 16 GB, and that the kill needs swap off", () => {
@@ -31,7 +33,7 @@ describe("Microservices lesson text", () => {
   it("Kubernetes: the rolling update follows its slider, and connection balancing points to lesson 5", () => {
     const rolling = text(kubernetesSteps, "rolling-update");
     expect(rolling).not.toContain("with none allowed down");
-    expect(rolling).toContain("an old one stops only while at least **{minReady}** stay ready");
+    expect(rolling).toContain("an old one stops only while **{minReady}** or more pods are ready");
     expect(text(kubernetesSteps, "service")).toContain("(connections, not calls: lesson 5)");
   });
 

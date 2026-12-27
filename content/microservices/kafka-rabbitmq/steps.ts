@@ -55,7 +55,7 @@ export const kafkaRabbitSteps: Step[] = [
     title: "Replay from the beginning",
     short: "Replay",
     text: [
-      "Analytics starts a new consumer group at the oldest offset still kept, {oldestOffset}. One Analytics consumer processes {readRate} messages a minute, so reading all **{storedMsgs}** takes about **{replaySec}**. Then it keeps up with new ones like everyone else.",
+      "Analytics starts a new consumer group, with one consumer for now, at the oldest offset still kept, {oldestOffset}. One Analytics consumer processes {readRate} messages a minute, so reading all **{storedMsgs}** takes about **{replaySec}**. Then it keeps up with new ones like everyone else.",
       "The same trick fixes yesterday's bug: move Email's offset back and it processes those events again. Email and Loyalty don't notice Analytics' replay, because each has its own offset.",
     ],
     sim: { mode: "steady", speed: 1 },

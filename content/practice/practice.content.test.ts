@@ -52,8 +52,8 @@ describe("the Practice question bank", () => {
     "sync-backlog": [15, 240, 3600],
     // One connection, as on HTTP/2; one connection per call a second.
     "grpc-h1-connections": [1, 1200],
-    // Only the 20 s heartbeat wait; only the 30 s cache.
-    "sd-crash-failures": [200, 300],
+    // Only the 10 s heartbeat wait; only the 20 s cache; the lesson's own 45 s window.
+    "sd-crash-failures": [200, 400, 900],
     // 100 × 7 with no minutes in a day; forgetting the 24 hours (100 × 60 × 7); the lesson's own 403,200.
     "mq-kafka-stored": [700, 42000, 403200],
     // A minute's duplicates; an hour's.
@@ -118,6 +118,10 @@ describe("the Practice question bank", () => {
 
   it("agrees with the lesson steps its case-study questions link to", () => {
     const step = (lesson: string, id: string) => lessons.find((l) => l.id === lesson)!.steps.find((x) => x.id === id)!.text.join(" ");
+    // NAT's out-and-back links to the step that tells the whole round trip, reply included.
+    const nat = practiceQuestions.find((q) => q.id === "nat-out-and-back")!;
+    expect(step("net-nat", nat.step)).toContain("40001");
+    expect(step("net-nat", nat.step)).toContain("looks up that port");
     // INCR is atomic on its own; the script keeps the increment and the expiry together.
     expect(step("distributed-rate-limiter", "shared-counter")).toContain("never expires");
     expect(step("distributed-rate-limiter", "shared-counter")).not.toContain("slip past");
