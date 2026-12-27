@@ -8,21 +8,63 @@ export interface LessonProgress {
   updatedAt: string;
 }
 
+/** Where an answer came from: a Practice session, a lesson task, or a lesson's prediction. */
+export type AttemptSource = "practice" | "task" | "predict";
+
+/** One answer, kept as the LLD's attempt record so it can be synced later. */
+export interface Attempt {
+  questionId: string;
+  source: AttemptSource;
+  answer: unknown;
+  correct: boolean;
+  ms: number;
+  at: string;
+  synced: boolean;
+}
+
+/** A review card: the FSRS state of one question, with what Practice groups it by. Dates are ISO strings. */
+export interface CardState {
+  questionId: string;
+  lessonId: string;
+  subject: string;
+  topic: string;
+  level: number;
+  due: string;
+  stability: number;
+  difficulty: number;
+  elapsedDays: number;
+  scheduledDays: number;
+  reps: number;
+  lapses: number;
+  state: number;
+  lastReview: string | null;
+}
+
 export interface Store {
+  /** True when this browser can keep data; false when storage is missing or blocked. */
+  available(): Promise<boolean>;
   getProgress(id: string): Promise<LessonProgress | null>;
   allProgress(): Promise<LessonProgress[]>;
   saveStep(id: string, step: number, total: number): Promise<void>;
   getPref<T>(key: string, fallback: T): Promise<T>;
   setPref(key: string, value: unknown): Promise<void>;
+  addAttempt(a: Attempt): Promise<void>;
+  /** Every attempt, oldest first. */
+  allAttempts(): Promise<Attempt[]>;
+  getCard(id: string): Promise<CardState | null>;
+  putCard(c: CardState): Promise<void>;
+  allCards(): Promise<CardState[]>;
 }
 
 interface TintelixDB extends DBSchema {
   progress: { key: string; value: LessonProgress };
   prefs: { key: string; value: { key: string; value: unknown } };
+  attempts: { key: number; value: Attempt; indexes: { questionId: string } };
+  cards: { key: string; value: CardState };
 }
 
 const DB_NAME = "tintelix";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 const OPEN_TIMEOUT_MS = 1500;
 
@@ -43,6 +85,8 @@ function open(factory: IDBFactory | null, timeoutMs: number): Promise<IDBPDataba
       const db = request.result;
       if (!db.objectStoreNames.contains("progress")) db.createObjectStore("progress", { keyPath: "lessonId" });
       if (!db.objectStoreNames.contains("prefs")) db.createObjectStore("prefs", { keyPath: "key" });
+      if (!db.objectStoreNames.contains("attempts")) db.createObjectStore("attempts", { autoIncrement: true }).createIndex("questionId", "questionId");
+      if (!db.objectStoreNames.contains("cards")) db.createObjectStore("cards", { keyPath: "questionId" });
     };
     let timer: ReturnType<typeof setTimeout> | undefined;
     const opened = (wrap(request) as unknown as Promise<IDBPDatabase<TintelixDB>>).then((db) => {
@@ -61,7 +105,7 @@ function open(factory: IDBFactory | null, timeoutMs: number): Promise<IDBPDataba
 }
 
 /**
- * Progress and preferences on this device. Storage can be missing or blocked (private browsing,
+ * Progress, preferences and Practice's attempts and cards on this device. Storage can be missing or blocked (private browsing,
  * strict settings): then every read returns its empty value and every write quietly does nothing,
  * so lessons still play. A database that has not opened after `openTimeoutMs` counts as missing.
  * Pass `null` to run with no storage at all; leave it out to use the browser's IndexedDB.
@@ -79,6 +123,7 @@ export function openStore(factory?: IDBFactory | null, opts: { openTimeoutMs?: n
   };
 
   return {
+    available: () => safe(false, async () => true),
     getProgress: (id) => safe(null, async (d) => (await d.get("progress", id)) ?? null),
     allProgress: () => safe([], (d) => d.getAll("progress")),
     saveStep: (id, step, total) =>
@@ -99,5 +144,16 @@ export function openStore(factory?: IDBFactory | null, opts: { openTimeoutMs?: n
       safe(undefined, async (d) => {
         await d.put("prefs", { key, value });
       }),
+    addAttempt: (a) =>
+      safe(undefined, async (d) => {
+        await d.add("attempts", a);
+      }),
+    allAttempts: () => safe([], (d) => d.getAll("attempts")),
+    getCard: (id) => safe(null, async (d) => (await d.get("cards", id)) ?? null),
+    putCard: (c) =>
+      safe(undefined, async (d) => {
+        await d.put("cards", c);
+      }),
+    allCards: () => safe([], (d) => d.getAll("cards")),
   };
 }

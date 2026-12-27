@@ -100,3 +100,58 @@ describe("openStore", () => {
     expect(outcome).toBe("upgraded");
   });
 });
+
+describe("Practice's data (version 2)", () => {
+  const card = (due: string) => ({ questionId: "q:a", lessonId: "l", subject: "s", topic: "t", level: 1, due, stability: 1, difficulty: 5, elapsedDays: 0, scheduledDays: 1, reps: 1, lapses: 0, state: 2, lastReview: null });
+  const attempt = (questionId: string) => ({ questionId, source: "practice" as const, answer: 1, correct: true, ms: 900, at: "2026-12-27T10:00:00.000Z", synced: false });
+
+  it("upgrades a version 1 database and keeps its progress and prefs", async () => {
+    const factory = new IDBFactory();
+    await new Promise<void>((resolve, reject) => {
+      const req = factory.open("tintelix", 1);
+      req.onupgradeneeded = () => {
+        req.result.createObjectStore("progress", { keyPath: "lessonId" });
+        req.result.createObjectStore("prefs", { keyPath: "key" });
+      };
+      req.onsuccess = () => {
+        const tx = req.result.transaction(["progress", "prefs"], "readwrite");
+        tx.objectStore("progress").put({ lessonId: "caching", lastStep: 3, furthestStep: 3, done: false, updatedAt: "2026-12-01T00:00:00.000Z" });
+        tx.objectStore("prefs").put({ key: "theme", value: "dark" });
+        tx.oncomplete = () => {
+          req.result.close();
+          resolve();
+        };
+      };
+      req.onerror = () => reject(req.error);
+    });
+    const s = openStore(factory);
+    expect(await s.getProgress("caching")).toMatchObject({ furthestStep: 3 });
+    expect(await s.getPref("theme", "light")).toBe("dark");
+    expect(await s.allCards()).toEqual([]);
+  });
+
+  it("keeps attempts in order and cards by id", async () => {
+    const s = fresh();
+    await s.addAttempt(attempt("q:a"));
+    await s.addAttempt(attempt("q:b"));
+    expect((await s.allAttempts()).map((a) => a.questionId)).toEqual(["q:a", "q:b"]);
+    await s.putCard(card("2026-12-28T00:00:00.000Z"));
+    await s.putCard(card("2026-12-30T00:00:00.000Z"));
+    expect((await s.getCard("q:a"))?.due).toBe("2026-12-30T00:00:00.000Z");
+    expect(await s.allCards()).toHaveLength(1);
+  });
+
+  it("says whether it can keep data", async () => {
+    expect(await openStore(null).available()).toBe(false);
+    expect(await fresh().available()).toBe(true);
+  });
+
+  it("with no storage, the new reads are empty and writes do nothing", async () => {
+    const s = openStore(null);
+    await s.addAttempt(attempt("q:a"));
+    await s.putCard(card("2026-12-28T00:00:00.000Z"));
+    expect(await s.allAttempts()).toEqual([]);
+    expect(await s.allCards()).toEqual([]);
+    expect(await s.getCard("q:a")).toBeNull();
+  });
+});
