@@ -78,6 +78,11 @@ import { apiIdempotencyQuestions } from "./apis/idempotency";
 import { graphqlQuestions } from "./apis/graphql";
 import { grpcQuestions } from "./apis/grpc";
 import { webhooksQuestions } from "./apis/webhooks";
+import { fileSystemQuestions } from "./linux/file-system";
+import { lsCdPwdQuestions } from "./linux/ls-cd-pwd";
+import { mkdirTouchQuestions } from "./linux/mkdir-touch";
+import { cpMvRmQuestions } from "./linux/cp-mv-rm";
+import { readingFilesQuestions } from "./linux/reading-files";
 import { restQuestions } from "./apis/rest";
 import { endpointsQuestions } from "./apis/endpoints";
 import { parametersQuestions } from "./apis/parameters";
@@ -239,6 +244,12 @@ export const practiceQuestions: Question[] = [
   ...graphqlQuestions,
   ...grpcQuestions,
   ...webhooksQuestions,
+  // Linux, Getting around
+  ...fileSystemQuestions,
+  ...lsCdPwdQuestions,
+  ...mkdirTouchQuestions,
+  ...cpMvRmQuestions,
+  ...readingFilesQuestions,
   // Microservices, Foundations (monolith vs microservices is shared with System Design)
   ...serviceBoundariesQuestions,
   ...databasePerServiceQuestions,

@@ -14,6 +14,7 @@ describe("the Practice question bank", () => {
     networks: ["Models", "Addressing", "Transport", "Application", "Moving packets", "Performance"],
     microservices: ["Foundations", "Communication", "Events", "Resilience", "Deploying", "Observability"],
     apis: ["HTTP basics", "Designing REST APIs", "Security", "Reliability", "Beyond REST"],
+    linux: ["Getting around"],
   };
   /** Subjects that must have every module covered. */
   const COMPLETE = ["system-design", "networks", "microservices", "apis"];
