@@ -22,7 +22,7 @@ export const natLesson: Lesson = {
       max: 100,
       step: 1,
       unit: "devices",
-      readout: "**{natEntries}** NAT entries: **{portsUsedPct}** of one address's ports.",
+      readout: "**{natEntries}** NAT {natEntries:entry|entries}: **{portsUsedPct}** of one address's ports.",
     },
     connsPerDevice: {
       label: "Connections per device",

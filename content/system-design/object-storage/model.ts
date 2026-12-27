@@ -9,9 +9,9 @@ import type { Model } from "@tintelix/schema";
  * Traffic, file sizes, link speed and server sizes are this lesson's own example.
  */
 export const uploadModel: Model = {
-  defaults: { uploadsPerSec: 200, fileMb: 5, clientMbps: 5, workersPerServer: 100, nicMbps: 1000, signMs: 5, direct: 0, bigFileMb: 2000, failAtPct: 90, partMb: 100, multipart: 0 },
+  defaults: { uploadsPerSecond: 200, fileMb: 5, clientMbps: 5, workersPerServer: 100, nicMbps: 1000, signMs: 5, direct: 0, bigFileMb: 2000, failAtPct: 90, partMb: 100, multipart: 0 },
   run(i) {
-    const uploadsPerSec = Math.max(0, i.uploadsPerSec ?? 200);
+    const uploadsPerSecond = Math.max(0, i.uploadsPerSecond ?? 200);
     const fileMb = Math.max(0, i.fileMb ?? 5);
     const clientMbps = Math.max(0.1, i.clientMbps ?? 5);
     const workersPerServer = Math.max(1, i.workersPerServer ?? 100);
@@ -25,13 +25,13 @@ export const uploadModel: Model = {
 
     const secFor = (mb: number) => (mb * 8) / clientMbps;
     const uploadSec = secFor(fileMb);
-    const trafficMbps = uploadsPerSec * fileMb * 8;
-    const busyWorkers = direct ? (uploadsPerSec * signMs) / 1000 : uploadsPerSec * uploadSec;
+    const trafficMbps = uploadsPerSecond * fileMb * 8;
+    const busyWorkers = direct ? (uploadsPerSecond * signMs) / 1000 : uploadsPerSecond * uploadSec;
     const appMbps = direct ? 0 : trafficMbps;
     const serversNeeded = Math.max(1, Math.ceil(busyWorkers / workersPerServer - 1e-9), Math.ceil(appMbps / nicMbps - 1e-9));
     const redoMb = multipart ? Math.min(partMb, bigFileMb) : bigFileMb * failAt;
     return {
-      uploadsPerSec,
+      uploadsPerSecond,
       fileMb,
       clientMbps,
       workersPerServer,

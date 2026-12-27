@@ -64,11 +64,11 @@ export const portsSteps: Step[] = [
     title: "A client can run out of ports",
     short: "Running out",
     text: [
-      "The app server opens a fresh connection to the database for every query and closes it after. A closed connection keeps its port for about **{timeWaitSec} s** (TIME_WAIT), so stray late packets can't confuse a new one. At **{connsPerSec}** a second that's **{portsInUse}** ports held: **{portsUsedPct}** of the {ephemeralPorts} it has.",
+      "The app server opens a fresh connection to the database for every query and closes it after. A closed connection keeps its port for about **{timeWaitSec}** (TIME_WAIT), so stray late packets can't confuse a new one. At **{connsPerSecond}** a second that's **{portsInUse}** ports held: **{portsUsedPct}** of the {ephemeralPorts} it has.",
       "Above about **{maxRate}** a second, there's no free port and new connections fail: **{failPct}** of them right now. The fix is the one from the handshake lesson: keep connections open and reuse them, with a **connection pool**.",
     ],
     note: { kind: "turn", text: "Drag the connections past 470 a second and watch the app server's requests turn red." },
-    controls: ["connsPerSec"],
+    controls: ["connsPerSecond"],
     scene: { focus: ["app", "server", "db"] },
     sim: { mode: "steady", speed: 1 },
     model: { mode: 3 },

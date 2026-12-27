@@ -33,7 +33,7 @@ export const ragSteps: Step[] = [
     title: "Answers take seconds, and they pile up",
     short: "It breaks",
     text: [
-      "Each answer takes about {genSec}. At {qps} questions a second, about **{inFlight}** answers are in progress at once (Little's Law). One GPU working on one at a time is **{gpuBusyPct}** busy, and **{gpuFailPct}** of questions wait too long.",
+      "Each answer takes about {genSec}. At {qps} questions a second, about **{inFlight}** {inFlight:answer is|answers are} in progress at once (Little's Law). One GPU working on one at a time is **{gpuBusyPct}** busy, and **{gpuFailPct}** of questions wait too long.",
       "One answer per GPU would need **{unbatchedGpus} GPUs**, expensive and often scarce.",
     ],
     note: { kind: "watch", text: "Red questions are ones still waiting for a GPU." },
@@ -48,7 +48,7 @@ export const ragSteps: Step[] = [
     title: "Batch the GPU's work",
     short: "Batching",
     text: [
-      "A GPU working on one answer mostly waits on memory. The serving software holds new requests for tens of milliseconds and runs them together, about **{perGpu}** answers in one pass: **{gpusNeeded} GPUs** instead of {unbatchedGpus}, at **{gpuBusyPct}** busy.",
+      "A GPU working on one answer mostly waits on memory. The serving software holds new requests for tens of milliseconds and runs them together, about **{perGpu}** {perGpu:answer|answers} in one pass: **{gpusNeeded} GPUs** instead of {unbatchedGpus}, at **{gpuBusyPct}** busy.",
       "Each answer starts a few milliseconds later, against seconds of generation, and tokens are streamed as they're made so the first words still appear fast. Try it: fewer answers per GPU.",
     ],
     changed: [{ kind: "add", label: "Batching" }],

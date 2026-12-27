@@ -77,7 +77,7 @@ export const leaderboardSteps: Step[] = [
     title: "More boards, bigger boards",
     short: "Scale",
     text: [
-      "Most boards split naturally: one per game, region and season, each its own key on its own machine. One global board of {playersM} million needs **{boardShards}** shards.",
+      "Most boards split naturally: one per game, region and season, each its own key on its own machine. One global board of {playersM} million needs **{boardShards}** {boardShards:shard|shards}.",
       "Split it by score range, not by player: each shard holds a band of scores, and your rank is your rank in your band plus everyone in the bands above. Try it: grow the board.",
     ],
     changed: [{ kind: "add", label: "Shards by score" }],

@@ -21,7 +21,7 @@ export const bloomFilters: Lesson = {
       min: 2,
       max: 20,
       step: 1,
-      readout: "At **{bitsPerKey}** bits a key ({hashes} hashes), false positives are **{fpPct}** and the disk sees **{diskReads}** reads a second.",
+      readout: "At **{bitsPerKey}** bits a key ({hashes} {hashes:hash|hashes}), false positives are **{fpPct}** and the disk sees **{diskReads}** reads a second.",
     },
     keys: {
       label: "Keys stored",

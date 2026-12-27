@@ -35,7 +35,7 @@ export const dnsSteps: Step[] = [
     title: "Remember answers for their TTL",
     short: "The cache",
     text: [
-      "Every answer comes with a **TTL** (time to live): example.com's says **{ttlSec} s**. The resolver keeps it that long, so the next person to ask gets it in **{cachedMs}**. The root's and .com's answers have TTLs of days, so they're almost always cached; a usual miss only makes the last trip, **{warmMs}**.",
+      "Every answer comes with a **TTL** (time to live): example.com's says **{ttlSec}**. The resolver keeps it that long, so the next person to ask gets it in **{cachedMs}**. The root's and .com's answers have TTLs of days, so they're almost always cached; a usual miss only makes the last trip, **{warmMs}**.",
       "Your browser and operating system cache answers too, so most lookups never leave the laptop at all.",
     ],
     sim: { mode: "steady", speed: 1 },
@@ -49,7 +49,7 @@ export const dnsSteps: Step[] = [
     short: "Choosing a TTL",
     text: [
       "The resolver gets **{lookupsPerHour}** questions an hour for this name and misses about once per TTL: **{missesPerHour}** an hour, so **{hitPct}** are answered from the cache and the average lookup takes **{avgMs}**.",
-      "The cost of a long TTL: when the site moves to a new address, resolvers keep handing out the old one until their copy expires, up to **{changeMin} minutes**. Teams lower the TTL a day before a planned move, then raise it again after.",
+      "The cost of a long TTL: when the site moves to a new address, resolvers keep handing out the old one until their copy expires, up to **{changeMin} {changeMin:minute|minutes}**. Teams lower the TTL a day before a planned move, then raise it again after.",
     ],
     note: { kind: "turn", text: "Drag the TTL down to 30 s: more misses, slower lookups, but changes spread in half a minute." },
     controls: ["ttlSec", "lookupsPerHour"],

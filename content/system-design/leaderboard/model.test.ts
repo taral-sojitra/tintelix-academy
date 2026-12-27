@@ -31,7 +31,7 @@ describe("leaderboard model", () => {
   });
 
   it("guards against nonsense inputs", () => {
-    const out = run({ players: -1, dbCores: 0, scanPerSec: 0, redisOps: 0, launchPct: Number.NaN });
+    const out = run({ players: -1, dbCores: 0, scanPerSecond: 0, redisOps: 0, launchPct: Number.NaN });
     for (const v of Object.values(out)) expect(Number.isFinite(v)).toBe(true);
   });
 });

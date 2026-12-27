@@ -7,7 +7,7 @@ export const bloomCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "Sizing",
-    text: ["False positives ≈ (1 − e^(−k·n/m))^k, best with k ≈ 0.69 × bits per key. {bitsPerKey} bits a key with {hashes} hashes: {fpPct}. About 10 bits a key is about 1%; 20 is about 0.01%."],
+    text: ["False positives ≈ (1 − e^(−k·n/m))^k, best with k ≈ 0.69 × bits per key. {bitsPerKey} bits a key with {hashes} {hashes:hash|hashes}: {fpPct}. About 10 bits a key is about 1%; 20 is about 0.01%."],
   },
   {
     heading: "Where it fits",

@@ -1,5 +1,5 @@
 import type { Inputs, Outputs, SceneNode, SceneSpec } from "@tintelix/schema";
-import { formatOutput } from "@tintelix/schema/format";
+import { formatOutput, wordFor } from "@tintelix/schema/format";
 import type { Effects } from "../effects";
 import { nodeHead } from "../render/dom";
 import { indexLookup } from "../routers/index-lookup";
@@ -96,7 +96,7 @@ export function createIndexScene(o: { fx: Effects; rand: () => number; scene: Sc
           ];
         default:
           return [
-            { id: "a", label: "Indexes", icon: "stack", hue: "violet", value: `${f("trees", d)} trees`, note: "each insert updates all of them", mood: "" },
+            { id: "a", label: "Indexes", icon: "stack", hue: "violet", value: `${f("trees", d)} ${wordFor("trees", d.trees ?? 0, "tree", "trees")}`, note: "each insert updates every one", mood: "" },
             { id: "b", label: "Inserts a second", icon: "gauge", hue: "amber", value: f("insertRate", d), note: `${f("baseRate", d)} with no extra index`, mood: (d.secondary ?? 0) >= 3 ? "bad" : "" },
             { id: "c", label: "Throughput lost", icon: "activity", hue: "blue", value: f("insertsDropPct", d), note: "to index upkeep", mood: "" },
           ];

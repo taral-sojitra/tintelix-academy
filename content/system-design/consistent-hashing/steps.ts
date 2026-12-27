@@ -50,7 +50,7 @@ export const ringSteps: Step[] = [
     title: "Virtual nodes even it out",
     short: "Virtual nodes",
     text: [
-      "Give each server {vnodes} points on the ring. Each now owns many small arcs, and the luck averages out: the largest server owns **{maxSharePct}**, close to a fair {fairPct}.",
+      "Give each server many points on the ring: many small arcs each, so the luck averages out. With {vnodes} {vnodes:point|points} each, the largest server owns **{maxSharePct}**, against a fair {fairPct}.",
       "A bigger machine can simply get more points than a small one. Try it: change the points per server.",
     ],
     note: { kind: "tip", text: "Cassandra, DynamoDB and memcached clients all use rings with many points per server." },

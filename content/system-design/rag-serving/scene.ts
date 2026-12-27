@@ -71,8 +71,8 @@ export const ragScene: SceneSpec = {
         flows: [{ flow: "ask", weight: 1 }],
         rate: 8,
         tiles: [
-          { id: "a", label: "GPUs", icon: "server", hue: "green", value: "{gpusNeeded}", note: "{perGpu} answers each, batched", mood: "good" },
-          { id: "b", label: "GPU busy", icon: "gauge", hue: "violet", value: "{gpuBusyPct}", note: "{inFlight} answers in progress", mood: "good", moodIf: { output: "gpuBusyPct", above: 100, mood: "bad" } },
+          { id: "a", label: "GPUs", icon: "server", hue: "green", value: "{gpusNeeded}", note: "{perGpu} {perGpu:answer|answers} each, batched", mood: "good" },
+          { id: "b", label: "GPU busy", icon: "gauge", hue: "violet", value: "{gpuBusyPct}", note: "{inFlight} {inFlight:answer|answers} in progress", mood: "good", moodIf: { output: "gpuBusyPct", above: 100, mood: "bad" } },
           { id: "c", label: "Batch wait", icon: "hourglass", hue: "amber", value: "tens of ms", note: "against {genSec} to answer" },
         ],
       },

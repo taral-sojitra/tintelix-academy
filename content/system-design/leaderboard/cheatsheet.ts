@@ -11,6 +11,6 @@ export const leaderboardCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "Details and scale",
-    text: ["Fold time into the score to break ties. Neighbours: rank, then a range around it. Separate boards per game, region and season; split a huge board by score range ({boardShards} shards at {playersM} million)."],
+    text: ["Fold time into the score to break ties. Neighbours: rank, then a range around it. Separate boards per game, region and season; split a huge board by score range ({boardShards} {boardShards:shard|shards} at {playersM} million)."],
   },
 ];

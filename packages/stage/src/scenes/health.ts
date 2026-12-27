@@ -99,7 +99,7 @@ export function createHealthScene(o: { fx: Effects; rand: () => number; scene: S
       return [
         { id: "a", label: "Since the fault", icon: "hourglass", hue: "blue", value: f("clockSec", d), note: clock >= (d.clockSec ?? 0) + 0.5 ? "settled" : "playing out", mood: "" },
         { id: "b", label: "In rotation", icon: "server", hue: "violet", value: `${f("inRotation", d)} of ${f("servers", d)}`, note: `${f("ejected", d)} ejected`, mood: (d.inRotation ?? 0) < (d.survivors ?? 0) ? "bad" : "" },
-        { id: "c", label: "Failing", icon: "activity", hue: "amber", value: f("failedPct", d), note: `${f("failedPerSec", d)} requests a second`, mood: failing > 0.5 ? "bad" : "good" },
+        { id: "c", label: "Failing", icon: "activity", hue: "amber", value: f("failedPct", d), note: `${f("failedPerSecond", d)} requests a second`, mood: failing > 0.5 ? "bad" : "good" },
         { id: "d", label: "Each server", icon: "gauge", hue: "cyan", value: (d.inRotation ?? 0) > 0 ? `${f("loadEach", d)}/s` : "none left", note: `limit ${f("capRps", d)}/s`, mood: over || (d.inRotation ?? 0) === 0 ? "bad" : "good" },
         { id: "e", label: "Found in", icon: "target", hue: "green", value: checks ? f("detectSec", d) : "never", note: checks ? `${f("threshold", d)} missed checks, every ${f("intervalSec", d)}` : "no health checks", mood: checks ? "good" : "bad" },
       ];

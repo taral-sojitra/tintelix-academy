@@ -51,7 +51,7 @@ export const indexSteps: Step[] = [
     short: "Write cost",
     text: [
       "Each insert has to update every index on the table. At {treeUs} microseconds per tree, the table alone takes {baseRate} inserts a second.",
-      "With {secondary} extra indexes, each insert updates {trees} trees: **{insertRate}** inserts a second, **{insertsDropPct}** less. Nothing looks slow; throughput just quietly drops. Try it: add or drop indexes.",
+      "With {secondary} extra {secondary:index|indexes}, each insert updates {trees} {trees:tree|trees}: **{insertRate}** inserts a second, **{insertsDropPct}** less. Nothing looks slow; throughput just quietly drops. Try it: add or drop indexes.",
     ],
     note: { kind: "tip", text: "Ask the database which indexes its plans actually use (pg_stat_user_indexes in PostgreSQL) and drop the idle ones." },
     changed: [{ kind: "mod", label: "Indexes", value: "{trees}" }],

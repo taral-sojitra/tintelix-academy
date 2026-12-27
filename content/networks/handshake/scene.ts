@@ -85,7 +85,7 @@ export const handshakeScene: SceneSpec = {
         sequence: true,
         rate: 1.5,
         tiles: [
-          { id: "a", label: "New connection each", icon: "alert", hue: "amber", value: "{newEachMs}", note: "{requests} requests", mood: "bad" },
+          { id: "a", label: "New connection each", icon: "alert", hue: "amber", value: "{newEachMs}", note: "{requests} {requests:request|requests}", mood: "bad" },
           { id: "b", label: "One connection", icon: "check", hue: "green", value: "{reusedMs}", note: "one handshake", mood: "good" },
           { id: "c", label: "Faster by", icon: "gauge", hue: "violet", value: "{savedPct}", note: "{savedMs} saved" },
         ],

@@ -232,3 +232,23 @@ describe("testCond", () => {
     expect(testCond({ output: "missing", above: 0 }, {})).toBe(false);
   });
 });
+
+describe("quotedOutputs word choice", () => {
+  it("names the output in {name:one|many} too", () => {
+    expect(quotedOutputs("**{calls}** {calls:call|calls} a page, {hops:hop|hops}")).toEqual(["calls", "calls", "hops"]);
+  });
+});
+
+describe("checkContent and rates named …PerSec", () => {
+  it("flags an output or a slider named …PerSec, which would show as a duration", () => {
+    const l = makeLesson();
+    const bad = makeLesson({
+      model: { defaults: { ...l.model.defaults, callsPerSec: 5 }, run: (i) => ({ ...l.model.run(i), uploadsPerSec: 3 }) },
+      controls: { ...l.controls, callsPerSec: { label: "Calls", min: 1, max: 10 } },
+    });
+    expect(check(bad).filter((p) => p.includes("PerSec"))).toEqual([
+      "caching: output uploadsPerSec ends in Sec, so it shows as a duration; name a rate …PerSecond",
+      "caching: control callsPerSec ends in Sec, so it shows as a duration; name a rate …PerSecond",
+    ]);
+  });
+});

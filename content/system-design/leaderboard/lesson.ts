@@ -21,7 +21,7 @@ export const leaderboard: Lesson = {
       min: 1000000,
       max: 200000000,
       step: 1000000,
-      readout: "**{boardShards}** shards, each **{boardBusyPct}** busy, {memGb} GB in all.",
+      readout: "**{boardShards}** {boardShards:shard|shards}, each **{boardBusyPct}** busy, {memGb} GB in all.",
     },
   },
   steps: leaderboardSteps,

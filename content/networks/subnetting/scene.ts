@@ -74,6 +74,6 @@ export const subnetScene: SceneSpec = {
       },
     ],
     widgets: { split: [{ kind: "custom", name: "subnets" }] },
-    subs: { hostB: "192.168.1.{hostB}", split: "{subnets} subnets of {subnetSize}" },
+    subs: { hostB: "192.168.1.{hostB}", split: "{subnets} {subnets:subnet|subnets} of {subnetSize}" },
   },
 };

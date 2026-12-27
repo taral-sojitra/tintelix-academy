@@ -11,7 +11,7 @@ export const availabilityCheatsheet: Lesson["cheatsheet"] = [
   {
     heading: "Paths multiply",
     text: [
-      "{services} services in a row at {perAvail} each give {pathAvail}: {pathDowntime} down a month.",
+      "{services} {services:service|services} in a row at {perAvail} each give {pathAvail}: {pathDowntime} down a month.",
       "For the whole path to keep one service's promise, each would need {neededEachAvail}.",
     ],
   },

@@ -50,7 +50,7 @@ export const arpSteps: Step[] = [
     title: "Remember the answer",
     short: "The cache",
     text: [
-      "The laptop keeps the answer in its **ARP cache**, here for **{cacheSec} seconds**. Every packet to the router in that time goes straight to 02:aa:bb:cc:dd:01 with no question at all. When the entry expires, the laptop asks again, in case the router was replaced.",
+      "The laptop keeps the answer in its **ARP cache**, here for **{cacheSec}**. Every packet to the router in that time goes straight to 02:aa:bb:cc:dd:01 with no question at all. When the entry expires, the laptop asks again, in case the router was replaced.",
       "The router learned something too: the question carried the laptop's own IP and MAC, so the router can reply to the laptop without asking.",
     ],
     note: { kind: "next", text: "A new device asks for its IP address in a similar broadcast. That's DHCP, the next lesson." },
@@ -64,7 +64,7 @@ export const arpSteps: Step[] = [
     title: "Why every device caches",
     short: "The cost",
     text: [
-      "Imagine no cache. Each of the laptop's {packetsPerMin} packets a minute would need its own question, and every question interrupts all **{askedDevices}** other devices: **{noiseNoCache}** frames a minute they have to read and throw away. With a {cacheSec}-second cache it's **{noiseCached}** a minute, **{savedPct}** less.",
+      "Imagine no cache. Each of the laptop's {packetsPerMin} packets a minute would need its own question, and every question interrupts every other device on the network (**{askedDevices}** here): **{noiseNoCache}** frames a minute they have to read and throw away. With a {cacheSec} cache it's **{noiseCached}** a minute, **{savedPct}** less.",
       "That's also why big networks get split into subnets: a broadcast stops at the router, so smaller networks mean fewer devices woken by each question.",
     ],
     note: { kind: "watch", text: "ARP has no proof of who's answering. A device that answers \"192.168.1.1 is at me\" can sit in the middle of your traffic. Encryption, like TLS, keeps what it sees unreadable." },

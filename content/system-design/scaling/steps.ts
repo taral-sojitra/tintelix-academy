@@ -41,13 +41,13 @@ export const scalingSteps: Step[] = [
     title: "Scale out: more boxes",
     short: "Scale out",
     text: [
-      "Instead, run many ordinary servers of {nodeCores} cores behind a load balancer that spreads requests across them. If nothing is shared, {nodes} servers do {speedup}× the work of one: **{capacity}** a second, enough for everyone.",
+      "Instead, run many ordinary servers of {nodeCores} cores behind a load balancer that spreads requests across them. If nothing is shared, {nodes} {nodes:server does|servers do} {speedup}× the work of one: **{capacity}** a second, and each server you add adds more.",
       "There is no ceiling: add servers as traffic grows, and lose only a slice of capacity when one fails. Try it: change the number of servers.",
     ],
     note: { kind: "tip", text: "Scaling out needs work that splits: any server must be able to answer any request. That is why app servers keep no state of their own." },
     changed: [
       { kind: "add", label: "Load balancer" },
-      { kind: "add", label: "Fleet", value: "{nodes} servers" },
+      { kind: "add", label: "Fleet", value: "{nodes} {nodes:server|servers}" },
     ],
     scene: { add: ["lb", "fleet", "curve"], remove: ["big"] },
     sim: { mode: "steady", speed: 1 },
@@ -62,7 +62,7 @@ export const scalingSteps: Step[] = [
     short: "Shared parts",
     text: [
       "Real servers share things: a database lock every write waits for, and chatter to keep caches in step. Say {sigmaPct} of the work serializes and each pair of servers costs {kappaPct} in crosstalk.",
-      "Now {nodes} servers do only **{speedup}×** the work of one: **{capacity}** a second, {servedPct} served. Throughput peaks at **{peakNodes}** servers, {peakCapacity} a second, and beyond that adding servers makes it slower. Try it: go past the peak.",
+      "Now {nodes} {nodes:server does|servers do} only **{speedup}×** the work of one: **{capacity}** a second, {servedPct} served. Throughput peaks at **{peakNodes}** {peakNodes:server|servers}, {peakCapacity} a second, and beyond that adding servers makes it slower. Try it: go past the peak.",
     ],
     note: { kind: "turn", text: "To go further, remove the shared part: cache the reads, split the data. That is what the coming lessons do." },
     changed: [{ kind: "mod", label: "Speedup", value: "{speedup}×" }],

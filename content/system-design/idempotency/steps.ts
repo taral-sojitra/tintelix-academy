@@ -8,7 +8,7 @@ export const idemSteps: Step[] = [
     short: "Retry",
     text: [
       "{timeoutPct} of payment calls time out, so the app retries: {retries} retries a second. For {completedPct} of them the card had already been charged; only the reply was lost.",
-      "The retry charges again. Add double taps on the Pay button and **{doubles}** payments a second are charged twice: **{doublesPerDay}** a day.",
+      "The retry charges again. Add double taps on the Pay button and **{doubles}** {doubles:payment|payments} a second {doubles:is|are} charged twice: **{doublesPerDay}** a day.",
     ],
     note: { kind: "watch", text: "Lost replies and double taps are drawn far more often than they happen." },
     sim: { mode: "retries", speed: 1 },
@@ -37,7 +37,7 @@ export const idemSteps: Step[] = [
     short: "Race",
     text: [
       "A double tap sends two requests with the same key at the same moment. Each looks up the key, neither finds it, and both charge before either saves it.",
-      "That still charges **{raceDoubles}** payments a second twice.",
+      "That still charges **{raceDoubles}** {raceDoubles:payment|payments} a second twice.",
     ],
     note: { kind: "watch", text: "Two amber requests pass the key store together; both reach the bank." },
     sim: { mode: "races", speed: 1 },

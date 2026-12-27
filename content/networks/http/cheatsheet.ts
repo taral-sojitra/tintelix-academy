@@ -11,7 +11,7 @@ export const httpCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "The numbers here",
-    text: ["{resources} files at a {rttMs} round trip: HTTP/1.1 {h1Ms}, HTTP/2 {h2Ms}, HTTP/3 {h3Ms} (round trips only; file sizes left out)."],
+    text: ["{resources} {resources:file|files} at a {rttMs} round trip: HTTP/1.1 {h1Ms}, HTTP/2 {h2Ms}, HTTP/3 {h3Ms} (round trips only; file sizes left out)."],
   },
   {
     heading: "HTTPS",

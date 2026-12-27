@@ -67,7 +67,7 @@ export const healthModel: Model = {
       loadEach,
       servedPct,
       failedPct: 100 - servedPct,
-      failedPerSec: rps - served,
+      failedPerSecond: rps - served,
     };
   },
 };

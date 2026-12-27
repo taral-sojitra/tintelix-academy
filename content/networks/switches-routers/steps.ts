@@ -36,7 +36,7 @@ export const switchSteps: Step[] = [
     title: "One port, not all of them",
     short: "Switch vs hub",
     text: [
-      "Before switches, networks used **hubs**, which repeat every frame out of every port. With **{devices}** devices, each frame is copied **{hubCopies}** times, and **{wastedPct}** of those copies go to devices that throw them away, while everyone waits their turn on the wire.",
+      "Before switches, networks used **hubs**, which repeat every frame out of every port. With **{devices}** devices, each frame is copied **{hubCopies}** {hubCopies:time|times}, and **{wastedPct}** of those copies go to devices that throw them away, while everyone waits their turn on the wire.",
       "A switch sends each frame only where it needs to go, so two pairs of devices can talk at full speed at the same time.",
     ],
     controls: ["devices"],

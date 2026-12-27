@@ -94,7 +94,7 @@ export const osiSteps: Step[] = [
     title: "Every segment pays for its headers",
     short: "The cost",
     text: [
-      "Headers aren't free. Every segment carries **{headerPerSeg} bytes** of them, whatever its size. Your {payloadBytes} bytes need **{segments}** segments, so **{headerBytes} bytes** of headers: **{overheadPct}** of everything sent.",
+      "Headers aren't free. Every segment carries **{headerPerSeg} bytes** of them, whatever its size. Your {payloadBytes} bytes need **{segments}** {segments:segment|segments}, so **{headerBytes} bytes** of headers: **{overheadPct}** of everything sent.",
       "Drag the message size. A large download fills each segment, so headers are a small share. A tiny message, like a 100-byte chat ping, still pays the full {headerPerSeg} bytes, and headers become a third of the traffic.",
     ],
     note: { kind: "turn", text: "This is one reason apps batch small messages, and why HTTP/2 squeezes its headers." },

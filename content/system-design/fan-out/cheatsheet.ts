@@ -11,6 +11,6 @@ export const fanoutCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "Hybrid",
-    text: ["Push for normal accounts, pull for accounts over a follower threshold. An open reads its ready-made feed plus the few celebrities followed ({perOpen} lookups)."],
+    text: ["Push for normal accounts, pull for accounts over a follower threshold. An open reads its ready-made feed plus the few celebrities followed ({perOpen} {perOpen:lookup|lookups})."],
   },
 ];

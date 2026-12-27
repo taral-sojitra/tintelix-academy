@@ -7,7 +7,7 @@ export const uploadCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "Signed URLs",
-    text: ["The app checks the user and signs a URL for one object with a short expiry; the client uploads or downloads directly. Here {busyWorkers} worker signs for {uploadsPerSec} uploads a second, against {serversNeeded} servers' worth when the app relays the bytes."],
+    text: ["The app checks the user and signs a URL for one object with a short expiry; the client uploads or downloads directly. Here {busyWorkers} worker signs for {uploadsPerSecond} uploads a second, against {serversNeeded} servers' worth when the app relays the bytes."],
   },
   {
     heading: "Multipart uploads",

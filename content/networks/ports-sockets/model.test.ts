@@ -19,8 +19,8 @@ describe("ports and sockets model", () => {
   });
 
   it("1,000 a second needs 60,000 ports: about half the new connections fail", () => {
-    expect(show({ connsPerSec: 1000 }, "portsUsedPct")).toBe("100%");
-    expect(show({ connsPerSec: 1000 }, "failPct")).toBe("53%");
+    expect(show({ connsPerSecond: 1000 }, "portsUsedPct")).toBe("100%");
+    expect(show({ connsPerSecond: 1000 }, "failPct")).toBe("53%");
   });
 
   it("tells the socket table what to show in each mode", () => {
@@ -28,7 +28,7 @@ describe("ports and sockets model", () => {
   });
 
   it("keeps bad inputs in range", () => {
-    expect(run({ connsPerSec: -5 }).portsInUse).toBe(0);
+    expect(run({ connsPerSecond: -5 }).portsInUse).toBe(0);
     expect(run({ timeWaitSec: 0 }).timeWaitSec).toBe(1);
   });
 });

@@ -22,7 +22,7 @@ export const osiLesson: Lesson = {
       max: 20000,
       step: 100,
       unit: "bytes",
-      readout: "**{segments}** segments and **{headerBytes} bytes** of headers: **{overheadPct}** of what crosses the wire.",
+      readout: "**{segments}** {segments:segment|segments} and **{headerBytes} bytes** of headers: **{overheadPct}** of what crosses the wire.",
     },
   },
   steps: osiSteps,

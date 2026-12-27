@@ -22,7 +22,7 @@ export const leaderElection: Lesson = {
       max: 5000,
       step: 100,
       unit: "ms",
-      readout: "With a **{electionTimeoutMs}** timeout, writes wait about **{failoverMs}** when the leader dies, and blips start about **{falseElections}** needless elections a day (assuming 200 blips a day, 250 ms long on average).",
+      readout: "With a **{electionTimeoutMs}** timeout, writes wait about **{failoverMs}** when the leader dies, and blips start about **{falseElections}** needless {falseElections:election|elections} a day (assuming 200 blips a day, 250 ms long on average).",
     },
   },
   steps: leaderSteps,

@@ -22,7 +22,7 @@ export const fileSync: Lesson = {
       max: 2048,
       step: 1,
       unit: "MB",
-      readout: "**{fileChunks}** chunks; an edit sends **{blockMovedMb} MB** of it, **{movedSharePct}**.",
+      readout: "**{fileChunks}** {fileChunks:chunk|chunks}; an edit sends **{blockMovedMb} MB** of it, **{movedSharePct}**.",
     },
   },
   steps: syncSteps,

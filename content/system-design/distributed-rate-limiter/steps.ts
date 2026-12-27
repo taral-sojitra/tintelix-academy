@@ -63,7 +63,7 @@ export const limiterSteps: Step[] = [
     title: "Split the counters across shards",
     short: "Shards",
     text: [
-      "Counters for different keys never interact, so spread them out: hash each key to one of **{redisShards}** Redis shards (consistent hashing, lesson 16). Each shard takes a slice of the checks and is **{redisBusyPct}** busy. Try it: one shard is overloaded, two just cope, four leave room for a launch.",
+      "Counters for different keys never interact, so spread them out: hash each key to a Redis shard, **{redisShards}** {redisShards:shard|shards} in all (consistent hashing, lesson 16). Each shard takes a slice of the checks and is **{redisBusyPct}** busy. Try it: one shard is overloaded, two just cope, four leave room for a launch.",
       "If even one round trip per request is too many, gateways can count locally and add their counts to the store every 100 ms, accepting a limit that is slightly loose.",
     ],
     scene: { add: ["redis2"] },

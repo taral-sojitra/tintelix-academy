@@ -106,7 +106,7 @@ export const walletScene: SceneSpec = {
     widgets: {
       db: [
         { kind: "text", text: "One database: {dbBusyPct} busy", when: { output: "dbBusyPct", above: 0 } },
-        { kind: "text", text: "{shards} shards, each {shardBusyPct} busy", when: { output: "shardBusyPct", above: 0 } },
+        { kind: "text", text: "{shards} {shards:shard|shards}, {shards:|each }{shardBusyPct} busy", when: { output: "shardBusyPct", above: 0 } },
       ],
       log: [{ kind: "custom", name: "eventlog" }],
     },

@@ -78,7 +78,7 @@ export const portsScene: SceneSpec = {
         rate: 3,
         tiles: [
           { id: "a", label: "Ports held", icon: "blocks", hue: "amber", value: "{portsInUse}", note: "of {ephemeralPorts} client ports" },
-          { id: "b", label: "Used", icon: "gauge", hue: "violet", value: "{portsUsedPct}", note: "{timeWaitSec} s TIME_WAIT each", mood: "good", moodIf: { output: "failPct", above: 0, mood: "bad" } },
+          { id: "b", label: "Used", icon: "gauge", hue: "violet", value: "{portsUsedPct}", note: "{timeWaitSec} TIME_WAIT each", mood: "good", moodIf: { output: "failPct", above: 0, mood: "bad" } },
           { id: "c", label: "New connections fail", icon: "alert", hue: "cyan", value: "{failPct}", note: "limit {maxRate} a second", mood: "good", moodIf: { output: "failPct", above: 0, mood: "bad" } },
         ],
       },

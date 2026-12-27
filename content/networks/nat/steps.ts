@@ -36,7 +36,7 @@ export const natSteps: Step[] = [
     short: "Back",
     text: [
       "The reply comes to 203.0.113.10:**40001**. The router looks up that port, finds the laptop's entry, rewrites the destination back to 192.168.1.42:51000 and passes it in. Every device's connections get their own outside port, which is how ports and sockets keep them apart.",
-      "{devices} devices with {connsPerDevice} connections each is **{natEntries}** entries, **{portsUsedPct}** of the {natPorts} ports one address offers.",
+      "{devices} {devices:device|devices} with {connsPerDevice} {connsPerDevice:connection|connections} each is **{natEntries}** {natEntries:entry|entries}, **{portsUsedPct}** of the {natPorts} ports one address offers.",
     ],
     note: { kind: "turn", text: "Drag the devices and connections up; one address runs out of ports around {maxDevices} busy devices." },
     controls: ["devices", "connsPerDevice"],

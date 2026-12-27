@@ -1,6 +1,6 @@
 import { caching } from "../../../content/system-design/caching/lesson";
 import { cdn } from "../../../content/system-design/cdn/lesson";
-import { fillOutputs, formatOutput } from "./format";
+import { fillOutputs, formatOutput, wordFor } from "./format";
 
 describe("formatOutput keeps Caching as it reads today", () => {
   // Recorded before the duration, near-100% and small-number rules. dbBusy is left out: it is an
@@ -258,5 +258,29 @@ describe("formatOutput for the availability lesson", () => {
     expect(formatOutput("sharedPct", 0.05)).toBe("0.05%");
     expect(formatOutput("sharedPct", 0.1)).toBe("0.1%");
     expect(formatOutput("pageSlowPct", 0.09996)).toBe("0.1%");
+  });
+});
+
+describe("fillOutputs word choice", () => {
+  it("{name:one|many} picks the word by how the number shows", () => {
+    expect(fillOutputs("{n} {n:call|calls}", { n: 1 })).toBe("1 call");
+    expect(fillOutputs("{n} {n:call|calls}", { n: 5 })).toBe("5 calls");
+    expect(fillOutputs("{n} {n:call|calls}", { n: 1.2 })).toBe("1.2 calls");
+    expect(fillOutputs("{n} {n:call|calls}", { n: 1.04 })).toBe("1 call");
+    expect(fillOutputs("{n} {n:copy|copies}", { n: 0 })).toBe("0 copies");
+  });
+
+  it("leaves unknown names and JSON braces as they are", () => {
+    expect(fillOutputs("{gone:call|calls}", {})).toBe("{gone:call|calls}");
+    expect(fillOutputs('{"id":7}', { id: 1 })).toBe('{"id":7}');
+  });
+});
+
+describe("wordFor", () => {
+  it("picks the word by how the output shows, for text built in code", () => {
+    expect(wordFor("replicas", 1, "replica", "replicas")).toBe("replica");
+    expect(wordFor("replicas", 1.03, "replica", "replicas")).toBe("replica");
+    expect(wordFor("replicas", 3, "replica", "replicas")).toBe("replicas");
+    expect(wordFor("replicas", 1.4, "replica", "replicas")).toBe("replicas");
   });
 });

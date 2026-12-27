@@ -62,7 +62,7 @@ export const dnsScene: SceneSpec = {
         flows: [{ flow: "hit", weight: 3 }, { flow: "visit", weight: 2 }],
         rate: 2,
         tiles: [
-          { id: "a", label: "Answer lives", icon: "timer", hue: "violet", value: "{ttlSec} s", note: "its TTL" },
+          { id: "a", label: "Answer lives", icon: "timer", hue: "violet", value: "{ttlSec}", note: "its TTL" },
           { id: "b", label: "Cache hit", icon: "check", hue: "green", value: "{cachedMs}", note: "resolver answers at once", mood: "good" },
           { id: "c", label: "Usual miss", icon: "timer", hue: "amber", value: "{warmMs}", note: "root and .com still cached" },
         ],
@@ -71,7 +71,7 @@ export const dnsScene: SceneSpec = {
         flows: [{ flow: "hit", weight: "hitPct" }, { flow: "miss", weight: "missPct" }, { flow: "visit", weight: 50 }],
         rate: 2.5,
         tiles: [
-          { id: "a", label: "From the cache", icon: "check", hue: "green", value: "{hitPct}", note: "{missesPerHour} misses an hour" },
+          { id: "a", label: "From the cache", icon: "check", hue: "green", value: "{hitPct}", note: "{missesPerHour} {missesPerHour:miss|misses} an hour" },
           { id: "b", label: "Average lookup", icon: "timer", hue: "cyan", value: "{avgMs}", note: "{lookupsPerHour} an hour" },
           { id: "c", label: "A change reaches all", icon: "alert", hue: "amber", value: "{changeMin} min", note: "worst case, one TTL" },
         ],

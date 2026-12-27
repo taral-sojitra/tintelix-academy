@@ -14,7 +14,7 @@ const fin = (v: number | undefined, d: number) => (v !== undefined && Number.isF
  */
 export const leaderboardModel: Model = {
   defaults: {
-    players: 10e6, matchesPerDay: 20, checksPerDay: 30, peakFactor: 5, launchPct: 0.1, dbCores: 32, scanPerSec: 10e6, redisOps: 100_000,
+    players: 10e6, matchesPerDay: 20, checksPerDay: 30, peakFactor: 5, launchPct: 0.1, dbCores: 32, scanPerSecond: 10e6, redisOps: 100_000,
     targetPct: 60, bytesPerEntry: 100, mode: 0,
   },
   run(i) {
@@ -24,7 +24,7 @@ export const leaderboardModel: Model = {
     const peakFactor = Math.max(1, fin(i.peakFactor, 5));
     const launchPct = Math.min(100, Math.max(0, fin(i.launchPct, 0.1)));
     const dbCores = Math.max(1, fin(i.dbCores, 32));
-    const scanPerSec = Math.max(1, fin(i.scanPerSec, 10e6));
+    const scanPerSecond = Math.max(1, fin(i.scanPerSecond, 10e6));
     const redisOps = Math.max(1, fin(i.redisOps, 100_000));
     const targetPct = Math.min(100, Math.max(1, fin(i.targetPct, 60)));
     const bytesPerEntry = Math.max(0, fin(i.bytesPerEntry, 100));
@@ -34,7 +34,7 @@ export const leaderboardModel: Model = {
     const updatesPeak = ((livePlayers * matchesPerDay) / 86_400) * peakFactor;
     const readsPeak = ((livePlayers * checksPerDay) / 86_400) * peakFactor;
     /** SQL: my rank is how many scores beat mine; on average that scans half the score index. */
-    const rankMs = (livePlayers / 2 / scanPerSec) * 1000;
+    const rankMs = (livePlayers / 2 / scanPerSecond) * 1000;
     const dbCapacity = (dbCores * 1000) / Math.max(rankMs, 1e-6);
     const dbBusyPct = mode === 1 || mode === 2 ? (readsPeak / dbCapacity) * 100 : 0;
     const ops = updatesPeak + readsPeak;
@@ -42,7 +42,7 @@ export const leaderboardModel: Model = {
     const boardBusyPct = mode >= 3 ? (ops / (boardShards * redisOps)) * 100 : 0;
 
     return {
-      players, matchesPerDay, checksPerDay, peakFactor, launchPct, dbCores, scanPerSec, redisOps, targetPct, bytesPerEntry, mode,
+      players, matchesPerDay, checksPerDay, peakFactor, launchPct, dbCores, scanPerSecond, redisOps, targetPct, bytesPerEntry, mode,
       playersM: players / 1e6,
       livePlayers,
       halfM: livePlayers / 2 / 1e6,

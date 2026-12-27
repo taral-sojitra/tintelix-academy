@@ -7,7 +7,7 @@ export const replSteps: Step[] = [
     title: "Copies take the reads",
     short: "Replicas",
     text: [
-      "The primary takes every write and streams each change to {replicas} replicas. Reads spread across the copies: {perReplicaReads} a second each, {replicaBusyPct} busy.",
+      "The primary takes every write and streams each change to {replicas} {replicas:replica|replicas}. Reads spread across the copies: {perReplicaReads} a second each, {replicaBusyPct} busy.",
       "Writes don't spread: all {writeRps} a second still go through the one primary. More replicas add read capacity, never write capacity. Try it: change the number of replicas.",
     ],
     note: { kind: "idea", text: "A copy on another machine is also a spare: if the primary dies, one can take over." },

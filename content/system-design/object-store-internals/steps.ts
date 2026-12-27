@@ -48,7 +48,7 @@ export const objectStoreSteps: Step[] = [
     title: "Three copies, three racks",
     short: "Copies",
     text: [
-      "Write each object to three disks in different racks and confirm the PUT once they're stored. When a disk dies, the repair service copies its objects again from the survivors. An object survives **{tolerance}** failures before repair catches up.",
+      "Write each object to three disks in different racks and confirm the PUT once they're stored. When a disk dies, the repair service copies its objects again from the survivors. An object survives **{tolerance}** {tolerance:failure|failures} before repair catches up.",
       "The price: **{storedPb} PB** on disk for {rawPb} PB of data, and three times the disks, so about {failuresPerDay} die a day.",
     ],
     scene: { add: ["repair"] },
@@ -63,7 +63,7 @@ export const objectStoreSteps: Step[] = [
     title: "Pieces and parity",
     short: "Erasure coding",
     text: [
-      "Split an object's bytes into **{dataPieces} data pieces**, compute **{parity} parity pieces** from them (Reed–Solomon coding), and put each on a different disk. Any {dataPieces} of the {pieces} rebuild the object, so it survives {tolerance} failures while storing just {overheadX}× its size: **{storedPb} PB**, {savedPb} PB less than three copies.",
+      "Split an object's bytes into **{dataPieces} data pieces**, compute **{parity} parity {parity:piece|pieces}** from them (Reed–Solomon coding), and put each on a different disk. Any {dataPieces} of the {pieces} rebuild the object, so it survives {tolerance} {tolerance:failure|failures} while storing just {overheadX}× its size: **{storedPb} PB**, {savedPb} PB less than three copies.",
       "The cost is work: rebuilding one lost piece reads {dataPieces} others. Fresh or tiny objects often start as copies and are coded later. Try it: more parity, more failures survived, more disk.",
     ],
     changed: [{ kind: "mod", label: "Copies", value: "10 + 4 pieces" }],

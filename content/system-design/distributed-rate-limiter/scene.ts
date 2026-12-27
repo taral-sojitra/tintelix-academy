@@ -66,7 +66,7 @@ export const limiterScene: SceneSpec = {
         rate: 7,
         tiles: [
           { id: "a", label: "Checks", icon: "activity", hue: "cyan", value: "{checkRate}/s", note: "one per request" },
-          { id: "b", label: "Each shard busy", icon: "db", hue: "violet", value: "{redisBusyPct}", note: "{redisShards} shards", mood: "good", moodIf: { output: "redisBusyPct", above: 100, mood: "bad" } },
+          { id: "b", label: "Each shard busy", icon: "db", hue: "violet", value: "{redisBusyPct}", note: "{redisShards} {redisShards:shard|shards}", mood: "good", moodIf: { output: "redisBusyPct", above: 100, mood: "bad" } },
           { id: "c", label: "Allowed", icon: "check", hue: "green", value: "{allowedRate}/s", note: "still exactly the limit", mood: "good" },
         ],
       },
@@ -112,6 +112,6 @@ export const limiterScene: SceneSpec = {
       { node: "redis", cls: "tx-hot", when: { output: "redisBusyPct", above: 100 } },
       { node: "redis2", cls: "tx-down", when: { output: "shardDownPct", above: 0 } },
     ],
-    subs: { users: "one key: {clientRate}/s", redis2: "{redisShards} shards in all" },
+    subs: { users: "one key: {clientRate}/s", redis2: "{redisShards} {redisShards:shard|shards} in all" },
   },
 };

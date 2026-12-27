@@ -89,7 +89,7 @@ export const syncScene: SceneSpec = {
         flows: [{ flow: "chunks", weight: 3 }, { flow: "notify", weight: 2 }],
         rate: 8,
         tiles: [
-          { id: "a", label: "Sent per edit", icon: "activity", hue: "green", value: "{sentMb} MB", note: "{changedChunks} chunks, minus duplicates", mood: "good" },
+          { id: "a", label: "Sent per edit", icon: "activity", hue: "green", value: "{sentMb} MB", note: "{changedChunks} {changedChunks:chunk|chunks}, minus duplicates", mood: "good" },
           { id: "b", label: "Upload tier busy", icon: "server", hue: "violet", value: "{uploadBusyPct}", note: "{ingressGBs} GB/s at peak", mood: "good", moodIf: { output: "uploadBusyPct", above: 100, mood: "bad" } },
           { id: "c", label: "Already stored", icon: "check", hue: "cyan", value: "{dedupPct}", note: "skipped by hash" },
         ],

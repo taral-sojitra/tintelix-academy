@@ -76,7 +76,7 @@ export const switchScene: SceneSpec = {
         flows: [{ flow: "a3toA1", weight: 1 }, { flow: "a2toA3", weight: 1 }],
         rate: 2,
         tiles: [
-          { id: "a", label: "Hub copies a frame", icon: "alert", hue: "amber", value: "{hubCopies} times", note: "to every other port", mood: "bad" },
+          { id: "a", label: "Hub copies a frame", icon: "alert", hue: "amber", value: "{hubCopies} {hubCopies:time|times}", note: "to every other port", mood: "bad" },
           { id: "b", label: "Switch copies it", icon: "check", hue: "green", value: "{switchCopies} time", note: "to the right port", mood: "good" },
           { id: "c", label: "Hub copies wasted", icon: "gauge", hue: "violet", value: "{wastedPct}", note: "{devices} devices" },
         ],

@@ -18,7 +18,7 @@ export const ordersInventory: Lesson = {
   controls: {
     subCounters: {
       label: "Sub-counters for the hot item",
-      min: 1,
+      min: 2,
       max: 20,
       step: 1,
       readout: "Each sub-counter is **{hotBusyPct}** busy at {flashWrites} checkouts a second.",

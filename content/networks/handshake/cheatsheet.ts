@@ -11,7 +11,7 @@ export const handshakeCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "Reuse",
-    text: ["{requests} requests on new connections: {newEachMs}; on one kept-alive connection: {reusedMs} ({savedPct} faster). Connection pools and HTTP keep-alive exist for this."],
+    text: ["{requests} {requests:request|requests} on new connections: {newEachMs}; on one kept-alive connection: {reusedMs} ({savedPct} faster). Connection pools and HTTP keep-alive exist for this."],
   },
   {
     heading: "Watch out",
