@@ -33,7 +33,8 @@
 .px-q { margin: 0; font-weight: 600; font-size: 17px; }
 .px-card code { font-family: var(--mono); font-size: .9em; }
 .px-opts { display: flex; flex-wrap: wrap; gap: 8px; }
-.px-opts .btn { text-align: left; white-space: normal; }
+/* Options can be a full sentence: let a long one wrap to more lines inside its button (buttons are 38px tall by default). */
+.px-opts .btn { height: auto; min-height: 38px; padding-block: 8px; line-height: 1.35; text-align: left; white-space: normal; }
 .px-opts .btn.ans { border-color: var(--green); color: var(--green-ink); background: var(--green-soft); }
 .px-opts .btn.miss { border-color: var(--red); color: var(--red-ink); background: var(--red-soft); }
 /* Once answered, the buttons are disabled; the right answer and the learner's pick stay at full strength. */
