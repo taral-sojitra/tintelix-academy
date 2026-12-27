@@ -33,7 +33,7 @@ export const hotelSteps: Step[] = [
     title: "Two guests, one room",
     short: "It breaks",
     text: [
-      "On a popular weekend two guests book the last room at the same moment. Both check, both see it free (neither has inserted yet), and both insert. If {racePerThousand} in 1,000 bookings race like this, that's **{doubleBookings}** rooms a day sold twice.",
+      "On a popular weekend two guests book the last room at the same moment. Both check, both see it free (neither has inserted yet), and both insert. If {racePerThousand} in 1,000 bookings are the losing half of such a race, that's **{doubleBookings}** rooms a day sold twice.",
       "A stricter-sounding isolation level isn't enough: under snapshot isolation each guest's check sees a snapshot without the other's insert. Only true serializable checking, or the fixes next, stop it.",
     ],
     note: { kind: "watch", text: "Red bookings are second guests given a room that's already sold." },

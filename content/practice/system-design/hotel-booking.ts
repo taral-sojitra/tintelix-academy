@@ -7,7 +7,7 @@ export const hotelBookingQuestions: Question[] = [
     step: "race",
     level: 1,
     type: "number",
-    prompt: "A booking site takes 400,000 bookings a day by checking for overlaps and then inserting. If 2 in every 1,000 bookings race another guest for the same room, how many rooms a day are sold twice?",
+    prompt: "A booking site takes 400,000 bookings a day by checking for overlaps and then inserting. If 2 of every 1,000 bookings land on a room another guest is booking for the same nights at the same moment, and both go through, how many rooms a day are sold twice?",
     answer: 800,
     unit: "rooms a day",
     trap: 80,

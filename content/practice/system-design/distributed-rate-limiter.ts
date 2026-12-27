@@ -20,10 +20,10 @@ export const distributedRateLimiterQuestions: Question[] = [
     step: "shared-counter",
     level: 2,
     type: "choice",
-    prompt: "Gateways share each key's counter in Redis: INCR, and on the first request set it to expire when the window ends. Why run both as one atomic Lua script?",
-    options: ["So two gateways can't both slip past the limit", "So Redis keeps the counters in less memory", "So the counter never needs an expiry at all"],
+    prompt: "Gateways share each key's counter in Redis: INCR it, and on the first request of a window set it to expire when the window ends. Why run both as one small Lua script?",
+    options: ["So a counter is never left without its expiry", "So Redis keeps the counters in less memory", "So each check needs no network round trip"],
     answer: 0,
-    why: "Done as separate steps, two gateways can read and act on the same count at once. One atomic step makes each request see and change the count in turn.",
+    why: "INCR alone is already atomic: each gateway gets its own count back, so none can slip past. The risk is the gap between the two commands: a gateway that dies after INCR but before setting the expiry leaves a counter that is never cleared. One script does both or neither.",
   },
   {
     id: "limiter-shard-down",

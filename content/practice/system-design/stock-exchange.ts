@@ -21,8 +21,8 @@ export const stockExchangeQuestions: Question[] = [
     prompt: "Each stock's order book lives in memory, which a crash wipes. How does the exchange recover without losing an order?",
     options: [
       { text: "Number and journal every order first; a standby replays the journal", why: "The engine's results follow from the journal alone, so the standby keeps an identical book and takes over within milliseconds." },
-      { text: "Write the whole order book to disk after every single order", why: "A disk write per order takes far longer than the 5 microseconds a match does." },
-      { text: "Run two engines side by side, each taking orders from the brokers", why: "They could see orders in different orders and disagree about who traded." },
+      { text: "Write the whole order book to disk after every single order", why: "Rewriting the whole book after every order is far more work than appending that one order to a journal." },
+      { text: "Run two engines side by side, each taking orders from the brokers", why: "They could receive the orders in a different sequence and disagree about who traded." },
     ],
     answer: 0,
   },

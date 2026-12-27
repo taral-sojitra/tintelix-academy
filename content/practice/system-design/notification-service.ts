@@ -37,6 +37,6 @@ export const notificationServiceQuestions: Question[] = [
     prompt: "Before queuing a send, the router inserts a key of event, user and channel into a table with a unique constraint. Why not check whether it was sent, then insert?",
     options: ["Two passes can both see 'not sent' between the check and the insert", "A read is slower than an insert in most databases, at this volume", "The unique key also records whether the send was delivered"],
     answer: 0,
-    why: "Check-then-insert leaves a gap: a crashed router's replay and the original can both find nothing and both send. With one atomic insert, the one that loses drops its copy before it reaches a channel.",
+    why: "Check-then-insert leaves a gap: two passes over the same users, say a replay started while a slow router is still running, can both find nothing and both send. With one atomic insert, the loser drops its copy before it reaches a channel.",
   },
 ];

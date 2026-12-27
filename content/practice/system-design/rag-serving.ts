@@ -24,7 +24,7 @@ export const ragServingQuestions: Question[] = [
     options: [
       { text: "Re-embed from the database's change log, adding embedders before big edits", why: "Nothing depends on each app remembering. At 200 a second the edit leaves answers stale for about 42 minutes, so scale up ahead of it and watch the queue." },
       { text: "Ask every app that edits documents to re-embed the ones it changes", why: "One app that forgets leaves fluent, well-cited, wrong answers." },
-      { text: "Rebuild the whole index from scratch every night", why: "Answers can be a day stale, and all 2 million documents are re-embedded for every night's handful of changes." },
+      { text: "Rebuild the whole index from scratch every night", why: "Answers can be up to a day stale, and every night all 2 million documents are re-embedded, changed or not." },
     ],
     answer: 0,
   },

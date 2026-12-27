@@ -61,6 +61,21 @@ describe("the Practice question bank", () => {
     }
   });
 
+  it("agrees with the lesson steps its case-study questions link to", () => {
+    const step = (lesson: string, id: string) => lessons.find((l) => l.id === lesson)!.steps.find((x) => x.id === id)!.text.join(" ");
+    // INCR is atomic on its own; the script keeps the increment and the expiry together.
+    expect(step("distributed-rate-limiter", "shared-counter")).toContain("never expires");
+    expect(step("distributed-rate-limiter", "shared-counter")).not.toContain("slip past");
+    const atomic = practiceQuestions.find((q) => q.id === "limiter-atomic")!;
+    expect(atomic.type === "choice" && atomic.options[atomic.answer]).toContain("expiry");
+    // A search from the start covers at least a circle as wide as the trip.
+    expect(step("maps-navigation", "every-road")).toContain("as wide as the trip");
+    // Each race has a winner and a loser; only the loser's room is sold twice.
+    expect(step("hotel-booking", "race")).toContain("losing half");
+    // A PUT stores its pieces, then records where they are, then is confirmed.
+    expect(step("object-store-internals", "names")).toContain("records where they are");
+  });
+
   it("gives every figure a number question's answer needs: the CDN page time includes the server's 20 ms", () => {
     const q = practiceQuestions.find((x) => x.id === "cdn-round-trips")!;
     expect(q.prompt).toContain("20 ms");

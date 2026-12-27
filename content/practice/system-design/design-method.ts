@@ -36,6 +36,6 @@ export const designMethodQuestions: Question[] = [
     type: "order",
     prompt: "Put the steps of a design interview in order.",
     items: ["Ask what it must do, and how well", "Put numbers on it", "Write the API and the data", "Draw the simple design", "Deep-dive the part that breaks", "Name the weak spots and how to fix them"],
-    why: "Each answer narrows the next question. Skip the numbers and you design for a load nobody wrote down; skip the simple design and you don't know which part breaks.",
+    why: "Each answer narrows the next question. Skip the numbers and you design for a load nobody wrote down; the simple design, checked against those numbers, shows which part needs the deep dive.",
   },
 ];

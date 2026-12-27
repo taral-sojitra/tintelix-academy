@@ -33,6 +33,6 @@ export const objectStoreInternalsQuestions: Question[] = [
     type: "order",
     prompt: "Put what happens to a new object stored with erasure coding in order.",
     items: ["Split it into 10 data pieces and compute 4 parity pieces", "Write each piece to a different disk", "Record where the pieces are in the metadata store", "Confirm the PUT to the caller"],
-    why: "The PUT is confirmed only once the pieces are stored and the metadata store knows where they are, so a confirmed object can always be found and rebuilt.",
+    why: "Pieces first, then the metadata that points at them, so it never points at missing pieces; the PUT is confirmed only after both, so a confirmed object can always be found and rebuilt.",
   },
 ];

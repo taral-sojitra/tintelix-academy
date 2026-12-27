@@ -7,7 +7,7 @@ export const ordersInventoryQuestions: Question[] = [
     step: "flash",
     level: 3,
     type: "number",
-    prompt: "In a flash sale, 833 checkouts a second each read the stock, spend 2 seconds charging a card, then subtract a unit. When the last unit sells, how many checkouts have already passed their check?",
+    prompt: "In a flash sale, 833 checkouts a second each read the stock, spend 2 seconds charging a card, then subtract a unit. When the last unit sells, how many checkouts have passed their check but not yet subtracted?",
     answer: 1667,
     unit: "checkouts",
     trap: 833,

@@ -21,8 +21,8 @@ export const proximityServiceQuestions: Question[] = [
     prompt: "A geohash's length sets the cell size. Searching for places within 2 km, what length do you pick?",
     options: [
       { text: "Medium cells: about 40 reads and 9,000 candidates", why: "At length 6, 40 cells cover the circle and its neighbours, and about 3,770 of the 8,930 candidates are really within 2 km: around 11 ms." },
-      { text: "Big cells, so each search reads just a handful of them", why: "Few reads, but thousands of wasted candidates to measure in every search." },
-      { text: "Tiny cells, so almost every candidate is a real match", why: "Hundreds of reads for every search to cover the circle." },
+      { text: "Big cells: about 9 reads, but 65,000 candidates", why: "About 61,000 of them are outside 2 km and measured for nothing." },
+      { text: "Tiny cells: about 780 reads for 5,500 candidates", why: "Few wasted candidates, but hundreds of reads for every search." },
     ],
     answer: 0,
   },

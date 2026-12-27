@@ -7,7 +7,7 @@ export const nearbyFriendsQuestions: Question[] = [
     step: "it-breaks",
     level: 2,
     type: "number",
-    prompt: "40 million people share their location, and every 20 seconds each phone asks for the latest locations of all 150 friends. How many reads a second is that?",
+    prompt: "40 million people share their location, and every 20 seconds each phone fetches the latest location of each of its 150 friends, one database read per friend. How many reads a second is that?",
     answer: 300000000,
     unit: "a second",
     trap: 2000000,

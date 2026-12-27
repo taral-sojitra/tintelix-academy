@@ -22,7 +22,7 @@ export const digitalWalletQuestions: Question[] = [
     type: "tradeoff",
     prompt: "A customer asks why their balance was wrong last Tuesday. How should the wallet keep its money?",
     options: [
-      { text: "Append every transfer step to an event log and derive balances from it", why: "Any balance at any moment can be rebuilt by replaying its events, so the auditor gets the full story, and a bug found later is fixed by replaying." },
+      { text: "Append every transfer step to an event log and derive balances from it", why: "Any balance at any moment can be rebuilt by replaying its events, so an auditor gets the full story, and a bug found later is fixed by replaying." },
       { text: "Keep only each wallet's current balance, updated in place", why: "Nothing is left to show the steps that led to last Tuesday's balance." },
       { text: "Keep a snapshot of every wallet's balance at the end of each day", why: "It shows Tuesday's closing balance, not which transfer made it wrong." },
     ],

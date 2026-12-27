@@ -31,7 +31,7 @@ export const urlShortenerQuestions: Question[] = [
     step: "wrap-up",
     level: 2,
     type: "tradeoff",
-    prompt: "Should the shortener answer a click with a 301 (moved permanently) or a 302 redirect?",
+    prompt: "The shortener shows owners how often each link is opened, and lets them change or expire it. Should it answer a click with a 301 (moved permanently) or a 302 redirect?",
     options: [
       { text: "302, so every click comes through", why: "More load, but you can count clicks and change or expire links. Most shorteners choose it." },
       { text: "301, so browsers remember it and repeat clicks never reach you", why: "It saves about 4,167 requests a second, but you lose those clicks from your counts and can't change or expire a link once browsers have kept it." },

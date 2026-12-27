@@ -21,7 +21,7 @@ export const leaderboardQuestions: Question[] = [
     level: 2,
     type: "choice",
     prompt: "Two players have the same score. How do you keep their ranks from flickering between looks?",
-    options: ["Fold the time into the score: whoever got there first ranks higher", "Pick between the two at random every time someone looks", "Put whichever of the two was updated last in memory first, whenever that changes"],
+    options: ["Fold the time into the score: whoever got there first ranks higher", "Pick between the two at random every time someone looks", "Leave the tied players in whatever order the store happens to return them"],
     answer: 0,
     why: "Higher points first, then the earlier time, gives every player one fixed place, so ranks never swap back and forth.",
   },
