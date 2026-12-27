@@ -89,6 +89,10 @@ import { chownQuestions } from "./linux/chown";
 import { grepQuestions } from "./linux/grep";
 import { findQuestions } from "./linux/find";
 import { pipesQuestions } from "./linux/pipes";
+import { processesQuestions } from "./linux/processes";
+import { signalsQuestions } from "./linux/signals";
+import { systemdQuestions } from "./linux/systemd";
+import { cronQuestions } from "./linux/cron";
 import { restQuestions } from "./apis/rest";
 import { endpointsQuestions } from "./apis/endpoints";
 import { parametersQuestions } from "./apis/parameters";
@@ -264,6 +268,11 @@ export const practiceQuestions: Question[] = [
   ...grepQuestions,
   ...findQuestions,
   ...pipesQuestions,
+  // Linux, Processes
+  ...processesQuestions,
+  ...signalsQuestions,
+  ...systemdQuestions,
+  ...cronQuestions,
   // Microservices, Foundations (monolith vs microservices is shared with System Design)
   ...serviceBoundariesQuestions,
   ...databasePerServiceQuestions,
