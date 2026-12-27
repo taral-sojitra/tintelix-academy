@@ -59,6 +59,11 @@ describe("the Practice question bank", () => {
     }
   });
 
+  it("gives every figure a number question's answer needs: the CDN page time includes the server's 20 ms", () => {
+    const q = practiceQuestions.find((x) => x.id === "cdn-round-trips")!;
+    expect(q.prompt).toContain("20 ms");
+  });
+
   it("names each number question's common wrong answer, so the check can make sure it's marked wrong", () => {
     expect(practiceQuestions.filter((q) => q.type === "number" && q.trap === undefined).map((q) => q.id)).toEqual([]);
   });

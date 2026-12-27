@@ -65,7 +65,7 @@ export const txnSteps: Step[] = [
     title: "What distributed transactions taught us",
     short: "Recap",
     text: [
-      "Across services, either coordinate (two-phase commit: all or nothing, but locks for {lockMs} and a blocking coordinator) or compensate (a saga: steps commit alone and are undone on failure).",
+      "Across services, either coordinate (two-phase commit: all or nothing, but locks for {twoPhaseLockMs} and a blocking coordinator) or compensate (a saga: steps commit alone and are undone on failure).",
       "Most systems between services choose sagas, and design every step and undo to be safe to retry.",
     ],
     note: { kind: "next", text: "Coming up in Message queues: letting services hand off work without waiting on each other." },

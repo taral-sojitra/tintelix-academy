@@ -34,6 +34,8 @@ export const txnModel: Model = {
       mode,
       brokenRate: mode === 0 ? orders * fail : 0,
       lockMs,
+      // Two-phase commit's lock time whatever mode is shown, for the recap that compares it with a saga.
+      twoPhaseLockMs: workMs + 2 * rttMs,
       hotMax,
       hotDemand,
       hotTurnedAwayPct: hotDemand > hotMax ? 100 * (1 - hotMax / hotDemand) : 0,
