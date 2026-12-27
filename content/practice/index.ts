@@ -83,6 +83,12 @@ import { lsCdPwdQuestions } from "./linux/ls-cd-pwd";
 import { mkdirTouchQuestions } from "./linux/mkdir-touch";
 import { cpMvRmQuestions } from "./linux/cp-mv-rm";
 import { readingFilesQuestions } from "./linux/reading-files";
+import { usersGroupsQuestions } from "./linux/users-groups";
+import { chmodQuestions } from "./linux/chmod";
+import { chownQuestions } from "./linux/chown";
+import { grepQuestions } from "./linux/grep";
+import { findQuestions } from "./linux/find";
+import { pipesQuestions } from "./linux/pipes";
 import { restQuestions } from "./apis/rest";
 import { endpointsQuestions } from "./apis/endpoints";
 import { parametersQuestions } from "./apis/parameters";
@@ -250,6 +256,14 @@ export const practiceQuestions: Question[] = [
   ...mkdirTouchQuestions,
   ...cpMvRmQuestions,
   ...readingFilesQuestions,
+  // Linux, Permissions and users
+  ...usersGroupsQuestions,
+  ...chmodQuestions,
+  ...chownQuestions,
+  // Linux, Finding and combining
+  ...grepQuestions,
+  ...findQuestions,
+  ...pipesQuestions,
   // Microservices, Foundations (monolith vs microservices is shared with System Design)
   ...serviceBoundariesQuestions,
   ...databasePerServiceQuestions,

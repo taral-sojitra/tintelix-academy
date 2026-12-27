@@ -14,7 +14,7 @@ describe("the Practice question bank", () => {
     networks: ["Models", "Addressing", "Transport", "Application", "Moving packets", "Performance"],
     microservices: ["Foundations", "Communication", "Events", "Resilience", "Deploying", "Observability"],
     apis: ["HTTP basics", "Designing REST APIs", "Security", "Reliability", "Beyond REST"],
-    linux: ["Getting around"],
+    linux: ["Getting around", "Permissions and users", "Finding and combining"],
   };
   /** Subjects that must have every module covered. */
   const COMPLETE = ["system-design", "networks", "microservices", "apis"];
@@ -56,6 +56,8 @@ describe("the Practice question bank", () => {
   const SLIP_CHECKED = ["microservices", "apis", "linux"];
   /** Per number question, the slips a learner is likely to make besides the trap. Each must fall outside the margin. */
   const SLIPS: Record<string, number[]> = {
+    // The whole log; the lines grep drops.
+    "pipe-count": [48, 38],
     // Only the changes needing both services; every change deploying both.
     "sb-split-deploys": [12, 60],
     // The minutes alone; 3,600 ÷ 15; an hour's orders.
@@ -117,6 +119,7 @@ describe("the Practice question bank", () => {
   const WALK_FIGURES: Record<string, { step: string; items?: true; header?: string; stdout?: true }> = {
     "pg-last-page": { step: "loop", items: true },
     "rl-retry-after": { step: "too-fast", header: "Retry-After" },
+    "pipe-count": { step: "count-posts", stdout: true },
   };
 
   it("pins each walkthrough lesson's number question to a figure its walkthrough checks against the shop or the machine", () => {
