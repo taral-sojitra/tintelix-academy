@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_TITLE } from "@tintelix/schema";
+import { MAX_TITLE, faintIn, flowShows, type Lesson } from "@tintelix/schema";
 import { fillOutputs } from "@tintelix/schema/format";
 import { getSubject, lessons, lessonSummaries, subjects } from "../index";
 
@@ -69,7 +69,7 @@ describe("the Microservices lessons", () => {
         const running = mode.flows.filter(({ flow, weight }) => {
           const f = board.flows[flow]!;
           const w = typeof weight === "number" ? weight : (d[weight] ?? 0);
-          return w > 0 && [f.from ?? "users", ...f.path.map((h) => h.at)].every((n) => visible.has(n));
+          return w > 0 && flowShows(f, visible);
         });
         expect(running.length, `${lesson.id}/${step.id}`).toBeGreaterThan(0);
       }
@@ -601,5 +601,112 @@ describe("the Microservices lessons after the PR 6 review", () => {
     expect(words("distributed-tracing", "connected")).not.toMatch(/timed out and was retried/);
     expect(words("distributed-tracing", "parallel")).toMatch(/needs the total/);
     expect(JSON.stringify(lesson("distributed-tracing").scene.board!.modes[2]!.tiles)).toMatch(/into two traces/);
+  });
+});
+
+describe("the Microservices lessons after the cleanup", () => {
+  const ms = lessons.filter((l) => l.home === "microservices");
+  const lesson = (slug: string) => ms.find((l) => l.slug === slug)!;
+  const step = (slug: string, id: string) => lesson(slug).steps.find((s) => s.id === id)!;
+  const words = (slug: string, id: string) => step(slug, id).text.join(" ");
+  const tiles = (slug: string, mode: number) => JSON.stringify(lesson(slug).scene.board!.modes[mode]!.tiles);
+  const run = (slug: string, i: Record<string, number> = {}) => lesson(slug).model.run({ ...lesson(slug).model.defaults, ...i });
+
+  it("lesson 2: the wrong-lines step ties the extra calls to the split rules, not to every checkout", () => {
+    expect(words("service-boundaries", "wrong-lines")).not.toMatch(/every checkout asks Payments/);
+    expect(words("service-boundaries", "wrong-lines")).toMatch(/checkouts that touch a split rule/);
+  });
+
+  it("lesson 4 quotes its counts from the model, not typed numbers", () => {
+    expect(tiles("sync-vs-async", 3)).toMatch(/"value":"\{asyncLost\}"/);
+    expect(tiles("sync-vs-async", 4)).toMatch(/"value":"\{waitServices\} services".*"value":"\{laterServices\} services"/);
+    const d = run("sync-vs-async");
+    expect([d.asyncLost, d.waitServices, d.laterServices]).toEqual([0, 2, 3]);
+  });
+
+  it("lesson 5 quotes gRPC's frame header from the model", () => {
+    expect(words("rest-vs-grpc", "grpc")).toMatch(/plus a \{frameBytes\}-byte header/);
+    expect(run("rest-vs-grpc").frameBytes).toBe(5);
+  });
+
+  it("lesson 10's duplicate animation follows the slider", () => {
+    const b = lesson("event-driven").scene.board!;
+    expect(b.modes[4]!.flows.find((f) => f.flow === "e_dup")!.weight).toBe("dupWeight");
+    expect([run("event-driven", { dupPct: 0.1 }).dupWeight, run("event-driven", { dupPct: 5 }).dupWeight]).toEqual([0.01, 0.5]);
+  });
+
+  it("lesson 9 names Analytics' group, keeps routing apart from retries, and mentions RabbitMQ Streams", () => {
+    expect(words("kafka-rabbitmq", "partitions")).toMatch(/Analytics' group/);
+    expect(words("kafka-rabbitmq", "rabbit")).not.toMatch(/to everyone, which suits/);
+    expect(words("kafka-rabbitmq", "rabbit")).toMatch(/redelivers it/);
+    expect(words("kafka-rabbitmq", "recap")).toMatch(/RabbitMQ Streams/);
+  });
+
+  it("the service registry's 90 s is Eureka's default lease, swept every 60 s", async () => {
+    const { components } = await import("../components");
+    const reg = components.find((c) => c.id === "service-registry")!;
+    expect(JSON.stringify(reg.numbers)).toMatch(/90 s by default; evicted on a 60 s sweep/);
+  });
+
+  it("draws the Orders–Shipping wires only from the steps that use them (lesson 3), and Stock's refused call only until the canary (lesson 17)", () => {
+    const db = lesson("database-per-service").scene.board!;
+    expect([db.flows.ask!.faint, db.flows.event!.faint]).toEqual([{ from: 2 }, { from: 3 }]);
+    expect(lesson("service-mesh").scene.board!.flows.denied!.faint).toEqual({ from: 3, to: 3 });
+  });
+
+  it("lesson 11's model returns only what the lesson shows", () => {
+    const d = run("saga");
+    for (const k of ["refundsPerMin", "sagaSteps", "undoSteps", "ordersPerDay"]) expect(d, k).not.toHaveProperty(k);
+  });
+});
+
+describe("the Microservices lessons after the cleanup review", () => {
+  const ms = lessons.filter((l) => l.home === "microservices");
+  const lesson = (slug: string) => ms.find((l) => l.slug === slug)!;
+  const words = (slug: string, id: string) => lesson(slug).steps.find((s) => s.id === id)!.text.join(" ");
+
+  /** The wires the board draws at each step's start: running flows' wires plus idle ones inside their faint window. */
+  const drawn = (l: Lesson): Record<string, string[]> => {
+    const b = l.scene.board!;
+    const visible = new Set(Object.entries(l.scene.nodes).filter(([, n]) => !n.hidden).map(([id]) => id));
+    const out: Record<string, string[]> = {};
+    for (const s of l.steps) {
+      for (const id of s.scene?.add ?? []) visible.add(id);
+      for (const id of s.scene?.remove ?? []) visible.delete(id);
+      const d = l.model.run({ ...l.model.defaults, ...s.model });
+      const m = Math.min(b.modes.length - 1, Math.max(0, Math.round(d.mode ?? 0)));
+      const running = b.modes[m]!.flows.map((f) => b.flows[String(f.flow)]!).filter((f) => flowShows(f, visible));
+      const known = Object.values(b.flows).filter((f) => flowShows(f, visible) && faintIn(f, m));
+      out[s.id] = [...new Set([...running, ...known].flatMap((f) => f.path.map((h) => h.wire)))].sort();
+    }
+    return out;
+  };
+  const stepsWith = (slug: string, wire: string) => Object.entries(drawn(lesson(slug))).filter(([, w]) => w.includes(wire)).map(([id]) => id);
+
+  it("lesson 3 draws Shipping's API call from step 3 and the event wire from step 4, recap included", () => {
+    expect(stepsWith("database-per-service", "s_o")).toEqual(["own-data", "events", "queries", "recap"]);
+    expect(stepsWith("database-per-service", "o_s")).toEqual(["events", "queries", "recap"]);
+    expect(words("database-per-service", "recap")).toMatch(/updated by events/);
+  });
+
+  it("lesson 17 draws Stock's refused call to Payments only in the step that refuses it", () => {
+    expect(stepsWith("service-mesh", "spx_ppx")).toEqual(["mtls"]);
+  });
+
+  it("states the copy precisely: lookups, Eureka's real eviction time, one reader per message, a frame header, two teams", async () => {
+    expect(words("service-discovery", "tuning")).not.toMatch(/\*\*\{lookupRate\}\*\* lookups/);
+    expect(lesson("service-discovery").controls.cacheSec!.readout).not.toMatch(/\*\*\{lookupRate\}\*\* lookups/);
+    const { components } = await import("../components");
+    expect(JSON.stringify(components.find((c) => c.id === "service-registry")!.numbers)).toMatch(/about 3 min in practice/);
+    expect(words("kafka-rabbitmq", "rabbit")).toMatch(/goes to one reader, and RabbitMQ redelivers it if that reader fails before acknowledging/);
+    expect(words("kafka-rabbitmq", "rabbit")).not.toMatch(/handled once/);
+    expect(words("rest-vs-grpc", "grpc")).toMatch(/a \{frameBytes\}-byte header/);
+    expect(words("service-boundaries", "wrong-lines")).not.toMatch(/\{changesPerWeek\} need two teams/);
+    expect(lesson("service-boundaries").controls.crossPct!.readout).not.toMatch(/changes need two teams/);
+  });
+
+  it("lesson 10 shows skipped duplicates as often as it showed them arriving", () => {
+    const b = lesson("event-driven").scene.board!;
+    expect(b.modes[5]!.flows.find((f) => f.flow === "e_skip")!.weight).toBe("dupWeight");
   });
 });

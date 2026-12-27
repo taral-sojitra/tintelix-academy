@@ -38,7 +38,7 @@ describe("event sourcing model", () => {
   });
 
   it("tells the widget its stage", () => {
-    expect([0, 1, 2, 3, 4, 5].map((mode) => run({ mode }).ledgerStage)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect([0, 1, 2, 3, 4, 5].map((mode) => run({ mode }).accountStage)).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
   it("keeps out-of-range and missing inputs inside sensible bounds", () => {

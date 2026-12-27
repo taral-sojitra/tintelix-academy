@@ -1120,7 +1120,7 @@
 .tx-ms-wire-row { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 8px; padding: 2px 8px; border-radius: 5px; font: 500 11.5px/1.5 var(--mono); background: color-mix(in srgb, var(--violet) 12%, transparent); }
 .tx-ms-wire-row em { font-style: normal; color: var(--node-sub); }
 .tx-ms-wire-row span { color: var(--node-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tx-ms-wire-cap { margin-top: 3px !important; }
+.tx-ms-wire .tx-ms-wire-cap { margin-top: 3px; }
 .tx-ms-adr { margin-top: 6px; display: grid; gap: 3px; }
 .tx-ms-adr p { margin: 0; }
 .tx-ms-adr-row { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; padding: 2px 8px; border-radius: 5px; font: 500 11.5px/1.5 var(--mono); background: color-mix(in srgb, var(--green) 14%, transparent); }
@@ -1129,7 +1129,7 @@
 .tx-ms-adr-row span { color: var(--node-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tx-ms-adr-row.bad { background: var(--red-soft); }
 .tx-ms-adr-row.bad span { color: var(--red-ink); }
-.tx-ms-adr-cap { margin-top: 3px !important; }
+.tx-ms-adr .tx-ms-adr-cap { margin-top: 3px; }
 .tx-ms-log { margin-top: 6px; display: grid; gap: 3px; }
 .tx-ms-log p { margin: 0; }
 .tx-ms-log-rows { display: grid; gap: 3px; }
@@ -1165,13 +1165,13 @@
 .tx-ms-cq-row em { font-style: normal; color: var(--node-sub); }
 .tx-ms-cq-row span { color: var(--node-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tx-ms-cq .tx-ms-cq-cap { margin-top: 3px; }
-.tx-ms-led { margin-top: 6px; display: grid; gap: 3px; }
-.tx-ms-led p { margin: 0; }
-.tx-ms-led-row { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 8px; padding: 1px 8px; border-radius: 5px; font: 500 11.5px/1.5 var(--mono); background: color-mix(in srgb, var(--green) 12%, transparent); }
-.tx-ms-led-row[hidden] { display: none; }
-.tx-ms-led-row em { font-style: normal; color: var(--node-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tx-ms-led-row span { color: var(--node-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tx-ms-led .tx-ms-led-cap { margin-top: 3px; }
+.tx-ms-acct { margin-top: 6px; display: grid; gap: 3px; }
+.tx-ms-acct p { margin: 0; }
+.tx-ms-acct-row { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 8px; padding: 1px 8px; border-radius: 5px; font: 500 11.5px/1.5 var(--mono); background: color-mix(in srgb, var(--green) 12%, transparent); }
+.tx-ms-acct-row[hidden] { display: none; }
+.tx-ms-acct-row em { font-style: normal; color: var(--node-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-ms-acct-row span { color: var(--node-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-ms-acct .tx-ms-acct-cap { margin-top: 3px; }
 .tx-ms-img { margin-top: 6px; display: grid; gap: 3px; }
 .tx-ms-img p { margin: 0; }
 .tx-ms-img-row { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 8px; padding: 1px 8px; border-radius: 5px; font: 500 11.5px/1.5 var(--mono); background: color-mix(in srgb, var(--cyan) 12%, transparent); }
@@ -1199,8 +1199,9 @@
 .tx-ms-logs-row[hidden] { display: none; }
 .tx-ms-logs-row em { font-style: normal; color: var(--node-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tx-ms-logs-row span { color: var(--node-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tx-ms-chart { position: relative; display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); align-items: end; gap: 4px; height: 64px; padding: 0 8px; border-bottom: 1px solid color-mix(in srgb, var(--node-sub) 40%, transparent); }
+.tx-ms-chart { position: relative; display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); align-items: end; gap: 4px; height: 64px; padding: 0 8px 0 34px; border-bottom: 1px solid color-mix(in srgb, var(--node-sub) 40%, transparent); }
 .tx-ms-chart[hidden] { display: none; }
+.tx-ms-chart-scale { position: absolute; left: 0; top: -6px; bottom: -6px; width: 28px; margin: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; font: 500 10px/1 var(--mono); color: var(--node-sub); pointer-events: none; }
 .tx-ms-chart i { display: block; min-height: 2px; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--cyan) 55%, transparent); }
 .tx-ms-chart i[data-hot="1"] { background: color-mix(in srgb, var(--amber) 70%, transparent); }
 .tx-ms-chart i[data-page="1"] { background: var(--red); box-shadow: 0 0 0 2px color-mix(in srgb, var(--red) 30%, transparent); }

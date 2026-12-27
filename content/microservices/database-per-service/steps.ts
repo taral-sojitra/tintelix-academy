@@ -87,7 +87,7 @@ export const dbPerServiceSteps: Step[] = [
       "Each service owns its data, and nobody else reads its tables. Others ask through its API, or keep a copy updated by events and accept a short lag. Joins across services become API composition or a read model; changes across services become sagas.",
     ],
     sim: { mode: "steady", speed: 1 },
-    model: { mode: 2 },
+    model: { mode: 5 },
     live: "RECAP",
   },
 ];

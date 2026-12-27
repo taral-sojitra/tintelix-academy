@@ -35,7 +35,6 @@ export const boundariesModel: Model = {
       cartItems,
       layerServices: LAYERS,
       layerDeploys: LAYERS * n,
-      layerCoordinated: n,
       layerCalls: 1 + 2 * cartItems + 2,
       layerDataCalls: 2 * cartItems + 2,
       capServices: capDeploys / n,

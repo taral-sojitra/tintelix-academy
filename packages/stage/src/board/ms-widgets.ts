@@ -7,7 +7,8 @@ const setText = (el: Element, text: string) => {
   if (el.textContent !== text) el.textContent = text;
 };
 const plain = (v: number) => formatOutput("n", v);
-const ms = (d: Outputs, name: string) => formatOutput(name, num(d, name, 0));
+/** An output, formatted by its name's suffix. */
+const fmt = (d: Outputs, name: string) => formatOutput(name, num(d, name, 0));
 
 /** The changes grid holds at most this many cells: a busy week for one shop. */
 const CHG_MAX = 40;
@@ -72,19 +73,19 @@ const WIRE: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   }),
   (d) => ({
     rows: [["request", ":path /stock.v1.Stock/Reserve"], ["header", "content-type: application/grpc"], ["body", RESERVE_FRAME]],
-    cap: `${formatOutput("protoBytes", num(d, "protoBytes", 0))} bytes, plus 5 bytes of framing; repeated headers shrink to a few bytes`,
+    cap: `${formatOutput("protoBytes", num(d, "protoBytes", 0))} bytes, plus ${fmt(d, "frameBytes")} bytes of framing; repeated headers shrink to a few bytes`,
   }),
   (d) => ({
-    rows: [["gateway", `to Orders · grpc-timeout: ${whole(d, "deadlineMs")}m`], ["Orders", `to Stock · grpc-timeout: ${whole(d, "stockBudgetMs")}m`], ["Stock", `stops at ${ms(d, "stockBudgetMs")} if not done`]],
-    cap: `with REST, Stock would work on for ${ms(d, "restWastedMs")} after the gateway gave up`,
+    rows: [["gateway", `to Orders · grpc-timeout: ${whole(d, "deadlineMs")}m`], ["Orders", `to Stock · grpc-timeout: ${whole(d, "stockBudgetMs")}m`], ["Stock", `stops at ${fmt(d, "stockBudgetMs")} if not done`]],
+    cap: `with REST, Stock would work on for ${fmt(d, "restWastedMs")} after the gateway gave up`,
   }),
   (d) => ({
-    rows: [1, 2, 3].map((n): [string, string] => [`Stock ${n}`, `${ms(d, `share${n}Pct`)} of calls`]),
-    cap: `one connection per Orders instance: ${formatOutput("idleInstances", num(d, "idleInstances", 0))} of 3 instances idle`,
+    rows: [1, 2, 3].map((n): [string, string] => [`Stock ${n}`, `${fmt(d, `share${n}Pct`)} of calls`]),
+    cap: `one connection per Orders instance: ${formatOutput("idleInstances", num(d, "idleInstances", 0))} of ${fmt(d, "stockInstances")} instances idle`,
   }),
   (d) => ({
-    rows: [1, 2, 3].map((n): [string, string] => [`Stock ${n}`, `${ms(d, `share${n}Pct`)} of calls`]),
-    cap: `each call balanced on its own: ${ms(d, "busiestPct")} each`,
+    rows: [1, 2, 3].map((n): [string, string] => [`Stock ${n}`, `${fmt(d, `share${n}Pct`)} of calls`]),
+    cap: `each call balanced on its own: ${fmt(d, "busiestPct")} each`,
   }),
 ];
 
@@ -113,28 +114,28 @@ const ADDRESSES: ((d: Outputs) => { rows: [string, string, boolean][]; cap: stri
 /** Inside the broker in each `logStage` 0–3: up to three [label, text] rows and a caption (stage 4 draws lanes). */
 const LOG: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   (d) => ({
-    rows: [["exchange", "orders · key order.placed"], ["queue email", `waiting ${ms(d, "rabbitStored")} · deleted on ack`], ["queue loyalty", `waiting ${ms(d, "rabbitStored")} · deleted on ack`]],
+    rows: [["exchange", "orders · key order.placed"], ["queue email", `waiting ${fmt(d, "rabbitStored")} · deleted on ack`], ["queue loyalty", `waiting ${fmt(d, "rabbitStored")} · deleted on ack`]],
     cap: "a message lives until its reader acknowledges it",
   }),
   (d) => ({
-    rows: [["queue email", `waiting ${ms(d, "rabbitStored")} · deleted on ack`], ["queue loyalty", `waiting ${ms(d, "rabbitStored")} · deleted on ack`], ["queue analytics", "new · starts empty"]],
+    rows: [["queue email", `waiting ${fmt(d, "rabbitStored")} · deleted on ack`], ["queue loyalty", `waiting ${fmt(d, "rabbitStored")} · deleted on ack`], ["queue analytics", "new · starts empty"]],
     cap: "every earlier order was deleted on ack",
   }),
   (d) => ({
     rows: [
-      ["topic orders", `${ms(d, "storedMsgs")} messages, ${ms(d, "retentionDays")}-day retention`],
-      ["Email", `offset ${ms(d, "headOffset")} · up to date`],
-      ["Loyalty", `offset ${ms(d, "loyaltyOffset")} · ${ms(d, "loyaltyLag")} behind`],
+      ["topic orders", `${fmt(d, "storedMsgs")} messages, ${fmt(d, "retentionDays")}-day retention`],
+      ["Email", `offset ${fmt(d, "headOffset")} · up to date`],
+      ["Loyalty", `offset ${fmt(d, "loyaltyOffset")} · ${fmt(d, "loyaltyLag")} behind`],
     ],
     cap: "reading doesn't delete: each reader keeps its own offset",
   }),
   (d) => ({
     rows: [
-      ["topic orders", `${ms(d, "storedMsgs")} messages, ${ms(d, "retentionDays")}-day retention`],
-      ["Analytics", `offset ${ms(d, "oldestOffset")} → ${ms(d, "headOffset")} · replaying`],
-      ["Email", `offset ${ms(d, "headOffset")} · up to date`],
+      ["topic orders", `${fmt(d, "storedMsgs")} messages, ${fmt(d, "retentionDays")}-day retention`],
+      ["Analytics", `offset ${fmt(d, "oldestOffset")} → ${fmt(d, "headOffset")} · replaying`],
+      ["Email", `offset ${fmt(d, "headOffset")} · up to date`],
     ],
-    cap: `${ms(d, "storedMsgs")} messages in about ${ms(d, "replaySec")} at Analytics' ${ms(d, "readRate")} a minute`,
+    cap: `${fmt(d, "storedMsgs")} messages in about ${fmt(d, "replaySec")} at Analytics' ${fmt(d, "readRate")} a minute`,
   }),
 ];
 /** The partitions view draws at most this many lanes. */
@@ -142,18 +143,18 @@ const LANES_MAX = 12;
 
 /** The events up close in each `eventStage`: up to three [label, text] rows and a caption. */
 const EVENTS: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
-  (d) => ({ rows: [["Orders calls", "Payments, Stock, Email, Loyalty"], ["a new reader", "change Orders, test, redeploy"]], cap: `Orders knows ${ms(d, "syncKnows")} services` }),
+  (d) => ({ rows: [["Orders calls", "Payments, Stock, Email, Loyalty"], ["a new reader", "change Orders, test, redeploy"]], cap: `Orders knows ${fmt(d, "syncKnows")} services` }),
   (d) => ({
     rows: [["published", "OrderPlaced"], ["subscribers", "Payments, Stock, Email, Loyalty, Recommendations"]],
-    cap: `Orders knows ${ms(d, "eventKnows")} of them; Recommendations joined without a change to Orders`,
+    cap: `Orders knows ${fmt(d, "eventKnows")} of them; Recommendations joined without a change to Orders`,
   }),
   () => ({ rows: [["1", "OrderPlaced → Payments"], ["2", "PaymentTaken → Stock"], ["3", "StockReserved → Email"]], cap: "no one runs the whole flow: each service reacts to the last event" }),
   (d) => ({
     rows: [["thin", "type, eventId, orderId"], ["fat", "type, eventId, orderId, customerId, items, total, address"]],
-    cap: `thin: ${ms(d, "thinBytes")} bytes, then ${ms(d, "callbackRate")} calls back to Orders a minute; fat: ${ms(d, "fatBytes")} bytes, no calls back`,
+    cap: `thin: ${fmt(d, "thinBytes")} bytes, then ${fmt(d, "callbackRate")} calls back to Orders a minute; fat: ${fmt(d, "fatBytes")} bytes, no calls back`,
   }),
-  (d) => ({ rows: [["event 9f3c", "OrderPlaced 7001, delivered twice"], ["Email", "sent the receipt twice"]], cap: `${ms(d, "dupPerDay")} duplicates a day at ${ms(d, "dupPct")} redelivery` }),
-  (d) => ({ rows: [["event 9f3c", "OrderPlaced 7001, delivered twice"], ["Email", "seen 9f3c already · skipped"]], cap: `duplicates acted on: ${ms(d, "dupActed")}` }),
+  (d) => ({ rows: [["event 9f3c", "OrderPlaced 7001, delivered twice"], ["Email", "sent the receipt twice"]], cap: `${fmt(d, "dupPerDay")} duplicates a day at ${fmt(d, "dupPct")} redelivery` }),
+  (d) => ({ rows: [["event 9f3c", "OrderPlaced 7001, delivered twice"], ["Email", "seen 9f3c already · skipped"]], cap: `duplicates acted on: ${fmt(d, "dupActed")}` }),
 ];
 
 type Tone = "done" | "failed" | "undone" | "";
@@ -162,11 +163,11 @@ type Tone = "done" | "failed" | "undone" | "";
 const SAGA: ((d: Outputs) => { rows: [string, string, Tone][]; cap: string })[] = [
   (d) => ({
     rows: [["1", "ChargeCard · Payments: done", "done"], ["2", "ReserveStock · Stock: done", "done"], ["3", "BookCourier · Shipping: failed", "failed"]],
-    cap: `${ms(d, "halfDone")} orders a day charged and reserved, never shipped`,
+    cap: `${fmt(d, "halfDone")} orders a day charged and reserved, never shipped`,
   }),
   (d) => ({
     rows: [["3", "BookCourier · Shipping: failed", "failed"], ["2", "ReleaseStock · Stock: undone", "undone"], ["1", "RefundCard · Payments: undone", "undone"]],
-    cap: `order cancelled, not half done; ${ms(d, "compensationsPerDay")} compensations a day`,
+    cap: `order cancelled, not half done; ${fmt(d, "compensationsPerDay")} compensations a day`,
   }),
   () => ({
     rows: [["saga 7001", "step 3, BookCourier: failed", "failed"], ["now", "ReleaseStock, then RefundCard", "undone"], ["kept in", "the orchestrator's own table", ""]],
@@ -174,43 +175,43 @@ const SAGA: ((d: Outputs) => { rows: [string, string, Tone][]; cap: string })[] 
   }),
   (d) => ({
     rows: [["ShippingFailed", "Stock releases the items", "undone"], ["StockReleased", "Payments refunds the card", "undone"], ["PaymentRefunded", "Orders cancels the order", "undone"]],
-    cap: `no one runs the undo: ${ms(d, "choreoParts")} services each know their part`,
+    cap: `no one runs the undo: ${fmt(d, "choreoParts")} services each know their part`,
   }),
   (d) => ({
     rows: [["RefundCard 7001", "provider down, retry in 1 min", "failed"], ["backoff", "1, 2, 4, 8, 16 min, key saga-7001", "undone"]],
-    cap: `refunds hit: ${ms(d, "refundsHit")}; left for a person: ${ms(d, "parkedRefunds")}`,
+    cap: `refunds hit: ${fmt(d, "refundsHit")}; left for a person: ${fmt(d, "parkedRefunds")}`,
   }),
 ];
 
 /** Lesson 12's reads and writes in each `cqrsStage`: up to three [label, text] rows and a caption. */
 const CQRS: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   (d) => ({
-    rows: [["query", "JOIN orders, order_items, products, customers"], ["each view", `${ms(d, "joinMs")}, ${ms(d, "viewsPerMin")} views a minute`]],
-    cap: `${ms(d, "joinSec")} of database work a minute, on the database that takes the writes`,
+    rows: [["query", "JOIN orders, order_items, products, customers"], ["each view", `${fmt(d, "joinMs")}, ${fmt(d, "viewsPerMin")} views a minute`]],
+    cap: `${fmt(d, "joinSec")} of database work a minute, on the database that takes the writes`,
   }),
   (d) => ({
-    rows: [["command", `PlaceOrder → write model, ${ms(d, "joinTables")} tables`], ["query", `my-orders/501 → rows for 501, no join, ${ms(d, "readMs")}`]],
-    cap: `${ms(d, "readSec")} of read work a minute, down from ${ms(d, "joinSec")}`,
+    rows: [["command", `PlaceOrder → write model, ${fmt(d, "joinTables")} tables`], ["query", `my-orders/501 → rows for 501, no join, ${fmt(d, "readMs")}`]],
+    cap: `${fmt(d, "readSec")} of read work a minute, down from ${fmt(d, "joinSec")}`,
   }),
   (d) => ({
     rows: [["OrderPlaced 7001", "My orders: a row for customer 501"], ["OrderPlaced 7001", "Ops dashboard: one more in the 18:00 hour"]],
-    cap: `${ms(d, "readModels")} read models, each kept up to date by its own projector`,
+    cap: `${fmt(d, "readModels")} read models, each kept up to date by its own projector`,
   }),
   (d) => ({
-    rows: [["write", "order 7001 saved"], [`+${ms(d, "exampleReadMs")}`, "My orders read: no 7001 yet"], [`+${ms(d, "lagMs")}`, "projector adds 7001"]],
-    cap: `${ms(d, "missingPct")} of shoppers look before it lands`,
+    rows: [["write", "order 7001 saved"], [`+${fmt(d, "exampleReadMs")}`, "My orders read: no 7001 yet"], [`+${fmt(d, "lagMs")}`, "projector adds 7001"]],
+    cap: `${fmt(d, "missingPct")} of shoppers look before it lands`,
   }),
   (d) => ({
-    rows: [["PlaceOrder", "answers with order 7001 as saved"], ["page", `shows 7001 now; My orders catches up in ${ms(d, "lagMs")}`]],
-    cap: `shoppers who miss their own order: ${ms(d, "missingFixedPct")}`,
+    rows: [["PlaceOrder", "answers with order 7001 as saved"], ["page", `shows 7001 now; My orders catches up in ${fmt(d, "lagMs")}`]],
+    cap: `shoppers who miss their own order: ${fmt(d, "missingFixedPct")}`,
   }),
 ];
 
 /** An amount in rupees, grouped: ₹2,450. */
-const rs = (d: Outputs, name: string) => `₹${ms(d, name)}`;
+const rs = (d: Outputs, name: string) => `₹${fmt(d, name)}`;
 
-/** Lesson 13's account in each `ledgerStage`: up to four [label, text] rows and a caption. */
-const LEDGER: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
+/** Lesson 13's account in each `accountStage`: up to four [label, text] rows and a caption. */
+const ACCOUNT: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   (d) => ({
     rows: [["accounts", `id 501, balance ${rs(d, "balance")}`], ["last change", `UPDATE accounts SET balance = ${Math.round(num(d, "balance", 0))}`]],
     cap: `how it got to ${rs(d, "balance")}: not recorded`,
@@ -225,17 +226,17 @@ const LEDGER: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
     cap: `after AccountOpened: ${rs(d, "balance")}, worked out from the events in order`,
   }),
   (d) => ({
-    rows: [["events", `${ms(d, "eventCount")} on this account`], ["each load", `applies all ${ms(d, "eventCount")}: ${ms(d, "loadMs")}`]],
+    rows: [["events", `${fmt(d, "eventCount")} on this account`], ["each load", `applies all ${fmt(d, "eventCount")}: ${fmt(d, "loadMs")}`]],
     cap: "every deposit adds one more to replay",
   }),
   (d) =>
     num(d, "hasSnapshot", 1) > 0
       ? {
-          rows: [["snapshot", `every ${ms(d, "snapshotEvery")} events, ${ms(d, "snapshots")} stored`], ["each load", `at most ${ms(d, "snapTail")} events after it: ${ms(d, "snapLoadMs")}`]],
-          cap: `was ${ms(d, "loadMs")} replaying all ${ms(d, "eventCount")}`,
+          rows: [["snapshot", `every ${fmt(d, "snapshotEvery")} events, ${fmt(d, "snapshots")} stored`], ["each load", `at most ${fmt(d, "snapTail")} events after it: ${fmt(d, "snapLoadMs")}`]],
+          cap: `was ${fmt(d, "loadMs")} replaying all ${fmt(d, "eventCount")}`,
         }
       : {
-          rows: [["snapshot", `every ${ms(d, "snapshotEvery")} events, none yet`], ["each load", `no snapshot yet: replays all ${ms(d, "eventCount")}, ${ms(d, "snapLoadMs")}`]],
+          rows: [["snapshot", `every ${fmt(d, "snapshotEvery")} events, none yet`], ["each load", `no snapshot yet: replays all ${fmt(d, "eventCount")}, ${fmt(d, "snapLoadMs")}`]],
           cap: "the account hasn't reached its first snapshot",
         },
   (d) => ({
@@ -256,30 +257,30 @@ const LEDGER: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
 const IMAGE: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   (d) => ({
     rows: [["laptop", "Node 22.11, libvips 8.15, OpenSSL 3.0"], ["server", "Node 18.20, libvips 8.10, OpenSSL 1.1"]],
-    cap: `${ms(d, "envDiffs")} differences, and Orders crashes on the first photo`,
+    cap: `${fmt(d, "envDiffs")} differences, and Orders crashes on the first photo`,
   }),
   (d) => ({
-    rows: [["COPY . .", `${ms(d, "appMb")} MB`], ["RUN npm ci", `${ms(d, "depsMb")} MB`], ["COPY package*.json", `${ms(d, "pkgMb")} MB`], ["Node 22.11", `${ms(d, "runtimeMb")} MB`], ["debian:bookworm-slim", `${ms(d, "baseMb")} MB`]],
-    cap: `orders:1.4, ${ms(d, "imageMb")} MB: the same bytes on the laptop and the server`,
+    rows: [["COPY . .", `${fmt(d, "appMb")} MB`], ["RUN npm ci", `${fmt(d, "depsMb")} MB`], ["COPY package*.json", `${fmt(d, "pkgMb")} MB`], ["Node 22.11", `${fmt(d, "runtimeMb")} MB`], ["debian:bookworm-slim", `${fmt(d, "baseMb")} MB`]],
+    cap: `orders:1.4, ${fmt(d, "imageMb")} MB: the same bytes on the laptop and the server`,
   }),
   (d) => ({
     rows: [
-      ["COPY . . before npm ci", `a code change: ${ms(d, "badRebuildSec")}, ${ms(d, "badPushMb")} MB pushed`],
-      ["npm ci before COPY . .", `a code change: ${ms(d, "goodRebuildSec")}, ${ms(d, "goodPushMb")} MB pushed`],
+      ["COPY . . before npm ci", `a code change: ${fmt(d, "badRebuildSec")}, ${fmt(d, "badPushMb")} MB pushed`],
+      ["npm ci before COPY . .", `a code change: ${fmt(d, "goodRebuildSec")}, ${fmt(d, "goodPushMb")} MB pushed`],
     ],
-    cap: `${ms(d, "buildsPerDay")} builds a day: ${ms(d, "badDailySec")} and ${ms(d, "badDailyMb")} MB, or ${ms(d, "goodDailySec")} and ${ms(d, "goodDailyMb")} MB`,
+    cap: `${fmt(d, "buildsPerDay")} builds a day: ${fmt(d, "badDailySec")} and ${fmt(d, "badDailyMb")} MB, or ${fmt(d, "goodDailySec")} and ${fmt(d, "goodDailyMb")} MB`,
   }),
   (d) => ({
     rows: [["inside", `PID ${Math.round(num(d, "innerPid", 1))}: node server.js`], ["on the host", `PID ${Math.round(num(d, "hostPid", 0))}, a normal process`], ["its own", "files from the image, network, process list"]],
-    cap: `starts in ${ms(d, "containerStartSec")}; a virtual machine boots in ${ms(d, "vmBootSec")}`,
+    cap: `starts in ${fmt(d, "containerStartSec")}; a virtual machine boots in ${fmt(d, "vmBootSec")}`,
   }),
   (d) => {
     const over = num(d, "overLimit", 0) > 0;
     return {
-      rows: [["limit", `${ms(d, "memLimitMb")} MB of memory (a cgroup)`], ["Orders peaks at", `${ms(d, "peakMb")} MB: ${over ? "over the limit" : "fits"}`]],
+      rows: [["limit", `${fmt(d, "memLimitMb")} MB of memory (a cgroup)`], ["Orders peaks at", `${fmt(d, "peakMb")} MB: ${over ? "over the limit" : "fits"}`]],
       cap: over
         ? `killed with exit code ${Math.round(num(d, "exitCode", 137))} (128 + 9, KILL), then restarted if its restart policy says so`
-        : `if every limit must fit in memory, ${ms(d, "perHost")} like it fit on a ${ms(d, "hostGb")} GB host`,
+        : `if every limit must fit in memory, ${fmt(d, "perHost")} like it fit on a ${fmt(d, "hostGb")} GB host`,
     };
   },
 ];
@@ -288,23 +289,23 @@ const IMAGE: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
 const CLUSTER: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   (d) => ({
     rows: [["node-1", "orders, started with docker run"], ["node-2", "orders, started with docker run"], ["node-3", "down since 03:00; nothing moves its container"]],
-    cap: `a person fixes it in about ${ms(d, "manualFixSec")}`,
+    cap: `a person fixes it in about ${fmt(d, "manualFixSec")}`,
   }),
   (d) => ({
-    rows: [["desired", `replicas: ${ms(d, "replicas")} (a Deployment)`], ["running", ms(d, "replicas")], ["control loop", "compares the two and fixes any difference"]],
+    rows: [["desired", `replicas: ${fmt(d, "replicas")} (a Deployment)`], ["running", fmt(d, "replicas")], ["control loop", "compares the two and fixes any difference"]],
     cap: "the scheduler puts each pod on a node with room for it",
   }),
   (d) => ({
-    rows: [["node-3", `NotReady after ${ms(d, "notReadySec")} without a heartbeat`], ["its pods", `moved after ${ms(d, "evictSec")} more, by default`], ["pods left meanwhile", `${ms(d, "leftPods")} of ${ms(d, "replicas")}`]],
-    cap: num(d, "outageSec", 0) > 0 ? `no pods left: Orders is down for ${ms(d, "outageSec")}` : `capacity left: ${ms(d, "capacityLeftPct")}`,
+    rows: [["node-3", `NotReady after ${fmt(d, "notReadySec")} without a heartbeat`], ["its pods", `moved after ${fmt(d, "evictSec")} more, by default`], ["pods left meanwhile", `${fmt(d, "leftPods")} of ${fmt(d, "replicas")}`]],
+    cap: num(d, "outageSec", 0) > 0 ? `no pods left: Orders is down for ${fmt(d, "outageSec")}` : `capacity left: ${fmt(d, "capacityLeftPct")}`,
   }),
   (d) => ({
-    rows: [["Service", "orders.shop.svc, one stable name"], ["ready pods", `${ms(d, "replicas")}, each with its own IP`], ["a replaced pod", "gets a new IP; the Service follows it"]],
+    rows: [["Service", "orders.shop.svc, one stable name"], ["ready pods", `${fmt(d, "replicas")}, each with its own IP`], ["a replaced pod", "gets a new IP; the Service follows it"]],
     cap: "a pod gets calls only once its readiness probe passes",
   }),
   (d) => ({
-    rows: [["update", "orders:1.4 → 1.5, one extra pod at a time"], ["old pod", `SIGTERM, ${ms(d, "graceSec")} to finish, then SIGKILL`], ["ready pods", `never below ${ms(d, "minReady")} (of ${ms(d, "replicas")})`]],
-    cap: num(d, "minReady", 1) < 1 ? `the rollout takes about ${ms(d, "rolloutSec")}, with a gap: no pod ready for a moment` : `the rollout takes about ${ms(d, "rolloutSec")}`,
+    rows: [["update", "orders:1.4 → 1.5, one extra pod at a time"], ["old pod", `SIGTERM, ${fmt(d, "graceSec")} to finish, then SIGKILL`], ["ready pods", `never below ${fmt(d, "minReady")} (of ${fmt(d, "replicas")})`]],
+    cap: num(d, "minReady", 1) < 1 ? `the rollout takes about ${fmt(d, "rolloutSec")}, with a gap: no pod ready for a moment` : `the rollout takes about ${fmt(d, "rolloutSec")}`,
   }),
 ];
 
@@ -312,26 +313,26 @@ const CLUSTER: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
 const MESH: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   (d) => ({
     rows: [["Orders (Node.js)", "its own retries, timeouts, TLS, metrics"], ["Payments (Java)", "the same four, another library"], ["Stock (Go)", "the same four, a third library"]],
-    cap: `${ms(d, "placesInCode")} copies of the same plumbing, in ${ms(d, "languages")} languages`,
+    cap: `${fmt(d, "placesInCode")} copies of the same plumbing, in ${fmt(d, "languages")} languages`,
   }),
   (d) => ({
     rows: [["Orders → Payments", "redirected to Orders' own proxy"], ["proxy → proxy", "retries, timeouts, TLS, metrics"], ["control plane", "one config, pushed to every proxy"]],
-    cap: `places to configure it: ${ms(d, "placesInMesh")}`,
+    cap: `places to configure it: ${fmt(d, "placesInMesh")}`,
   }),
   (d) => ({
-    rows: [["stock pod 3", `fails ${ms(d, "badFailPct")} of its calls`], ["without retries", `${ms(d, "failOncePct")} of calls fail`], ["two retries", `${ms(d, "failRetriedPct")} fail, ${ms(d, "extraCallsPct")} more calls to Stock`]],
-    cap: `after ${ms(d, "ejectAfter")} errors in a row, pod 3 is ejected for ${ms(d, "ejectSec")}`,
+    rows: [["stock pod 3", `fails ${fmt(d, "badFailPct")} of its calls`], ["without retries", `${fmt(d, "failOncePct")} of calls fail`], ["two retries", `${fmt(d, "failRetriedPct")} fail, ${fmt(d, "extraCallsPct")} more calls to Stock`]],
+    cap: `after ${fmt(d, "ejectAfter")} errors in a row, pod 3 is ejected for ${fmt(d, "ejectSec")}`,
   }),
   (d) => ({
     rows: [["Orders → Payments", "mutual TLS: each side shows a certificate"], ["identity", "spiffe://cluster.local/ns/shop/sa/orders"], ["Stock → Payments", "refused: only Orders may call Payments"]],
-    cap: `certificates last ${ms(d, "certTtlSec")} and are renewed before they expire, with no code change`,
+    cap: `certificates last ${fmt(d, "certTtlSec")} and are renewed before they expire, with no code change`,
   }),
   (d) => ({
-    rows: [["stock v1", `${ms(d, "stablePct")} of calls`], ["stock v2", `${ms(d, "canaryPct")} of calls: ${ms(d, "canaryCalls")} a minute`], ["v2's bug", `${ms(d, "canaryErrors")} errors a minute; ${ms(d, "allErrors")} with all traffic`]],
+    rows: [["stock v1", `${fmt(d, "stablePct")} of calls`], ["stock v2", `${fmt(d, "canaryPct")} of calls: ${fmt(d, "canaryCalls")} a minute`], ["v2's bug", `${fmt(d, "canaryErrors")} errors a minute; ${fmt(d, "allErrors")} with all traffic`]],
     cap: "raise v2's share as it proves itself, or set it back to 0% in one change",
   }),
   (d) => ({
-    rows: [["memory", `${ms(d, "sidecarMb")} MB a proxy × ${ms(d, "pods")} pods: ${ms(d, "sidecarTotalMb")} MB`], ["latency", `${ms(d, "hopAddedMs")} a hop, ${ms(d, "requestAddedMs")} a request`], ["operations", "a control plane to run and upgrade"]],
+    rows: [["memory", `${fmt(d, "sidecarMb")} MB a proxy × ${fmt(d, "pods")} pods: ${fmt(d, "sidecarTotalMb")} MB`], ["latency", `${fmt(d, "hopAddedMs")} a hop, ${fmt(d, "requestAddedMs")} a request`], ["operations", "a control plane to run and upgrade"]],
     cap: "sidecarless modes, such as Istio's ambient mode, cut the per-pod cost",
   }),
 ];
@@ -339,19 +340,19 @@ const MESH: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
 /** Lesson 18's log rows in `logStage` 0–2 (the chart takes over in 3 and 4): up to three [label, text] rows and a caption. */
 const LOGS: ((d: Outputs) => { rows: [string, string][]; cap: string })[] = [
   (d) => ({
-    rows: [["orders-7f9c", "orders.log on its own pod"], ["payments-2b1d", "payments.log on its own pod"], [`and ${ms(d, "otherFiles")} more`, "a replaced pod's file is gone with it"]],
-    cap: `finding one failed checkout: about ${ms(d, "findSec")} of ssh and grep`,
+    rows: [["orders-7f9c", "orders.log on its own pod"], ["payments-2b1d", "payments.log on its own pod"], [`and ${fmt(d, "otherFiles")} more`, "a replaced pod's file is gone with it"]],
+    cap: `finding one failed checkout: about ${fmt(d, "findSec")} of ssh and grep`,
   }),
   (d) => ({
     rows: [["payments", '{"level":"error","service":"payments","msg":"card declined"}'], ["orders", '{"level":"info","service":"orders","msg":"order 7001 created"}']],
-    cap: `${ms(d, "gbPerDay")} GB of logs a day, all in one store`,
+    cap: `${fmt(d, "gbPerDay")} GB of logs a day, all in one store`,
   }),
   (d) => ({
     rows: [["14:02:07.120 gateway", "r-8f2a POST /checkout"], ["14:02:07.135 orders", "r-8f2a order 7001 created"], ["14:02:07.410 payments", "r-8f2a card declined"]],
-    cap: `one search, requestId = r-8f2a: all ${ms(d, "requestLines")} lines, in order`,
+    cap: `one search, requestId = r-8f2a: all ${fmt(d, "requestLines")} lines, in order`,
   }),
   () => ({ rows: [], cap: "Payments' error rate, minute by minute: two short blips, then an incident from minute 13" }),
-  (d) => ({ rows: [], cap: `dashed: the ${ms(d, "thresholdPct")} alert line; red: a page. False pages: ${ms(d, "falsePages")}; the incident paged after ${ms(d, "detectSec")}` }),
+  (d) => ({ rows: [], cap: `dashed: the ${fmt(d, "thresholdPct")} alert line; red: a page. False pages: ${fmt(d, "falsePages")}; the incident paged after ${fmt(d, "detectSec")}` }),
 ];
 /** The chart's top: 10% errors. */
 const CHART_MAX_PCT = 10;
@@ -362,25 +363,25 @@ const TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
 /** Lesson 19 in each `traceStage`: text rows (stages 0, 2, 4, 5) or the waterfall (1, 3), and a caption. */
 const TRACE: ((d: Outputs) => { rows: [string, string][] | null; cap: string })[] = [
   (d) => ({
-    rows: [["gateway p99", ms(d, "totalMs")], ["orders p99", ms(d, "ordersP99Ms")], ["payments p99", ms(d, "paymentsP99Ms")]],
+    rows: [["gateway p99", fmt(d, "totalMs")], ["orders p99", fmt(d, "ordersP99Ms")], ["payments p99", fmt(d, "paymentsP99Ms")]],
     cap: "each waits on the one below it, so whose own time is it? The fraud scorer has no dashboard here",
   }),
-  (d) => ({ rows: null, cap: `slow hop: ${SPANS[Math.round(num(d, "slowSpan", 6)) - 1]?.[0] ?? "fraud-check"}, ${ms(d, "slowSelfMs")} of its own out of ${ms(d, "totalMs")}` }),
+  (d) => ({ rows: null, cap: `slow hop: ${SPANS[Math.round(num(d, "slowSpan", 6)) - 1]?.[0] ?? "fraud-check"}, ${fmt(d, "slowSelfMs")} of its own out of ${fmt(d, "totalMs")}` }),
   () => ({
     rows: [["traceparent", `00-${TRACE_ID}-00f067aa0ba902b7-01`], ["trace id", `${TRACE_ID}, the same in every span`], ["parent id", "00f067aa0ba902b7, the caller's span, new at each hop"]],
     cap: "a service that drops the header starts a new trace, and the waterfall breaks in two",
   }),
-  (d) => ({ rows: null, cap: `pricing, stock and the shipping quote at once: ${ms(d, "parTotalMs")}, ${ms(d, "savedMs")} sooner` }),
+  (d) => ({ rows: null, cap: `pricing, stock and the shipping quote at once: ${fmt(d, "parTotalMs")}, ${fmt(d, "savedMs")} sooner` }),
   (d) => ({
     rows: [
-      [`head: keep ${ms(d, "samplePct")}`, `${ms(d, "headMb")} MB a day; slow traces kept: ${ms(d, "headSlowKept")} of ${ms(d, "slowPerDay")}`],
-      [`tail: slow ones + ${ms(d, "samplePct")}`, `${ms(d, "tailMb")} MB a day; slow traces kept: ${ms(d, "tailSlowKept")}`],
-      ["keep everything", `${ms(d, "fullMb")} MB a day, and every span still reaches the collector`],
+      [`head: keep ${fmt(d, "samplePct")}`, `${fmt(d, "headMb")} MB a day; slow traces kept: ${fmt(d, "headSlowKept")} of ${fmt(d, "slowPerDay")}`],
+      [`tail: slow ones + ${fmt(d, "samplePct")}`, `${fmt(d, "tailMb")} MB a day; slow traces kept: ${fmt(d, "tailSlowKept")}`],
+      ["keep everything", `${fmt(d, "fullMb")} MB a day, and every span still reaches the collector`],
     ],
     cap: "decide at the start and most slow traces are gone; decide at the end and you keep them",
   }),
   (d) => ({
-    rows: [["metric", `checkout p99 at ${ms(d, "totalMs")}`], ["exemplar", `links the spike to trace ${TRACE_ID.slice(0, 8)}…`], ["logs", "every line with that trace id"]],
+    rows: [["metric", `checkout p99 at ${fmt(d, "totalMs")}`], ["exemplar", `links the spike to trace ${TRACE_ID.slice(0, 8)}…`], ["logs", "every line with that trace id"]],
     cap: "metrics say something's wrong; the trace says where; the logs say why",
   }),
 ];
@@ -396,7 +397,7 @@ export const MS_CUSTOM: Record<string, Custom> = {
     paint(root, d) {
       const n = Math.min(CHG_MAX, Math.max(1, Math.round(num(d, "changesPerWeek", 20))));
       const byLayer = Math.round(num(d, "split", 0)) === 0;
-      const cross = Math.min(n, Math.max(0, Math.round((n * Math.min(100, Math.max(0, num(d, "crossPct", 0)))) / 100)));
+      const cross = Math.min(n, Math.max(0, Math.round(num(d, "capCoordinated", 0))));
       const crossing = scatter(n, cross);
       root.querySelectorAll<HTMLElement>(".tx-ms-chg-grid i").forEach((cell, i) => {
         cell.hidden = i >= n;
@@ -407,7 +408,7 @@ export const MS_CUSTOM: Record<string, Custom> = {
       });
       setText(
         root.querySelector(".tx-ms-chg-cap")!,
-        byLayer ? `${plain(n)} changes, each through all 3 layers: ${plain(3 * n)} deploys` : `${plain(cross)} of ${plain(n)} changes cross two areas: ${plain(n + cross)} deploys`,
+        byLayer ? `${plain(n)} changes, each through all 3 layers: ${fmt(d, "layerDeploys")} deploys` : `${plain(cross)} of ${plain(n)} changes cross two areas: ${fmt(d, "capDeploys")} deploys`,
       );
     },
   },
@@ -421,7 +422,7 @@ export const MS_CUSTOM: Record<string, Custom> = {
       const four = root.querySelector<HTMLElement>(".tx-ms-ctx-four")!;
       one.hidden = split;
       four.hidden = !split;
-      setText(one.querySelector("b")!, `Product · ${CONTEXTS.length} teams`);
+      setText(one.querySelector("b")!, `Product · ${fmt(d, "contexts")} teams`);
       setText(one.querySelector("p")!, CONTEXTS.flatMap(([, f]) => f).join(" · "));
       four.querySelectorAll<HTMLElement>(".tx-ms-ctx-card").forEach((card, i) => {
         const [name, fields] = CONTEXTS[i]!;
@@ -444,7 +445,8 @@ export const MS_CUSTOM: Record<string, Custom> = {
       const timeout = num(d, "timeoutMs", 0);
       const scale = Math.max(total, timeout * 1.15, 1);
       const track = root.querySelector<HTMLElement>(".tx-ms-chn-track")!;
-      track.classList.toggle("over", !async && total > timeout);
+      const late = !async && num(d, "timeoutPct", 0) > 0;
+      track.classList.toggle("over", late);
       track.querySelectorAll<HTMLElement>("span").forEach((seg, i) => {
         seg.style.width = `${((num(d, parts[i]![1], 0) / scale) * 100).toFixed(2)}%`;
         seg.className = `p${i}`;
@@ -452,14 +454,14 @@ export const MS_CUSTOM: Record<string, Custom> = {
       root.querySelectorAll<HTMLElement>(".tx-ms-chn-key span").forEach((key, i) => {
         const [name, out] = parts[i]!;
         key.className = `p${i}`;
-        setText(key, `${name} ${ms(d, out)}`);
+        setText(key, `${name} ${fmt(d, out)}`);
       });
       const limit = root.querySelector<HTMLElement>(".tx-ms-chn-limit")!;
       limit.hidden = async;
       limit.style.left = `${((timeout / scale) * 100).toFixed(2)}%`;
       setText(
         root.querySelector(".tx-ms-chn-cap")!,
-        async ? `${ms(d, "checkoutMs")} for one checkout; email reads it later` : total > timeout ? `${ms(d, "checkoutMs")} needed; the gateway gives up at ${ms(d, "timeoutMs")}` : `${ms(d, "checkoutMs")} for one checkout`,
+        async ? `${fmt(d, "checkoutMs")} for one checkout; email reads it later` : late ? `${fmt(d, "checkoutMs")} needed; the gateway gives up at ${fmt(d, "timeoutMs")}` : `${fmt(d, "checkoutMs")} for one checkout`,
       );
     },
   },
@@ -527,7 +529,7 @@ export const MS_CUSTOM: Record<string, Custom> = {
       });
       idle.hidden = idleCount <= 0;
       setText(idle, idleCount === 1 ? `c${consumers} idle` : `c${consumers - idleCount + 1}–c${consumers} idle`);
-      setText(root.querySelector(".tx-ms-log-cap")!, `consumers busy: ${ms(d, "activeConsumers")} of ${ms(d, "consumers")}; order kept within each partition`);
+      setText(root.querySelector(".tx-ms-log-cap")!, `consumers busy: ${fmt(d, "activeConsumers")} of ${fmt(d, "consumers")}; order kept within each partition`);
     },
   },
   /** Lesson 11's saga: each step and its undo, who runs the undo, and a refund that fails. */
@@ -563,17 +565,17 @@ export const MS_CUSTOM: Record<string, Custom> = {
   },
   /** Lesson 13's account: the stored total, the events, replay, snapshots, projections and corrections. */
   account: {
-    html: (key) => `<div class="tx-ms-led" data-w="${key}">${'<p class="tx-ms-led-row"><em></em><span></span></p>'.repeat(4)}<p class="tx-calc-s tx-ms-led-cap"></p></div>`,
+    html: (key) => `<div class="tx-ms-acct" data-w="${key}">${'<p class="tx-ms-acct-row"><em></em><span></span></p>'.repeat(4)}<p class="tx-calc-s tx-ms-acct-cap"></p></div>`,
     paint(root, d) {
-      const view = LEDGER[Math.min(LEDGER.length - 1, Math.max(0, Math.round(num(d, "ledgerStage", 0))))]!(d);
-      root.querySelectorAll<HTMLElement>(".tx-ms-led-row").forEach((row, i) => {
+      const view = ACCOUNT[Math.min(ACCOUNT.length - 1, Math.max(0, Math.round(num(d, "accountStage", 0))))]!(d);
+      root.querySelectorAll<HTMLElement>(".tx-ms-acct-row").forEach((row, i) => {
         const r = view.rows[i];
         row.hidden = !r;
         if (!r) return;
         setText(row.querySelector("em")!, r[0]);
         setText(row.querySelector("span")!, r[1]);
       });
-      setText(root.querySelector(".tx-ms-led-cap")!, view.cap);
+      setText(root.querySelector(".tx-ms-acct-cap")!, view.cap);
     },
   },
   /** Lesson 15's image: version drift, the layers, layer order, the container as a process, memory limits. */
@@ -625,7 +627,7 @@ export const MS_CUSTOM: Record<string, Custom> = {
   logs: {
     html: (key) =>
       `<div class="tx-ms-logs" data-w="${key}">${'<p class="tx-ms-logs-row"><em></em><span></span></p>'.repeat(3)}` +
-      `<div class="tx-ms-chart" hidden>${"<i></i>".repeat(20)}<b class="tx-ms-chart-line" hidden></b></div><p class="tx-calc-s tx-ms-logs-cap"></p></div>`,
+      `<div class="tx-ms-chart" hidden><p class="tx-ms-chart-scale"><span>${formatOutput("maxPct", CHART_MAX_PCT)}</span><span>${formatOutput("minPct", 0)}</span></p>${"<i></i>".repeat(20)}<b class="tx-ms-chart-line" hidden></b></div><p class="tx-calc-s tx-ms-logs-cap"></p></div>`,
     paint(root, d) {
       const stage = Math.min(LOGS.length - 1, Math.max(0, Math.round(num(d, "logStage", 0))));
       const view = LOGS[stage]!(d);
@@ -681,7 +683,7 @@ export const MS_CUSTOM: Record<string, Custom> = {
         const width = pct(num(d, `s${k + 1}DurMs`, 0));
         if (bar.style.left !== left) bar.style.left = left;
         if (bar.style.width !== width) bar.style.width = width;
-        setText(row.querySelector("b")!, ms(d, `s${k + 1}DurMs`));
+        setText(row.querySelector("b")!, fmt(d, `s${k + 1}DurMs`));
         const isSlow = k + 1 === slow ? "1" : "0";
         if (row.dataset.slow !== isSlow) row.dataset.slow = isSlow;
       });

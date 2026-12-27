@@ -34,8 +34,20 @@ export const BoardFlow = z.object({
   float: Float.optional(),
   /** More labels, one per stop, such as a header added at each layer. */
   floats: z.array(Float).optional(),
+  /** The modes (inclusive) in which this flow's wires are drawn faintly while it isn't running; every mode when left out. */
+  faint: z.object({ from: z.number().int().min(0).optional(), to: z.number().int().min(0).optional() }).optional(),
 });
 export type BoardFlow = z.infer<typeof BoardFlow>;
+
+/** True when a flow can run: its start (if named), every stop and the node where it fails are all showing. */
+export function flowShows(f: BoardFlow, visible: ReadonlySet<string>): boolean {
+  return (!f.from || visible.has(f.from)) && f.path.every((h) => visible.has(h.at)) && (!f.fail || visible.has(f.fail.at));
+}
+
+/** True when an idle flow's wires are drawn faintly in this mode (its `faint` window, if any). */
+export function faintIn(f: BoardFlow, mode: number): boolean {
+  return (f.faint?.from === undefined || mode >= f.faint.from) && (f.faint?.to === undefined || mode <= f.faint.to);
+}
 
 export const BoardTile = z.object({
   id: z.string(),

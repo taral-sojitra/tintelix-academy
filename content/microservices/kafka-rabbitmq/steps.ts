@@ -8,7 +8,7 @@ export const kafkaRabbitSteps: Step[] = [
     short: "RabbitMQ",
     text: [
       "Orders publishes each OrderPlaced event to a **RabbitMQ exchange** with the routing key order.placed. The exchange puts a copy into every queue bound to that key: one for Email, one for Loyalty.",
-      "Each reader takes a message, does its work and sends an **acknowledgement**, and RabbitMQ deletes the message. Kept after reading: **{rabbitStored}**. Exchanges can route by key, by pattern or to everyone, which suits work queues and per-message retries.",
+      "Each reader takes a message, does its work and sends an **acknowledgement**, and RabbitMQ deletes the message. Kept after reading: **{rabbitStored}**. Exchanges can route by key, by pattern or to everyone. Because each message in a queue goes to one reader, and RabbitMQ redelivers it if that reader fails before acknowledging, it suits work queues and per-message retries.",
     ],
     note: { kind: "idea", text: "A queue is a to-do list: once a job is done, it's crossed off." },
     sim: { mode: "steady", speed: 1 },
@@ -68,7 +68,7 @@ export const kafkaRabbitSteps: Step[] = [
     title: "Partitions limit readers in a group",
     short: "Partitions",
     text: [
-      "A topic is split into **partitions**, **{partitions}** here, and within one consumer group each partition goes to exactly one consumer. Consumers in the group: **{consumers}**; busy: **{activeConsumers}**; idle: **{idleConsumers}**. More consumers than partitions adds nothing: the group can read up to **{groupRate}** messages a minute.",
+      "A topic is split into **partitions**, **{partitions}** here, and within one consumer group, here Analytics' group, each partition goes to exactly one consumer. Consumers in Analytics' group: **{consumers}**; busy: **{activeConsumers}**; idle: **{idleConsumers}**. More consumers than partitions adds nothing: the group can read up to **{groupRate}** messages a minute.",
       "Order is kept within a partition, not across the topic. Every event for one order carries the order id as its key, so they all land on the same partition and stay in order.",
     ],
     note: { kind: "turn", text: "Push consumers past the partitions: the extra ones wait, and the group gets no faster." },
@@ -83,7 +83,7 @@ export const kafkaRabbitSteps: Step[] = [
     title: "Delete when done, or keep the log?",
     short: "Recap",
     text: [
-      "RabbitMQ routes messages into queues and deletes each one when its reader acknowledges it: a good fit for work queues, routing rules and retries. Kafka keeps a log that every reader moves through at its own offset: a good fit for many independent readers, replay and high volume, with order kept within each partition.",
+      "RabbitMQ routes messages into queues and deletes each one when its reader acknowledges it: a good fit for work queues, routing rules and retries. Kafka keeps a log that every reader moves through at its own offset: a good fit for many independent readers, replay and high volume, with order kept within each partition. (RabbitMQ Streams, added in 3.9, also keep a replayable log; the classic and quorum queues here delete on acknowledgement.)",
     ],
     sim: { mode: "steady", speed: 1 },
     model: { mode: 4 },

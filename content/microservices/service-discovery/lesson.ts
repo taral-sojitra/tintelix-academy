@@ -30,7 +30,7 @@ export const serviceDiscoveryLesson: Lesson = {
       max: 60,
       step: 1,
       unit: "s",
-      readout: "**{crashFailed}** failed calls; **{lookupRate}** lookups a second.",
+      readout: "**{crashFailed}** failed calls; registry lookups a second: **{lookupRate}**.",
     },
   },
   steps: discoverySteps,

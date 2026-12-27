@@ -22,7 +22,7 @@ export const restGrpcSteps: Step[] = [
     title: "Protocol Buffers over HTTP/2",
     short: "gRPC",
     text: [
-      "**gRPC** sends the same request as Protocol Buffers: field numbers and values, **{protoBytes}** bytes instead of {jsonBytes}, plus a 5-byte frame. Its contract isn't optional: both sides are generated from one .proto file, so a renamed or missing field is caught when the code is built, not in production (API lesson 19).",
+      "**gRPC** sends the same request as Protocol Buffers: field numbers and values, **{protoBytes}** bytes instead of {jsonBytes}, plus a {frameBytes}-byte header. Its contract isn't optional: both sides are generated from one .proto file, so a renamed or missing field is caught when the code is built, not in production (API lesson 19).",
       "It runs over **HTTP/2**, which carries many calls at once as separate streams on one connection: all **{inFlight}** calls in flight share **{h2Conns}** connection. Repeated headers are compressed to a few bytes, and one call can stream many replies.",
     ],
     note: { kind: "idea", text: "Smaller messages help a little; one connection for every call and a contract both sides compile against help a lot more." },

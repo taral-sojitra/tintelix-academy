@@ -1,4 +1,4 @@
-import { testCond, type Board, type BoardFlow, type Inputs, type Outputs, type SceneNode, type SceneSpec } from "@tintelix/schema";
+import { faintIn, flowShows, testCond, type Board, type BoardFlow, type Inputs, type Outputs, type SceneNode, type SceneSpec } from "@tintelix/schema";
 import { fillOutputs } from "@tintelix/schema/format";
 import { paintWidget, widgetHtml } from "../board/widgets";
 import type { Effects } from "../effects";
@@ -35,7 +35,6 @@ export function createBoardScene(o: { fx: Effects; rand: () => number; scene: Sc
   const text = (el: Element | null | undefined, t: string) => {
     if (el && el.textContent !== t) el.textContent = t;
   };
-  const shown = (f: BoardFlow, visible: ReadonlySet<string>) => (!f.from || visible.has(f.from)) && f.path.every((h) => visible.has(h.at)) && (!f.fail || visible.has(f.fail.at));
   const weightOf = (w: number | string, d: Outputs) => (typeof w === "number" ? w : (d[w] ?? 0));
 
   /** The flows running now: this mode's, minus any through a box that isn't showing. */
@@ -45,7 +44,7 @@ export function createBoardScene(o: { fx: Effects; rand: () => number; scene: Sc
     const visible = ctxRef.visible;
     return b.modes[modeOf(d)]!.flows.flatMap(({ flow, weight }) => {
       const f = b.flows[flow];
-      return f && shown(f, visible) ? [{ id: flow, flow: f, weight: weightOf(weight, d) }] : [];
+      return f && flowShows(f, visible) ? [{ id: flow, flow: f, weight: weightOf(weight, d) }] : [];
     });
   };
 
@@ -108,9 +107,10 @@ export function createBoardScene(o: { fx: Effects; rand: () => number; scene: Sc
     wireStyles(): WireStyle[] {
       const visible = ctxRef?.visible ?? new Set<string>();
       const active = new Set(running().flatMap((f) => f.flow.path.map((h) => h.wire)));
+      const mode = modeOf(live());
       const known = new Set(
         Object.values(b.flows)
-          .filter((f) => shown(f, visible))
+          .filter((f) => flowShows(f, visible) && faintIn(f, mode))
           .flatMap((f) => f.path.map((h) => h.wire)),
       );
       return Object.keys(o.scene.wires).flatMap((wire): WireStyle[] => {

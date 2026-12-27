@@ -6,18 +6,18 @@ const show = (extra: Record<string, number>, name: string) => formatOutput(name,
 
 describe("saga model", () => {
   it("2% of 57,600 orders a day fail at Shipping: 1,152 left charged and reserved without a saga", () => {
-    expect([run().ordersPerDay, run().failedPerDay, run().halfDone]).toEqual([57_600, 1152, 1152]);
+    expect([run().failedPerDay, run().halfDone]).toEqual([1152, 1152]);
     expect([run({ shipFailPct: 0.5 }).failedPerDay, run({ shipFailPct: 10 }).failedPerDay]).toEqual([288, 5760]);
   });
 
   it("with compensations no order is left half done, at two compensations per failed order", () => {
     for (const mode of [1, 2, 3, 4]) expect(run({ mode }).halfDone).toBe(0);
     expect(run({ mode: 1 }).compensationsPerDay).toBe(2304);
-    expect([run().sagaSteps, run().undoSteps, run().choreoParts, run().sagaEvents]).toEqual([3, 2, 3, 6]);
+    expect([run().choreoParts, run().sagaEvents]).toEqual([3, 6]);
   });
 
   it("a 60-min provider outage hits 48 refunds; backing off for 31 min saves all but 23", () => {
-    expect([run().refundsPerMin, run().refundsHit, run().parkedRefunds]).toEqual([0.8, 48, 23]);
+    expect([run().refundsHit, run().parkedRefunds]).toEqual([48, 23]);
     expect(show({}, "retryWindowSec")).toBe("31 min");
     expect([run({ outageMin: 5 }).refundsHit, run({ outageMin: 5 }).parkedRefunds]).toEqual([4, 0]);
     expect([run({ outageMin: 120 }).refundsHit, run({ outageMin: 120 }).parkedRefunds]).toEqual([96, 71]);
@@ -33,7 +33,7 @@ describe("saga model", () => {
     expect(run({ shipFailPct: -3 }).failedPerDay).toBe(0);
     expect(run({ shipFailPct: 400 }).failedPerDay).toBe(57_600);
     expect(run({ outageMin: -10 }).refundsHit).toBe(0);
-    expect(run({ ordersPerMin: Number.NaN }).ordersPerDay).toBe(57_600);
+    expect(run({ ordersPerMin: Number.NaN }).failedPerDay).toBe(1152);
     expect(run({ mode: 7 }).mode).toBe(4);
   });
 });

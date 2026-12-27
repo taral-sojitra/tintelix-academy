@@ -32,7 +32,7 @@ describe("database per service model", () => {
   });
 
   it("tells the widget what to show in each mode", () => {
-    expect([0, 1, 2, 3, 4].map((mode) => run({ mode }).schemaStage)).toEqual([0, 1, 2, 3, 4]);
+    expect([0, 1, 2, 3, 4, 5].map((mode) => run({ mode }).schemaStage)).toEqual([0, 1, 2, 3, 4, 2]);
   });
 
   it("counts whole orders: 100 an hour for 5 minutes leaves 8 stuck, 1,300 for 5 leaves 108", () => {
@@ -45,6 +45,6 @@ describe("database per service model", () => {
     expect(run({ mode: 1, ordersPerHour: Number.NaN }).failedShipments).toBe(900);
     expect(run({ mode: 1, fixMin: 99_999 }).failedShipments).toBe(1200 * 24);
     expect(run({ eventLagMs: -5 }).eventLagMs).toBe(0);
-    expect(run({ mode: 7 }).mode).toBe(4);
+    expect(run({ mode: 7 }).mode).toBe(5);
   });
 });

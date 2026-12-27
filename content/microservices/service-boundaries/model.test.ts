@@ -7,7 +7,8 @@ const show = (extra: Record<string, number>, name: string) => formatOutput(name,
 describe("service boundaries model", () => {
   it("split by layer, each of 20 changes touches all 3 services: 60 deploys, 20 changes needing more than one team", () => {
     const d = run();
-    expect([d.layerServices, d.layerDeploys, d.layerCoordinated]).toEqual([3, 60, 20]);
+    expect([d.layerServices, d.layerDeploys]).toEqual([3, 60]);
+    expect(d).not.toHaveProperty("layerCoordinated");
   });
 
   it("split by layer, a 3-item checkout makes 9 network calls: storefront to logic, two lookups an item, two writes", () => {
