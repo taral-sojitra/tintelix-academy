@@ -1,0 +1,45 @@
+// @vitest-environment jsdom
+import "fake-indexeddb/auto";
+import { IDBFactory } from "fake-indexeddb";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { practiceQuestions } from "@tintelix/content";
+import { openStore } from "@tintelix/store";
+import { toSessionCard } from "./data";
+import { ReviewSession } from "./ReviewSession";
+
+const now = new Date(2026, 11, 27, 10);
+const card = (id: string) => toSessionCard(`q:${id}`)!;
+
+describe("a review session", () => {
+  it("marks each answer, explains it, links the lesson step, then sums up", async () => {
+    const store = openStore(new IDBFactory());
+    const which = practiceQuestions.find((q) => q.id === "latency-which-number")!;
+    render(<ReviewSession cards={[card("latency-which-number"), card("estimation-average-rate")]} store={store} now={() => now} onExit={() => {}} />);
+    expect(screen.getByText("1 of 2")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "p99, 200 ms" }));
+    expect(await screen.findByText("Right.")).toBeTruthy();
+    expect(screen.getByText(which.type === "choice" ? which.why : "")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Go to the lesson step" }).getAttribute("href")).toBe("/system-design/latency-percentiles?step=watch-the-tail");
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByText("2 of 2")).toBeTruthy();
+    fireEvent.change(screen.getByRole("textbox", { name: "Your answer" }), { target: { value: "1,000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Check" }));
+    expect(await screen.findByText("Right.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+    expect(await screen.findByText("You got 2 of 2 right.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Back to Practice" }).getAttribute("href")).toBe("/practice");
+    await waitFor(async () => expect((await store.allCards()).map((c) => c.questionId).sort()).toEqual(["q:estimation-average-rate", "q:latency-which-number"]));
+    expect((await store.allAttempts()).map((a) => [a.source, a.correct])).toEqual([
+      ["practice", true],
+      ["practice", true],
+    ]);
+  });
+
+  it("shows a prediction card's step, explanation and code", () => {
+    render(<ReviewSession cards={[toSessionCard("learn:sql-null/not-mumbai")!]} store={openStore(null)} now={() => now} onExit={() => {}} />);
+    expect(screen.getByText("Unknown isn't “not Mumbai”")).toBeTruthy();
+    expect(screen.getByText(/WHERE city <> 'Mumbai'/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "18" }));
+    expect(screen.getByText(/Not quite/)).toBeTruthy();
+  });
+});

@@ -1,0 +1,123 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import type { Store } from "@tintelix/store";
+import { getStore } from "../store";
+import { ANYWAY_LIMIT, loadPractice, type PracticeData, type SessionCard } from "./data";
+import { ReviewSession } from "./ReviewSession";
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const when = (d: Date) => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+
+/** The Practice page: what's due, the weakest topic and mastery, or a review session once one starts. */
+export function PracticeView({ store: given, now: fixed }: { store?: Store; now?: Date } = {}) {
+  const store = given ?? getStore();
+  const [data, setData] = useState<PracticeData | null>(null);
+  const [session, setSession] = useState<{ cards: SessionCard[]; countNew: boolean } | null>(null);
+  const reload = useCallback(() => {
+    void loadPractice(store, fixed ?? new Date()).then(setData);
+  }, [store, fixed]);
+  useEffect(reload, [reload]);
+
+  if (session) {
+    return (
+      <main className="page narrow px-page">
+        <ReviewSession
+          cards={session.cards}
+          store={store}
+          now={() => fixed ?? new Date()}
+          countNew={session.countNew}
+          onExit={() => {
+            setSession(null);
+            reload();
+          }}
+        />
+      </main>
+    );
+  }
+
+  const total = data ? data.due.length + data.fresh.length : 0;
+  const empty = data !== null && total === 0 && data.cards.length === 0;
+  return (
+    <main className="page narrow px-page">
+      <header className="page-head">
+        <h1>Practice</h1>
+        <p className="lead">Questions from your lessons come back just before you&apos;d forget them: wrong ones tomorrow, right ones later.</p>
+      </header>
+      {data && !data.available && <p className="px-note">Answers won&apos;t be kept in this browser: its storage is blocked or turned off.</p>}
+      {empty && (
+        <section className="px-empty">
+          <h2>No cards yet</h2>
+          <p>Answer a prediction in a SQL, API or Linux lesson, or reach a step that has Practice questions, and its card turns up here.</p>
+          <Link className="btn primary" href="/">
+            Go to the lessons
+          </Link>
+        </section>
+      )}
+      {data && !empty && (
+        <>
+          <section className="px-due">
+            {total > 0 ? (
+              <>
+                <div>
+                  <h2>Due today: {plural(total, "card", "cards")}</h2>
+                  {data.fresh.length > 0 && <p>{data.fresh.length} new from lessons you&apos;ve reached</p>}
+                </div>
+                <button type="button" className="btn primary" onClick={() => setSession({ cards: [...data.due, ...data.fresh], countNew: true })}>
+                  Start review
+                </button>
+              </>
+            ) : (
+              <>
+                <div>
+                  <h2>Nothing due today</h2>
+                  {data.next && <p>Next card: {when(data.next)}</p>}
+                </div>
+                <button type="button" className="btn" onClick={() => setSession({ cards: data.cards.slice(0, ANYWAY_LIMIT), countNew: false })}>
+                  Practise anyway
+                </button>
+              </>
+            )}
+          </section>
+          {data.weakest && (
+            <p className="px-weak">
+              <span>
+                Weakest topic: {data.weakest.topic} · {data.weakest.pct}%
+              </span>
+              <button type="button" className="btn sm" onClick={() => setSession({ cards: data.topicCards(data.weakest!.lessonId), countNew: false })}>
+                Practise it
+              </button>
+            </p>
+          )}
+          {data.subjects.length > 0 && (
+            <section className="px-mastery" aria-labelledby="px-mastery">
+              <h2 id="px-mastery">Mastery</h2>
+              {data.subjects.map((s) => (
+                <details key={s.subject}>
+                  <summary>
+                    <span>{s.subject}</span>
+                    <b>{s.pct}%</b>
+                  </summary>
+                  <ul>
+                    {data.topics
+                      .filter((t) => t.subject === s.subject)
+                      .map((t) => (
+                        <li key={t.topic}>
+                          <span>{t.topic}</span>
+                          <b>{t.pct}%</b>
+                          <button type="button" className="btn sm" onClick={() => setSession({ cards: data.topicCards(t.lessonId), countNew: false })}>
+                            Practise
+                          </button>
+                        </li>
+                      ))}
+                  </ul>
+                </details>
+              ))}
+            </section>
+          )}
+        </>
+      )}
+    </main>
+  );
+}

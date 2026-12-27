@@ -1,0 +1,50 @@
+/* Practice: the page, a review session and Home's Due today card. */
+.px-page { display: grid; gap: 22px; }
+.px-note { margin: 0; padding: 10px 14px; border-radius: var(--radius); border: 1px solid var(--amber); background: var(--amber-soft); color: var(--amber-ink); }
+
+.px-empty, .px-due, .px-end, .px-duecard { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; padding: 18px 20px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow); }
+.px-empty { display: grid; justify-items: start; }
+.px-empty h2, .px-due h2, .px-end h2, .px-duecard h2 { margin: 0; font-size: 20px; }
+.px-empty p, .px-due p, .px-end p, .px-duecard p { margin: 4px 0 0; color: var(--muted); }
+.px-end { display: grid; justify-items: start; }
+
+.px-weak { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0; font-weight: 600; }
+
+.px-mastery { display: grid; gap: 8px; }
+.px-mastery h2 { margin: 0 0 4px; font-size: 18px; }
+.px-mastery details { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.px-mastery summary { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; cursor: pointer; font-weight: 600; }
+.px-mastery ul { margin: 0; padding: 0 14px 10px; list-style: none; display: grid; gap: 6px; }
+.px-mastery li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; }
+.px-mastery li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.px-session { display: grid; gap: 14px; }
+.px-bar { display: flex; justify-content: space-between; align-items: center; font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.px-card { display: grid; gap: 12px; padding: 18px 20px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); }
+.px-card.right { border-color: var(--green); }
+.px-card.wrong { border-color: var(--red); }
+.px-card .eyebrow { color: var(--primary-ink); }
+.px-card h3 { margin: 0; font-size: 18px; }
+.px-body { margin: 0; color: var(--ink-2); }
+.px-code { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); font: 13px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.px-q { margin: 0; font-weight: 600; font-size: 17px; }
+.px-card code { font-family: var(--mono); font-size: .9em; }
+.px-opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.px-opts .btn { text-align: left; white-space: normal; }
+.px-opts .btn.ans { border-color: var(--green); color: var(--green-ink); background: var(--green-soft); }
+.px-opts .btn.miss { border-color: var(--red); color: var(--red-ink); background: var(--red-soft); }
+.px-number { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.px-number input { width: 10em; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font: 16px var(--mono); }
+.px-order { display: grid; gap: 10px; justify-items: start; }
+.px-order ol { margin: 0; padding-left: 22px; display: grid; gap: 6px; width: 100%; }
+.px-order li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px; }
+.px-feedback { display: grid; gap: 8px; padding-top: 4px; border-top: 1px solid var(--border); }
+.px-verdict { margin: 0; }
+.px-card.right .px-verdict b { color: var(--green-ink); }
+.px-card.wrong .px-verdict b { color: var(--red-ink); }
+.px-whys { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--ink-2); }
+.px-whys li.best b { color: var(--green-ink); }
+.px-next { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+.px-duecard { margin-bottom: 22px; }
+.px-duecard .eyebrow { display: inline-flex; align-items: center; gap: 6px; color: var(--primary-ink); }

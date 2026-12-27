@@ -3,6 +3,8 @@ import { components, lessonFacts, lessonSummaries, subjects } from "@tintelix/co
 import { ContinueCard, type ContinueTarget } from "../ui/ContinueCard";
 import { Icon } from "../ui/Icon";
 import { SubjectCard } from "../ui/SubjectCard";
+import { DueCard } from "../ui/practice/DueCard";
+import "../ui/practice/practice.css";
 
 export default function Home() {
   const targets: ContinueTarget[] = subjects.flatMap((s) => {
@@ -17,6 +19,7 @@ export default function Home() {
   return (
     <main className="page">
       <ContinueCard lessons={targets} />
+      <DueCard />
       <section className="subjects" aria-labelledby="subjects-title">
         <div className="section-head">
           <div>
