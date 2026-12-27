@@ -58,6 +58,12 @@ import { urlShortenerQuestions } from "./system-design/url-shortener";
 import { verticalHorizontalScalingQuestions } from "./system-design/vertical-horizontal-scaling";
 import { videoStreamingQuestions } from "./system-design/video-streaming";
 import { webCrawlerQuestions } from "./system-design/web-crawler";
+import { arpQuestions } from "./networks/arp";
+import { dhcpQuestions } from "./networks/dhcp";
+import { ipAddressingQuestions } from "./networks/ip-addressing";
+import { osiModelQuestions } from "./networks/osi-model";
+import { subnettingQuestions } from "./networks/subnetting";
+import { tcpIpModelQuestions } from "./networks/tcp-ip-model";
 
 export { learnCards } from "./learn";
 
@@ -135,4 +141,12 @@ export const practiceQuestions: Question[] = [
   ...paymentSystemQuestions,
   ...digitalWalletQuestions,
   ...stockExchangeQuestions,
+  // Networks, module 1: Models
+  ...osiModelQuestions,
+  ...tcpIpModelQuestions,
+  // Networks, module 2: Addressing
+  ...ipAddressingQuestions,
+  ...subnettingQuestions,
+  ...arpQuestions,
+  ...dhcpQuestions,
 ];

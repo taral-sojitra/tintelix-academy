@@ -18,7 +18,7 @@ describe("Practice's data", () => {
 
   it("puts System Design's questions in its own lesson order, even for lessons other subjects also list", () => {
     const order = subjects.find((x) => x.id === "system-design")!.modules.flatMap((m) => m.lessons.map((l) => l.id));
-    const lessons = [...new Set(practiceIndex().questions.map((q) => q.lesson))];
+    const lessons = [...new Set(practiceIndex().questions.map((q) => q.lesson))].filter((id) => order.includes(id));
     expect(lessons).toEqual(order.filter((id) => lessons.includes(id)));
   });
 
@@ -26,6 +26,13 @@ describe("Practice's data", () => {
     expect(nextCardText(new Date(2026, 11, 28, 9), now)).toBe("tomorrow");
     expect(nextCardText(new Date(2026, 11, 31, 23), now)).toBe("in 4 days");
     expect(nextCardText(new Date(2027, 0, 4, 10), now)).toBe("Monday 4 January");
+  });
+
+  it("brings Networks questions after every System Design one", () => {
+    const lessons = practiceIndex().questions.map((q) => q.lesson);
+    const firstNet = lessons.findIndex((l) => l.startsWith("net-"));
+    expect(firstNet).toBeGreaterThan(0);
+    expect(lessons.slice(firstNet).every((l) => l.startsWith("net-"))).toBe(true);
   });
 
   it("cards whose content is gone are left out", async () => {
