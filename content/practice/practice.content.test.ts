@@ -9,7 +9,7 @@ describe("the Practice question bank", () => {
   });
 
   /** System Design modules whose lessons have their questions. */
-  const COVERED = ["Measuring systems", "Scaling out"];
+  const COVERED = ["Measuring systems", "Scaling out", "Speed", "Data storage"];
 
   it("has 3 questions on 3 different steps for each covered lesson, and every type in each covered module", () => {
     const modules = subjects.find((x) => x.id === "system-design")!.modules.filter((m) => COVERED.includes(m.title));
