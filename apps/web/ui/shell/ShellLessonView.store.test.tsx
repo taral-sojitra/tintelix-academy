@@ -5,11 +5,13 @@ import { ShellLessonView } from "./ShellLessonView";
 
 /** A store whose saved progress arrives only when the test lets it. */
 let release: (done: string[]) => void = () => undefined;
+const { saveWalkStep } = vi.hoisted(() => ({ saveWalkStep: vi.fn(async () => undefined) }));
 vi.mock("../store", () => ({
   getStore: () => ({
     getPref: () => new Promise<string[]>((resolve) => (release = resolve)),
     setPref: async () => undefined,
     saveStep: async () => undefined,
+    saveWalkStep,
     getProgress: async () => null,
   }),
 }));
@@ -17,6 +19,11 @@ vi.mock("../store", () => ({
 const input = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Command" });
 
 describe("ShellLessonView and saved progress", () => {
+  it("saves the walkthrough step it opens on, so Practice can offer that step's questions", async () => {
+    render(<ShellLessonView slug="file-system" />);
+    await waitFor(() => expect(saveWalkStep).toHaveBeenCalledWith("linux-file-system", 0));
+  });
+
   it("leaves the learner on their task once they start typing, however late the saved progress arrives", async () => {
     render(<ShellLessonView slug="file-system" />);
     fireEvent.change(input(), { target: { value: "cd /var" } });

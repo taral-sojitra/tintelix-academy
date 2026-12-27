@@ -27,6 +27,8 @@ const workerClient = () => new SqlClient(() => new Worker(new URL("./sql.worker.
 export function SqlLessonView({ slug, makeClient = workerClient }: { slug: string; makeClient?: () => SqlClient }) {
   const lesson = getSqlLesson(slug)!;
   const prefKey = `sql-tasks:${lesson.id}`;
+  // The walkthrough step reached, kept beside tasks progress: Practice offers the questions on it.
+  const saveWalk = useCallback((i: number) => void getStore().saveWalkStep(lesson.id, i), [lesson.id]);
   const client = useRef<SqlClient | null>(null);
   /** The same client, as state, for the walkthrough: it fetches steps as soon as the worker exists. */
   const [walkClient, setWalkClient] = useState<SqlClient | null>(null);
@@ -145,7 +147,7 @@ export function SqlLessonView({ slug, makeClient = workerClient }: { slug: strin
 
   return (
     <>
-      <Walkthrough lesson={lesson} client={walkClient} />
+      <Walkthrough lesson={lesson} client={walkClient} onStep={saveWalk} />
       <div className="sql-grid" id="tasks" tabIndex={-1}>
         <div className="sql-learn">
           <div className="sql-intro">

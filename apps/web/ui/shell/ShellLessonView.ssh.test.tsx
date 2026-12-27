@@ -4,7 +4,7 @@ import { vi } from "vitest";
 import { ShellLessonView } from "./ShellLessonView";
 
 vi.mock("../store", () => ({
-  getStore: () => ({ getPref: async () => [], setPref: async () => undefined, saveStep: async () => undefined, getProgress: async () => null }),
+  getStore: () => ({ getPref: async () => [], setPref: async () => undefined, saveStep: async () => undefined, saveWalkStep: async () => undefined, getProgress: async () => null }),
 }));
 // Lesson 1, started on the laptop instead of the server.
 vi.mock("@tintelix/content", async (load) => {

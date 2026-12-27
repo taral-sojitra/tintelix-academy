@@ -5,7 +5,7 @@ import { schedule } from "@tintelix/practice";
 import { openStore } from "@tintelix/store";
 import { subjects } from "@tintelix/content";
 import { loadPractice, nextCardText, practiceIndex } from "./data";
-import { furthestByLesson } from "./due";
+import { countDue, furthestByLesson } from "./due";
 import { apiLessons, linuxLessons, sqlLessons } from "@tintelix/content";
 
 const now = new Date(2026, 11, 27, 10);
@@ -39,6 +39,23 @@ describe("Practice's data", () => {
     expect(m.get("api-json")).toBe(-1);
     expect(m.get("api-cors")).toBe(Number.POSITIVE_INFINITY);
     expect(m.get("caching")).toBe(5);
+  });
+
+  it("counts walkthrough questions by the walkthrough step reached, or a whole lesson once its tasks are done", async () => {
+    const store = openStore(new IDBFactory());
+    const index = practiceIndex();
+    const reached = index.questions.filter((q) => q.lesson === "api-what-is-an-api" && q.at <= 5).length;
+    expect(reached).toBeGreaterThan(0);
+    await store.saveWalkStep("api-what-is-an-api", 5);
+    expect(await countDue(store, index, now)).toBe(reached);
+    expect((await loadPractice(store, now)).fresh).toHaveLength(reached);
+    // Every task done counts as walked to the end; a task or two, with no walkthrough step, doesn't.
+    const json = apiLessons.find((l) => l.id === "api-json")!;
+    const rest = apiLessons.find((l) => l.id === "api-rest")!;
+    await store.saveStep(json.id, json.tasks.length - 1, json.tasks.length);
+    await store.saveStep(rest.id, 1, rest.tasks.length);
+    expect(await countDue(store, index, now)).toBe(reached + 3);
+    expect((await loadPractice(store, now)).fresh).toHaveLength(reached + 3);
   });
 
   it("says when the next card is due as tomorrow, in N days, or a date", () => {

@@ -5,7 +5,7 @@ import { ShellLessonView } from "./ShellLessonView";
 
 // No saved progress: each test starts on task 1 with nothing solved.
 vi.mock("../store", () => ({
-  getStore: () => ({ getPref: async () => [], setPref: async () => undefined, saveStep: async () => undefined, getProgress: async () => null }),
+  getStore: () => ({ getPref: async () => [], setPref: async () => undefined, saveStep: async () => undefined, saveWalkStep: async () => undefined, getProgress: async () => null }),
 }));
 
 const input = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Command" });

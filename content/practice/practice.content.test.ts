@@ -119,6 +119,8 @@ describe("the Practice question bank", () => {
       const q = practiceQuestions.find((x) => x.id === id);
       expect(q?.type, id).toBe("number");
       if (q?.type !== "number") continue;
+      // Linked to that step, so it's offered only once the figure has been shown.
+      expect(q.step, id).toBe(f.step);
       const step = apiLessons.find((l) => l.id === q.lesson)?.walk.find((s) => s.id === f.step);
       expect(step, `${id}: step ${f.step}`).toBeDefined();
       const header = f.header ? Object.entries(step!.expect?.headers ?? {}).find(([k]) => k.toLowerCase() === f.header!.toLowerCase())?.[1] : undefined;

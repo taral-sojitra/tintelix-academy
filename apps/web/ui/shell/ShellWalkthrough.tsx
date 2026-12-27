@@ -37,7 +37,7 @@ function dropStepLink() {
  * A Linux lesson's guided walkthrough: each step runs its command lines on a fresh machine and shows the terminal, the
  * files as they end up and the last command's parts (the Linux design, "Walkthrough"). Everything runs in the page.
  */
-export function ShellWalkthrough({ lesson }: { lesson: ShellLesson }) {
+export function ShellWalkthrough({ lesson, onStep }: { lesson: ShellLesson; onStep?: (index: number) => void }) {
   const walk = lesson.walk;
   const [at, setAt] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -50,6 +50,11 @@ export function ShellWalkthrough({ lesson }: { lesson: ShellLesson }) {
     if (linked !== null) setAt(linked);
     dropStepLink();
   }, [walk]);
+
+  // Reports each step reached, so Practice can offer the questions on it.
+  useEffect(() => {
+    onStep?.(at);
+  }, [at, onStep]);
 
   const go = useCallback((i: number) => setAt((now) => (i < 0 || i >= walk.length ? now : i)), [walk.length]);
 

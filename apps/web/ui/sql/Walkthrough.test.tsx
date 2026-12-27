@@ -48,6 +48,14 @@ afterEach(() => {
 });
 
 describe("Walkthrough", () => {
+  it("reports the step it's on once opened, and each step moved to", async () => {
+    const seen: number[] = [];
+    render(<Walkthrough lesson={lesson} client={client()} onStep={(i) => seen.push(i)} />);
+    await waitFor(() => expect(seen).toContain(0));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(seen).toContain(1));
+  });
+
   it("shows step 1 of 6 with its tag, and moves with Next, Back and the arrow keys", async () => {
     const { container } = render(<Walkthrough lesson={lesson} client={client()} />);
     expect(screen.getByText("Step 1 of 6")).toBeTruthy();
