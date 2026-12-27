@@ -9,6 +9,8 @@ import { StepPredict } from "../sql/StepPredict";
 import { Breakdown } from "./Breakdown";
 import { FileView } from "./FileView";
 import { Transcript } from "./Terminal";
+import { recordPrediction } from "../practice/record";
+import { getStore } from "../store";
 
 const TAGS: Record<ShellStep["tag"], string> = { concept: "Concept", command: "Command", predict: "Predict", "watch-out": "Watch out", pattern: "Pattern" };
 
@@ -131,7 +133,10 @@ export function ShellWalkthrough({ lesson }: { lesson: ShellLesson }) {
             </code>
           </pre>
         )}
-        {step.predict && <StepPredict key={step.id} predict={step.predict} chosen={answers[step.id]} onPick={(i) => setAnswers((a) => ({ ...a, [step.id]: i }))} />}
+        {step.predict && <StepPredict key={step.id} predict={step.predict} chosen={answers[step.id]} onPick={(i) => {
+              setAnswers((a) => ({ ...a, [step.id]: i }));
+              void recordPrediction(getStore(), lesson.id, step.id, i, i === step.predict!.answer);
+            }} />}
       </div>
       <div className="walk-panels" data-count={panels.length}>
         <div className="walk-tabs" role="tablist" aria-label="Panels">

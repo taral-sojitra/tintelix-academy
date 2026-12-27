@@ -25,3 +25,23 @@ describe("TopBar Cheatsheets tab", () => {
     expect(current()).toEqual(["Learn"]);
   });
 });
+
+describe("TopBar Practice tab", () => {
+  it("opens the Practice page", () => {
+    path = "/";
+    render(<TopBar />);
+    expect(screen.getByRole("link", { name: "Practice" }).getAttribute("href")).toBe("/practice");
+  });
+
+  it("is the only current tab on /practice", () => {
+    path = "/practice";
+    render(<TopBar />);
+    expect(current()).toEqual(["Practice"]);
+  });
+
+  it("leaves Learn current on a diagram lesson", () => {
+    path = "/system-design/caching";
+    render(<TopBar />);
+    expect(current()).toEqual(["Learn"]);
+  });
+});
