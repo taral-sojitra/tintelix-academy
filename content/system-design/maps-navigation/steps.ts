@@ -65,7 +65,7 @@ export const mapsSteps: Step[] = [
     short: "Routing",
     text: [
       "Routing is a shortest-path search on the road graph: intersections are nodes, road segments are edges weighted by travel time. A plain search (Dijkstra's) spreads out in a circle from the start until it reaches the destination.",
-      "For a {tripKm} km trip that circle holds about **{naiveExplored}** intersections, {naiveMs} of a core per route. At {routeRate} routes a second that's **{coresNaive}** cores. Try it: double the trip and the search grows four times.",
+      "For a {tripKm} km trip, even a circle only as wide as the trip holds about **{naiveExplored}** intersections, {naiveMs} of a core per route. At {routeRate} routes a second that's at least **{coresNaive}** cores. Try it: double the trip and the search grows four times.",
     ],
     note: { kind: "watch", text: "The road graph's dots light up as the search spreads; red routes are ones the fleet couldn't finish." },
     scene: { add: ["route", "graph"] },

@@ -49,6 +49,20 @@ describe("TopBar Practice tab", () => {
     sent.mockRestore();
   });
 
+  it("leaves the session open on a click meant for a new tab or window", () => {
+    const sent = vi.spyOn(window, "dispatchEvent");
+    path = "/practice";
+    render(<TopBar />);
+    const tab = screen.getByRole("link", { name: "Practice" });
+    tab.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(tab, { ctrlKey: true });
+    fireEvent.click(tab, { metaKey: true });
+    fireEvent.click(tab, { shiftKey: true });
+    fireEvent.click(tab, { button: 1 });
+    expect(sent.mock.calls.map(([e]) => e.type)).not.toContain(PRACTICE_HOME);
+    sent.mockRestore();
+  });
+
   it("is the only current tab on /practice", () => {
     path = "/practice";
     render(<TopBar />);

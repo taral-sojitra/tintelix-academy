@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Answer } from "@tintelix/schema";
 import type { Store } from "@tintelix/store";
 import { answerCard, isRight, loadPractice, nextCardText, type SessionCard } from "./data";
+import { dayKey } from "./due";
 import { QuestionCard, type CardResult } from "./QuestionCard";
 
 /**
@@ -52,7 +53,7 @@ export function ReviewSession({ cards, store, now = () => new Date(), onExit, co
           End session
         </button>
       </div>
-      <QuestionCard key={card.id} card={card} result={result} onAnswer={answer} />
+      <QuestionCard key={card.id} card={card} day={dayKey(now())} result={result} onAnswer={answer} />
       {result && (
         <div className="px-next">
           <Link className="btn" href={card.href}>

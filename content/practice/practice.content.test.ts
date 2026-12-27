@@ -9,11 +9,13 @@ describe("the Practice question bank", () => {
   });
 
   /** System Design modules whose lessons have their questions. */
-  const COVERED = ["Measuring systems", "Scaling out", "Speed", "Data storage", "Consistency", "Messaging and reliability", "Services", "Staying up"];
+  const COVERED = ["Measuring systems", "Scaling out", "Speed", "Data storage", "Consistency", "Messaging and reliability", "Services", "Staying up", "Case studies: the method and the classics", "Case studies: social and real time", "Case studies: media and files", "Case studies: data pipelines", "Case studies: money and orders"];
 
   it("has 3 questions on 3 different steps for each covered lesson, and every type in each covered module", () => {
     const modules = subjects.find((x) => x.id === "system-design")!.modules.filter((m) => COVERED.includes(m.title));
     expect(modules.map((m) => m.title)).toEqual(COVERED);
+    // Every System Design module is covered, so every one of its lessons has its questions.
+    expect(COVERED).toHaveLength(subjects.find((x) => x.id === "system-design")!.modules.length);
     for (const m of modules) {
       const inModule = practiceQuestions.filter((q) => m.lessons.some((l) => l.id === q.lesson));
       for (const l of m.lessons) {
@@ -57,6 +59,29 @@ describe("the Practice question bank", () => {
       });
       expect(longest.length, `${m.title}: ${longest.map((q) => q.id).join(", ")}`).toBeLessThanOrEqual(optioned.length / 2);
     }
+  });
+
+  it("agrees with the lesson steps its case-study questions link to", () => {
+    const step = (lesson: string, id: string) => lessons.find((l) => l.id === lesson)!.steps.find((x) => x.id === id)!.text.join(" ");
+    // INCR is atomic on its own; the script keeps the increment and the expiry together.
+    expect(step("distributed-rate-limiter", "shared-counter")).toContain("never expires");
+    expect(step("distributed-rate-limiter", "shared-counter")).not.toContain("slip past");
+    const atomic = practiceQuestions.find((q) => q.id === "limiter-atomic")!;
+    expect(atomic.type === "choice" && atomic.options[atomic.answer]).toContain("expiry");
+    // A search from the start covers at least a circle as wide as the trip.
+    expect(step("maps-navigation", "every-road")).toContain("as wide as the trip");
+    // A race has two guests; the second one's room is the one sold twice, so count second guests, not races.
+    expect(step("hotel-booking", "race")).toContain("the second guest in such a race");
+    const race = practiceQuestions.find((q) => q.id === "hotel-race")!;
+    expect(race.prompt).toContain("the second guest");
+    expect(race.type === "number" && race.trap).toBe(400);
+    // A PUT stores its pieces, then records where they are, then is confirmed.
+    expect(step("object-store-internals", "names")).toContain("records where they are");
+  });
+
+  it("gives every figure a number question's answer needs: the CDN page time includes the server's 20 ms", () => {
+    const q = practiceQuestions.find((x) => x.id === "cdn-round-trips")!;
+    expect(q.prompt).toContain("20 ms");
   });
 
   it("names each number question's common wrong answer, so the check can make sure it's marked wrong", () => {

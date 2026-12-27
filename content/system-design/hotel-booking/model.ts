@@ -5,8 +5,8 @@ const fin = (v: number | undefined, d: number) => (v !== undefined && Number.isF
 /**
  * Design hotel booking, with the numbers from Vintelix System Design 101, Chapter 134: 50,000 properties
  * of 80 rooms; 20 million searches a day, 2% of them becoming bookings; peaks at 4×; overbooking to 105%
- * as a pricing choice. The lesson's own: 2 in 1,000 bookings at peak race another for the same room and
- * nights; 10-minute holds, half of which end in a booking; 95% of searches served from an availability
+ * as a pricing choice. The lesson's own: 2 in 1,000 bookings at peak are the second guest racing another
+ * for the same room and nights, so each is one room sold twice; 10-minute holds, half of which end in a booking; 95% of searches served from an availability
  * cache.
  * Modes: 0 the ask, 1 check then insert at launch, 2 the same when bookings race, 3 the database refuses
  * overlaps, 4 holds and idempotency keys, 5 searching from a cache.

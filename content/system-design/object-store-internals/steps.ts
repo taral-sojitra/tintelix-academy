@@ -79,6 +79,7 @@ export const objectStoreSteps: Step[] = [
     short: "Metadata",
     text: [
       "Something must remember where every object's pieces are. A metadata store maps bucket and key to locations: **{metaTb} TB** at {metaBytes} bytes an object, split across **{metaShards}** shards by key hash, plus an ordered index per bucket so listing by prefix works.",
+      "A PUT writes its pieces first, then records where they are, and only then is confirmed, so the metadata never points at pieces that don't exist.",
       "And a trillion small files would choke any file system. Pack objects into {packGb} GB append-only files and record each one's offset: **{packedFilesM} million** files instead of a trillion. A delete only marks the object; compaction reclaims the space later.",
     ],
     scene: { add: ["meta"] },

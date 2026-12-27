@@ -1,5 +1,7 @@
 import { formatOutput } from "@tintelix/schema/format";
 import { txnModel } from "./model";
+import { txnCheatsheet } from "./cheatsheet";
+import { txnSteps } from "./steps";
 
 const run = (extra: Record<string, number>) => txnModel.run({ ...txnModel.defaults, ...extra }) as Record<string, number>;
 const show = (extra: Record<string, number>, name: string) => formatOutput(name, run(extra)[name]!);
@@ -28,5 +30,14 @@ describe("distributed transactions model", () => {
     expect(show({ mode: 3 }, "compRate")).toBe("2");
     expect(show({ mode: 3 }, "hotMax")).toBe("50");
     expect(show({ mode: 3 }, "hotTurnedAwayPct")).toBe("0%");
+  });
+
+  it("the recap gives two-phase commit's own lock time, even though it shows the saga's settings", () => {
+    const recap = txnSteps.find((x) => x.id === "recap")!;
+    const out = txnModel.run({ ...txnModel.defaults, ...(recap.model ?? {}) }) as Record<string, number>;
+    expect(formatOutput("twoPhaseLockMs", out.twoPhaseLockMs!)).toBe("40 ms");
+    expect(recap.text.join(" ")).toContain("locks for {twoPhaseLockMs}");
+    // The cheatsheet renders with the lesson's defaults (no two-phase commit), so it needs the same output.
+    expect(JSON.stringify(txnCheatsheet)).toContain("{twoPhaseLockMs} against {workMs}");
   });
 });

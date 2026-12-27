@@ -48,7 +48,7 @@ export const limiterSteps: Step[] = [
     title: "One counter every gateway shares",
     short: "Shared counter",
     text: [
-      "Keep the count in one shared store, **Redis**: each request runs INCR on the key's counter for the current window, and the first one sets it to expire when the window ends. Run the increment and the expiry as one atomic step, a small Lua script, so two gateways can't both slip past the limit.",
+      "Keep the count in one shared store, **Redis**: each request runs INCR on the key's counter for the current window, and the first one sets it to expire when the window ends. INCR is atomic on its own, so each gateway gets its own count back. Run the increment and the expiry together as one small Lua script, so a gateway that dies between them can't leave a counter that never expires.",
       "Now the key gets exactly **{allowedRate}** a second and **{blockedPct}** of its requests get 429. The cost: about half a millisecond per request, and **{checkRate}** checks a second on one store, which is **{redisBusyPct}** busy.",
     ],
     scene: { remove: ["counters"], add: ["redis"] },

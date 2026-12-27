@@ -43,6 +43,23 @@ function optionOrder(n: number, id: string): number[] {
   return out;
 }
 
+/** Short units spoken in full; anything else is read as written. */
+const SPOKEN: Record<string, string> = {
+  "%": "percent",
+  ms: "milliseconds",
+  s: "seconds",
+  GB: "gigabytes",
+  "GB a second": "gigabytes a second",
+  PB: "petabytes",
+  Tbps: "terabits per second",
+  "a second": "per second",
+};
+
+/** The number box's label, as a screen reader says it: "Your answer (milliseconds)". */
+export function answerLabel(unit?: string): string {
+  return unit ? `Your answer (${SPOKEN[unit] ?? unit})` : "Your answer";
+}
+
 /** The right answer, in words, for "Not quite". */
 function rightAnswer(card: SessionCard): string {
   const c = card.content;
@@ -55,7 +72,7 @@ function rightAnswer(card: SessionCard): string {
 }
 
 /** One card: its question and answer controls, then, once answered, the verdict and why. */
-export function QuestionCard({ card, result, onAnswer }: { card: SessionCard; result: CardResult | null; onAnswer: (a: Answer) => void }) {
+export function QuestionCard({ card, day, result, onAnswer }: { card: SessionCard; day: string; result: CardResult | null; onAnswer: (a: Answer) => void }) {
   const c = card.content;
   const q = c.kind === "question" ? c.question : null;
   const [typed, setTyped] = useState("");
@@ -65,7 +82,9 @@ export function QuestionCard({ card, result, onAnswer }: { card: SessionCard; re
   const options = c.kind === "prediction" ? c.prediction.options : q?.type === "choice" ? q.options : q?.type === "tradeoff" ? q.options.map((o) => o.text) : null;
   // Bank questions show their options shuffled (always the same way for one question); a lesson prediction keeps
   // its lesson's order. Answers are still given as the option's index in the question.
-  const shown = options ? (q ? optionOrder(options.length, q.id) : options.map((_, i) => i)) : [];
+  // Seeded by the question and the day, so it changes between reviews; held for the card's life, so it never moves
+  // under a learner, even at midnight.
+  const [shown] = useState(() => (options ? (q ? optionOrder(options.length, `${q.id}:${day}`) : options.map((_, i) => i)) : []));
   /** A trade-off explains every option below the verdict instead. */
   const why = c.kind === "prediction" ? c.prediction.why : q && q.type !== "tradeoff" ? q.why : "";
   const move = (i: number, by: number) => setOrder((o) => {
@@ -121,7 +140,7 @@ export function QuestionCard({ card, result, onAnswer }: { card: SessionCard; re
           <input
             type="text"
             inputMode="decimal"
-            aria-label={q.unit ? `Your answer, in ${q.unit}` : "Your answer"}
+            aria-label={answerLabel(q.unit)}
             aria-invalid={notNumber || undefined}
             aria-describedby={notNumber ? `${card.id}-hint` : undefined}
             value={typed}

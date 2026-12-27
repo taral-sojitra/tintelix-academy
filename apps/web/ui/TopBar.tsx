@@ -44,7 +44,15 @@ export function TopBar() {
               className={`tab${t.match?.(path) ? " on" : ""}`}
               aria-current={t.match?.(path) ? "page" : undefined}
               // On the Practice page the link goes nowhere new, so it tells an open session to close instead.
-              onClick={t.href === "/practice" && path.startsWith("/practice") ? () => window.dispatchEvent(new Event(PRACTICE_HOME)) : undefined}
+              onClick={
+                t.href === "/practice" && path.startsWith("/practice")
+                  ? (e) => {
+                      // A click meant for a new tab or window leaves this page's session alone.
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                      window.dispatchEvent(new Event(PRACTICE_HOME));
+                    }
+                  : undefined
+              }
             >
               <Icon name={t.icon} />
               <span>{t.label}</span>

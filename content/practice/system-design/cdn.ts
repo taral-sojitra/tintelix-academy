@@ -7,11 +7,11 @@ export const cdnQuestions: Question[] = [
     step: "far-away",
     level: 1,
     type: "number",
-    prompt: "A shopper in Mumbai loads a page from servers in Virginia. One round trip takes about 192 ms, and a page needs 4: connect, secure the connection, fetch the page, then fetch its images and scripts. About how long does the page take?",
+    prompt: "A shopper in Mumbai loads a page from servers in Virginia. One round trip takes about 192 ms, and a page needs 4: connect, secure the connection, fetch the page, then fetch its images and scripts. The server spends 20 ms building the page. About how long does the page take?",
     answer: 787,
     unit: "ms",
     trap: 192,
-    why: "4 × 192 ms = 768 ms, plus about 20 ms for the server to build the page: about 787 ms. A faster server barely helps: the time goes into the trips, not the work.",
+    why: "4 × 192 ms ≈ 767 ms, plus the server's 20 ms: about 787 ms. A faster server barely helps: the time goes into the trips, not the work.",
     model: { inputs: { edge: 0 }, output: "pageMs" },
   },
   {

@@ -67,7 +67,7 @@ export const bloomSteps: Step[] = [
     title: "What Bloom filters taught us",
     short: "Recap",
     text: [
-      "\"Definitely not\" is exact; \"maybe\" is wrong {fpPct} of the time at {bitsPerKey} bits a key, so a maybe always gets a real check.",
+      "\"Definitely not\" is exact; at {bitsPerKey} bits a key, {fpPct} of missing keys get a false \"maybe\", so a maybe always gets a real check.",
       "A few bits per key keep most misses off the disk ({diskReads} reads instead of {lookups}). Size the filter for the data you'll have, not the data you have.",
     ],
     note: { kind: "next", text: "Coming up in Object storage: letting uploads skip your servers entirely." },

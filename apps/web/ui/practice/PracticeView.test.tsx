@@ -53,6 +53,15 @@ describe("the Practice page", () => {
     expect(subjects).toEqual(["SQL50%", "APIs100%"]);
   });
 
+  it("says when the next card is due when nothing is due today", async () => {
+    const store = openStore(new IDBFactory());
+    const card = schedule(null, { questionId: "learn:sql-null/not-mumbai", lessonId: "sql-null", subject: "SQL", topic: "NULL", level: 1 }, true, new Date(2026, 11, 20, 9));
+    await store.putCard({ ...card, due: new Date(2026, 11, 30, 9).toISOString() });
+    render(<PracticeView store={store} now={now} />);
+    expect(await screen.findByRole("heading", { name: "Nothing due today" })).toBeTruthy();
+    expect(screen.getByText("Next card: in 3 days")).toBeTruthy();
+  });
+
   it("names each topic's button for its topic", async () => {
     const store = openStore(new IDBFactory());
     await withDueCards(store);

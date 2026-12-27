@@ -1,5 +1,6 @@
 import { formatOutput } from "@tintelix/schema/format";
 import { bloomModel } from "./model";
+import { bloomSteps } from "./steps";
 
 const run = (extra: Record<string, number>) => bloomModel.run({ ...bloomModel.defaults, ...extra }) as Record<string, number>;
 const show = (extra: Record<string, number>, name: string) => formatOutput(name, run(extra)[name]!);
@@ -26,5 +27,10 @@ describe("Bloom filter model", () => {
     expect(show(grown, "actualBits")).toBe("5");
     expect(show(grown, "fpPct")).toBe("14%");
     expect(show(grown, "diskReads")).toBe("3,102");
+  });
+
+  it("the recap says what the false-maybe rate is a share of: missing keys", () => {
+    const recap = bloomSteps.find((x) => x.id === "recap")!;
+    expect(recap.text.join(" ")).toContain("{fpPct} of missing keys get a false");
   });
 });
