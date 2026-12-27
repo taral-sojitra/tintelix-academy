@@ -12,6 +12,7 @@ vi.mock("../store", () => ({
     getPref: () => new Promise<string[]>((resolve) => (release = resolve)),
     setPref: async () => undefined,
     saveStep: async () => undefined,
+    saveWalkStep: async () => undefined,
     getProgress: async () => null,
   }),
 }));
