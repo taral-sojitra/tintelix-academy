@@ -29,7 +29,7 @@ export const serviceBoundariesLesson: Lesson = {
       max: 80,
       step: 5,
       unit: "%",
-      readout: "**{capCoordinated}** of {changesPerWeek} changes need two teams; **{capDeploys}** deploys a week.",
+      readout: "Changes needing two teams: **{capCoordinated}** of {changesPerWeek}; **{capDeploys}** deploys a week.",
     },
   },
   steps: boundariesSteps,

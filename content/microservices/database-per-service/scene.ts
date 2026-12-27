@@ -88,6 +88,15 @@ export const dbPerServiceScene: SceneSpec = {
           { id: "c", label: "One after the other", icon: "timer", hue: "violet", value: "{composeSerialMs}", note: "{ordersMs} + {shippingMs}" },
         ],
       },
+      {
+        flows: [{ flow: "placeOwn", weight: 2 }, { flow: "shipOwn", weight: 1 }, { flow: "ask", weight: 1 }, { flow: "event", weight: 1 }],
+        rate: 2.5,
+        tiles: [
+          { id: "a", label: "Databases", icon: "db", hue: "amber", value: "2", note: "one for each service" },
+          { id: "b", label: "Shipping reads orders", icon: "shuffle", hue: "violet", value: "API or events", note: "never Orders' tables" },
+          { id: "c", label: "Order + delivery", icon: "timer", hue: "green", value: "{composeMs}", note: "ask both at once" },
+        ],
+      },
     ],
     widgets: { data: [{ kind: "custom", name: "schema" }] },
   },

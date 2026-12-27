@@ -109,7 +109,7 @@ export const eventDrivenScene: SceneSpec = {
         ],
       },
       {
-        flows: [{ flow: "pub", weight: 1 }, { flow: "e_em", weight: 1 }, { flow: "e_skip", weight: 0.5 }],
+        flows: [{ flow: "pub", weight: 1 }, { flow: "e_em", weight: 1 }, { flow: "e_skip", weight: "dupWeight" }],
         rate: 2,
         tiles: [
           { id: "a", label: "Duplicates acted on", icon: "checkCircle", hue: "green", value: "{dupActed}", note: "a day", mood: "good" },

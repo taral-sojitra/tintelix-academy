@@ -8,7 +8,7 @@ export const kafkaRabbitSteps: Step[] = [
     short: "RabbitMQ",
     text: [
       "Orders publishes each OrderPlaced event to a **RabbitMQ exchange** with the routing key order.placed. The exchange puts a copy into every queue bound to that key: one for Email, one for Loyalty.",
-      "Each reader takes a message, does its work and sends an **acknowledgement**, and RabbitMQ deletes the message. Kept after reading: **{rabbitStored}**. Exchanges can route by key, by pattern or to everyone. Because each message is handled once and RabbitMQ redelivers it when a reader fails, it suits work queues and per-message retries.",
+      "Each reader takes a message, does its work and sends an **acknowledgement**, and RabbitMQ deletes the message. Kept after reading: **{rabbitStored}**. Exchanges can route by key, by pattern or to everyone. Because each message in a queue goes to one reader, and RabbitMQ redelivers it if that reader fails before acknowledging, it suits work queues and per-message retries.",
     ],
     note: { kind: "idea", text: "A queue is a to-do list: once a job is done, it's crossed off." },
     sim: { mode: "steady", speed: 1 },

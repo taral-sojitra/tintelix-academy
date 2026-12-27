@@ -132,6 +132,19 @@ describe("board scene", () => {
       return scene.wireStyles().map((w) => w.wire).sort();
     };
     expect(wiresAt(0)).toEqual(["a_d", "u_a"]);
+    const scene1 = spec({
+      flows: { early: { path: [{ wire: "u_a", dir: 1, at: "app" }, { wire: "a_c", dir: 1, at: "cache" }], color: "cyan", faint: { to: 0 } } },
+      modes: [{ flows: [], tiles: [] }, { flows: [], tiles: [] }, { flows: [{ flow: "early", weight: 1 }], tiles: [] }],
+    });
+    const visible = ["users", "app", "cache", "db"];
+    const styled = (mode: number) => {
+      const { scene, sim } = setup({}, { visible, scene: scene1 });
+      scene.update(0.1, { step, stepIndex: 0, stepTime: 0, simTime: 0, inputs: { mode, load: 50 }, overridden: false, visible: new Set(visible), model, playing: true, reducedMotion: false }, sim);
+      return scene.wireStyles().find((w) => w.wire === "a_c");
+    };
+    expect(styled(0)?.alpha).toBe(0.14);
+    expect(styled(1)).toBeUndefined();
+    expect(styled(2)?.alpha).toBe(0.42);
     expect(wiresAt(1)).toEqual(["a_c", "a_d", "u_a"]);
     expect(wiresAt(2)).toEqual(["a_c", "a_d", "u_a"]);
   });

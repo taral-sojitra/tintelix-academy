@@ -26,39 +26,90 @@ function combos(l: Lesson, controls: string[], start: Record<string, number>): R
   );
 }
 
-const SINGULAR = /(?<![\d.,])\b1 (minutes|items|instances|seconds|calls|services|changes|orders|teams|messages|days|partitions|consumers|refunds|events|shoppers|snapshots|cores|pods|replicas|nodes|containers|lines|files|pages|traces|spans|deploys|requests|copies|retries|errors|hops|connections|stores|steps|fields|shipments|receipts|reads|writes|views|rows|jobs|layers|versions|tries|alerts)\b/;
+/** "1" before a plural noun (one optional word between), not part of a decimal; a few phrases are fine. */
+const SINGULAR = /(?<![\d.,])\b1 (?:[a-z]+ )?[a-z]+s\b/g;
+const SINGULAR_OK = /^1 (of|is|was|has|does|ms)\b/;
+const BROKEN = /NaN|undefined|Infinity|\{[A-Za-z][A-Za-z0-9]*\}/;
 
-describe("every Microservices step at every slider-end combination", () => {
-  it("shows no '1 <plural>', NaN, undefined, Infinity or unfilled {output}, widgets included", () => {
+/** Every position of one slider, at its step (at most 400, evenly spaced). */
+function positions(min: number, max: number, step = 1): number[] {
+  const n = Math.round((max - min) / step) + 1;
+  const stride = Math.max(1, Math.ceil(n / 400));
+  const out: number[] = [];
+  for (let k = 0; k < n; k += stride) out.push(Math.round((min + k * step) * 1e6) / 1e6);
+  if (out.at(-1) !== max) out.push(max);
+  return out;
+}
+
+/** What's wrong with this on-screen text, if anything. */
+function problemsIn(text: string): string[] {
+  const found: string[] = [];
+  for (const m of text.matchAll(SINGULAR)) if (!SINGULAR_OK.test(m[0]) && !text.slice(0, m.index).endsWith("PID ")) found.push(text.slice(Math.max(0, m.index - 50), m.index + 40));
+  const b = BROKEN.exec(text);
+  if (b) found.push(text.slice(Math.max(0, b.index - 50), b.index + 40));
+  return found;
+}
+
+describe("every Microservices step across its sliders", () => {
+  it("shows no '1 <plural>', NaN, undefined, Infinity or unfilled {output}: text, tiles, floats, widgets and cheatsheets", () => {
     let checked = 0;
     const problems = new Set<string>();
     for (const l of ms) {
       const board = l.scene.board!;
       const widgets = Object.values(board.widgets ?? {}).flat();
+      const sheet = l.model.run({ ...l.model.defaults, ...l.cheatsheetInputs });
+      for (const p of problemsIn(fillOutputs(l.cheatsheet.flatMap((c) => c.text).join(" | "), sheet).replaceAll("**", ""))) problems.add(`${l.id}/cheatsheet: …${p}…`);
       for (const s of l.steps) {
         const start = { ...l.model.defaults, ...s.model } as Record<string, number>;
-        for (const combo of combos(l, s.controls ?? [], start)) {
+        const controls = s.controls ?? [];
+        const sweeps = controls.flatMap((c) => positions(l.controls[c]!.min, l.controls[c]!.max, l.controls[c]!.step).map((v) => ({ [c]: v })));
+        for (const combo of [...combos(l, controls, start), ...sweeps]) {
           const d = l.model.run({ ...start, ...combo });
           const mode = board.modes[Math.min(board.modes.length - 1, Math.max(0, Math.round(d.mode ?? 0)))]!;
+          const floats = mode.flows.flatMap(({ flow }) => {
+            const f = board.flows[String(flow)]!;
+            return [f.float, ...(f.floats ?? [])].flatMap((x) => (x ? [x.text] : []));
+          });
           const templates = [
             ...s.text,
             s.note?.text ?? "",
-            ...(s.controls ?? []).map((c) => l.controls[c]!.readout ?? ""),
+            ...controls.map((c) => l.controls[c]!.readout ?? ""),
             ...mode.tiles.flatMap((t) => [t.value, t.note]),
             ...(s.changed ?? []).map((x) => x.value ?? ""),
             ...Object.values(board.subs ?? {}),
+            ...floats,
           ];
           const text = [fillOutputs(templates.join(" | "), d).replaceAll("**", ""), ...widgets.map((w) => widgetText(w, d))].join(" | ");
-          for (const re of [SINGULAR, /NaN|undefined|Infinity|\{[A-Za-z][A-Za-z0-9]*\}/]) {
-            const m = re.exec(text);
-            if (m) problems.add(`${l.id}/${s.id} at ${JSON.stringify(combo)}: …${text.slice(Math.max(0, m.index - 50), m.index + 40)}…`);
-          }
+          for (const p of problemsIn(text)) problems.add(`${l.id}/${s.id} at ${JSON.stringify(combo)}: …${p}…`);
           checked++;
         }
       }
     }
     expect([...problems]).toEqual([]);
-    expect(checked).toBeGreaterThan(150);
+    expect(checked).toBeGreaterThan(1000);
+  });
+});
+
+describe("lesson 2's contexts widget", () => {
+  it("lists the fields the model counts: one shared Product, then one card per context", () => {
+    const l = ms.find((x) => x.slug === "service-boundaries")!;
+    const w: BoardWidget = { kind: "custom", name: "contexts" };
+    const cards = (mode: number) => {
+      const d = l.model.run({ ...l.model.defaults, mode });
+      const host = document.createElement("div");
+      host.innerHTML = widgetHtml(w, "k");
+      const root = host.querySelector<HTMLElement>('[data-w="k"]')!;
+      paintWidget(root, w, d, 0);
+      const shown = [...root.querySelectorAll<HTMLElement>(".tx-ms-ctx-card")].filter((c) => !c.hidden && !c.closest("[hidden]"));
+      return { d, fields: shown.map((c) => c.querySelector("p")!.textContent!.split(" · ")) };
+    };
+    const one = cards(0);
+    expect(one.fields).toHaveLength(1);
+    expect(one.fields[0]).toHaveLength(one.d.sharedFields!);
+    const four = cards(2);
+    expect(four.fields).toHaveLength(four.d.contexts!);
+    expect(Math.max(...four.fields.map((f) => f.length))).toBe(four.d.contextFields);
+    expect(four.fields.flat()).toHaveLength(four.d.sharedFields!);
   });
 });
 

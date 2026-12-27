@@ -59,7 +59,7 @@ export const boundariesSteps: Step[] = [
     title: "Lines in the wrong place",
     short: "Wrong lines",
     text: [
-      "Lines drawn by capability can still be wrong. Say discounts got split: the rules live in Orders, the money in Payments. Now **{crossPct}** of changes cross a line: **{capCoordinated}** of this week's {changesPerWeek} need two teams, there are **{capDeploys}** deploys, and checkouts that touch a split rule call Payments too.",
+      "Lines drawn by capability can still be wrong. Say discounts got split: the rules live in Orders, the money in Payments. Now **{crossPct}** of changes cross a line: changes needing two teams: **{capCoordinated}** of this week's {changesPerWeek}, there are **{capDeploys}** deploys, and checkouts that touch a split rule call Payments too.",
       "Services that must change and ship together are a **distributed monolith**: all the cost of network calls and none of the freedom. It's worse than the monolith it replaced.",
     ],
     note: { kind: "turn", text: "Drag the share up to 80%: the week starts to look like the split by layer." },
