@@ -47,6 +47,13 @@ describe("a question card", () => {
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(before);
   });
 
+  it("speaks every unit in the bank in words, never as letters", () => {
+    const units = [...new Set(practiceQuestions.flatMap((q) => (q.type === "number" && q.unit ? [q.unit] : [])))];
+    const spelled = units.map(answerLabel).filter((l) => /\b(?:[A-Z]{2,}|[A-Z][a-z]?ps|ms|s)\b/.test(l.replace("Your answer", "")));
+    expect(spelled).toEqual([]);
+    expect(["Tbps", "PB", "GB a second"].map(answerLabel)).toEqual(["Your answer (terabits per second)", "Your answer (petabytes)", "Your answer (gigabytes a second)"]);
+  });
+
   it("labels the number box so it reads naturally aloud", () => {
     expect(["%", "ms", "s", "GB", "a second", "requests", "orders a second", undefined].map(answerLabel)).toEqual([
       "Your answer (percent)",

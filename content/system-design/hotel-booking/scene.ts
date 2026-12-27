@@ -63,7 +63,7 @@ export const hotelScene: SceneSpec = {
         flows: [{ flow: "searchDb", weight: 3 }, { flow: "book", weight: 2 }, { flow: "raceBad", weight: 1 }],
         rate: 7,
         tiles: [
-          { id: "a", label: "Sold twice", icon: "alert", hue: "amber", value: "{doubleBookings}/day", note: "{racePerThousand} in 1,000 bookings race", mood: "bad" },
+          { id: "a", label: "Sold twice", icon: "alert", hue: "amber", value: "{doubleBookings}/day", note: "{racePerThousand} in 1,000 are a second guest", mood: "bad" },
           { id: "b", label: "Isolation", icon: "sheet", hue: "violet", value: "not enough", note: "snapshots miss the conflict" },
           { id: "c", label: "Who finds out", icon: "users", hue: "cyan", value: "guest two", note: "at the front desk", mood: "bad" },
         ],

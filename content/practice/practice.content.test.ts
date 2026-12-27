@@ -70,8 +70,11 @@ describe("the Practice question bank", () => {
     expect(atomic.type === "choice" && atomic.options[atomic.answer]).toContain("expiry");
     // A search from the start covers at least a circle as wide as the trip.
     expect(step("maps-navigation", "every-road")).toContain("as wide as the trip");
-    // Each race has a winner and a loser; only the loser's room is sold twice.
-    expect(step("hotel-booking", "race")).toContain("losing half");
+    // A race has two guests; the second one's room is the one sold twice, so count second guests, not races.
+    expect(step("hotel-booking", "race")).toContain("the second guest in such a race");
+    const race = practiceQuestions.find((q) => q.id === "hotel-race")!;
+    expect(race.prompt).toContain("the second guest");
+    expect(race.type === "number" && race.trap).toBe(400);
     // A PUT stores its pieces, then records where they are, then is confirmed.
     expect(step("object-store-internals", "names")).toContain("records where they are");
   });

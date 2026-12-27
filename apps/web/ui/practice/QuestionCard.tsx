@@ -44,7 +44,16 @@ function optionOrder(n: number, id: string): number[] {
 }
 
 /** Short units spoken in full; anything else is read as written. */
-const SPOKEN: Record<string, string> = { "%": "percent", ms: "milliseconds", s: "seconds", GB: "gigabytes", "a second": "per second" };
+const SPOKEN: Record<string, string> = {
+  "%": "percent",
+  ms: "milliseconds",
+  s: "seconds",
+  GB: "gigabytes",
+  "GB a second": "gigabytes a second",
+  PB: "petabytes",
+  Tbps: "terabits per second",
+  "a second": "per second",
+};
 
 /** The number box's label, as a screen reader says it: "Your answer (milliseconds)". */
 export function answerLabel(unit?: string): string {

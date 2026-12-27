@@ -7,7 +7,7 @@ export const txnCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "Two-phase commit",
-    text: ["Prepare (lock and vote), then commit or abort everywhere. Atomic, but locks last from prepare to commit ({lockMs} against {workMs} here), and a coordinator crash after prepare leaves participants blocked."],
+    text: ["Prepare (lock and vote), then commit or abort everywhere. Atomic, but locks last from prepare to commit ({twoPhaseLockMs} against {workMs} here), and a coordinator crash after prepare leaves participants blocked."],
   },
   {
     heading: "Sagas",
