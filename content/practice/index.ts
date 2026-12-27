@@ -70,6 +70,14 @@ import { httpQuestions } from "./networks/http";
 import { portsSocketsQuestions } from "./networks/ports-sockets";
 import { tcpVsUdpQuestions } from "./networks/tcp-vs-udp";
 import { tlsQuestions } from "./networks/tls";
+import { apiKeysQuestions } from "./apis/api-keys";
+import { oauthJwtQuestions } from "./apis/oauth-jwt";
+import { corsQuestions } from "./apis/cors";
+import { apiRateLimitingQuestions } from "./apis/rate-limiting";
+import { apiIdempotencyQuestions } from "./apis/idempotency";
+import { graphqlQuestions } from "./apis/graphql";
+import { grpcQuestions } from "./apis/grpc";
+import { webhooksQuestions } from "./apis/webhooks";
 import { restQuestions } from "./apis/rest";
 import { endpointsQuestions } from "./apis/endpoints";
 import { parametersQuestions } from "./apis/parameters";
@@ -220,6 +228,17 @@ export const practiceQuestions: Question[] = [
   ...paginationQuestions,
   ...versioningQuestions,
   ...openapiQuestions,
+  // APIs, Security
+  ...apiKeysQuestions,
+  ...oauthJwtQuestions,
+  ...corsQuestions,
+  // APIs, Reliability
+  ...apiRateLimitingQuestions,
+  ...apiIdempotencyQuestions,
+  // APIs, Beyond REST
+  ...graphqlQuestions,
+  ...grpcQuestions,
+  ...webhooksQuestions,
   // Microservices, Foundations (monolith vs microservices is shared with System Design)
   ...serviceBoundariesQuestions,
   ...databasePerServiceQuestions,
