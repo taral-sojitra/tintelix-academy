@@ -9,6 +9,8 @@ import { Md } from "../sql/Md";
 import { StepPredict } from "../sql/StepPredict";
 import { ApiReference } from "./ApiReference";
 import { ExchangeList, Reply } from "./ExchangeView";
+import { recordPrediction } from "../practice/record";
+import { getStore } from "../store";
 
 const TAGS: Record<ApiStep["tag"], string> = { concept: "Concept", request: "Request", predict: "Predict", "watch-out": "Watch out", pattern: "Pattern" };
 
@@ -190,7 +192,10 @@ export function ApiWalkthrough({ lesson, send }: { lesson: ApiLesson; send: Send
             </code>
           </pre>
         )}
-        {step.predict && <StepPredict key={step.id} predict={step.predict} chosen={answers[step.id]} onPick={(i) => setAnswers((a) => ({ ...a, [step.id]: i }))} />}
+        {step.predict && <StepPredict key={step.id} predict={step.predict} chosen={answers[step.id]} onPick={(i) => {
+              setAnswers((a) => ({ ...a, [step.id]: i }));
+              void recordPrediction(getStore(), lesson.id, step.id, i, i === step.predict!.answer);
+            }} />}
       </div>
       {run?.kind === "error" && (
         <div className="walk-error" role="alert">

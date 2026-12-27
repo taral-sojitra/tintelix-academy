@@ -10,6 +10,7 @@ import { Icon } from "../Icon";
 import { StepNarrative } from "./StepNarrative";
 import { StepTrack } from "./StepTrack";
 import { TryIt } from "./TryIt";
+import { dropStepLink, linkedStepIndex } from "./step-link";
 
 const NEXT_SPEED: Record<Speed, Speed> = { 1: 2, 2: 0.5, 0.5: 1 };
 
@@ -44,7 +45,9 @@ export function LessonPlayer({ subject, slug }: { subject: string; slug: string 
     };
     store.getProgress(lesson.id).then((saved) => {
       if (cancelled || !stageRef.current) return;
-      player = createPlayer(lesson, stageRef.current, { startStep: saved?.lastStep ?? 0, hud: hudRef.current ?? undefined });
+      const linked = linkedStepIndex(lesson.steps.map((s) => s.id));
+      player = createPlayer(lesson, stageRef.current, { startStep: linked ?? saved?.lastStep ?? 0, hud: hudRef.current ?? undefined });
+      dropStepLink();
       playerRef.current = player;
       stageRef.current.dataset.ready = "true";
       player.on("step", () => {

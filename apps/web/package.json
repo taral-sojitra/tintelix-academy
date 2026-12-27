@@ -23,6 +23,7 @@
     "@tintelix/api": "workspace:*",
     "@tintelix/content": "workspace:*",
     "@tintelix/dsa": "workspace:*",
+    "@tintelix/practice": "workspace:*",
     "@tintelix/schema": "workspace:*",
     "@tintelix/shell": "workspace:*",
     "@tintelix/sql": "workspace:*",

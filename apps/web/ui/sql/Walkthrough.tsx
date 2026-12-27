@@ -8,6 +8,8 @@ import type { SqlClient } from "./client";
 import { Md } from "./Md";
 import { StepPanels, firstTab, type Panel } from "./StepPanels";
 import { StepPredict } from "./StepPredict";
+import { recordPrediction } from "../practice/record";
+import { getStore } from "../store";
 
 const TAGS: Record<SqlStep["tag"], string> = {
   concept: "Concept",
@@ -142,7 +144,10 @@ export function Walkthrough({ lesson, client }: { lesson: SqlLesson; client: Pic
           </pre>
         )}
         {step.params && <p className="walk-params">Sent with {step.params.map((v, i) => `$${i + 1} = “${v}”`).join(", ")}</p>}
-        {step.predict && <StepPredict key={step.id} predict={step.predict} chosen={answers[step.id]} onPick={(i) => setAnswers((a) => ({ ...a, [step.id]: i }))} />}
+        {step.predict && <StepPredict key={step.id} predict={step.predict} chosen={answers[step.id]} onPick={(i) => {
+              setAnswers((a) => ({ ...a, [step.id]: i }));
+              void recordPrediction(getStore(), lesson.id, step.id, i, i === step.predict!.answer);
+            }} />}
       </div>
       {failed(fetched) && (
         <div className="walk-error" role="alert">

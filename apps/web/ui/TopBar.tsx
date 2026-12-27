@@ -12,8 +12,8 @@ type Tab = { label: string; icon: IconName; href?: string; match?: (p: string) =
 const isSheet = (p: string) => p === "/cheatsheets" || p.endsWith("/cheatsheet") || p === "/dsa/patterns";
 
 const TABS: Tab[] = [
-  { label: "Learn", icon: "learn", href: "/", match: (p) => p === "/" || (/^\/[a-z-]+(\/[a-z0-9-]+)?$/.test(p) && !p.startsWith("/components") && !isSheet(p)) },
-  { label: "Practice", icon: "practice" },
+  { label: "Learn", icon: "learn", href: "/", match: (p) => p === "/" || (/^\/[a-z-]+(\/[a-z0-9-]+)?$/.test(p) && !p.startsWith("/components") && !p.startsWith("/practice") && !isSheet(p)) },
+  { label: "Practice", icon: "practice", href: "/practice", match: (p) => p.startsWith("/practice") },
   { label: "Design Lab", icon: "lab" },
   { label: "Components", icon: "blocks", href: "/components", match: (p) => p.startsWith("/components") },
   { label: "Cheatsheets", icon: "sheet", href: "/cheatsheets", match: isSheet },
