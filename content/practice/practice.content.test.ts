@@ -9,7 +9,7 @@ describe("the Practice question bank", () => {
   });
 
   /** System Design modules whose lessons have their questions. */
-  const COVERED = ["Measuring systems", "Scaling out", "Speed", "Data storage", "Consistency", "Messaging and reliability", "Services", "Staying up", "Case studies: the method and the classics"];
+  const COVERED = ["Measuring systems", "Scaling out", "Speed", "Data storage", "Consistency", "Messaging and reliability", "Services", "Staying up", "Case studies: the method and the classics", "Case studies: social and real time"];
 
   it("has 3 questions on 3 different steps for each covered lesson, and every type in each covered module", () => {
     const modules = subjects.find((x) => x.id === "system-design")!.modules.filter((m) => COVERED.includes(m.title));

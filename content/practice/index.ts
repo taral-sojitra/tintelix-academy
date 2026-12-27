@@ -5,6 +5,7 @@ import { bloomFiltersQuestions } from "./system-design/bloom-filters";
 import { cachingQuestions } from "./system-design/caching";
 import { capTheoremQuestions } from "./system-design/cap-theorem";
 import { cdnQuestions } from "./system-design/cdn";
+import { chatAppQuestions } from "./system-design/chat-app";
 import { consistencyModelsQuestions } from "./system-design/consistency-models";
 import { consistentHashingQuestions } from "./system-design/consistent-hashing";
 import { designMethodQuestions } from "./system-design/design-method";
@@ -19,15 +20,21 @@ import { keyValueStoreQuestions } from "./system-design/key-value-store";
 import { latencyPercentilesQuestions } from "./system-design/latency-percentiles";
 import { leaderElectionQuestions } from "./system-design/leader-election";
 import { loadBalancingQuestions } from "./system-design/load-balancing";
+import { mapsNavigationQuestions } from "./system-design/maps-navigation";
 import { messageQueuesQuestions } from "./system-design/message-queues";
 import { monolithVsMicroservicesQuestions } from "./system-design/monolith-vs-microservices";
 import { multiRegionQuestions } from "./system-design/multi-region";
+import { nearbyFriendsQuestions } from "./system-design/nearby-friends";
+import { notificationServiceQuestions } from "./system-design/notification-service";
 import { objectStorageQuestions } from "./system-design/object-storage";
+import { photoFeedQuestions } from "./system-design/photo-feed";
 import { proxiesQuestions } from "./system-design/proxies";
+import { proximityServiceQuestions } from "./system-design/proximity-service";
 import { queueingQuestions } from "./system-design/queueing";
 import { rateLimitingQuestions } from "./system-design/rate-limiting";
 import { replicationQuestions } from "./system-design/replication";
 import { retriesAndCircuitBreakersQuestions } from "./system-design/retries-and-circuit-breakers";
+import { rideHailingQuestions } from "./system-design/ride-hailing";
 import { searchAutocompleteQuestions } from "./system-design/search-autocomplete";
 import { searchEngineQuestions } from "./system-design/search-engine";
 import { shardingQuestions } from "./system-design/sharding";
@@ -89,4 +96,12 @@ export const practiceQuestions: Question[] = [
   ...webCrawlerQuestions,
   ...searchEngineQuestions,
   ...searchAutocompleteQuestions,
+  // Module 10, Case studies: social and real time
+  ...notificationServiceQuestions,
+  ...photoFeedQuestions,
+  ...chatAppQuestions,
+  ...proximityServiceQuestions,
+  ...nearbyFriendsQuestions,
+  ...rideHailingQuestions,
+  ...mapsNavigationQuestions,
 ];
