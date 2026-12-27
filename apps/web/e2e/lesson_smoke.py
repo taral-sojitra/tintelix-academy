@@ -1670,8 +1670,8 @@ async def net_ports_flow(page):
         await page.keyboard.press("ArrowRight")
     await expect(page.locator(".narr h2")).to_have_text("A client can run out of ports")
     await expect(page.locator("[data-tile='b'] .tx-v")).to_have_text("43%", timeout=8000)
-    conns = page.locator("section.try", has=page.locator("#ctl-connsPerSec"))
-    await set_range(page, "#ctl-connsPerSec", 1000)
+    conns = page.locator("section.try", has=page.locator("#ctl-connsPerSecond"))
+    await set_range(page, "#ctl-connsPerSecond", 1000)
     await expect(conns.locator(".try-readout")).to_contain_text("53%")
     return "Ports lesson: 3 programs listening; two tabs told apart by source port; 200 new connections a second hold 43% of client ports, 1,000 a second make 53% fail"
 

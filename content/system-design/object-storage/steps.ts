@@ -7,7 +7,7 @@ export const uploadSteps: Step[] = [
     title: "Uploads tie up the app servers",
     short: "Through the app",
     text: [
-      "Phones upload {uploadsPerSec} photos a second, {fileMb} MB each, and the app passes every byte on to object storage. On a {clientMbps} Mbit/s phone link one upload takes {uploadSec}, and the worker handling it waits the whole time.",
+      "Phones upload {uploadsPerSecond} photos a second, {fileMb} MB each, and the app passes every byte on to object storage. On a {clientMbps} Mbit/s phone link one upload takes {uploadSec}, and the worker handling it waits the whole time.",
       "By Little's law that keeps **{busyWorkers}** workers busy, so the app needs **{serversNeeded}** servers, and {appGbps} Gbit/s crosses them, just to move bytes it never reads.",
     ],
     note: { kind: "idea", text: "Object storage (S3, Azure Blob, GCS) keeps files under flat keys behind a plain HTTP API, with no servers for you to size." },
@@ -66,7 +66,7 @@ export const uploadSteps: Step[] = [
     title: "What object storage taught us",
     short: "Recap",
     text: [
-      "Keep big bytes off your servers: a short-lived signed URL lets the client upload straight to object storage, and {serversNeeded} server signs for {uploadsPerSec} uploads a second.",
+      "Keep big bytes off your servers: a short-lived signed URL lets the client upload straight to object storage, and {serversNeeded} server signs for {uploadsPerSecond} uploads a second.",
       "Send big files in parts so a dropped connection costs one part ({redoMb} MB), not the whole file.",
     ],
     note: { kind: "next", text: "Coming up in CAP theorem: what a network split forces a database to choose." },

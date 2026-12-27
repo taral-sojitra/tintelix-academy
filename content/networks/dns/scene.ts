@@ -62,7 +62,7 @@ export const dnsScene: SceneSpec = {
         flows: [{ flow: "hit", weight: 3 }, { flow: "visit", weight: 2 }],
         rate: 2,
         tiles: [
-          { id: "a", label: "Answer lives", icon: "timer", hue: "violet", value: "{ttlSec} s", note: "its TTL" },
+          { id: "a", label: "Answer lives", icon: "timer", hue: "violet", value: "{ttlSec}", note: "its TTL" },
           { id: "b", label: "Cache hit", icon: "check", hue: "green", value: "{cachedMs}", note: "resolver answers at once", mood: "good" },
           { id: "c", label: "Usual miss", icon: "timer", hue: "amber", value: "{warmMs}", note: "root and .com still cached" },
         ],

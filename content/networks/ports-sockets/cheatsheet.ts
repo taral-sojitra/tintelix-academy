@@ -15,6 +15,6 @@ export const portsCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "Port exhaustion",
-    text: ["Closed connections hold their port ~{timeWaitSec} s. One client to one server address and port tops out near {maxRate} new connections a second. Reuse connections with a pool."],
+    text: ["Closed connections hold their port ~{timeWaitSec}. One client to one server address and port tops out near {maxRate} new connections a second. Reuse connections with a pool."],
   },
 ];

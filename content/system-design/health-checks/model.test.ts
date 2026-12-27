@@ -10,7 +10,7 @@ describe("health-check model", () => {
     expect(o.perServer).toBe(80);
     expect(o.inRotation).toBe(10);
     expect(show({ checks: 0 }, "failedPct")).toBe("10%");
-    expect(o.failedPerSec).toBeCloseTo(80, 9);
+    expect(o.failedPerSecond).toBeCloseTo(80, 9);
   });
 
   it("checks eject the dead server after interval × threshold, losing only that window's share", () => {

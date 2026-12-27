@@ -10,7 +10,7 @@ export const healthSteps: Step[] = [
     short: "Silent death",
     text: [
       "{servers} {servers:server shares|servers share} {rps} requests a second, {perServer} each. One of them dies without a sound: no error page, no alarm.",
-      "The balancer doesn't know, so it keeps sending that server its share: **{failedPct}** of requests fail, {failedPerSec} every second, for as long as nobody notices.",
+      "The balancer doesn't know, so it keeps sending that server its share: **{failedPct}** of requests fail, {failedPerSecond} every second, for as long as nobody notices.",
     ],
     note: { kind: "watch", text: "Every red reply comes from the same server. Nothing on the balancer's side looks wrong." },
     sim: { mode: "steady", speed: 1 },
@@ -53,7 +53,7 @@ export const healthSteps: Step[] = [
     title: "Cap how many can leave",
     short: "Ejection cap",
     text: [
-      "Cap ejections: at most {maxEjectPct} of the fleet may be out at once. The stalled server still leaves, but the other {inRotation} stay in rotation, slow but serving: **{servedPct}** of requests get through instead of none.",
+      "Cap ejections: at most {maxEjectPct} of the fleet may be out at once. The stalled server still leaves, but the rest stay in rotation ({inRotation} {inRotation:server|servers}), slow but serving: **{servedPct}** of requests get through instead of none.",
       "When every server looks unhealthy at once, the check or a shared dependency is the likelier culprit. Some balancers fail open for exactly that reason and send traffic to all of them anyway. Try it: raise the cap.",
     ],
     note: { kind: "idea", text: "Also wait for a few more missed checks before ejecting, and treat the limit the extra load exposed as the real incident." },

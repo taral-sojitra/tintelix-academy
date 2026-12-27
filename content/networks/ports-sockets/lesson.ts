@@ -16,7 +16,7 @@ export const portsLesson: Lesson = {
   scene: portsScene,
   model: portsModel,
   controls: {
-    connsPerSec: {
+    connsPerSecond: {
       label: "New connections a second",
       min: 0,
       max: 1500,

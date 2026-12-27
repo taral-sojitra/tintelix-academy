@@ -1,5 +1,6 @@
 import { Component } from "./component";
 import { boardOutputs, boardTexts } from "./board";
+import { PLACEHOLDER } from "./format";
 import { Lesson, SCENE_MODES } from "./lesson";
 import { Subject } from "./subject";
 
@@ -7,7 +8,7 @@ export const MAX_TITLE = 40;
 
 /** Names quoted as {name} in content text, in order of appearance. */
 export function quotedOutputs(text: string): string[] {
-  return [...text.matchAll(/\{([A-Za-z][A-Za-z0-9]*)(?::[^{}|]*\|[^{}]*)?\}/g)].map((m) => m[1]!);
+  return [...text.matchAll(PLACEHOLDER)].map((m) => m[1]!);
 }
 
 /** Every rule the content build enforces. An empty result means the content is valid. */
@@ -101,6 +102,8 @@ export function checkContent(input: { subjects: Subject[]; lessons: Lesson[]; co
       }
     }
     const defaults = lesson.model.run(lesson.model.defaults);
+    for (const name of Object.keys(defaults)) if (name.endsWith("PerSec")) problems.push(`${id}: output ${name} ends in Sec, so it shows as a duration; name a rate …PerSecond`);
+    for (const name of Object.keys(lesson.controls)) if (name.endsWith("PerSec")) problems.push(`${id}: control ${name} ends in Sec, so it shows as a duration; name a rate …PerSecond`);
     for (const [name, control] of Object.entries(lesson.controls)) {
       for (const q of quotedOutputs(control.readout ?? "")) if (!(q in defaults)) problems.push(`${id}/control ${name} quotes {${q}}, which the model does not produce`);
     }

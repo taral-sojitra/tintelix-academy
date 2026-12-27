@@ -30,7 +30,7 @@ export const httpScene: SceneSpec = {
     s2: { x: 760, y: 134, w: 210, h: 56, kind: "origin", label: "example.com", sub: "TCP + TLS" },
     b3: { x: 110, y: 224, w: 200, h: 56, kind: "users", label: "Browser", sub: "1 connection" },
     s3: { x: 760, y: 224, w: 210, h: 56, kind: "origin", label: "example.com", sub: "QUIC on UDP" },
-    load: { x: 20, y: 298, w: 960, h: 152, kind: "curve", label: "Loading the page", sub: "{resources} {resources:file|files} after the HTML" },
+    load: { x: 20, y: 298, w: 960, h: 152, kind: "curve", label: "Loading the page", sub: "the files after the HTML" },
   },
   wires: {
     w1: { from: [310, 72], to: [760, 72], label: "one request at a time per connection" },

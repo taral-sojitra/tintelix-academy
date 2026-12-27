@@ -84,9 +84,16 @@ export function formatOutput(name: string, value: number): string {
  * else `many` ("{calls} {calls:call|calls}" reads "1 call", "5 calls"); unknown names stay as they are.
  */
 export function fillOutputs(text: string, outputs: Outputs): string {
-  return text.replace(/\{([A-Za-z][A-Za-z0-9]*)(?::([^{}|]*)\|([^{}]*))?\}/g, (all, name: string, one?: string, many?: string) => {
+  return text.replace(PLACEHOLDER, (all, name: string, one?: string, many?: string) => {
     if (!(name in outputs)) return all;
-    const shown = formatOutput(name, outputs[name]!);
-    return one === undefined ? shown : shown === "1" ? one : many!;
+    return one === undefined ? formatOutput(name, outputs[name]!) : wordFor(name, outputs[name]!, one, many!);
   });
 }
+
+/** `one` when the output shows as "1" (so 1.03 counts, 1.4 doesn't), else `many`: for text built in code. */
+export function wordFor(name: string, value: number, one: string, many: string): string {
+  return formatOutput(name, value) === "1" ? one : many;
+}
+
+/** A {name} or {name:one|many} placeholder; group 1 is the output's name, groups 2 and 3 the two words. */
+export const PLACEHOLDER = /\{([A-Za-z][A-Za-z0-9]*)(?::([^{}|]*)\|([^{}]*))?\}/g;

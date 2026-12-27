@@ -30,7 +30,7 @@ export const arpLesson: Lesson = {
       max: 600,
       step: 5,
       unit: "s",
-      readout: "One question every **{cacheSec} s**: {savedPct} less broadcast noise.",
+      readout: "One question every **{cacheSec}**: {savedPct} less broadcast noise.",
     },
   },
   steps: arpSteps,

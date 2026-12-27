@@ -41,7 +41,7 @@ export const scalingSteps: Step[] = [
     title: "Scale out: more boxes",
     short: "Scale out",
     text: [
-      "Instead, run many ordinary servers of {nodeCores} cores behind a load balancer that spreads requests across them. If nothing is shared, {nodes} {nodes:server does|servers do} {speedup}× the work of one: **{capacity}** a second, enough for everyone.",
+      "Instead, run many ordinary servers of {nodeCores} cores behind a load balancer that spreads requests across them. If nothing is shared, {nodes} {nodes:server does|servers do} {speedup}× the work of one: **{capacity}** a second, and each server you add adds more.",
       "There is no ceiling: add servers as traffic grows, and lose only a slice of capacity when one fails. Try it: change the number of servers.",
     ],
     note: { kind: "tip", text: "Scaling out needs work that splits: any server must be able to answer any request. That is why app servers keep no state of their own." },

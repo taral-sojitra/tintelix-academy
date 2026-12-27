@@ -8,7 +8,7 @@ export const ordersSteps: Step[] = [
     short: "The ask",
     text: [
       "Show stock on every product page, take orders, charge for them, and never sell a unit that isn't there, including during a flash sale when everyone wants the same item in the same minute. If a step fails after stock was taken, give it back.",
-      "{skus} items in {warehouses} warehouses is **{rowsM} million** stock rows ({storageGb} GB). A normal day is {readAvg} reads and {writeAvg} writes a second. A flash sale of {stock} units: {buyers} people try to buy within {windowSec} seconds, **{flashWrites}** checkouts a second on one row.",
+      "{skus} items in {warehouses} warehouses is **{rowsM} million** stock rows ({storageGb} GB). A normal day is {readAvg} reads and {writeAvg} writes a second. A flash sale of {stock} units: {buyers} people try to buy within {windowSec}, **{flashWrites}** checkouts a second on one row.",
     ],
     note: { kind: "idea", text: "Averages say nothing about one hot item. The flash sale is the design's real test." },
     sim: { mode: "none", speed: 1 },

@@ -1,6 +1,6 @@
 import { caching } from "../../../content/system-design/caching/lesson";
 import { cdn } from "../../../content/system-design/cdn/lesson";
-import { fillOutputs, formatOutput } from "./format";
+import { fillOutputs, formatOutput, wordFor } from "./format";
 
 describe("formatOutput keeps Caching as it reads today", () => {
   // Recorded before the duration, near-100% and small-number rules. dbBusy is left out: it is an
@@ -273,5 +273,14 @@ describe("fillOutputs word choice", () => {
   it("leaves unknown names and JSON braces as they are", () => {
     expect(fillOutputs("{gone:call|calls}", {})).toBe("{gone:call|calls}");
     expect(fillOutputs('{"id":7}', { id: 1 })).toBe('{"id":7}');
+  });
+});
+
+describe("wordFor", () => {
+  it("picks the word by how the output shows, for text built in code", () => {
+    expect(wordFor("replicas", 1, "replica", "replicas")).toBe("replica");
+    expect(wordFor("replicas", 1.03, "replica", "replicas")).toBe("replica");
+    expect(wordFor("replicas", 3, "replica", "replicas")).toBe("replicas");
+    expect(wordFor("replicas", 1.4, "replica", "replicas")).toBe("replicas");
   });
 });

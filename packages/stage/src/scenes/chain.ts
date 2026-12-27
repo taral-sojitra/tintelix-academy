@@ -1,5 +1,5 @@
 import type { Inputs, Outputs, SceneNode, SceneSpec } from "@tintelix/schema";
-import { formatOutput } from "@tintelix/schema/format";
+import { formatOutput, wordFor } from "@tintelix/schema/format";
 import type { Effects } from "../effects";
 import { nodeHead } from "../render/dom";
 import { chain, CHAIN_MAX } from "../routers/chain";
@@ -133,7 +133,7 @@ export function createChainScene(o: { fx: Effects; rand: () => number; scene: Sc
     tiles(d): Tile[] {
       return [
         { id: "each", label: "Each service", icon: "server", hue: "violet", value: formatOutput("perAvail", d.perAvail ?? 0), note: `down ${formatOutput("perDowntime", d.perDowntime ?? 0)} a month`, mood: "good" },
-        { id: "path", label: "Checkout path", icon: "activity", hue: "cyan", value: formatOutput("pathAvail", d.pathAvail ?? 0), note: `${formatOutput("services", d.services ?? 0)} services in a row`, mood: (d.pathAvail ?? 0) < (d.perAvail ?? 0) ? "bad" : "good" },
+        { id: "path", label: "Checkout path", icon: "activity", hue: "cyan", value: formatOutput("pathAvail", d.pathAvail ?? 0), note: `${formatOutput("services", d.services ?? 0)} ${wordFor("services", d.services ?? 0, "service", "services")} in a row`, mood: (d.pathAvail ?? 0) < (d.perAvail ?? 0) ? "bad" : "good" },
         { id: "down", label: "Down a month", icon: "hourglass", hue: "amber", value: formatOutput("pathDowntime", d.pathDowntime ?? 0), note: "the whole checkout", mood: (d.pathDowntime ?? 0) > (d.perDowntime ?? 0) ? "bad" : "good" },
         { id: "failed", label: "Failed per million", icon: "alert", hue: "blue", value: formatOutput("failedPerMillion", d.failedPerMillion ?? 0), note: "checkouts", mood: "" },
         { id: "nines", label: "Nines", icon: "gauge", hue: "green", value: formatOutput("nines", d.nines ?? 0), note: "of the whole path", mood: "" },

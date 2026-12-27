@@ -11,7 +11,7 @@ export const arpCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "The cache",
-    text: ["Answers are kept for a while ({cacheSec} s here). With {devices} devices and no cache, {packetsPerMin} packets a minute would mean {noiseNoCache} broadcast frames a minute; with it, {noiseCached}."],
+    text: ["Answers are kept for a while ({cacheSec} here). With {devices} devices and no cache, {packetsPerMin} packets a minute would mean {noiseNoCache} broadcast frames a minute; with it, {noiseCached}."],
   },
   {
     heading: "Watch out",

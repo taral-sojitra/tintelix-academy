@@ -63,7 +63,7 @@ export const arpScene: SceneSpec = {
         flows: [{ flow: "data", weight: 1 }],
         rate: 2,
         tiles: [
-          { id: "a", label: "Cached for", icon: "timer", hue: "green", value: "{cacheSec} s", note: "then it asks again" },
+          { id: "a", label: "Cached for", icon: "timer", hue: "green", value: "{cacheSec}", note: "then it asks again" },
           { id: "b", label: "Broadcasts now", icon: "users", hue: "violet", value: "0", note: "until the entry expires" },
           { id: "c", label: "Packets", icon: "activity", hue: "cyan", value: "{packetsPerMin}/min", note: "straight to the router's MAC" },
         ],
@@ -74,7 +74,7 @@ export const arpScene: SceneSpec = {
         rate: 3,
         tiles: [
           { id: "a", label: "No cache", icon: "alert", hue: "amber", value: "{noiseNoCache}/min", note: "frames others must read", mood: "bad" },
-          { id: "b", label: "With a cache", icon: "check", hue: "green", value: "{noiseCached}/min", note: "one question every {cacheSec} s", mood: "good" },
+          { id: "b", label: "With a cache", icon: "check", hue: "green", value: "{noiseCached}/min", note: "one question every {cacheSec}", mood: "good" },
           { id: "c", label: "Saved", icon: "gauge", hue: "violet", value: "{savedPct}", note: "of the broadcast noise" },
         ],
       },

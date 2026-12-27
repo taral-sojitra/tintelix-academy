@@ -1,5 +1,5 @@
 import type { Inputs, Outputs, SceneNode, SceneSpec } from "@tintelix/schema";
-import { formatOutput } from "@tintelix/schema/format";
+import { formatOutput, wordFor } from "@tintelix/schema/format";
 import { unit } from "@tintelix/schema/ring";
 import type { Effects } from "../effects";
 import { nodeHead } from "../render/dom";
@@ -93,7 +93,7 @@ export function createBloomScene(o: { fx: Effects; rand: () => number; scene: Sc
       return [
         { id: "a", label: "Disk reads", icon: "db", hue: "amber", value: f("diskReads", d), note: `a second, ${f("savedPct", d)} fewer`, mood: "good" },
         { id: "b", label: "False positives", icon: "activity", hue: "violet", value: f("fpPct", d), note: `${f("falsePosRps", d)} a second read the disk for nothing`, mood: (d.fpPct ?? 0) > 5 ? "bad" : "" },
-        { id: "c", label: "Filter size", icon: "stack", hue: "blue", value: `${f("filterMb", d)} MB`, note: `${f("hashes", d)} hashes · ${f("actualBits", d)} bits a key`, mood: "" },
+        { id: "c", label: "Filter size", icon: "stack", hue: "blue", value: `${f("filterMb", d)} MB`, note: `${f("hashes", d)} ${wordFor("hashes", d.hashes ?? 0, "hash", "hashes")} · ${f("actualBits", d)} ${wordFor("actualBits", d.actualBits ?? 0, "bit", "bits")} a key`, mood: "" },
         { id: "d", label: "Turned away", icon: "target", hue: "green", value: f("rejectedRps", d), note: "a second: definitely not here", mood: "good" },
       ];
     },

@@ -1,5 +1,5 @@
 import type { Inputs, Outputs, SceneNode, SceneSpec } from "@tintelix/schema";
-import { formatOutput } from "@tintelix/schema/format";
+import { formatOutput, wordFor } from "@tintelix/schema/format";
 import type { Effects } from "../effects";
 import { nodeHead } from "../render/dom";
 import { repl } from "../routers/repl";
@@ -121,7 +121,7 @@ export function createReplScene(o: { fx: Effects; rand: () => number; scene: Sce
       return [
         { id: "a", label: "Reads per replica", icon: "db", hue: "cyan", value: f("perReplicaReads", d), note: `${f("replicaBusyPct", d)} busy`, mood: (d.replicaBusyPct ?? 0) > 85 ? "bad" : "" },
         { id: "b", label: "Writes", icon: "activity", hue: "amber", value: f("writeRps", d), note: `all on the primary, ${f("primaryBusyPct", d)} busy`, mood: "" },
-        { id: "c", label: "Read capacity", icon: "gauge", hue: "green", value: f("maxReadRps", d), note: `${f("replicas", d)} replicas × ${f("nodeCap", d)} a second`, mood: "" },
+        { id: "c", label: "Read capacity", icon: "gauge", hue: "green", value: f("maxReadRps", d), note: `${f("replicas", d)} ${wordFor("replicas", d.replicas ?? 0, "replica", "replicas")} × ${f("nodeCap", d)} a second`, mood: "" },
       ];
     },
 

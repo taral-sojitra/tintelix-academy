@@ -35,7 +35,7 @@ export const dnsSteps: Step[] = [
     title: "Remember answers for their TTL",
     short: "The cache",
     text: [
-      "Every answer comes with a **TTL** (time to live): example.com's says **{ttlSec} s**. The resolver keeps it that long, so the next person to ask gets it in **{cachedMs}**. The root's and .com's answers have TTLs of days, so they're almost always cached; a usual miss only makes the last trip, **{warmMs}**.",
+      "Every answer comes with a **TTL** (time to live): example.com's says **{ttlSec}**. The resolver keeps it that long, so the next person to ask gets it in **{cachedMs}**. The root's and .com's answers have TTLs of days, so they're almost always cached; a usual miss only makes the last trip, **{warmMs}**.",
       "Your browser and operating system cache answers too, so most lookups never leave the laptop at all.",
     ],
     sim: { mode: "steady", speed: 1 },
