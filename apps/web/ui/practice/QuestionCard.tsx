@@ -25,7 +25,7 @@ function startOrder(items: string[], id: string): string[] {
 }
 
 /** A seeded shuffle of 0..n-1: the same seed (a question and a day) always gives the same order. */
-function optionOrder(n: number, id: string): number[] {
+export function optionOrder(n: number, id: string): number[] {
   let seed = [...id].reduce((h, ch) => Math.imul(h ^ ch.charCodeAt(0), 2654435761) >>> 0, 2166136261);
   const next = () => {
     // mulberry32
@@ -52,6 +52,7 @@ const SPOKEN: Record<string, string> = {
   "GB a second": "gigabytes a second",
   PB: "petabytes",
   Tbps: "terabits per second",
+  "Mbit/s": "megabits a second",
   "a second": "per second",
 };
 

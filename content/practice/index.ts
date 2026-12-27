@@ -70,6 +70,13 @@ import { httpQuestions } from "./networks/http";
 import { portsSocketsQuestions } from "./networks/ports-sockets";
 import { tcpVsUdpQuestions } from "./networks/tcp-vs-udp";
 import { tlsQuestions } from "./networks/tls";
+import { bandwidthQuestions } from "./networks/bandwidth";
+import { firewallsQuestions } from "./networks/firewalls";
+import { latencyQuestions } from "./networks/latency";
+import { natQuestions } from "./networks/nat";
+import { proxiesVpnsQuestions } from "./networks/proxies-vpns";
+import { routingQuestions } from "./networks/routing";
+import { switchesRoutersQuestions } from "./networks/switches-routers";
 
 export { learnCards } from "./learn";
 
@@ -163,4 +170,13 @@ export const practiceQuestions: Question[] = [
   ...dnsQuestions,
   ...httpQuestions,
   ...tlsQuestions,
+  // Networks, module 5: Moving packets (load balancing is shared with System Design)
+  ...switchesRoutersQuestions,
+  ...routingQuestions,
+  ...natQuestions,
+  ...firewallsQuestions,
+  ...proxiesVpnsQuestions,
+  // Networks, module 6: Performance
+  ...latencyQuestions,
+  ...bandwidthQuestions,
 ];

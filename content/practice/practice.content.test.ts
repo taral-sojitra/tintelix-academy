@@ -12,7 +12,7 @@ describe("the Practice question bank", () => {
   /** Per subject, the modules whose lessons have their questions. */
   const COVERED: Record<string, string[]> = {
     "system-design": ["Measuring systems", "Scaling out", "Speed", "Data storage", "Consistency", "Messaging and reliability", "Services", "Staying up", "Case studies: the method and the classics", "Case studies: social and real time", "Case studies: media and files", "Case studies: data pipelines", "Case studies: money and orders"],
-    networks: ["Models", "Addressing", "Transport", "Application"],
+    networks: ["Models", "Addressing", "Transport", "Application", "Moving packets", "Performance"],
   };
   /** Subjects that must have every module covered. */
   const COMPLETE = ["system-design"];
