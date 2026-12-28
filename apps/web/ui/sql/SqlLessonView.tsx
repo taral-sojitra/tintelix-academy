@@ -49,7 +49,15 @@ export function SqlLessonView({ slug, makeClient = workerClient }: { slug: strin
   const draft = drafts[task.id] ?? task.starter;
   const showing = useRef(task.id);
   showing.current = task.id;
-  const setDraft = useCallback((sql: string) => setDrafts((d) => ({ ...d, [task.id]: sql })), [task.id]);
+  /** The learner has typed, run or picked: saved progress that arrives after that leaves them where they are. */
+  const acted = useRef(false);
+  const setDraft = useCallback(
+    (sql: string) => {
+      acted.current = true;
+      setDrafts((d) => ({ ...d, [task.id]: sql }));
+    },
+    [task.id],
+  );
 
   // One worker per page; replay the first task's starter so the stage isn't empty.
   useEffect(() => {
@@ -63,11 +71,14 @@ export function SqlLessonView({ slug, makeClient = workerClient }: { slug: strin
     void (async () => {
       const done = await store.getPref<string[]>(prefKey, []);
       if (!live) return;
+      // Saved progress can arrive after the learner has already run or picked: merge it, and leave their place alone.
+      setSolved((now) => [...new Set([...done, ...now])]);
       const first = Math.max(0, lesson.tasks.findIndex((t) => !done.includes(t.id)));
-      setSolved(done);
-      setCurrent(first);
+      // Checked again when the update is drawn: a click between now and then keeps the learner where they clicked.
+      if (!acted.current) setCurrent((now) => (acted.current ? now : first));
       if (!(await store.getProgress(lesson.id))) void store.saveStep(lesson.id, 0, lesson.tasks.length);
-      const t = lesson.tasks[first]!;
+      // The stage shows the first unsolved task's starter, or, if the learner stayed put, the task they stayed on.
+      const t = (acted.current && lesson.tasks.find((x) => x.id === showing.current)) || lesson.tasks[first]!;
       const r = await c.replay(t.starter);
       if (!live) return;
       if (showing.current === t.id) setReplay(r);
@@ -87,6 +98,7 @@ export function SqlLessonView({ slug, makeClient = workerClient }: { slug: strin
       setQueued(true);
       return;
     }
+    acted.current = true;
     const id = task.id;
     const sql = draft;
     setBusy(true);
@@ -132,6 +144,7 @@ export function SqlLessonView({ slug, makeClient = workerClient }: { slug: strin
   const pick = useCallback(
     (i: number) => {
       if (i === current) return;
+      acted.current = true;
       setCurrent(i);
       setChecked(null);
       setQueued(false);

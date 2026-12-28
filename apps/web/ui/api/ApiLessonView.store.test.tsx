@@ -56,6 +56,13 @@ describe("ApiLessonView and saved progress", () => {
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Something went wrong checking that request. Try again."));
     expect(screen.getByText("Task 1 of 4")).toBeTruthy();
   });
+  it("opens on the first unsolved task when the learner hasn't acted", async () => {
+    render(<ApiLessonView slug="what-is-an-api" open={open} />);
+    // Task 1 was solved on an earlier visit.
+    release(["product-five"]);
+    await waitFor(() => expect(screen.getByText("Task 2 of 4")).toBeTruthy());
+  });
+
   it("stays on the task the learner is typing in when saved progress lands after they start", async () => {
     render(<ApiLessonView slug="what-is-an-api" open={open} />);
     const box = screen.getByRole("textbox", { name: "HTTP request" }) as HTMLTextAreaElement;
