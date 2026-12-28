@@ -175,6 +175,10 @@ import { createIndexQuestions } from "./sql/create-index";
 import { queryPlanQuestions } from "./sql/query-plan";
 import { compositeIndexQuestions } from "./sql/composite-index";
 import { indexCostQuestions } from "./sql/index-cost";
+import { sqlInjectionQuestions } from "./sql/sql-injection";
+import { nPlusOneQuestions } from "./sql/n-plus-one";
+import { twoUsersQuestions } from "./sql/two-users";
+import { liveSchemaQuestions } from "./sql/live-schema";
 
 export { learnCards } from "./learn";
 
@@ -399,4 +403,9 @@ export const practiceQuestions: Question[] = [
   ...queryPlanQuestions,
   ...compositeIndexQuestions,
   ...indexCostQuestions,
+  // SQL, Databases in real apps
+  ...sqlInjectionQuestions,
+  ...nPlusOneQuestions,
+  ...twoUsersQuestions,
+  ...liveSchemaQuestions,
 ];

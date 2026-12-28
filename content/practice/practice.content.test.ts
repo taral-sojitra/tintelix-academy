@@ -15,7 +15,7 @@ describe("the Practice question bank", () => {
     microservices: ["Foundations", "Communication", "Events", "Resilience", "Deploying", "Observability"],
     apis: ["HTTP basics", "Designing REST APIs", "Security", "Reliability", "Beyond REST"],
     linux: ["Getting around", "Permissions and users", "Finding and combining", "Processes", "Shell environment", "Remote and network"],
-    sql: ["Reading rows", "Summarising", "Combining tables", "Subqueries and sets", "Window functions", "Changing data", "Defining tables", "Indexes and performance"],
+    sql: ["Reading rows", "Summarising", "Combining tables", "Subqueries and sets", "Window functions", "Changing data", "Defining tables", "Indexes and performance", "Databases in real apps"],
   };
   /** Subjects that must have every module covered. */
   const COMPLETE = ["system-design", "networks", "microservices", "apis", "linux"];
