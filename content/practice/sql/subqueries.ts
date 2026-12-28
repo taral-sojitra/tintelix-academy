@@ -7,9 +7,9 @@ export const subqueriesQuestions: Question[] = [
     step: "beside-each-row",
     level: 1,
     type: "order",
-    prompt: "Put what happens with WHERE total > (SELECT avg(total) FROM orders) in order.",
-    items: ["The inner query works out the average, once", "That one value stands where the brackets were", "WHERE compares every order with it", "The orders above the average come back"],
-    why: "The inner query runs first and hands its answer to the outer one, which then tests each row against it.",
+    prompt: "Put what happens with SELECT id, total, total - (SELECT round(avg(total)) FROM orders) AS above … ORDER BY above DESC LIMIT 5 in order.",
+    items: ["The inner query works out the average, once", "That one value stands where the brackets were", "Each order's total minus it becomes above", "The rows are sorted by above and cut to 5"],
+    why: "The inner query runs first and hands its one value to the outer query, which works out above for every row, then sorts and cuts.",
   },
   {
     id: "sq-one-value",

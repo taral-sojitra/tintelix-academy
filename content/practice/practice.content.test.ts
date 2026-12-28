@@ -69,8 +69,6 @@ describe("the Practice question bank", () => {
     "dt-days-since": [4, 3],
     // Adding the tables; just the orders.
     "oj-comma": [80, 60],
-    // UNION's count; only the customers in one list.
-    "so-intersect": [14, 8],
     // rank's cut, at the three tied for first.
     "rk-top-three": [3],
     // Only the changes needing both services; every change deploying both.
@@ -145,7 +143,6 @@ describe("the Practice question bank", () => {
     "agg-average": { step: "shipped", first: 2 },
     "dt-days-since": { step: "days-since", first: 2 },
     "oj-comma": { step: "comma", first: 0 },
-    "so-intersect": { step: "intersect", rows: true },
     "rk-top-three": { step: "top-three", rows: true },
   };
 
@@ -192,6 +189,19 @@ describe("the Practice question bank", () => {
       const theirs = new Set([...l.walk.flatMap((s) => (s.predict ? [squash(s.predict.ask)] : [])), ...l.tasks.map((t) => squash(t.prompt))]);
       for (const q of practiceQuestions.filter((x) => x.lesson === l.id)) expect(theirs.has(squash(q.prompt)), q.id).toBe(false);
     }
+  });
+
+  it("sends a SQL question's review link to a step that shows what it asks about", () => {
+    const q = (id: string) => practiceQuestions.find((x) => x.id === id)!;
+    const stepOf = (id: string) => sqlLessons.find((l) => l.id === q(id).lesson)!.walk.find((s) => s.id === q(id).step)!;
+    // sq-order walks through its step's own query: each total minus the average, as above.
+    expect(stepOf("sq-order").sql).toContain("AS above");
+    expect(JSON.stringify(q("sq-order"))).toContain("sorted by above");
+    // A question on the EXCEPT step asks about EXCEPT.
+    const onExcept = practiceQuestions.filter((x) => x.lesson === "sql-set-operations" && x.step === "except");
+    expect(onExcept.map((x) => x.prompt).join(" ")).toContain("EXCEPT");
+    // By aad-ask-less's step a desk fan has made 16 products, so it doesn't count 15.
+    expect(JSON.stringify(q("aad-ask-less"))).not.toMatch(/\b15\b/);
   });
 
   it("never makes the right option stand out by length: at most 1.5 times the longest wrong one", () => {

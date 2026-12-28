@@ -32,8 +32,8 @@ export const appAndDatabaseQuestions: Question[] = [
     prompt: "A page lists the shop's books with their prices. Which query should it send?",
     options: [
       { text: "SELECT name, price FROM products WHERE category = 'Books'", why: "Two columns and three rows: only what the page shows comes back, and sooner." },
-      { text: "SELECT * FROM products, then keep the books in the app", why: "Every column of all 15 products crosses to the app, which throws most of it away." },
-      { text: "SELECT name, category, price FROM products, then filter in the app", why: "All 15 rows cross to the app, plus a column the page never shows, and the app has to pick out the books itself." },
+      { text: "SELECT * FROM products, then keep the books in the app", why: "Every column of every product crosses to the app, which throws most of it away." },
+      { text: "SELECT name, category, price FROM products, then filter in the app", why: "Every row crosses to the app, plus a column the page never shows, and the app has to pick out the books itself." },
     ],
     answer: 0,
   },
