@@ -15,7 +15,7 @@ describe("the Practice question bank", () => {
     microservices: ["Foundations", "Communication", "Events", "Resilience", "Deploying", "Observability"],
     apis: ["HTTP basics", "Designing REST APIs", "Security", "Reliability", "Beyond REST"],
     linux: ["Getting around", "Permissions and users", "Finding and combining", "Processes", "Shell environment", "Remote and network"],
-    sql: ["Reading rows"],
+    sql: ["Reading rows", "Summarising"],
   };
   /** Subjects that must have every module covered. */
   const COMPLETE = ["system-design", "networks", "microservices", "apis", "linux"];
@@ -63,6 +63,10 @@ describe("the Practice question bank", () => {
     "dis-country-rows": [4],
     // Only the page it returns.
     "lo-deep-read": [10],
+    // The sum; dividing by all 60 orders.
+    "agg-average": [91999, 1533],
+    // Months, not days.
+    "dt-days-since": [4, 3],
     // Only the changes needing both services; every change deploying both.
     "sb-split-deploys": [12, 60],
     // The minutes alone; 3,600 ÷ 15; an hour's orders.
@@ -132,6 +136,8 @@ describe("the Practice question bank", () => {
     "pipe-count": { step: "count-posts", stdout: true },
     "dis-country-rows": { step: "every-country", rows: true },
     "lo-deep-read": { step: "deep-page", read: true },
+    "agg-average": { step: "shipped", first: 2 },
+    "dt-days-since": { step: "days-since", first: 2 },
   };
 
   it("pins each walkthrough lesson's number question to a figure its walkthrough checks against the shop or the machine", () => {

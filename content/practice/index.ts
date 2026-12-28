@@ -139,6 +139,12 @@ import { nullQuestions } from "./sql/null";
 import { orderByQuestions } from "./sql/order-by";
 import { distinctQuestions } from "./sql/distinct";
 import { limitOffsetQuestions } from "./sql/limit-offset";
+import { aggregatesQuestions } from "./sql/aggregates";
+import { groupByQuestions } from "./sql/group-by";
+import { havingQuestions } from "./sql/having";
+import { caseWhenQuestions } from "./sql/case-when";
+import { datesQuestions } from "./sql/dates";
+import { queryOrderQuestions } from "./sql/query-order";
 
 export { learnCards } from "./learn";
 
@@ -320,4 +326,11 @@ export const practiceQuestions: Question[] = [
   ...orderByQuestions,
   ...distinctQuestions,
   ...limitOffsetQuestions,
+  // SQL, Summarising
+  ...aggregatesQuestions,
+  ...groupByQuestions,
+  ...havingQuestions,
+  ...caseWhenQuestions,
+  ...datesQuestions,
+  ...queryOrderQuestions,
 ];
