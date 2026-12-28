@@ -1,5 +1,6 @@
-import { checkQuestions, NUMBER_TOLERANCE } from "@tintelix/schema";
-import { apiLessons, lessons, linuxLessons, learnCards, lessonSteps, practiceQuestions, predictionCard, sqlLessons, subjects } from "../index";
+import { runCounts } from "@tintelix/dsa";
+import { checkQuestions, NUMBER_TOLERANCE, type Question } from "@tintelix/schema";
+import { apiLessons, dsaCode, dsaLessons, lessons, linuxLessons, learnCards, lessonSteps, practiceQuestions, predictionCard, sqlLessons, subjects } from "../index";
 
 describe("the Practice question bank", () => {
   const steps = new Map([...lessonSteps()].map(([id, l]) => [id, l.steps]));
@@ -16,6 +17,7 @@ describe("the Practice question bank", () => {
     apis: ["HTTP basics", "Designing REST APIs", "Security", "Reliability", "Beyond REST"],
     linux: ["Getting around", "Permissions and users", "Finding and combining", "Processes", "Shell environment", "Remote and network"],
     sql: ["Reading rows", "Summarising", "Combining tables", "Subqueries and sets", "Window functions", "Changing data", "Defining tables", "Indexes and performance", "Databases in real apps", "Designing tables"],
+    dsa: ["Basics"],
   };
   /** Subjects that must have every module covered. */
   const COMPLETE = ["system-design", "networks", "microservices", "apis", "linux", "sql"];
@@ -54,7 +56,7 @@ describe("the Practice question bank", () => {
   });
 
   /** Subjects whose number questions list their likely slips. */
-  const SLIP_CHECKED = ["microservices", "apis", "linux", "sql"];
+  const SLIP_CHECKED = ["microservices", "apis", "linux", "sql", "dsa"];
   /** Per number question, the slips a learner is likely to make besides the trap. Each must fall outside the margin. */
   const SLIPS: Record<string, number[]> = {
     // The whole log; the lines grep drops.
@@ -77,6 +79,8 @@ describe("the Practice question bank", () => {
     "ci-full-scan": [1, 10000],
     // March alone, as a two-column index would read; the whole table.
     "comp-one-col": [67, 20000],
+    // Every pair counted from both ends (16 × 16); just the numbers.
+    "hts-pairs": [256, 16],
     // Only the changes needing both services; every change deploying both.
     "sb-split-deploys": [12, 60],
     // The minutes alone; 3,600 ÷ 15; an hour's orders.
@@ -127,7 +131,7 @@ describe("the Practice question bank", () => {
       const decimals = (String(q.answer).split(".")[1] ?? "").length;
       expect(Math.abs(q.answer - out), q.id).toBeLessThanOrEqual(0.5 * 10 ** -decimals + 1e-9);
     }
-    expect(practiceQuestions.filter((q) => q.type === "number" && !q.model && !WALK_FIGURES[q.id]).map((q) => q.id)).toEqual([]);
+    expect(practiceQuestions.filter((q) => q.type === "number" && !q.model && !WALK_FIGURES[q.id] && !DSA_FIGURES[q.id]).map((q) => q.id)).toEqual([]);
   });
 
   /**
@@ -193,11 +197,64 @@ describe("the Practice question bank", () => {
     }
   });
 
+  /**
+   * Number questions on DSA lessons: the step whose figure is the answer. `run` is the count that run takes on the
+   * step's own preset, which the step's text quotes as {<run>Steps}; `text` is a figure the step's text states.
+   */
+  const DSA_FIGURES: Record<string, { step: string; run?: string; text?: string }> = {
+    "hts-pairs": { step: "count", run: "slow" },
+  };
+
+  it("pins each DSA number question to a count its step quotes on the step's own preset, or a figure its text states", () => {
+    for (const [id, f] of Object.entries(DSA_FIGURES)) {
+      const q = practiceQuestions.find((x) => x.id === id);
+      expect(q?.type, id).toBe("number");
+      if (q?.type !== "number") continue;
+      expect(q.step, id).toBe(f.step);
+      const lesson = dsaLessons.find((l) => l.id === q.lesson);
+      const step = lesson?.steps.find((s) => s.id === f.step);
+      expect(step, `${id}: step ${f.step}`).toBeDefined();
+      const text = step!.text.join(" ");
+      expect([f.run, f.text].filter((x) => x !== undefined), `${id}: one figure`).toHaveLength(1);
+      if (f.run) {
+        // The step shows this count, worked out on the preset it plays.
+        expect(text, `${id}: the step quotes {${f.run}Steps}`).toContain(`{${f.run}Steps}`);
+        const counts = runCounts(lesson!, step!.preset ?? lesson!.presets[0]!.id, dsaCode[lesson!.slug]!.algos);
+        expect(counts[`${f.run}Steps`], id).toBe(q.answer);
+      } else {
+        expect(text, `${id}: the step states ${f.text}`).toContain(f.text!);
+        expect(Number(f.text!.replace(/,/g, "")), id).toBe(q.answer);
+      }
+    }
+  });
+
+  const dsaIds = new Set(dsaLessons.map((l) => l.id));
+  const dsaQuestions = () => practiceQuestions.filter((q) => dsaIds.has(q.lesson));
+
+  it("never links a DSA question to a Your turn or recap step", () => {
+    const parts = dsaQuestions().map((q) => ({ id: q.id, part: dsaLessons.find((l) => l.id === q.lesson)!.steps.find((s) => s.id === q.step)?.part }));
+    expect(parts.filter((x) => x.part === "practice" || x.part === "recap").map((x) => x.id)).toEqual([]);
+  });
+
+  /** Every piece of text a question shows. */
+  const textOf = (q: Question) => [q.prompt, ...(q.type === "choice" ? [...q.options, q.why] : q.type === "tradeoff" ? q.options.flatMap((o) => [o.text, o.why]) : q.type === "order" ? [...q.items, q.why] : [q.why])].join(" \n ");
+
+  it("keeps DSA questions readable in TypeScript and Python alike", () => {
+    // Lessons switch between the two, so a question uses words, or code that reads the same in both.
+    const oneLanguage = /===|!==|&&|\|\||\bconst |\blet |\bdef |\belif\b|\bNone\b|\bnull\b|\bTrue\b|\bFalse\b|\/\/|\blen\(|\.length\b|\bself\./;
+    expect(dsaQuestions().filter((q) => oneLanguage.test(textOf(q))).map((q) => q.id)).toEqual([]);
+  });
+
   it("asks walkthrough-lesson questions of their own, never a predict step or a task word for word", () => {
     // Word for word once case, spaces and punctuation are set aside; a reworded repeat is the content check's to catch.
     const squash = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
     for (const l of [...apiLessons, ...linuxLessons, ...sqlLessons]) {
       const theirs = new Set([...l.walk.flatMap((s) => (s.predict ? [squash(s.predict.ask)] : [])), ...l.tasks.map((t) => squash(t.prompt))]);
+      for (const q of practiceQuestions.filter((x) => x.lesson === l.id)) expect(theirs.has(squash(q.prompt)), q.id).toBe(false);
+    }
+    // A DSA prediction pauses on a frame of its step; a question never asks it again word for word.
+    for (const l of dsaLessons) {
+      const theirs = new Set(l.steps.flatMap((s) => (s.predict ? [squash(s.predict.ask)] : [])));
       for (const q of practiceQuestions.filter((x) => x.lesson === l.id)) expect(theirs.has(squash(q.prompt)), q.id).toBe(false);
     }
   });

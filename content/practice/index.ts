@@ -183,6 +183,10 @@ import { normalizationQuestions } from "./sql/normalization";
 import { manyToManyQuestions } from "./sql/many-to-many";
 import { choosingKeysQuestions } from "./sql/choosing-keys";
 import { viewsQuestions } from "./sql/views";
+import { arraysBigOQuestions } from "./dsa/arrays-big-o";
+import { hashingQuestions } from "./dsa/hashing";
+import { howToSolveQuestions } from "./dsa/how-to-solve";
+import { stringsQuestions } from "./dsa/strings";
 
 export { learnCards } from "./learn";
 
@@ -417,4 +421,9 @@ export const practiceQuestions: Question[] = [
   ...manyToManyQuestions,
   ...choosingKeysQuestions,
   ...viewsQuestions,
+  // DSA, Basics
+  ...howToSolveQuestions,
+  ...arraysBigOQuestions,
+  ...stringsQuestions,
+  ...hashingQuestions,
 ];
