@@ -17,10 +17,10 @@ describe("the Practice question bank", () => {
     apis: ["HTTP basics", "Designing REST APIs", "Security", "Reliability", "Beyond REST"],
     linux: ["Getting around", "Permissions and users", "Finding and combining", "Processes", "Shell environment", "Remote and network"],
     sql: ["Reading rows", "Summarising", "Combining tables", "Subqueries and sets", "Window functions", "Changing data", "Defining tables", "Indexes and performance", "Databases in real apps", "Designing tables"],
-    dsa: ["Basics", "Array patterns", "Recursion", "Lists, stacks and queues", "Trees", "Graphs"],
+    dsa: ["Basics", "Array patterns", "Recursion", "Lists, stacks and queues", "Trees", "Graphs", "Optimisation", "Solving new problems"],
   };
   /** Subjects that must have every module covered. */
-  const COMPLETE = ["system-design", "networks", "microservices", "apis", "linux", "sql"];
+  const COMPLETE = ["system-design", "networks", "microservices", "apis", "linux", "sql", "dsa"];
   const coveredModules = () =>
     Object.entries(COVERED).flatMap(([id, titles]) => subjects.find((x) => x.id === id)!.modules.filter((m) => titles.includes(m.title)).map((m) => ({ ...m, subject: id })));
   /** A lesson that lives in this subject: no home set, or this subject's own. A lesson shared from elsewhere is checked there. */

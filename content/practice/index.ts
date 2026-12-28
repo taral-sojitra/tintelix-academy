@@ -202,6 +202,11 @@ import { bfsDfsQuestions } from "./dsa/bfs-dfs";
 import { dijkstraQuestions } from "./dsa/dijkstra";
 import { topologicalSortQuestions } from "./dsa/topological-sort";
 import { unionFindQuestions } from "./dsa/union-find";
+import { dp1dQuestions } from "./dsa/dp-1d";
+import { dpTablesQuestions } from "./dsa/dp-tables";
+import { greedyIntervalsQuestions } from "./dsa/greedy-intervals";
+import { spottingPatternsQuestions } from "./dsa/spotting-patterns";
+import { wordLadderQuestions } from "./dsa/word-ladder";
 
 export { learnCards } from "./learn";
 
@@ -461,4 +466,11 @@ export const practiceQuestions: Question[] = [
   ...topologicalSortQuestions,
   ...dijkstraQuestions,
   ...unionFindQuestions,
+  // DSA, Optimisation
+  ...dp1dQuestions,
+  ...dpTablesQuestions,
+  ...greedyIntervalsQuestions,
+  // DSA, Solving new problems
+  ...spottingPatternsQuestions,
+  ...wordLadderQuestions,
 ];
