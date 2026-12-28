@@ -17,7 +17,7 @@ describe("the Practice question bank", () => {
     apis: ["HTTP basics", "Designing REST APIs", "Security", "Reliability", "Beyond REST"],
     linux: ["Getting around", "Permissions and users", "Finding and combining", "Processes", "Shell environment", "Remote and network"],
     sql: ["Reading rows", "Summarising", "Combining tables", "Subqueries and sets", "Window functions", "Changing data", "Defining tables", "Indexes and performance", "Databases in real apps", "Designing tables"],
-    dsa: ["Basics"],
+    dsa: ["Basics", "Array patterns"],
   };
   /** Subjects that must have every module covered. */
   const COMPLETE = ["system-design", "networks", "microservices", "apis", "linux", "sql"];
@@ -81,6 +81,8 @@ describe("the Practice question bank", () => {
     "comp-one-col": [67, 20000],
     // Every pair counted from both ends (16 × 16); just the numbers.
     "hts-pairs": [256, 16],
+    // A million's 20 probes; halving the billion once.
+    "bs-billion": [20, 500000000],
     // Only the changes needing both services; every change deploying both.
     "sb-split-deploys": [12, 60],
     // The minutes alone; 3,600 ÷ 15; an hour's orders.
@@ -203,6 +205,7 @@ describe("the Practice question bank", () => {
    */
   const DSA_FIGURES: Record<string, { step: string; run?: string; text?: string }> = {
     "hts-pairs": { step: "count", run: "slow" },
+    "bs-billion": { step: "compare", text: "30" },
   };
 
   it("pins each DSA number question to a count its step quotes on the step's own preset, or a figure its text states", () => {

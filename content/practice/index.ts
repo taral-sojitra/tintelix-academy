@@ -187,6 +187,9 @@ import { arraysBigOQuestions } from "./dsa/arrays-big-o";
 import { hashingQuestions } from "./dsa/hashing";
 import { howToSolveQuestions } from "./dsa/how-to-solve";
 import { stringsQuestions } from "./dsa/strings";
+import { binarySearchQuestions } from "./dsa/binary-search";
+import { slidingWindowQuestions } from "./dsa/sliding-window";
+import { twoPointersQuestions } from "./dsa/two-pointers";
 
 export { learnCards } from "./learn";
 
@@ -426,4 +429,8 @@ export const practiceQuestions: Question[] = [
   ...arraysBigOQuestions,
   ...stringsQuestions,
   ...hashingQuestions,
+  // DSA, Array patterns
+  ...twoPointersQuestions,
+  ...slidingWindowQuestions,
+  ...binarySearchQuestions,
 ];
