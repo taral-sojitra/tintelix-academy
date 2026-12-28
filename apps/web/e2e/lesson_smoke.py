@@ -1961,7 +1961,7 @@ async def ms_module2(page):
         await page.keyboard.press("ArrowRight")
     await expect(page.locator(".narr h2")).to_have_text("Email down, orders still flowing")
     await expect(page.locator("[data-node='broker']")).to_contain_text("400 messages waiting", timeout=8000)
-    await ms_cheatsheet(page, "sync-vs-async", "a 10-minute outage left 400 messages waiting and lost none")
+    await ms_cheatsheet(page, "sync-vs-async", "an outage of 10 minutes left 400 messages waiting and lost none")
 
     await page.goto(BASE + "/microservices/rest-vs-grpc", wait_until="load")
     await expect(page.get_by_role("heading", level=1)).to_have_text("Which wire between services?")

@@ -65,7 +65,7 @@ export const dockerSteps: Step[] = [
     short: "Limits",
     text: [
       "Without a limit, one container can take all the host's memory, and the kernel starts killing processes, its neighbours included. `docker run --memory` sets a **cgroup** limit: here Orders gets **{memLimitMb} MB**, and it peaks at {peakMb} MB.",
-      "Set the limit under the peak and the kernel kills Orders each time it peaks, with exit code {exitCode}: 128 + 9, the KILL signal (Linux lesson 13). OOM kills an hour: **{oomKillsPerHour}**. A limit doesn't reserve memory, but if every container's limit must fit in the host's memory, a higher limit means fewer per host: **{perHost}** like it on a {hostGb} GB host.",
+      "Set the limit under the peak and, with swap off, as on most container hosts, the kernel kills Orders each time it peaks, with exit code {exitCode}: 128 + 9, the KILL signal (Linux lesson 13). OOM kills an hour: **{oomKillsPerHour}**. A limit doesn't reserve memory, but if every container's limit must fit in the host's memory, less a tenth kept for the system, a higher limit means fewer per host: **{perHost}** like it on a host with {hostGb} GB.",
     ],
     note: { kind: "turn", text: "Drag the limit under the peak: the kernel starts killing Orders." },
     controls: ["memLimitMb"],

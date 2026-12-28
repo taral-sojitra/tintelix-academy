@@ -52,7 +52,7 @@ export const kubernetesSteps: Step[] = [
     title: "One stable address: a Service",
     short: "Service",
     text: [
-      "A replaced pod comes back with a new IP, so Checkout can't keep a list of addresses. A **Service** gives Orders one stable name, orders.shop.svc, and spreads new connections over the ready pods behind it (connections, not calls: lesson 7): the registry from lesson 7, built in.",
+      "A replaced pod comes back with a new IP, so Checkout can't keep a list of addresses. A **Service** gives Orders one stable name, orders.shop.svc, and spreads new connections over the ready pods behind it (connections, not calls: lesson 5): the registry from lesson 7, built in.",
       "A pod gets calls only once its **readiness probe** passes, and stops getting them while it fails; a failing **liveness probe** gets the container restarted. Ready pods behind the Service: **{replicas}**.",
     ],
     scene: { add: ["svc"] },
@@ -66,7 +66,7 @@ export const kubernetesSteps: Step[] = [
     title: "Update without a gap",
     short: "Rolling update",
     text: [
-      "Changing the image to orders:1.5 starts a **rolling update**: one extra new pod starts, and with none allowed down, an old one stops only once it's ready. With up to **{unavailableAllowed}** allowed to be unavailable, ready pods never drop below **{minReady}** (of {replicas}), and the rollout takes about **{rolloutSec}**; let that floor reach 0 and there's a gap after all.",
+      "Changing the image to orders:1.5 starts a **rolling update**: one extra new pod starts, and an old one stops only while **{minReady}** or more pods are ready. With **{unavailableAllowed}** allowed to be unavailable, ready pods never drop below **{minReady}** (of {replicas}), and the rollout takes about **{rolloutSec}**; let that floor reach 0 and there's a gap after all.",
       "Each old pod gets SIGTERM from its node's kubelet, has {graceSec} to finish, then gets SIGKILL (Linux lesson 13). The Service stops sending it calls at about the same moment, so Orders should keep answering for a few seconds, then finish what it has. As PID 1 in its container (lesson 15), it must handle TERM itself or run under a small init such as tini, or the signal does nothing until the KILL.",
     ],
     controls: ["maxUnavailable"],

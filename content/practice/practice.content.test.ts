@@ -12,13 +12,17 @@ describe("the Practice question bank", () => {
   const COVERED: Record<string, string[]> = {
     "system-design": ["Measuring systems", "Scaling out", "Speed", "Data storage", "Consistency", "Messaging and reliability", "Services", "Staying up", "Case studies: the method and the classics", "Case studies: social and real time", "Case studies: media and files", "Case studies: data pipelines", "Case studies: money and orders"],
     networks: ["Models", "Addressing", "Transport", "Application", "Moving packets", "Performance"],
+    microservices: ["Foundations", "Communication", "Events", "Resilience", "Deploying", "Observability"],
   };
   /** Subjects that must have every module covered. */
-  const COMPLETE = ["system-design", "networks"];
+  const COMPLETE = ["system-design", "networks", "microservices"];
   const coveredModules = () =>
     Object.entries(COVERED).flatMap(([id, titles]) => subjects.find((x) => x.id === id)!.modules.filter((m) => titles.includes(m.title)));
+  /** A module's own lessons: those whose home is this subject. A lesson shared from another subject is checked there. */
+  const ownQuestions = (m: ReturnType<typeof coveredModules>[number]) =>
+    practiceQuestions.filter((q) => m.lessons.some((l) => !l.home && l.id === q.lesson));
 
-  it("has 3 questions on 3 different steps for each covered lesson, and every type in each covered module", () => {
+  it("has 3 questions on 3 different steps for each covered lesson, and every type among each covered module's own lessons", () => {
     for (const [id, titles] of Object.entries(COVERED)) {
       const modules = subjects.find((x) => x.id === id)!.modules;
       expect(modules.filter((m) => titles.includes(m.title)).map((m) => m.title), id).toEqual(titles);
@@ -32,8 +36,51 @@ describe("the Practice question bank", () => {
         expect(qs, l.id).toHaveLength(3);
         expect(new Set(qs.map((q) => q.step)).size, `${l.id} steps`).toBe(3);
       }
-      expect(new Set(inModule.map((q) => q.type)), m.title).toEqual(new Set(["choice", "tradeoff", "number", "order"]));
+      // Every type among the module's own lessons; a module made only of shared lessons gets this check in their home subject.
+      const own = ownQuestions(m);
+      if (own.length) expect(new Set(own.map((q) => q.type)), m.title).toEqual(new Set(["choice", "tradeoff", "number", "order"]));
     }
+  });
+
+  /** Subjects whose number questions list their likely slips. */
+  const SLIP_CHECKED = ["microservices"];
+  /** Per number question, the slips a learner is likely to make besides the trap. Each must fall outside the margin. */
+  const SLIPS: Record<string, number[]> = {
+    // Only the changes needing both services; every change deploying both.
+    "sb-split-deploys": [12, 60],
+    // The minutes alone; 3,600 ÷ 15; an hour's orders.
+    "sync-backlog": [15, 240, 3600],
+    // One connection, as on HTTP/2; one connection per call a second.
+    "grpc-h1-connections": [1, 1200],
+    // Only the 10 s heartbeat wait; only the 20 s cache; the lesson's own 45 s window.
+    "sd-crash-failures": [200, 400, 900],
+    // 100 × 7 with no minutes in a day; forgetting the 24 hours (100 × 60 × 7); the lesson's own 403,200.
+    "mq-kafka-stored": [700, 42000, 403200],
+    // A minute's duplicates; an hour's.
+    "ed-duplicates-day": [0.3, 18],
+    // Cores rather than seconds (360 ÷ 60); 40 ms read as 0.004 s.
+    "cqrs-join-work": [6, 36],
+    // The lesson's 1,000-event tail; the number of snapshots × 0.02.
+    "es-snapshot-load": [20, 1.2],
+    // The calls sent to v2, not its errors; 4% read as 0.4%.
+    "mesh-canary-errors": [600, 2.4],
+    // Forgetting the 8 lines; forgetting both the services and the lines.
+    "log-volume": [3, 0.6],
+    // Every slow trace, as tail sampling keeps; 2% of the slow ones.
+    "trace-head-sampling": [40000, 800],
+  };
+
+  it("keeps the likely slips outside the margin, not just the trap", () => {
+    const checked = new Set(subjects.filter((s) => SLIP_CHECKED.includes(s.id)).flatMap((s) => s.modules.flatMap((m) => m.lessons.filter((l) => !l.home).map((l) => l.id))));
+    for (const q of practiceQuestions) {
+      if (q.type !== "number" || !checked.has(q.lesson)) continue;
+      const slips = SLIPS[q.id];
+      expect(slips, `${q.id} lists its likely slips`).toBeDefined();
+      for (const x of [...(q.trap === undefined ? [] : [q.trap]), ...slips!]) {
+        expect(Math.abs(x - q.answer), `${q.id}: ${x} against ${q.answer}`).toBeGreaterThan(NUMBER_TOLERANCE * Math.abs(q.answer));
+      }
+    }
+    expect(Object.keys(SLIPS).filter((id) => !practiceQuestions.some((q) => q.id === id))).toEqual([]);
   });
 
   it("matches each number question to its lesson's model, to the answer's precision", () => {
@@ -59,7 +106,7 @@ describe("the Practice question bank", () => {
 
   it("doesn't let the longest option give the answer away: in each module it's the right one at most half the time", () => {
     for (const m of coveredModules()) {
-      const optioned = practiceQuestions.filter((q) => (q.type === "choice" || q.type === "tradeoff") && m.lessons.some((l) => l.id === q.lesson));
+      const optioned = ownQuestions(m).filter((q) => q.type === "choice" || q.type === "tradeoff");
       const longest = optioned.filter((q) => {
         if (q.type !== "choice" && q.type !== "tradeoff") return false;
         const texts = q.type === "choice" ? q.options : q.options.map((o) => o.text);
@@ -71,6 +118,10 @@ describe("the Practice question bank", () => {
 
   it("agrees with the lesson steps its case-study questions link to", () => {
     const step = (lesson: string, id: string) => lessons.find((l) => l.id === lesson)!.steps.find((x) => x.id === id)!.text.join(" ");
+    // NAT's out-and-back links to the step that tells the whole round trip, reply included.
+    const nat = practiceQuestions.find((q) => q.id === "nat-out-and-back")!;
+    expect(step("net-nat", nat.step)).toContain("40001");
+    expect(step("net-nat", nat.step)).toContain("looks up that port");
     // INCR is atomic on its own; the script keeps the increment and the expiry together.
     expect(step("distributed-rate-limiter", "shared-counter")).toContain("never expires");
     expect(step("distributed-rate-limiter", "shared-counter")).not.toContain("slip past");

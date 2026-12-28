@@ -70,6 +70,21 @@ import { httpQuestions } from "./networks/http";
 import { portsSocketsQuestions } from "./networks/ports-sockets";
 import { tcpVsUdpQuestions } from "./networks/tcp-vs-udp";
 import { tlsQuestions } from "./networks/tls";
+import { dockerQuestions } from "./microservices/docker";
+import { kubernetesQuestions } from "./microservices/kubernetes";
+import { serviceMeshQuestions } from "./microservices/service-mesh";
+import { loggingMonitoringQuestions } from "./microservices/logging-monitoring";
+import { distributedTracingQuestions } from "./microservices/distributed-tracing";
+import { kafkaRabbitmqQuestions } from "./microservices/kafka-rabbitmq";
+import { eventDrivenQuestions } from "./microservices/event-driven";
+import { sagaQuestions } from "./microservices/saga";
+import { cqrsQuestions } from "./microservices/cqrs";
+import { eventSourcingQuestions } from "./microservices/event-sourcing";
+import { databasePerServiceQuestions } from "./microservices/database-per-service";
+import { restVsGrpcQuestions } from "./microservices/rest-vs-grpc";
+import { serviceBoundariesQuestions } from "./microservices/service-boundaries";
+import { serviceDiscoveryQuestions } from "./microservices/service-discovery";
+import { syncVsAsyncQuestions } from "./microservices/sync-vs-async";
 import { bandwidthQuestions } from "./networks/bandwidth";
 import { firewallsQuestions } from "./networks/firewalls";
 import { latencyQuestions } from "./networks/latency";
@@ -179,4 +194,24 @@ export const practiceQuestions: Question[] = [
   // Networks, module 6: Performance
   ...latencyQuestions,
   ...bandwidthQuestions,
+  // Microservices, Foundations (monolith vs microservices is shared with System Design)
+  ...serviceBoundariesQuestions,
+  ...databasePerServiceQuestions,
+  // Microservices, Communication (API gateway and load balancing are shared)
+  ...syncVsAsyncQuestions,
+  ...restVsGrpcQuestions,
+  ...serviceDiscoveryQuestions,
+  // Microservices, Events
+  ...kafkaRabbitmqQuestions,
+  ...eventDrivenQuestions,
+  ...sagaQuestions,
+  ...cqrsQuestions,
+  ...eventSourcingQuestions,
+  // Microservices, Deploying
+  ...dockerQuestions,
+  ...kubernetesQuestions,
+  ...serviceMeshQuestions,
+  // Microservices, Observability
+  ...loggingMonitoringQuestions,
+  ...distributedTracingQuestions,
 ];

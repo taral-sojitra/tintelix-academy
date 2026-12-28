@@ -7,7 +7,7 @@ export const syncAsyncCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "Asynchronous",
-    text: ["The caller publishes an event to a broker and moves on ({asyncMs}). Readers take it at their own pace: a {downMin}-minute outage left {backlog} messages waiting and lost none. Use it for things that only need to know: email, points, analytics."],
+    text: ["The caller publishes an event to a broker and moves on ({asyncMs}). Readers take it at their own pace: an outage of {downMin} {downMin:minute|minutes} left {backlog} messages waiting and lost none. Use it for things that only need to know: email, points, analytics."],
   },
   {
     heading: "The cost of async",

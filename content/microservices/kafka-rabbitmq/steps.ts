@@ -55,7 +55,7 @@ export const kafkaRabbitSteps: Step[] = [
     title: "Replay from the beginning",
     short: "Replay",
     text: [
-      "Analytics starts a new consumer group at the oldest offset still kept, {oldestOffset}. Analytics processes {readRate} messages a minute, so reading all **{storedMsgs}** takes about **{replaySec}**. Then it keeps up with new ones like everyone else.",
+      "Analytics starts a new consumer group, with one consumer for now, at the oldest offset still kept, {oldestOffset}. One Analytics consumer processes {readRate} messages a minute, so reading all **{storedMsgs}** takes about **{replaySec}**. Then it keeps up with new ones like everyone else.",
       "The same trick fixes yesterday's bug: move Email's offset back and it processes those events again. Email and Loyalty don't notice Analytics' replay, because each has its own offset.",
     ],
     sim: { mode: "steady", speed: 1 },
@@ -68,7 +68,7 @@ export const kafkaRabbitSteps: Step[] = [
     title: "Partitions limit readers in a group",
     short: "Partitions",
     text: [
-      "A topic is split into **partitions**, **{partitions}** here, and within one consumer group, here Analytics' group, each partition goes to exactly one consumer. Consumers in Analytics' group: **{consumers}**; busy: **{activeConsumers}**; idle: **{idleConsumers}**. More consumers than partitions adds nothing: the group can read up to **{groupRate}** messages a minute.",
+      "A topic is split into **partitions**, **{partitions}** here, and within one consumer group, here Analytics' group, each partition goes to exactly one consumer. Consumers in Analytics' group: **{consumers}**; busy: **{activeConsumers}**; idle: **{idleConsumers}**. The group can read up to **{groupRate}** messages a minute; consumers beyond the partitions would add nothing.",
       "Order is kept within a partition, not across the topic. Every event for one order carries the order id as its key, so they all land on the same partition and stay in order.",
     ],
     note: { kind: "turn", text: "Push consumers past the partitions: the extra ones wait, and the group gets no faster." },

@@ -32,7 +32,16 @@ describe("Practice's data", () => {
     const lessons = practiceIndex().questions.map((q) => q.lesson);
     const firstNet = lessons.findIndex((l) => l.startsWith("net-"));
     expect(firstNet).toBeGreaterThan(0);
-    expect(lessons.slice(firstNet).every((l) => l.startsWith("net-"))).toBe(true);
+    expect(lessons.slice(firstNet).every((l) => l.startsWith("net-") || l.startsWith("ms-"))).toBe(true);
+  });
+
+  it("brings Microservices questions after every Networks one", () => {
+    const lessons = practiceIndex().questions.map((q) => q.lesson);
+    const lastNet = lessons.findLastIndex((l) => l.startsWith("net-"));
+    const firstMs = lessons.findIndex((l) => l.startsWith("ms-"));
+    expect(lastNet).toBeGreaterThan(0);
+    if (firstMs !== -1) expect(firstMs).toBeGreaterThan(lastNet);
+    expect(lessons.slice(lastNet + 1).every((l) => l.startsWith("ms-"))).toBe(true);
   });
 
   it("cards whose content is gone are left out", async () => {

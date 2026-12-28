@@ -54,7 +54,7 @@ export const discoverySteps: Step[] = [
     title: "Fresher lists cost lookups",
     short: "Tuning",
     text: [
-      "Shorten Orders' cache and the dead instance disappears sooner: up to **{crashFailed}** failed calls with a {cacheSec} cache. But each of the **{callers}** Orders instances asks the registry once per cache period. Registry lookups a second: **{lookupRate}**, more the shorter the cache.",
+      "Shorten Orders' cache and the dead instance disappears sooner: up to **{crashFailed}** failed calls with the cache at {cacheSec}. But each of the **{callers}** Orders instances asks the registry once per cache period. Registry lookups a second: **{lookupRate}**, more the shorter the cache.",
       "Registries let callers watch for changes instead of asking again and again, so a caller's list updates as soon as the registry drops it. Health checks (System Design lesson 8) let the registry probe instances itself instead of waiting for heartbeats.",
     ],
     controls: ["cacheSec"],

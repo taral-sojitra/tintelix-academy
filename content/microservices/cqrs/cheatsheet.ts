@@ -3,7 +3,7 @@ import type { Lesson } from "@tintelix/schema";
 export const cqrsCheatsheet: Lesson["cheatsheet"] = [
   {
     heading: "Commands and queries",
-    text: ["Commands go to a normalized write model that checks the rules; queries go to read models shaped for one screen. In the example, a {joinTables}-table join at {joinMs} becomes a {readMs} lookup, so {joinSec} of database work a minute becomes {readSec}."],
+    text: ["Commands go to a normalized write model that checks the rules; queries go to read models shaped for one screen. In the example, joining {joinTables} tables at {joinMs} becomes one lookup at {readMs}, so {joinSec} of database work a minute becomes {readSec}."],
   },
   {
     heading: "Projections",
