@@ -165,6 +165,12 @@ import { updateQuestions } from "./sql/update";
 import { deleteQuestions } from "./sql/delete";
 import { upsertQuestions } from "./sql/upsert";
 import { transactionsQuestions } from "./sql/transactions";
+import { createTableQuestions } from "./sql/create-table";
+import { constraintsQuestions } from "./sql/constraints";
+import { foreignKeysQuestions } from "./sql/foreign-keys";
+import { alterTableQuestions } from "./sql/alter-table";
+import { dropTableQuestions } from "./sql/drop-table";
+import { truncateQuestions } from "./sql/truncate";
 
 export { learnCards } from "./learn";
 
@@ -377,4 +383,11 @@ export const practiceQuestions: Question[] = [
   ...deleteQuestions,
   ...upsertQuestions,
   ...transactionsQuestions,
+  // SQL, Defining tables
+  ...createTableQuestions,
+  ...constraintsQuestions,
+  ...foreignKeysQuestions,
+  ...alterTableQuestions,
+  ...dropTableQuestions,
+  ...truncateQuestions,
 ];
