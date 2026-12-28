@@ -194,6 +194,10 @@ import { backtrackingQuestions } from "./dsa/backtracking";
 import { linkedListsQuestions } from "./dsa/linked-lists";
 import { recursionQuestions } from "./dsa/recursion";
 import { stacksQueuesQuestions } from "./dsa/stacks-queues";
+import { binaryTreesQuestions } from "./dsa/binary-trees";
+import { bstQuestions } from "./dsa/bst";
+import { heapsQuestions } from "./dsa/heaps";
+import { triesQuestions } from "./dsa/tries";
 
 export { learnCards } from "./learn";
 
@@ -443,4 +447,9 @@ export const practiceQuestions: Question[] = [
   // DSA, Lists, stacks and queues
   ...linkedListsQuestions,
   ...stacksQueuesQuestions,
+  // DSA, Trees
+  ...binaryTreesQuestions,
+  ...bstQuestions,
+  ...heapsQuestions,
+  ...triesQuestions,
 ];
