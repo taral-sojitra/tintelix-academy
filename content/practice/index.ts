@@ -155,6 +155,11 @@ import { correlatedExistsQuestions } from "./sql/correlated-exists";
 import { cteQuestions } from "./sql/cte";
 import { recursiveCteQuestions } from "./sql/recursive-cte";
 import { setOperationsQuestions } from "./sql/set-operations";
+import { windowBasicsQuestions } from "./sql/window-basics";
+import { rowNumberQuestions } from "./sql/row-number";
+import { rankQuestions } from "./sql/rank";
+import { runningTotalsQuestions } from "./sql/running-totals";
+import { lagLeadQuestions } from "./sql/lag-lead";
 
 export { learnCards } from "./learn";
 
@@ -355,4 +360,10 @@ export const practiceQuestions: Question[] = [
   ...cteQuestions,
   ...recursiveCteQuestions,
   ...setOperationsQuestions,
+  // SQL, Window functions
+  ...windowBasicsQuestions,
+  ...rowNumberQuestions,
+  ...rankQuestions,
+  ...runningTotalsQuestions,
+  ...lagLeadQuestions,
 ];

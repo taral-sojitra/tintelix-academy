@@ -15,7 +15,7 @@ describe("the Practice question bank", () => {
     microservices: ["Foundations", "Communication", "Events", "Resilience", "Deploying", "Observability"],
     apis: ["HTTP basics", "Designing REST APIs", "Security", "Reliability", "Beyond REST"],
     linux: ["Getting around", "Permissions and users", "Finding and combining", "Processes", "Shell environment", "Remote and network"],
-    sql: ["Reading rows", "Summarising", "Combining tables", "Subqueries and sets"],
+    sql: ["Reading rows", "Summarising", "Combining tables", "Subqueries and sets", "Window functions"],
   };
   /** Subjects that must have every module covered. */
   const COMPLETE = ["system-design", "networks", "microservices", "apis", "linux"];
@@ -73,6 +73,8 @@ describe("the Practice question bank", () => {
     "oj-comma": [80, 60],
     // UNION's count; only the customers in one list.
     "so-intersect": [14, 8],
+    // rank's cut, at the three tied for first.
+    "rk-top-three": [3],
     // Only the changes needing both services; every change deploying both.
     "sb-split-deploys": [12, 60],
     // The minutes alone; 3,600 ÷ 15; an hour's orders.
@@ -147,6 +149,7 @@ describe("the Practice question bank", () => {
     "ljw-count-trap": { step: "count-trap", rows: true },
     "oj-comma": { step: "comma", first: 0 },
     "so-intersect": { step: "intersect", rows: true },
+    "rk-top-three": { step: "top-three", rows: true },
   };
 
   it("pins each walkthrough lesson's number question to a figure its walkthrough checks against the shop or the machine", () => {
