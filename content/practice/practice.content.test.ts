@@ -85,8 +85,8 @@ describe("the Practice question bank", () => {
     "bs-billion": [20, 500000000],
     // One call per number; the plain call count for fib(6) shown beside it.
     "rec-memo-calls": [40, 25],
-    // Every day against every later day counted both ways (8 × 7); 8 + 7 + … + 1; one per day.
-    "sq-look-ahead": [56, 36, 8],
+    // Pushes alone; pops alone.
+    "sq-look-ahead": [8, 7],
     // Only the value found; half the values, as if the search halved them.
     "bst-sorted-inserts": [1, 4],
     // Only the changes needing both services; every change deploying both.
@@ -213,7 +213,7 @@ describe("the Practice question bank", () => {
     "hts-pairs": { step: "count", run: "slow" },
     "bs-billion": { step: "compare", text: "30" },
     "rec-memo-calls": { step: "compare", text: "79" },
-    "sq-look-ahead": { step: "compare", run: "scan" },
+    "sq-look-ahead": { step: "compare", run: "mono" },
     "bst-sorted-inserts": { step: "breaks", run: "pattern" },
   };
 
@@ -361,6 +361,14 @@ describe("the Practice question bank", () => {
   it("asks about SQL, not about how the lesson player keeps a step's change", () => {
     // Away from the lesson, a question about data-change steps teaches nothing about SQL.
     expect(practiceQuestions.filter((q) => /data-change step|keeps the change/.test(q.prompt)).map((q) => q.id)).toEqual([]);
+  });
+
+  it("leaves DSA questions one right answer where a second reading would make two", () => {
+    const prompt = (id: string) => practiceQuestions.find((q) => q.id === id)!.prompt;
+    // With coins 1, 2 and 5, biggest coin first is always fewest too; with 1, 3 and 4 it isn't (6 = 3 + 3).
+    expect(prompt("dp-fewest-coins")).toContain("coins 1, 3 and 4");
+    // Counted from 1, the children of 3 would be 6 and 7, one of the wrong options.
+    expect(prompt("heap-children")).toContain("positions counted from 0");
   });
 
   it("knows every lesson's steps and page", () => {

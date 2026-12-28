@@ -136,7 +136,7 @@ export const slidingWindow: DsaLesson = {
       part: "pattern",
       title: "Even the busiest shrinking is O(n)",
       short: "Busy",
-      text: ["In bbbbb every new b forces the old one out, so the window never grows past 1. That's still only {patternSteps} steps: every b enters once and leaves once."],
+      text: ["In bbbbb every new b forces the old one out, so the window never grows past 1. That's still only {patternSteps} steps: every b enters once and leaves at most once."],
       run: "pattern",
       preset: "dupes",
     },

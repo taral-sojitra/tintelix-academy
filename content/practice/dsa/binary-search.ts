@@ -30,8 +30,8 @@ export const binarySearchQuestions: Question[] = [
     level: 3,
     type: "choice",
     prompt: "There's no list, yet binary search finds the whole square root of 1,000,000. What makes that possible?",
-    options: ["If a guess squared fits, so does every smaller guess", "Square roots of big numbers are always whole", "The answers 0 to 1,000,000 are kept in an array"],
+    options: ["If a guess squared is at most 1,000,000, so is every smaller guess", "1,000,000 is a perfect square, so some guess hits it exactly", "Square roots of big numbers are always whole"],
     answer: 0,
-    why: "The yes/no question \"does this guess squared fit?\" flips once as the guess grows, so each guess rules out half the answers.",
+    why: "The yes/no question \"is this guess squared at most 1,000,000?\" flips once as the guess grows, so each guess rules out half the answers.",
   },
 ];

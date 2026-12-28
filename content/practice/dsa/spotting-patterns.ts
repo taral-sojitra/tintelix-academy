@@ -18,7 +18,7 @@ export const spottingPatternsQuestions: Question[] = [
     step: "breaks",
     level: 2,
     type: "choice",
-    prompt: "Every pair passes every tiny case you work by hand. Which check shows it's too slow?",
+    prompt: "Checking every pair gets every tiny case you work by hand right. Which check shows it's too slow?",
     options: ["Its speed against the input size n", "A second tiny case with duplicates", "Running it on an empty list"],
     answer: 0,
     why: "It's right, just slow, so no hand check can rule it out. With 100,000 numbers it's 5 billion checks against 100,000 for one pass.",
@@ -30,7 +30,7 @@ export const spottingPatternsQuestions: Question[] = [
     level: 1,
     type: "order",
     prompt: "Put the routine for a new problem in order.",
-    items: ["List the signals in the input and question", "Guess the pattern they point to", "Work a tiny case by hand, edges included", "Check the speed against n"],
-    why: "Signals first, then a guess, then a hand check that can catch a wrong guess, then a check that it's fast enough.",
+    items: ["List the signals in the input and question", "Guess the pattern they point to", "Check the guess: a tiny case by hand, then its speed against n", "Write the real code"],
+    why: "Signals first, then a guess, then the checks that catch a wrong or slow guess, all before the real code.",
   },
 ];

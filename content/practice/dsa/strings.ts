@@ -7,7 +7,7 @@ export const stringsQuestions: Question[] = [
     step: "compare",
     level: 2,
     type: "tradeoff",
-    prompt: "You must check whether a long string is a palindrome, using as little extra memory as you can. Which way?",
+    prompt: "You must check whether a long string is a palindrome quickly, using as little extra memory as you can. Which way?",
     options: [
       { text: "Two indices walking in from the ends", why: "Each letter meets its mirror once: O(n) time, half the comparisons, and O(1) space." },
       { text: "Copy it backwards, then compare", why: "Also O(n) time, but it spends n steps copying first and O(n) space on the copy." },

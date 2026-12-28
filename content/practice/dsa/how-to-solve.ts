@@ -7,7 +7,7 @@ export const howToSolveQuestions: Question[] = [
     step: "clarify",
     level: 1,
     type: "choice",
-    prompt: "Of the clarifying questions for Two Sum, which one decides how fast the solution must be?",
+    prompt: "Clarifying Two Sum (find two numbers in a list that add up to a target): which question decides how fast the solution must be?",
     options: ["How long can the list be?", "Can one number be used twice?", "Can there be no answer?"],
     answer: 0,
     why: "A list of up to 10,000 numbers rules out checking every pair. The others change what you return, not how fast you must get there.",

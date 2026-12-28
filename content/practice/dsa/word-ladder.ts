@@ -7,10 +7,10 @@ export const wordLadderQuestions: Question[] = [
     step: "clarify",
     level: 1,
     type: "choice",
-    prompt: "Word Ladder counts words, not changes. What's the answer for hit → hot → dot → dog → cog?",
+    prompt: "In Word Ladder, the shortest ladder from hit to cog is hit → hot → dot → dog → cog. What's the answer?",
     options: ["5", "4", "3"],
     answer: 0,
-    why: "hit, hot, dot, dog and cog are 5 words, made by 4 changes; the answer counts both ends.",
+    why: "Word Ladder counts words, not changes: hit, hot, dot, dog and cog are 5 words, made by 4 changes.",
   },
   {
     id: "wl-debug-first",

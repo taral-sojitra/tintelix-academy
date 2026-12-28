@@ -20,7 +20,7 @@ export const recursionQuestions: Question[] = [
     type: "tradeoff",
     prompt: "fib(n), written straight from its definition, is far too slow for fib(40). What do you change?",
     options: [
-      { text: "Keep a memo of answers already worked out", why: "Each fib(k) is then worked out once: 2n − 1 calls, not hundreds of millions." },
+      { text: "Keep a memo of answers already worked out", why: "Each fib(k) is then worked out once, and a repeat answers straight from the memo: fib(5) drops from 15 calls to 9." },
       { text: "Make the call stack bigger so it can go deeper", why: "The stack is only n deep; the time goes on repeating the same calls." },
       { text: "Call fib(n − 2) before fib(n − 1)", why: "The order of the two calls doesn't change how often each one repeats." },
     ],
@@ -32,7 +32,7 @@ export const recursionQuestions: Question[] = [
     step: "compare",
     level: 2,
     type: "number",
-    prompt: "With a memo, how many calls does fib(40) make in all?",
+    prompt: "fib(n) = fib(n − 1) + fib(n − 2), with a memo checked at the start of each call. Counting every call, including those answered straight from the memo, how many calls does fib(40) make?",
     answer: 79,
     unit: "calls",
     trap: 331000000,

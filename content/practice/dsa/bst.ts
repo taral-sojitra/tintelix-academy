@@ -20,7 +20,7 @@ export const bstQuestions: Question[] = [
     prompt: "Every node in a tree is bigger than its left child and smaller than its right child. Is it a binary search tree?",
     options: ["Not necessarily: a deeper node can break it", "Yes, always: that's the whole rule", "Only if the tree is also balanced"],
     answer: 0,
-    why: "The rule covers whole subtrees: a value deep in 5's right subtree must be bigger than 5, even if it's smaller than its own parent.",
+    why: "The rule covers whole subtrees, not just children: a node can pass every parent and child check and still sit on the wrong side of a node higher up.",
   },
   {
     id: "bst-sorted-inserts",

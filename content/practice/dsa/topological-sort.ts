@@ -31,6 +31,6 @@ export const topologicalSortQuestions: Question[] = [
     type: "order",
     prompt: "Put the steps of Kahn's algorithm in order.",
     items: ["Count each course's unmet prerequisites", "Queue every course whose count is 0", "Take a course from the front of the queue", "Lower the count of each course it unlocks"],
-    why: "Counts first, then the ready courses; each course taken lowers the counts it unlocks, and any that reach 0 join the queue, round after round.",
+    why: "Counts first, then the ready courses; each course taken lowers the counts of the courses it unlocks, round after round.",
   },
 ];

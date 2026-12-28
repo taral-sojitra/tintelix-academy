@@ -30,7 +30,7 @@ export const hashingQuestions: Question[] = [
     level: 2,
     type: "choice",
     prompt: "Two Sum in one pass, target 6, and the first number is 3. Why ask the map for 6 − 3 before storing 3?",
-    options: ["Store first, and 3 pairs with itself", "The map has no room until it's asked", "Asking after storing takes longer"],
+    options: ["If 3 were stored first, it would pair with itself", "The map has no room until it's been asked", "Asking after storing would take longer"],
     answer: 0,
     why: "Stored first, 3 finds its own entry and uses one position twice. Asking first, the second 3 in 3, 3 still finds the first.",
   },

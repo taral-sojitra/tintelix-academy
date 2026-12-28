@@ -187,7 +187,7 @@ export const binarySearch: DsaLesson = {
     reachFor: "Binary search: probe the middle of lo..hi and throw away the half that can't hold the answer",
     askYourself: "If this guess is wrong, which half can I rule out for certain?",
     whyItWorks: "Order lets one comparison rule out half the range, so n shrinks to 1 in about log₂ n probes",
-    trap: "Off by one: decide whether hi is inside the range, then move lo to mid + 1 and hi to mid − 1",
+    trap: "Off by one: keep hi inside the range, loop while lo ≤ hi, and move lo to mid + 1 and hi to mid − 1",
   },
   practice: [
     { slug: "search-insert-position", core: false },

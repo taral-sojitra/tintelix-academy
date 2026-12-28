@@ -21,10 +21,10 @@ export const greedyIntervalsQuestions: Question[] = [
     step: "breaks",
     level: 2,
     type: "choice",
-    prompt: "Biggest coin first makes 6 from coins 1, 3 and 4 as 4 + 1 + 1. What's wrong with that?",
-    options: ["3 + 3 uses one coin fewer", "4 + 1 + 1 doesn't make 6", "Nothing: biggest first is always fewest"],
+    prompt: "Biggest coin first, with coins 1, 3 and 4. Which amount does it make with more coins than it needs?",
+    options: ["6", "7", "8"],
     answer: 0,
-    why: "Taking the 4 looked best and ruled out 3 + 3, and greedy never goes back. Without a proof, use the DP row.",
+    why: "6: it takes 4 + 1 + 1, but 3 + 3 uses two. 7 is 4 + 3 and 8 is 4 + 4, already the fewest. Without a proof that greedy is safe, use the DP row.",
   },
   {
     id: "gr-when",

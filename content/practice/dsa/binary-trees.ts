@@ -19,7 +19,7 @@ export const binaryTreesQuestions: Question[] = [
     level: 2,
     type: "choice",
     prompt: "Each node's height is worked out from its children's heights. Which walk order fits?",
-    options: ["Postorder: the children, then the node", "Preorder: the node, then its children", "Inorder: left child, node, right child"],
+    options: ["Postorder", "Preorder", "Inorder"],
     answer: 0,
     why: "A node can only be finished once its children's answers are back, and postorder visits the node last.",
   },

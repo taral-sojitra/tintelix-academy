@@ -7,7 +7,7 @@ export const heapsQuestions: Question[] = [
     step: "push",
     level: 2,
     type: "choice",
-    prompt: "A heap is packed into an array. Where are the children of the value at position 3?",
+    prompt: "A heap is packed into an array, with positions counted from 0. Where are the children of the value at position 3?",
     options: ["Positions 7 and 8", "Positions 4 and 5", "Positions 6 and 7"],
     answer: 0,
     why: "The children of position i sit at 2i + 1 and 2i + 2: 2 × 3 + 1 = 7 and 2 × 3 + 2 = 8.",

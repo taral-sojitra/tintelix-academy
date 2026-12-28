@@ -7,10 +7,10 @@ export const backtrackingQuestions: Question[] = [
     step: "compare",
     level: 2,
     type: "choice",
-    prompt: "For 5 queens, checking every board takes 359 boards, while backtracking tries 15 squares. Where does the saving come from?",
-    options: ["A dead end is abandoned before anything is built on it", "Backtracking checks the boards in a luckier order", "It only places queens on the board's edges"],
+    prompt: "Placing 5 queens on a 5 × 5 board so none attack another: checking every board takes 359 boards, while backtracking tries 15 squares. Where does the saving come from?",
+    options: ["An attacked square is skipped before anything is built on it", "Backtracking checks the boards in a luckier order", "It only places queens on the board's edges"],
     answer: 0,
-    why: "The moment a row has no safe square, the queen above is moved on, so no board is ever finished on top of a doomed start.",
+    why: "Each queen is checked the moment it's placed, so an attacked square is skipped at once and nothing is built on it. Checking every board places all 5 queens before looking for a clash.",
   },
   {
     id: "bt-still-exponential",
