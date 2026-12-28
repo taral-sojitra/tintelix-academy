@@ -132,6 +132,34 @@ import { natQuestions } from "./networks/nat";
 import { proxiesVpnsQuestions } from "./networks/proxies-vpns";
 import { routingQuestions } from "./networks/routing";
 import { switchesRoutersQuestions } from "./networks/switches-routers";
+import { appAndDatabaseQuestions } from "./sql/app-and-database";
+import { selectQuestions } from "./sql/select";
+import { whereQuestions } from "./sql/where";
+import { nullQuestions } from "./sql/null";
+import { orderByQuestions } from "./sql/order-by";
+import { distinctQuestions } from "./sql/distinct";
+import { limitOffsetQuestions } from "./sql/limit-offset";
+import { aggregatesQuestions } from "./sql/aggregates";
+import { groupByQuestions } from "./sql/group-by";
+import { havingQuestions } from "./sql/having";
+import { caseWhenQuestions } from "./sql/case-when";
+import { datesQuestions } from "./sql/dates";
+import { queryOrderQuestions } from "./sql/query-order";
+import { innerJoinQuestions } from "./sql/inner-join";
+import { leftJoinQuestions } from "./sql/left-join";
+import { leftJoinWhereQuestions } from "./sql/left-join-where";
+import { otherJoinsQuestions } from "./sql/other-joins";
+import { rowExplosionQuestions } from "./sql/row-explosion";
+import { subqueriesQuestions } from "./sql/subqueries";
+import { correlatedExistsQuestions } from "./sql/correlated-exists";
+import { cteQuestions } from "./sql/cte";
+import { recursiveCteQuestions } from "./sql/recursive-cte";
+import { setOperationsQuestions } from "./sql/set-operations";
+import { windowBasicsQuestions } from "./sql/window-basics";
+import { rowNumberQuestions } from "./sql/row-number";
+import { rankQuestions } from "./sql/rank";
+import { runningTotalsQuestions } from "./sql/running-totals";
+import { lagLeadQuestions } from "./sql/lag-lead";
 
 export { learnCards } from "./learn";
 
@@ -305,4 +333,37 @@ export const practiceQuestions: Question[] = [
   // Microservices, Observability
   ...loggingMonitoringQuestions,
   ...distributedTracingQuestions,
+  // SQL, Reading rows
+  ...appAndDatabaseQuestions,
+  ...selectQuestions,
+  ...whereQuestions,
+  ...nullQuestions,
+  ...orderByQuestions,
+  ...distinctQuestions,
+  ...limitOffsetQuestions,
+  // SQL, Summarising
+  ...aggregatesQuestions,
+  ...groupByQuestions,
+  ...havingQuestions,
+  ...caseWhenQuestions,
+  ...datesQuestions,
+  ...queryOrderQuestions,
+  // SQL, Combining tables
+  ...innerJoinQuestions,
+  ...leftJoinQuestions,
+  ...leftJoinWhereQuestions,
+  ...otherJoinsQuestions,
+  ...rowExplosionQuestions,
+  // SQL, Subqueries and sets
+  ...subqueriesQuestions,
+  ...correlatedExistsQuestions,
+  ...cteQuestions,
+  ...recursiveCteQuestions,
+  ...setOperationsQuestions,
+  // SQL, Window functions
+  ...windowBasicsQuestions,
+  ...rowNumberQuestions,
+  ...rankQuestions,
+  ...runningTotalsQuestions,
+  ...lagLeadQuestions,
 ];

@@ -7,14 +7,14 @@ import type { Sandbox } from "./sandbox";
 
 /** A store whose saved progress arrives only when the test lets it. */
 let release: (done: string[]) => void = () => undefined;
-const { saveWalkStep } = vi.hoisted(() => ({ saveWalkStep: vi.fn(async () => undefined) }));
+const { saveWalkStep, getProgress } = vi.hoisted(() => ({ saveWalkStep: vi.fn(async () => undefined), getProgress: vi.fn(async () => null) }));
 vi.mock("../store", () => ({
   getStore: () => ({
     getPref: () => new Promise<string[]>((resolve) => (release = resolve)),
     setPref: async () => undefined,
     saveStep: async () => undefined,
     saveWalkStep,
-    getProgress: async () => null,
+    getProgress,
   }),
 }));
 vi.mock("../sql/QueryEditor", () => ({
@@ -47,8 +47,11 @@ describe("ApiLessonView and saved progress", () => {
     const send = screen.getByRole("button", { name: "Send" });
     await waitFor(() => expect(send.hasAttribute("disabled")).toBe(false));
     // Task 1 was solved on an earlier visit: the saved place, task 2, is set, but not yet drawn, when Send is clicked.
+    getProgress.mockClear();
     release(["product-five"]);
-    for (let i = 0; i < 5; i++) await Promise.resolve();
+    // The page reads its record just after setting the saved place, so once it has, the place is set but not drawn.
+    for (let i = 0; i < 50 && !getProgress.mock.calls.length; i++) await Promise.resolve();
+    expect(getProgress).toHaveBeenCalled();
     fireEvent.click(send);
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Something went wrong checking that request. Try again."));
     expect(screen.getByText("Task 1 of 4")).toBeTruthy();

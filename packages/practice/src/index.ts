@@ -18,11 +18,11 @@ const UNITS = ["%", "ms", "/s", "a second", "per second"];
 const escape = (u: string) => u.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
 /**
- * A typed number: commas and spaces are ignored, "1e6" works, a leading ~ or ≈ is dropped, and so is one trailing
- * unit (the question's own, or %, ms, /s, "a second"). Anything else is null.
+ * A typed number: commas and spaces are ignored, "1e6" works, a leading ~ or ≈ is dropped, then a leading ₹, and so is
+ * one trailing unit (the question's own, or %, ms, /s, "a second"). Anything else is null.
  */
 export function parseNumber(text: string, unit?: string): number | null {
-  let s = text.trim().replace(/^[~≈]\s*/, "");
+  let s = text.trim().replace(/^[~≈]\s*/, "").replace(/^₹\s*/, "");
   const units = [...new Set([unit, ...UNITS].filter((u): u is string => !!u))].sort((a, b) => b.length - a.length);
   const trailing = new RegExp(`\\s*(?:${units.map(escape).join("|")})$`, "i");
   s = s.replace(trailing, "").replace(/[,\s]/g, "");

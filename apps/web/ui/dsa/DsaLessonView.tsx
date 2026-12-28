@@ -116,19 +116,19 @@ export function DsaLessonView({ slug }: { slug: string }) {
     setPlaying(true);
   }
 
-  // Bumped by an answer. The stop below can run just after a quick answer's "play on", from the render that showed the
-  // question; it stands down if an answer came since, so playback isn't left stalled after the answered frame.
-  const answeredCount = useRef(0);
-  const answersSeen = answeredCount.current;
+  // Bumped by an answer or Replay. The stop below can run just after a quick "play on", from the render that showed the
+  // question or the last move; it stands down if a play request came since, so playback isn't left stalled.
+  const playRequests = useRef(0);
+  const requestsSeen = playRequests.current;
   useEffect(() => {
     if (!playing || !ready) return;
     if (frameIndex >= stopAt) {
-      if (answeredCount.current === answersSeen) setPlaying(false);
+      if (playRequests.current === requestsSeen) setPlaying(false);
       return;
     }
     const t = setTimeout(() => setFrameIndex((i) => Math.min(i + 1, stopAt)), FRAME_MS / speed);
     return () => clearTimeout(t);
-  }, [playing, ready, frameIndex, stopAt, speed, answersSeen]);
+  }, [playing, ready, frameIndex, stopAt, speed, requestsSeen]);
 
   const go = useCallback(
     (i: number) => {
@@ -142,7 +142,7 @@ export function DsaLessonView({ slug }: { slug: string }) {
 
   const pick = (i: number) => {
     const next = { ...answers, [step.id]: i };
-    answeredCount.current += 1;
+    playRequests.current += 1;
     setAnswers(next);
     void getStore().setPref(`dsa.predict.${lesson.id}`, next);
     setFrameIndex((f) => Math.min(f + 1, slice.end));
@@ -208,7 +208,10 @@ export function DsaLessonView({ slug }: { slug: string }) {
             className="ctrl primary"
             disabled={asking}
             onClick={() => {
-              if (atEnd && !pending) setFrameIndex(slice.start);
+              if (atEnd && !pending) {
+                playRequests.current += 1;
+                setFrameIndex(slice.start);
+              }
               setPlaying(atEnd && !pending ? true : !playing);
             }}
             aria-label={playing ? "Pause" : atEnd && !pending ? "Replay" : "Play"}
