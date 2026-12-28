@@ -44,7 +44,14 @@ export function ApiLessonView({ slug, open = openSandbox }: { slug: string; open
   const showing = useRef(task.id);
   const acted = useRef(false);
   showing.current = task.id;
-  const setDraft = useCallback((text: string) => setDrafts((d) => ({ ...d, [task.id]: text })), [task.id]);
+  // Typing is acting too: saved progress that arrives after the learner has started leaves them on this task.
+  const setDraft = useCallback(
+    (text: string) => {
+      acted.current = true;
+      setDrafts((d) => ({ ...d, [task.id]: text }));
+    },
+    [task.id],
+  );
 
   useEffect(() => {
     let live = true;

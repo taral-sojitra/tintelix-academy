@@ -53,7 +53,7 @@ export const alterTable: SqlLesson = {
       body: "The 20 customers already there would get NULL in phone, which NOT NULL forbids. Postgres refuses the whole change.",
       sql: "ALTER TABLE customers ADD COLUMN phone text NOT NULL",
       expect: { error: "phone can't be NOT NULL while rows in customers have NULL in it" },
-      summary: "An error: phone can't be NOT NULL while the rows in customers have NULL in it. A new column needs a DEFAULT.",
+      summary: "An error: phone can't be NOT NULL while the rows in customers have NULL in it. A new NOT NULL column needs a DEFAULT, or has to be filled before it's made NOT NULL.",
     },
     {
       id: "rename",

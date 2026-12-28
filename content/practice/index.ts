@@ -160,6 +160,29 @@ import { rowNumberQuestions } from "./sql/row-number";
 import { rankQuestions } from "./sql/rank";
 import { runningTotalsQuestions } from "./sql/running-totals";
 import { lagLeadQuestions } from "./sql/lag-lead";
+import { insertQuestions } from "./sql/insert";
+import { updateQuestions } from "./sql/update";
+import { deleteQuestions } from "./sql/delete";
+import { upsertQuestions } from "./sql/upsert";
+import { transactionsQuestions } from "./sql/transactions";
+import { createTableQuestions } from "./sql/create-table";
+import { constraintsQuestions } from "./sql/constraints";
+import { foreignKeysQuestions } from "./sql/foreign-keys";
+import { alterTableQuestions } from "./sql/alter-table";
+import { dropTableQuestions } from "./sql/drop-table";
+import { truncateQuestions } from "./sql/truncate";
+import { createIndexQuestions } from "./sql/create-index";
+import { queryPlanQuestions } from "./sql/query-plan";
+import { compositeIndexQuestions } from "./sql/composite-index";
+import { indexCostQuestions } from "./sql/index-cost";
+import { sqlInjectionQuestions } from "./sql/sql-injection";
+import { nPlusOneQuestions } from "./sql/n-plus-one";
+import { twoUsersQuestions } from "./sql/two-users";
+import { liveSchemaQuestions } from "./sql/live-schema";
+import { normalizationQuestions } from "./sql/normalization";
+import { manyToManyQuestions } from "./sql/many-to-many";
+import { choosingKeysQuestions } from "./sql/choosing-keys";
+import { viewsQuestions } from "./sql/views";
 
 export { learnCards } from "./learn";
 
@@ -366,4 +389,32 @@ export const practiceQuestions: Question[] = [
   ...rankQuestions,
   ...runningTotalsQuestions,
   ...lagLeadQuestions,
+  // SQL, Changing data
+  ...insertQuestions,
+  ...updateQuestions,
+  ...deleteQuestions,
+  ...upsertQuestions,
+  ...transactionsQuestions,
+  // SQL, Defining tables
+  ...createTableQuestions,
+  ...constraintsQuestions,
+  ...foreignKeysQuestions,
+  ...alterTableQuestions,
+  ...dropTableQuestions,
+  ...truncateQuestions,
+  // SQL, Indexes and performance
+  ...createIndexQuestions,
+  ...queryPlanQuestions,
+  ...compositeIndexQuestions,
+  ...indexCostQuestions,
+  // SQL, Databases in real apps
+  ...sqlInjectionQuestions,
+  ...nPlusOneQuestions,
+  ...twoUsersQuestions,
+  ...liveSchemaQuestions,
+  // SQL, Designing tables
+  ...normalizationQuestions,
+  ...manyToManyQuestions,
+  ...choosingKeysQuestions,
+  ...viewsQuestions,
 ];

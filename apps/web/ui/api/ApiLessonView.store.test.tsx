@@ -56,4 +56,18 @@ describe("ApiLessonView and saved progress", () => {
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Something went wrong checking that request. Try again."));
     expect(screen.getByText("Task 1 of 4")).toBeTruthy();
   });
+  it("stays on the task the learner is typing in when saved progress lands after they start", async () => {
+    render(<ApiLessonView slug="what-is-an-api" open={open} />);
+    const box = screen.getByRole("textbox", { name: "HTTP request" }) as HTMLTextAreaElement;
+    await waitFor(() => expect(box.value).toBe("GET /v1/products/1"));
+    fireEvent.change(box, { target: { value: "GET /v1/products/5" } });
+    // Task 1 was solved on an earlier visit: the saved place, task 2, arrives after the learner has started typing.
+    getProgress.mockClear();
+    release(["product-five"]);
+    for (let i = 0; i < 50 && !getProgress.mock.calls.length; i++) await Promise.resolve();
+    expect(getProgress).toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByText("1 of 4 solved")).toBeTruthy());
+    expect(screen.getByText("Task 1 of 4")).toBeTruthy();
+    expect(box.value).toBe("GET /v1/products/5");
+  });
 });

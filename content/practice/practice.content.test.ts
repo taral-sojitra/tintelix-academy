@@ -15,10 +15,10 @@ describe("the Practice question bank", () => {
     microservices: ["Foundations", "Communication", "Events", "Resilience", "Deploying", "Observability"],
     apis: ["HTTP basics", "Designing REST APIs", "Security", "Reliability", "Beyond REST"],
     linux: ["Getting around", "Permissions and users", "Finding and combining", "Processes", "Shell environment", "Remote and network"],
-    sql: ["Reading rows", "Summarising", "Combining tables", "Subqueries and sets", "Window functions"],
+    sql: ["Reading rows", "Summarising", "Combining tables", "Subqueries and sets", "Window functions", "Changing data", "Defining tables", "Indexes and performance", "Databases in real apps", "Designing tables"],
   };
   /** Subjects that must have every module covered. */
-  const COMPLETE = ["system-design", "networks", "microservices", "apis", "linux"];
+  const COMPLETE = ["system-design", "networks", "microservices", "apis", "linux", "sql"];
   const coveredModules = () =>
     Object.entries(COVERED).flatMap(([id, titles]) => subjects.find((x) => x.id === id)!.modules.filter((m) => titles.includes(m.title)).map((m) => ({ ...m, subject: id })));
   /** A lesson that lives in this subject: no home set, or this subject's own. A lesson shared from elsewhere is checked there. */
@@ -71,6 +71,13 @@ describe("the Practice question bank", () => {
     "oj-comma": [80, 60],
     // rank's cut, at the three tied for first.
     "rk-top-three": [3],
+    // One line for the whole SELECT; one per product.
+    "ins-select-rows": [1, 6, 15],
+    // The one row it finds; half the table.
+    "ci-full-scan": [1, 10000],
+    // March alone, as a two-column index would read; the whole table.
+    "comp-one-col": [67, 20000],
+    // Every order, the long way.
     // Only the changes needing both services; every change deploying both.
     "sb-split-deploys": [12, 60],
     // The minutes alone; 3,600 ÷ 15; an hour's orders.
@@ -144,6 +151,9 @@ describe("the Practice question bank", () => {
     "dt-days-since": { step: "days-since", first: 2 },
     "oj-comma": { step: "comma", first: 0 },
     "rk-top-three": { step: "top-three", rows: true },
+    "ins-select-rows": { step: "insert-select", rows: true },
+    "ci-full-scan": { step: "full-scan", read: true },
+    "comp-one-col": { step: "one-column-only", read: true },
   };
 
   it("pins each walkthrough lesson's number question to a figure its walkthrough checks against the shop or the machine", () => {
@@ -161,6 +171,8 @@ describe("the Practice question bank", () => {
         const kinds = (["rows", "first", "requests", "read"] as const).filter((k) => f[k] !== undefined);
         expect(kinds, `${id}: one SQL figure`).toHaveLength(1);
         expect(f.items ?? f.header ?? f.stdout, `${id}: a SQL figure is checked against the database`).toBeUndefined();
+        // Rows read are checked against the database only on a meter step, which also shows them.
+        if (f.read) expect(sql.scene?.kind, `${id}: rows read show on a meter`).toBe("meter");
         const figure = f.rows ? sql.expect?.rows : f.requests ? sql.expect?.requests : f.read ? sql.expect?.read : sql.expect?.first?.[f.first!];
         expect(typeof figure, `${id}: the step checks a number`).toBe("number");
         expect(figure, id).toBe(q.answer);
@@ -202,6 +214,12 @@ describe("the Practice question bank", () => {
     expect(onExcept.map((x) => x.prompt).join(" ")).toContain("EXCEPT");
     // By aad-ask-less's step a desk fan has made 16 products, so it doesn't count 15.
     expect(JSON.stringify(q("aad-ask-less"))).not.toMatch(/\b15\b/);
+  });
+
+  it("asks about repeated emails in an imagined table, not the shop's customers, whose email is unique", () => {
+    const q = practiceQuestions.find((x) => x.id === "hav-dupes")!;
+    expect(JSON.stringify(q)).not.toContain("FROM customers");
+    expect(JSON.stringify(q)).toContain("FROM accounts");
   });
 
   it("never makes the right option stand out by length: at most 1.5 times the longest wrong one", () => {
@@ -270,6 +288,11 @@ describe("the Practice question bank", () => {
 
   it("names each number question's common wrong answer, so the check can make sure it's marked wrong", () => {
     expect(practiceQuestions.filter((q) => q.type === "number" && q.trap === undefined).map((q) => q.id)).toEqual([]);
+  });
+
+  it("asks about SQL, not about how the lesson player keeps a step's change", () => {
+    // Away from the lesson, a question about data-change steps teaches nothing about SQL.
+    expect(practiceQuestions.filter((q) => /data-change step|keeps the change/.test(q.prompt)).map((q) => q.id)).toEqual([]);
   });
 
   it("knows every lesson's steps and page", () => {

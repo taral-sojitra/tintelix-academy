@@ -19,7 +19,7 @@ export const constraints: SqlLesson = {
       id: "rules",
       tag: "concept",
       title: "Rules the table checks on every write",
-      body: "**NOT NULL** needs a value. **UNIQUE** allows each value once. **CHECK (…)** is a test every row must pass. **DEFAULT** fills in a value you leave out. The shop has some already: no two customers share an email.",
+      body: "**NOT NULL** needs a value. **UNIQUE** allows each value once. **CHECK (…)** is a test every row must pass. **DEFAULT** fills in a value you leave out. The shop has some already: no two customers share an email. A rule on the table catches every write: from the app, an import or a script.",
       tables: ["customers"],
       summary: "The customers table: email is UNIQUE and NOT NULL, so all 20 emails differ.",
     },

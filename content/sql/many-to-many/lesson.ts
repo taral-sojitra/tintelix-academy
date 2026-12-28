@@ -54,7 +54,7 @@ export const manyToMany: SqlLesson = {
       expect: { rows: 44, first: [1, "6,10,13,14"] },
       app: null,
       callouts: [{ on: { panel: "result", column: "product_ids" }, text: "Order 1 matches through 10, 13 and 14. It has no product 1." }],
-      summary: "44 rows. Only 8 orders really hold product 1; the rest match on 10 to 15.",
+      summary: "44 rows, most of them matching on 10 to 15, not product 1.",
     },
     {
       id: "between",
