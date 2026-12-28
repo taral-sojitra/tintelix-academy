@@ -7,7 +7,7 @@ export const dropTableQuestions: Question[] = [
     step: "depends",
     level: 2,
     type: "choice",
-    prompt: "DROP TABLE coupons is refused. Why?",
+    prompt: "coupons has 3 rows, an index, and a view, big_coupons, that reads from it. DROP TABLE coupons is refused. Why?",
     options: ["A view still reads from it", "It still has rows in it", "It still has an index"],
     answer: 0,
     why: "big_coupons reads from coupons; dropping the table would leave the view reading nothing, so Postgres says what's in the way.",
@@ -33,7 +33,7 @@ export const dropTableQuestions: Question[] = [
     options: [
       { text: "Copy it with CREATE TABLE … AS SELECT", why: "The rows are kept in a new table and can come back; DROP can't be undone." },
       { text: "Nothing: DROP can be undone afterwards", why: "Outside a transaction it can't: the rows are gone." },
-      { text: "TRUNCATE it, so the rows are kept aside", why: "TRUNCATE empties the table; it keeps nothing aside." },
+      { text: "Drop it with CASCADE, which keeps a copy", why: "CASCADE also drops what depends on the table; it keeps nothing." },
     ],
     answer: 0,
   },

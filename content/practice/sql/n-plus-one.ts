@@ -29,7 +29,7 @@ export const nPlusOneQuestions: Question[] = [
     step: "any",
     level: 2,
     type: "tradeoff",
-    prompt: "An ORM has loaded a page of orders and now needs their customers. Which beats one query per order?",
+    prompt: "An ORM has loaded a page of orders and now needs just their customers. Which is the best way to get them?",
     options: [
       { text: "One query for all of them, with id = ANY($1)", why: "Two requests in all, however many orders, and the app matches them up." },
       { text: "One query per order, with a cache", why: "Still a request per order the first time, and a cache can go stale." },

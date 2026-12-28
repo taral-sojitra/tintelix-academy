@@ -11,7 +11,7 @@ export const updateQuestions: Question[] = [
     options: [
       { text: "Run a SELECT with the same WHERE and count the rows", why: "It shows exactly which rows the UPDATE will reach, before anything changes." },
       { text: "Run the UPDATE, then check with a SELECT", why: "By then the rows have changed, and outside a transaction there's no undo." },
-      { text: "Leave out WHERE, then fix what you didn't mean", why: "Every row changes, and putting them back means knowing what each one held." },
+      { text: "Add RETURNING to see which rows changed", why: "RETURNING shows the rows only after they've changed, too late to stop it." },
     ],
     answer: 0,
   },
@@ -32,9 +32,9 @@ export const updateQuestions: Question[] = [
     step: "sold-two",
     level: 2,
     type: "choice",
-    prompt: "The Yoga Mat had 90 in stock. A data-change step runs stock = stock - 2 for it and keeps the change. What do the steps after it see?",
-    options: ["88, for every step after it", "88, for that step only", "90, as steps run on a copy"],
+    prompt: "The Yoga Mat starts at 90 in stock. UPDATE products SET stock = stock - 2 WHERE id = 13 runs twice. What's its stock now?",
+    options: ["86", "88", "-4"],
     answer: 0,
-    why: "Query steps run on a copy, but a data-change step keeps its change, so every later step sees 88.",
+    why: "Each run starts from the row's current stock: 90 - 2 = 88, then 88 - 2 = 86.",
   },
 ];

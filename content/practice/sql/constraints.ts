@@ -22,7 +22,7 @@ export const constraintsQuestions: Question[] = [
     level: 2,
     type: "choice",
     prompt: "active is NOT NULL DEFAULT true. An INSERT writes NULL for active on purpose. What happens?",
-    options: ["Refused: a NULL you write isn't left out", "active becomes true, its DEFAULT, as usual", "active is stored as NULL"],
+    options: ["Refused: writing NULL is giving a value", "active becomes true, its DEFAULT, as usual", "active is stored as NULL"],
     answer: 0,
     why: "Writing NULL is giving a value, so DEFAULT doesn't step in, and NOT NULL refuses it. Leave the column out to get the default.",
   },

@@ -29,7 +29,7 @@ export const views: SqlLesson = {
       id: "same-join",
       tag: "concept",
       title: "The same join, written again and again",
-      body: "The customer page, the admin list and the weekly email all want each customer's order count and total spent. Each one writes the same join and GROUP BY over orders, and the day one of them forgets the customers with no orders, the numbers stop agreeing.",
+      body: "The customer page, the admin list and the weekly email all want each customer's order count and total spent. Each one writes the same join and GROUP BY over orders, and the day one of them forgets the customers with no orders, the numbers stop agreeing. The shop's 60 orders are here, and one more came in on 29 October.",
       tables: ["orders"],
       summary: "orders: 61 rows, the source of every customer's totals.",
     },

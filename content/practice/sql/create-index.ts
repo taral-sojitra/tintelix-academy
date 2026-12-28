@@ -11,7 +11,7 @@ export const createIndexQuestions: Question[] = [
     answer: 20000,
     unit: "rows",
     trap: 1,
-    why: "With nothing sorted by viewed_at, Postgres can't jump to the value, so it reads every row to find the one that matches.",
+    why: "With nothing sorted by viewed_at, Postgres can't jump to the value, so it reads every row, and keeps going after a match, as nothing tells it there's only one.",
   },
   {
     id: "ci-other-column",

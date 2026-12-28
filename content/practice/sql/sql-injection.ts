@@ -33,7 +33,7 @@ export const sqlInjectionQuestions: Question[] = [
     level: 2,
     type: "choice",
     prompt: "A price slider sends 600 for the products query. How should it reach the SQL?",
-    options: ["As $1, like any typed value", "Glued in: a number can't hold a quote", "Quoted as text, which keeps it safe"],
+    options: ["As $1, like any value from outside", "Glued in: a number can't hold a quote", "Quoted as text, which keeps it safe"],
     answer: 0,
     why: "Anything from outside is input, a slider too: a request can send any text in its place. As $1, Postgres reads it as a number.",
   },

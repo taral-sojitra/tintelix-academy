@@ -30,7 +30,7 @@ export const alterTableQuestions: Question[] = [
     level: 2,
     type: "order",
     prompt: "No single default fits a new required column, tier. Put the steps in order.",
-    items: ["ADD COLUMN tier, empty", "UPDATE every row with its tier", "ALTER COLUMN tier SET NOT NULL", "New rows must now give a tier"],
+    items: ["ADD COLUMN tier, empty", "UPDATE every row with its tier", "ALTER COLUMN tier SET NOT NULL"],
     why: "Add it empty so the old rows are allowed, fill each one, and only then make it required.",
   },
 ];

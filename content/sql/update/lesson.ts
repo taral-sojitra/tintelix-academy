@@ -50,7 +50,7 @@ export const update: SqlLesson = {
       id: "no-where",
       tag: "watch-out",
       title: "Forget WHERE and every row changes",
-      body: "This UPDATE has no WHERE, so it reaches every product: the whole shop is out of stock. There's no undo outside a transaction.",
+      body: "This UPDATE has no WHERE, so it reaches every product: the whole shop is out of stock. There's no undo outside a transaction. Before a real UPDATE, run a SELECT with the same WHERE to see which rows it reaches.",
       sql: "UPDATE products\nSET stock = 0",
       expect: { rows: 15 },
       summary: "UPDATE 15: all 15 products now show 0 in stock.",

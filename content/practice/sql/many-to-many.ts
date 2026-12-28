@@ -10,7 +10,7 @@ export const manyToManyQuestions: Question[] = [
     prompt: "One customer has many orders, and each order has one customer. Where does the link go?",
     options: ["A customer_id on each order", "A list of order ids on each customer", "A table between the two"],
     answer: 0,
-    why: "In a one-to-many, the link goes on the many side: every order points at its customer, and the customer holds no list.",
+    why: "In a one-to-many, the link goes on the many side: every order points at its customer, and the customer holds no list. A table between is for many-to-many; here one column on each order is enough.",
   },
   {
     id: "m2m-comma",

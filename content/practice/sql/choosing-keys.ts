@@ -7,7 +7,7 @@ export const choosingKeysQuestions: Question[] = [
     step: "email-as-key",
     level: 2,
     type: "choice",
-    prompt: "A newsletter table keys its rows by email, pointing at customers.email. Aarav changes his email. What happens?",
+    prompt: "A newsletter table keys its rows by email, with a plain REFERENCES (no cascade) to customers.email. Aarav changes his email. What happens?",
     options: ["Refused: a newsletter row still points at the old one", "It changes, and the newsletter row follows", "The newsletter row is deleted"],
     answer: 0,
     why: "A natural key means something, and things that mean something change. Every row pointing at the old email stands in the way.",

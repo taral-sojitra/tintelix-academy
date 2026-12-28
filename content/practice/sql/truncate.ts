@@ -8,7 +8,7 @@ export const truncateQuestions: Question[] = [
     level: 1,
     type: "choice",
     prompt: "Why is TRUNCATE far faster than DELETE at emptying a big table?",
-    options: ["It doesn't check rows one by one", "It skips the table's rules", "It only marks rows to be deleted later"],
+    options: ["It empties the table at once, not row by row", "It skips the table's rules", "It only marks rows to be deleted later"],
     answer: 0,
     why: "TRUNCATE removes every row at once instead of going through them one at a time, and keeps the table and its rules.",
   },

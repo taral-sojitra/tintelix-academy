@@ -9,7 +9,7 @@ export const liveSchemaQuestions: Question[] = [
     type: "order",
     prompt: "A busy orders table needs a required item_count. Put the steps in order.",
     items: ["Add item_count, empty", "Change the app to set it on new orders", "Fill the old orders in small batches", "SET NOT NULL"],
-    why: "The empty column is quick to add, the app keeps new orders filled, the batches fill the rest, and only then can it be required.",
+    why: "The empty column is quick to add. The app can only set item_count once the column exists, and must do so before the batches, or new orders arrive empty while they run. Then the batches fill the rest, and only then can it be required.",
   },
   {
     id: "ls-until-zero",
@@ -28,7 +28,7 @@ export const liveSchemaQuestions: Question[] = [
     step: "concurrently",
     level: 2,
     type: "tradeoff",
-    prompt: "A busy products table needs an index, and stock updates can't stop while it's built. Which?",
+    prompt: "A busy products table needs an index, and stock updates can't stop while it's built. Which do you run?",
     options: [
       { text: "CREATE INDEX CONCURRENTLY, sent on its own", why: "Writes carry on while it builds; it's slower, and can't run inside a transaction." },
       { text: "Plain CREATE INDEX", why: "Reads go on, but every INSERT, UPDATE and DELETE waits until it's built." },
