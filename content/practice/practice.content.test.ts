@@ -161,6 +161,8 @@ describe("the Practice question bank", () => {
         const kinds = (["rows", "first", "requests", "read"] as const).filter((k) => f[k] !== undefined);
         expect(kinds, `${id}: one SQL figure`).toHaveLength(1);
         expect(f.items ?? f.header ?? f.stdout, `${id}: a SQL figure is checked against the database`).toBeUndefined();
+        // Rows read are checked against the database only on a meter step, which also shows them.
+        if (f.read) expect(sql.scene?.kind, `${id}: rows read show on a meter`).toBe("meter");
         const figure = f.rows ? sql.expect?.rows : f.requests ? sql.expect?.requests : f.read ? sql.expect?.read : sql.expect?.first?.[f.first!];
         expect(typeof figure, `${id}: the step checks a number`).toBe("number");
         expect(figure, id).toBe(q.answer);
@@ -202,6 +204,12 @@ describe("the Practice question bank", () => {
     expect(onExcept.map((x) => x.prompt).join(" ")).toContain("EXCEPT");
     // By aad-ask-less's step a desk fan has made 16 products, so it doesn't count 15.
     expect(JSON.stringify(q("aad-ask-less"))).not.toMatch(/\b15\b/);
+  });
+
+  it("asks about repeated emails in an imagined table, not the shop's customers, whose email is unique", () => {
+    const q = practiceQuestions.find((x) => x.id === "hav-dupes")!;
+    expect(JSON.stringify(q)).not.toContain("FROM customers");
+    expect(JSON.stringify(q)).toContain("FROM accounts");
   });
 
   it("never makes the right option stand out by length: at most 1.5 times the longest wrong one", () => {
