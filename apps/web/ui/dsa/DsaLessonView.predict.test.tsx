@@ -29,4 +29,25 @@ describe("DsaLessonView prediction", () => {
     // The question sits at frame 2 of 0 to 9: answered, it plays on through the step.
     await waitFor(() => expect(Number(scene(container).dataset.frame)).toBeGreaterThanOrEqual(5), { timeout: 15000 });
   }, 30000);
+  it("plays again from the start when Replay is pressed the moment the last move appears", async () => {
+    const { container } = render(<DsaLessonView slug="hashing" />);
+    await waitFor(() => expect(scene(container).dataset.ready).toBe("true"));
+    // The speed button steps 1×, 1.5×, 2×.
+    fireEvent.click(screen.getByRole("button", { name: "Playback speed 1×" }));
+    fireEvent.click(screen.getByRole("button", { name: "Playback speed 1.5×" }));
+    // Press the play button as soon as the step's last move, 12 of 12, is on the page, before the page has settled.
+    const pressed = new Promise<void>((resolve) => {
+      const watch = new MutationObserver(() => {
+        if (scene(container).dataset.frame !== "11") return;
+        watch.disconnect();
+        fireEvent.click(container.querySelector<HTMLButtonElement>(".ctrl[title='Play or pause (Space)']")!);
+        resolve();
+      });
+      watch.observe(container, { subtree: true, childList: true, attributes: true });
+    });
+    fireEvent.click(track(container, 1));
+    await pressed;
+    // Back at move 1 and playing again, not left paused there.
+    await waitFor(() => expect(Number(scene(container).dataset.frame)).toBeGreaterThanOrEqual(3), { timeout: 15000 });
+  }, 30000);
 });

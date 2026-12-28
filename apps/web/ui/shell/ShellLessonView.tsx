@@ -64,6 +64,7 @@ export function ShellLessonView({ slug }: { slug: string }) {
       if (!live) return;
       // Saved progress can arrive after the learner has already typed: merge it, and leave their place alone.
       setSolved((now) => [...new Set([...done, ...now])]);
+      // Keep this after setSolved: with an update already queued, React runs this updater when it draws, not now.
       // Checked again when the update is drawn: typing between now and then keeps the learner where they typed.
       const saved = Math.max(0, lesson.tasks.findIndex((t) => !done.includes(t.id)));
       if (!acted.current) setCurrent((now) => (acted.current ? now : saved));

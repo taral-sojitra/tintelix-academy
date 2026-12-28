@@ -1,5 +1,5 @@
 import { checkQuestions, NUMBER_TOLERANCE } from "@tintelix/schema";
-import { apiLessons, lessons, linuxLessons, learnCards, lessonSteps, practiceQuestions, predictionCard, subjects } from "../index";
+import { apiLessons, lessons, linuxLessons, learnCards, lessonSteps, practiceQuestions, predictionCard, sqlLessons, subjects } from "../index";
 
 describe("the Practice question bank", () => {
   const steps = new Map([...lessonSteps()].map(([id, l]) => [id, l.steps]));
@@ -53,7 +53,7 @@ describe("the Practice question bank", () => {
   });
 
   /** Subjects whose number questions list their likely slips. */
-  const SLIP_CHECKED = ["microservices", "apis", "linux"];
+  const SLIP_CHECKED = ["microservices", "apis", "linux", "sql"];
   /** Per number question, the slips a learner is likely to make besides the trap. Each must fall outside the margin. */
   const SLIPS: Record<string, number[]> = {
     // The whole log; the lines grep drops.
@@ -114,9 +114,14 @@ describe("the Practice question bank", () => {
   /**
    * Number questions on walkthrough lessons: the step whose checked figure is the answer. An APIs step's figure is its
    * item count or a reply header; a Linux step's is the bare number its last command printed (`stdout`), and that
-   * command must count (wc -l, grep -c): an exit status, a status code or a permission is asked as a choice.
+   * command must count (wc -l, grep -c): an exit status, a status code or a permission is asked as a choice. A SQL
+   * step's is what it checks against the database: its row count, a number in its first row (by column), the queries
+   * the app sent, or the rows the query read.
    */
-  const WALK_FIGURES: Record<string, { step: string; items?: true; header?: string; stdout?: true }> = {
+  const WALK_FIGURES: Record<
+    string,
+    { step: string; items?: true; header?: string; stdout?: true; rows?: true; first?: number; requests?: true; read?: true }
+  > = {
     "pg-last-page": { step: "loop", items: true },
     "rl-retry-after": { step: "too-fast", header: "Retry-After" },
     "pipe-count": { step: "count-posts", stdout: true },
@@ -131,7 +136,17 @@ describe("the Practice question bank", () => {
       expect(q.step, id).toBe(f.step);
       const api = apiLessons.find((l) => l.id === q.lesson)?.walk.find((s) => s.id === f.step);
       const shell = linuxLessons.find((l) => l.id === q.lesson)?.walk.find((s) => s.id === f.step);
-      expect(api ?? shell, `${id}: step ${f.step}`).toBeDefined();
+      const sql = sqlLessons.find((l) => l.id === q.lesson)?.walk.find((s) => s.id === f.step);
+      expect(api ?? shell ?? sql, `${id}: step ${f.step}`).toBeDefined();
+      if (sql) {
+        const kinds = (["rows", "first", "requests", "read"] as const).filter((k) => f[k] !== undefined);
+        expect(kinds, `${id}: one SQL figure`).toHaveLength(1);
+        expect(f.items ?? f.header ?? f.stdout, `${id}: a SQL figure is checked against the database`).toBeUndefined();
+        const figure = f.rows ? sql.expect?.rows : f.requests ? sql.expect?.requests : f.read ? sql.expect?.read : sql.expect?.first?.[f.first!];
+        expect(typeof figure, `${id}: the step checks a number`).toBe("number");
+        expect(figure, id).toBe(q.answer);
+        continue;
+      }
       if (shell) {
         expect(f, `${id}: a Linux figure is what the step printed`).toEqual({ step: f.step, stdout: true });
         // A count the step's last command made, never an exit status (echo $?), a status code (%{http_code}) or a mode.
@@ -151,7 +166,7 @@ describe("the Practice question bank", () => {
   it("asks walkthrough-lesson questions of their own, never a predict step or a task word for word", () => {
     // Word for word once case, spaces and punctuation are set aside; a reworded repeat is the content check's to catch.
     const squash = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
-    for (const l of [...apiLessons, ...linuxLessons]) {
+    for (const l of [...apiLessons, ...linuxLessons, ...sqlLessons]) {
       const theirs = new Set([...l.walk.flatMap((s) => (s.predict ? [squash(s.predict.ask)] : [])), ...l.tasks.map((t) => squash(t.prompt))]);
       for (const q of practiceQuestions.filter((x) => x.lesson === l.id)) expect(theirs.has(squash(q.prompt)), q.id).toBe(false);
     }
