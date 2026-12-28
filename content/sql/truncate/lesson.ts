@@ -16,7 +16,7 @@ export const truncate: SqlLesson = {
       id: "empty",
       tag: "concept",
       title: "TRUNCATE empties a table in one go",
-      body: "**TRUNCATE** removes every row at once and keeps the table, its columns and its rules. It empties the table at once instead of removing rows one by one, so on a big table it's far faster than DELETE.",
+      body: "**TRUNCATE** removes every row at once and keeps the table, its columns and its rules. It doesn't go through the rows one by one, so on a big table it's far faster than DELETE.",
       tables: ["order_items"],
       summary: "The order_items table: 150 lines.",
     },

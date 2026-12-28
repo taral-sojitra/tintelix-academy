@@ -71,13 +71,12 @@ describe("the Practice question bank", () => {
     "oj-comma": [80, 60],
     // rank's cut, at the three tied for first.
     "rk-top-three": [3],
-    // One line for the whole SELECT; one per product.
-    "ins-select-rows": [1, 6, 15],
+    // One line for the whole SELECT; the quantity read as the row count; one per product.
+    "ins-select-rows": [1, 2, 15],
     // The one row it finds; half the table.
     "ci-full-scan": [1, 10000],
     // March alone, as a two-column index would read; the whole table.
     "comp-one-col": [67, 20000],
-    // Every order, the long way.
     // Only the changes needing both services; every change deploying both.
     "sb-split-deploys": [12, 60],
     // The minutes alone; 3,600 ÷ 15; an hour's orders.
