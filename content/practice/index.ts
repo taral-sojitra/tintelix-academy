@@ -171,6 +171,10 @@ import { foreignKeysQuestions } from "./sql/foreign-keys";
 import { alterTableQuestions } from "./sql/alter-table";
 import { dropTableQuestions } from "./sql/drop-table";
 import { truncateQuestions } from "./sql/truncate";
+import { createIndexQuestions } from "./sql/create-index";
+import { queryPlanQuestions } from "./sql/query-plan";
+import { compositeIndexQuestions } from "./sql/composite-index";
+import { indexCostQuestions } from "./sql/index-cost";
 
 export { learnCards } from "./learn";
 
@@ -390,4 +394,9 @@ export const practiceQuestions: Question[] = [
   ...alterTableQuestions,
   ...dropTableQuestions,
   ...truncateQuestions,
+  // SQL, Indexes and performance
+  ...createIndexQuestions,
+  ...queryPlanQuestions,
+  ...compositeIndexQuestions,
+  ...indexCostQuestions,
 ];
