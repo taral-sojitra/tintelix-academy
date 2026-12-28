@@ -15,7 +15,7 @@ describe("the Practice question bank", () => {
     microservices: ["Foundations", "Communication", "Events", "Resilience", "Deploying", "Observability"],
     apis: ["HTTP basics", "Designing REST APIs", "Security", "Reliability", "Beyond REST"],
     linux: ["Getting around", "Permissions and users", "Finding and combining", "Processes", "Shell environment", "Remote and network"],
-    sql: ["Reading rows", "Summarising"],
+    sql: ["Reading rows", "Summarising", "Combining tables"],
   };
   /** Subjects that must have every module covered. */
   const COMPLETE = ["system-design", "networks", "microservices", "apis", "linux"];
@@ -67,6 +67,10 @@ describe("the Practice question bank", () => {
     "agg-average": [91999, 1533],
     // Months, not days.
     "dt-days-since": [4, 3],
+    // Every customer, as the LEFT JOIN seemed to promise.
+    "ljw-count-trap": [20],
+    // Adding the tables; just the orders.
+    "oj-comma": [80, 60],
     // Only the changes needing both services; every change deploying both.
     "sb-split-deploys": [12, 60],
     // The minutes alone; 3,600 ÷ 15; an hour's orders.
@@ -138,6 +142,8 @@ describe("the Practice question bank", () => {
     "lo-deep-read": { step: "deep-page", read: true },
     "agg-average": { step: "shipped", first: 2 },
     "dt-days-since": { step: "days-since", first: 2 },
+    "ljw-count-trap": { step: "count-trap", rows: true },
+    "oj-comma": { step: "comma", first: 0 },
   };
 
   it("pins each walkthrough lesson's number question to a figure its walkthrough checks against the shop or the machine", () => {

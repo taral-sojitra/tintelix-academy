@@ -145,6 +145,11 @@ import { havingQuestions } from "./sql/having";
 import { caseWhenQuestions } from "./sql/case-when";
 import { datesQuestions } from "./sql/dates";
 import { queryOrderQuestions } from "./sql/query-order";
+import { innerJoinQuestions } from "./sql/inner-join";
+import { leftJoinQuestions } from "./sql/left-join";
+import { leftJoinWhereQuestions } from "./sql/left-join-where";
+import { otherJoinsQuestions } from "./sql/other-joins";
+import { rowExplosionQuestions } from "./sql/row-explosion";
 
 export { learnCards } from "./learn";
 
@@ -333,4 +338,10 @@ export const practiceQuestions: Question[] = [
   ...caseWhenQuestions,
   ...datesQuestions,
   ...queryOrderQuestions,
+  // SQL, Combining tables
+  ...innerJoinQuestions,
+  ...leftJoinQuestions,
+  ...leftJoinWhereQuestions,
+  ...otherJoinsQuestions,
+  ...rowExplosionQuestions,
 ];
