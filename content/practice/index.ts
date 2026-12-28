@@ -179,6 +179,10 @@ import { sqlInjectionQuestions } from "./sql/sql-injection";
 import { nPlusOneQuestions } from "./sql/n-plus-one";
 import { twoUsersQuestions } from "./sql/two-users";
 import { liveSchemaQuestions } from "./sql/live-schema";
+import { normalizationQuestions } from "./sql/normalization";
+import { manyToManyQuestions } from "./sql/many-to-many";
+import { choosingKeysQuestions } from "./sql/choosing-keys";
+import { viewsQuestions } from "./sql/views";
 
 export { learnCards } from "./learn";
 
@@ -408,4 +412,9 @@ export const practiceQuestions: Question[] = [
   ...nPlusOneQuestions,
   ...twoUsersQuestions,
   ...liveSchemaQuestions,
+  // SQL, Designing tables
+  ...normalizationQuestions,
+  ...manyToManyQuestions,
+  ...choosingKeysQuestions,
+  ...viewsQuestions,
 ];

@@ -15,10 +15,10 @@ describe("the Practice question bank", () => {
     microservices: ["Foundations", "Communication", "Events", "Resilience", "Deploying", "Observability"],
     apis: ["HTTP basics", "Designing REST APIs", "Security", "Reliability", "Beyond REST"],
     linux: ["Getting around", "Permissions and users", "Finding and combining", "Processes", "Shell environment", "Remote and network"],
-    sql: ["Reading rows", "Summarising", "Combining tables", "Subqueries and sets", "Window functions", "Changing data", "Defining tables", "Indexes and performance", "Databases in real apps"],
+    sql: ["Reading rows", "Summarising", "Combining tables", "Subqueries and sets", "Window functions", "Changing data", "Defining tables", "Indexes and performance", "Databases in real apps", "Designing tables"],
   };
   /** Subjects that must have every module covered. */
-  const COMPLETE = ["system-design", "networks", "microservices", "apis", "linux"];
+  const COMPLETE = ["system-design", "networks", "microservices", "apis", "linux", "sql"];
   const coveredModules = () =>
     Object.entries(COVERED).flatMap(([id, titles]) => subjects.find((x) => x.id === id)!.modules.filter((m) => titles.includes(m.title)).map((m) => ({ ...m, subject: id })));
   /** A lesson that lives in this subject: no home set, or this subject's own. A lesson shared from elsewhere is checked there. */
@@ -77,6 +77,8 @@ describe("the Practice question bank", () => {
     "ci-full-scan": [1, 10000],
     // March alone, as a two-column index would read; the whole table.
     "comp-one-col": [67, 20000],
+    // Every order, the long way.
+    "vw-worth-it": [63],
     // Only the changes needing both services; every change deploying both.
     "sb-split-deploys": [12, 60],
     // The minutes alone; 3,600 ÷ 15; an hour's orders.
@@ -153,6 +155,7 @@ describe("the Practice question bank", () => {
     "ins-select-rows": { step: "insert-select", rows: true },
     "ci-full-scan": { step: "full-scan", read: true },
     "comp-one-col": { step: "one-column-only", read: true },
+    "vw-worth-it": { step: "worth-it", read: true },
   };
 
   it("pins each walkthrough lesson's number question to a figure its walkthrough checks against the shop or the machine", () => {
