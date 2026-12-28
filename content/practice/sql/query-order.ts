@@ -18,7 +18,7 @@ export const queryOrderQuestions: Question[] = [
     level: 2,
     type: "choice",
     prompt: "SELECT total * 0.9 AS discounted can be sorted with ORDER BY discounted, but WHERE discounted > 10000 fails. Why?",
-    options: ["ORDER BY runs after SELECT; WHERE runs before it", "ORDER BY ignores names it can't find", "WHERE only accepts columns from the table, never numbers"],
+    options: ["ORDER BY runs after SELECT; WHERE runs before it", "ORDER BY ignores names it can't find", "WHERE can't work out arithmetic like total * 0.9"],
     answer: 0,
     why: "By the time ORDER BY runs, SELECT has named the column. WHERE runs earlier, so repeat the expression there.",
   },
@@ -30,7 +30,7 @@ export const queryOrderQuestions: Question[] = [
     type: "tradeoff",
     prompt: "In Postgres, GROUP BY month works with a name from SELECT. Should code that may move to another database rely on it?",
     options: [
-      { text: "No: repeat the expression or use a subquery", why: "Postgres looks the name up for you, but some databases, such as SQL Server, refuse it." },
+      { text: "No: repeat the expression in GROUP BY", why: "Postgres looks the name up for you, but some databases, such as SQL Server, refuse it." },
       { text: "Yes: GROUP BY always runs after SELECT", why: "GROUP BY runs before SELECT; Postgres just bends the rule for names." },
       { text: "Yes: every SQL database allows it", why: "Some, such as SQL Server, refuse a SELECT name in GROUP BY." },
     ],

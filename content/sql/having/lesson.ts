@@ -85,7 +85,7 @@ export const having: SqlLesson = {
       id: "duplicates",
       tag: "pattern",
       title: "Find values that repeat",
-      body: "Group by a column and keep the buckets with more than one row, and you have the values that appear twice or more. The same query finds two accounts sharing an email.",
+      body: "Group by a column and keep the buckets with more than one row, and you have the values that appear twice or more. In a table with no UNIQUE rule, the same query finds two accounts sharing an email.",
       sql: "SELECT city, count(*) AS customers\nFROM customers\nWHERE city IS NOT NULL\nGROUP BY city\nHAVING count(*) > 1\nORDER BY city",
       hl: [5],
       expect: { rows: 6, first: ["Ahmedabad", 2] },
@@ -101,7 +101,7 @@ export const having: SqlLesson = {
       "Repeat the summary in HAVING; AS names don't exist yet.",
     ],
   },
-  mistake: "Testing a summary in WHERE, like `WHERE count(*) > 3`. Postgres stops, because summaries don't exist yet when WHERE runs. Move the test to HAVING. The reverse is a waste: a test on a grouped column, like `HAVING category = 'Books'` after `GROUP BY category`, works, but in WHERE it would drop those rows before grouping.",
+  mistake: "Testing a summary in WHERE, like `WHERE count(*) > 3`. Postgres stops, because summaries don't exist yet when WHERE runs. Move the test to HAVING. The reverse works but misleads: a test on a grouped column, like `HAVING category = 'Books'` after `GROUP BY category`, belongs in WHERE, which drops the other rows before any bucket is made. Postgres often moves it there for you; other databases may not.",
   tasks: [
     {
       id: "four-plus",

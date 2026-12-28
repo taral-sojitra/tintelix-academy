@@ -67,8 +67,6 @@ describe("the Practice question bank", () => {
     "agg-average": [91999, 1533],
     // Months, not days.
     "dt-days-since": [4, 3],
-    // Every customer, as the LEFT JOIN seemed to promise.
-    "ljw-count-trap": [20],
     // Adding the tables; just the orders.
     "oj-comma": [80, 60],
     // UNION's count; only the customers in one list.
@@ -146,7 +144,6 @@ describe("the Practice question bank", () => {
     "lo-deep-read": { step: "deep-page", read: true },
     "agg-average": { step: "shipped", first: 2 },
     "dt-days-since": { step: "days-since", first: 2 },
-    "ljw-count-trap": { step: "count-trap", rows: true },
     "oj-comma": { step: "comma", first: 0 },
     "so-intersect": { step: "intersect", rows: true },
     "rk-top-three": { step: "top-three", rows: true },

@@ -19,7 +19,7 @@ export const aggregatesQuestions: Question[] = [
     step: "nothing",
     level: 2,
     type: "choice",
-    prompt: "No order is returned. What does SELECT count(*), sum(total) FROM orders WHERE status = 'returned' give?",
+    prompt: "No order has the status 'returned'. What does SELECT count(*), sum(total) FROM orders WHERE status = 'returned' give?",
     options: ["0 and NULL", "0 and 0", "No row at all"],
     answer: 0,
     why: "With no rows, count says 0, but sum has nothing to add and says NULL. coalesce(sum(total), 0) gives the page a number.",

@@ -4,7 +4,7 @@ export const setOperationsQuestions: Question[] = [
   {
     id: "so-union",
     lesson: "sql-set-operations",
-    step: "union",
+    step: "except",
     level: 1,
     type: "tradeoff",
     prompt: "You want each customer who ordered in either of the first two quarters, once. Which do you use?",

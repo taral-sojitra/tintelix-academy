@@ -33,7 +33,7 @@ export const recursiveCteQuestions: Question[] = [
     options: [
       { text: "Make each month with a recursive CTE", why: "It makes every month whether or not anyone ordered; LEFT JOIN the sales to it." },
       { text: "GROUP BY month on the orders table", why: "A month with no orders has no rows to make a group, so it's missing." },
-      { text: "date_trunc on each order's date", why: "It rounds the orders' own dates, so a month with none still never appears." },
+      { text: "Type the ten months out by hand", why: "It works, but must be rewritten for every new range." },
     ],
     answer: 0,
   },

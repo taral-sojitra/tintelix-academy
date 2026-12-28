@@ -18,7 +18,7 @@ export const otherJoinsQuestions: Question[] = [
     step: "comma",
     level: 2,
     type: "number",
-    prompt: "There are 60 orders and 20 customers. What does SELECT count(*) FROM orders, customers count, with no WHERE?",
+    prompt: "There are 60 orders and 20 customers. What number does SELECT count(*) FROM orders, customers return, with no WHERE?",
     answer: 1200,
     unit: "rows",
     trap: 80,

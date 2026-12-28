@@ -33,7 +33,7 @@ export const appAndDatabaseQuestions: Question[] = [
     options: [
       { text: "SELECT name, price FROM products WHERE category = 'Books'", why: "Two columns and three rows: only what the page shows comes back, and sooner." },
       { text: "SELECT * FROM products, then keep the books in the app", why: "Every column of all 15 products crosses to the app, which throws most of it away." },
-      { text: "SELECT name, price FROM products, then filter in the app", why: "The right columns, but all 15 rows; the app has to pick out the books itself." },
+      { text: "SELECT name, category, price FROM products, then filter in the app", why: "All 15 rows cross to the app, plus a column the page never shows, and the app has to pick out the books itself." },
     ],
     answer: 0,
   },

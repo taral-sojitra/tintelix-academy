@@ -18,7 +18,7 @@ export const limitOffsetQuestions: Question[] = [
     step: "rows-shift",
     level: 2,
     type: "choice",
-    prompt: "Someone reads page one of the products, cheapest first, 5 to a page, when a cheaper product is added. What does page two, with OFFSET 5, start with?",
+    prompt: "Someone reads page one of the products, cheapest first, 5 to a page. Then a 99 sticker pack, cheaper than anything on page one, is added. What does page two, with OFFSET 5, start with?",
     options: ["The last product they saw on page one", "What was sixth before, unchanged by the new row", "The new, cheaper product"],
     answer: 0,
     why: "OFFSET counts rows. The new product lands near the top and pushes everything down one, so page two opens with page one's last product.",

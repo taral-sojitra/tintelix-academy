@@ -8,7 +8,7 @@ export const lagLeadQuestions: Question[] = [
     level: 2,
     type: "choice",
     prompt: "lag(ordered_at) OVER (ORDER BY ordered_at, id) has no PARTITION BY. Whose order is the one before?",
-    options: ["The shop's previous order, whoever placed it", "The same customer's previous order", "The order with the next lower id"],
+    options: ["The shop's previous order, whoever placed it", "The same customer's previous order", "The order placed the day before"],
     answer: 0,
     why: "Without PARTITION BY the window is every order in the shop, so the gaps measure how busy the shop is, not how often a customer orders.",
   },

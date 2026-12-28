@@ -32,8 +32,8 @@ export const rowExplosionQuestions: Question[] = [
     step: "sum-first",
     level: 3,
     type: "order",
-    prompt: "Put the safe way to show each order's total beside its number of lines in order.",
-    items: ["Group order_items by order_id, counting the lines", "Name that result as a subquery, i", "Join orders to i on the order id", "Each order appears once, its total beside its line count"],
+    prompt: "Put these steps in order: the safe way to show each order's total beside its number of lines.",
+    items: ["Group order_items by order_id, counting the lines", "Wrap that query in brackets and name it i", "Join orders to i on the order id", "Each order appears once, its total beside its line count"],
     why: "Folding the lines into one row per order before the join leaves nothing to repeat, so the total stays right.",
   },
 ];

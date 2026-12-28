@@ -30,9 +30,9 @@ export const cteQuestions: Question[] = [
     type: "tradeoff",
     prompt: "You need every customer with their total spend, and 0 for those who never ordered. Which way?",
     options: [
-      { text: "A step of totals, then LEFT JOIN customers to it", why: "Each customer meets at most one row, so nothing repeats, and coalesce gives the 5 a 0." },
+      { text: "A step of totals, then LEFT JOIN customers to it", why: "Each customer meets at most one row, so nothing repeats, and coalesce gives the 5 who never ordered a 0." },
       { text: "A step of totals, then JOIN customers to it", why: "The inner join drops the 5 customers who never ordered." },
-      { text: "LEFT JOIN to orders and order_items, then sum", why: "The lines repeat each order's total, so the spends come out too big." },
+      { text: "LEFT JOIN to orders and order_items, then sum o.total", why: "The lines repeat each order's total, so the spends come out too big." },
     ],
     answer: 0,
   },

@@ -8,9 +8,9 @@ export const windowBasicsQuestions: Question[] = [
     level: 1,
     type: "choice",
     prompt: "With sum(total) OVER (PARTITION BY customer_id), what do customer 1's four orders show beside them?",
-    options: ["The same number: all four orders added up", "A running total that grows order by order", "Each order's own total, repeated"],
+    options: ["The same number: all four orders added up", "A running total that grows order by order", "Each order's own total, nothing more"],
     answer: 0,
-    why: "The window is all of the customer's orders, so each of their rows gets the same total. An ORDER BY inside OVER would make it run instead.",
+    why: "The window is all of the customer's orders, so each of their rows gets the same total: ₹25,386 for customer 1.",
   },
   {
     id: "wb-filter-window",

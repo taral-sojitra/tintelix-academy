@@ -32,8 +32,8 @@ export const whereQuestions: Question[] = [
     prompt: "The shop page shows only products in stock. Where should the filtering happen?",
     options: [
       { text: "In the query: WHERE stock > 0", why: "Rows WHERE drops never leave the database, so less is sent and the page gets only what it shows." },
+      { text: "In the query: WHERE stock >= 0", why: "Every product has 0 or more in stock, so this keeps the sold-out ones too." },
       { text: "In the app, after fetching every product", why: "It works, but every out-of-stock row crosses to the app only to be thrown away." },
-      { text: "In the page, by hiding products with no stock", why: "The hidden rows are still fetched and sent, and anyone reading the page's data can see them." },
     ],
     answer: 0,
   },

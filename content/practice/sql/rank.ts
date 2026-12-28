@@ -36,6 +36,6 @@ export const rankQuestions: Question[] = [
     answer: 7,
     unit: "rows",
     trap: 3,
-    why: "dense_rank never skips, so places 1, 2 and 3 hold every tied product: 3 + 2 + 2. With rank, the third-placed would be 6th and drop out.",
+    why: "dense_rank never skips, so places 1, 2 and 3 hold every tied product: 3 + 2 + 2. With rank, the two on 12 would be 4th and the two on 11 6th, so only the three tied for first would stay.",
   },
 ];

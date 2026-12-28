@@ -18,7 +18,7 @@ export const leftJoinQuestions: Question[] = [
     step: "spent",
     level: 2,
     type: "choice",
-    prompt: "After customers LEFT JOIN orders, what is sum(o.total) for a customer with no orders, and how does the page show 0?",
+    prompt: "After customers LEFT JOIN orders, what is sum(o.total) for a customer with no orders, and how do you make the page show 0?",
     options: ["NULL; wrap it in coalesce(…, 0)", "0 already, so nothing to do", "An error; use an inner join"],
     answer: 0,
     why: "A sum over a row of NULLs has nothing to add, so it's NULL. coalesce turns it into 0.",

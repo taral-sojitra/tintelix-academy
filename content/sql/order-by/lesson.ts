@@ -55,7 +55,7 @@ export const orderBy: SqlLesson = {
       tag: "predict",
       title: "Break the tie with a second column",
       body: "List a second column: rows that tie on the first are sorted by the second. Here, only the two 499 products are left, sorted by name.",
-      sql: "SELECT name, price\nFROM products\nWHERE price = 499\nORDER BY name",
+      sql: "SELECT name, price\nFROM products\nWHERE price = 499\nORDER BY price, name",
       hl: [4],
       expect: { rows: 2, first: ["Skipping Rope", "499.00"] },
       predict: { ask: "Sorted by name, which 499 product comes first?", options: ["Skipping Rope", "USB-C Cable"], answer: 0, of: "first", why: "Sorted by name, S comes before U." },

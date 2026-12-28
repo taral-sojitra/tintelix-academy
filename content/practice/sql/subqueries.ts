@@ -4,7 +4,7 @@ export const subqueriesQuestions: Question[] = [
   {
     id: "sq-order",
     lesson: "sql-subqueries",
-    step: "inside",
+    step: "beside-each-row",
     level: 1,
     type: "order",
     prompt: "Put what happens with WHERE total > (SELECT avg(total) FROM orders) in order.",
@@ -20,7 +20,7 @@ export const subqueriesQuestions: Question[] = [
     prompt: "WHERE total > (SELECT total FROM orders WHERE customer_id = 3) fails, as customer 3 has 7 orders. What's one fix?",
     options: ["Use max(total) in the inner query", "Add a LIMIT to the outer query", "Put the outer query in brackets too"],
     answer: 0,
-    why: "Where one value goes, one row must come back. max, avg or count folds the 7 totals into one; IN would take a list instead.",
+    why: "Where one value goes, one row must come back. max or avg folds the 7 totals into one; IN would take a list instead.",
   },
   {
     id: "sq-from",
