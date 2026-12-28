@@ -1,0 +1,32 @@
+// @vitest-environment jsdom
+import "fake-indexeddb/auto";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { DsaLessonView } from "./DsaLessonView";
+
+const scene = (c: HTMLElement) => c.querySelector<HTMLElement>(".dsa-scene")!;
+const track = (c: HTMLElement, i: number) => c.querySelectorAll<HTMLButtonElement>(".track .st")[i]!;
+
+describe("DsaLessonView prediction", () => {
+  it("plays on after an answer given the moment the question appears", async () => {
+    const { container } = render(<DsaLessonView slug="hashing" />);
+    await waitFor(() => expect(scene(container).dataset.ready).toBe("true"));
+    // The speed button steps 1×, 1.5×, 2×.
+    fireEvent.click(screen.getByRole("button", { name: "Playback speed 1×" }));
+    fireEvent.click(screen.getByRole("button", { name: "Playback speed 1.5×" }));
+    // Answer as soon as the question is on the page, before the page has finished settling after drawing it.
+    const answered = new Promise<void>((resolve) => {
+      const watch = new MutationObserver(() => {
+        const option = screen.queryByRole<HTMLButtonElement>("button", { name: "Bucket 1, with 8" });
+        if (!option || option.disabled) return;
+        watch.disconnect();
+        fireEvent.click(option);
+        resolve();
+      });
+      watch.observe(container, { subtree: true, childList: true, attributes: true });
+    });
+    fireEvent.click(track(container, 2));
+    await answered;
+    // The question sits at frame 2 of 0 to 9: answered, it plays on through the step.
+    await waitFor(() => expect(Number(scene(container).dataset.frame)).toBeGreaterThanOrEqual(5), { timeout: 15000 });
+  }, 30000);
+});

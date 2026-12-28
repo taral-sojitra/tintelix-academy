@@ -149,6 +149,7 @@ export function openStore(factory?: IDBFactory | null, opts: { openTimeoutMs?: n
         const tx = d.transaction("progress", "readwrite");
         const prev = await tx.store.get(id);
         await tx.store.put({
+          ...prev,
           lessonId: id,
           lastStep: prev?.lastStep ?? 0,
           furthestStep: prev?.furthestStep ?? 0,

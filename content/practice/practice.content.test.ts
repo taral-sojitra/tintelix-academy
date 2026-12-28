@@ -1,5 +1,5 @@
 import { checkQuestions, NUMBER_TOLERANCE } from "@tintelix/schema";
-import { apiLessons, lessons, learnCards, lessonSteps, practiceQuestions, predictionCard, subjects } from "../index";
+import { apiLessons, lessons, linuxLessons, learnCards, lessonSteps, practiceQuestions, predictionCard, subjects } from "../index";
 
 describe("the Practice question bank", () => {
   const steps = new Map([...lessonSteps()].map(([id, l]) => [id, l.steps]));
@@ -14,9 +14,10 @@ describe("the Practice question bank", () => {
     networks: ["Models", "Addressing", "Transport", "Application", "Moving packets", "Performance"],
     microservices: ["Foundations", "Communication", "Events", "Resilience", "Deploying", "Observability"],
     apis: ["HTTP basics", "Designing REST APIs", "Security", "Reliability", "Beyond REST"],
+    linux: ["Getting around", "Permissions and users", "Finding and combining", "Processes", "Shell environment", "Remote and network"],
   };
   /** Subjects that must have every module covered. */
-  const COMPLETE = ["system-design", "networks", "microservices", "apis"];
+  const COMPLETE = ["system-design", "networks", "microservices", "apis", "linux"];
   const coveredModules = () =>
     Object.entries(COVERED).flatMap(([id, titles]) => subjects.find((x) => x.id === id)!.modules.filter((m) => titles.includes(m.title)).map((m) => ({ ...m, subject: id })));
   /** A lesson that lives in this subject: no home set, or this subject's own. A lesson shared from elsewhere is checked there. */
@@ -52,9 +53,11 @@ describe("the Practice question bank", () => {
   });
 
   /** Subjects whose number questions list their likely slips. */
-  const SLIP_CHECKED = ["microservices", "apis"];
+  const SLIP_CHECKED = ["microservices", "apis", "linux"];
   /** Per number question, the slips a learner is likely to make besides the trap. Each must fall outside the margin. */
   const SLIPS: Record<string, number[]> = {
+    // The whole log; the lines grep drops.
+    "pipe-count": [48, 38],
     // Only the changes needing both services; every change deploying both.
     "sb-split-deploys": [12, 60],
     // The minutes alone; 3,600 ÷ 15; an hour's orders.
@@ -108,29 +111,47 @@ describe("the Practice question bank", () => {
     expect(practiceQuestions.filter((q) => q.type === "number" && !q.model && !WALK_FIGURES[q.id]).map((q) => q.id)).toEqual([]);
   });
 
-  /** Number questions on walkthrough lessons: the step whose checked figure (item count or reply header) is the answer. */
-  const WALK_FIGURES: Record<string, { step: string; items?: true; header?: string }> = {
+  /**
+   * Number questions on walkthrough lessons: the step whose checked figure is the answer. An APIs step's figure is its
+   * item count or a reply header; a Linux step's is the bare number its last command printed (`stdout`), and that
+   * command must count (wc -l, grep -c): an exit status, a status code or a permission is asked as a choice.
+   */
+  const WALK_FIGURES: Record<string, { step: string; items?: true; header?: string; stdout?: true }> = {
     "pg-last-page": { step: "loop", items: true },
     "rl-retry-after": { step: "too-fast", header: "Retry-After" },
+    "pipe-count": { step: "count-posts", stdout: true },
   };
 
-  it("pins each walkthrough lesson's number question to a figure its walkthrough checks against the shop", () => {
+  it("pins each walkthrough lesson's number question to a figure its walkthrough checks against the shop or the machine", () => {
     for (const [id, f] of Object.entries(WALK_FIGURES)) {
       const q = practiceQuestions.find((x) => x.id === id);
       expect(q?.type, id).toBe("number");
       if (q?.type !== "number") continue;
       // Linked to that step, so it's offered only once the figure has been shown.
       expect(q.step, id).toBe(f.step);
-      const step = apiLessons.find((l) => l.id === q.lesson)?.walk.find((s) => s.id === f.step);
-      expect(step, `${id}: step ${f.step}`).toBeDefined();
-      const header = f.header ? Object.entries(step!.expect?.headers ?? {}).find(([k]) => k.toLowerCase() === f.header!.toLowerCase())?.[1] : undefined;
-      expect(f.items ? step!.expect?.items : Number(header), id).toBe(q.answer);
+      const api = apiLessons.find((l) => l.id === q.lesson)?.walk.find((s) => s.id === f.step);
+      const shell = linuxLessons.find((l) => l.id === q.lesson)?.walk.find((s) => s.id === f.step);
+      expect(api ?? shell, `${id}: step ${f.step}`).toBeDefined();
+      if (shell) {
+        expect(f, `${id}: a Linux figure is what the step printed`).toEqual({ step: f.step, stdout: true });
+        // A count the step's last command made, never an exit status (echo $?), a status code (%{http_code}) or a mode.
+        const last = shell.commands?.trim().split("\n").at(-1) ?? "";
+        expect(last, `${id}: a count, from wc -l or grep -c`).toMatch(/\bwc -l\b|\bgrep -c\b/);
+        const printed = shell.expect?.stdout?.trim() ?? "";
+        expect(printed, `${id}: prints a bare number`).toMatch(/^\d+(\.\d+)?$/);
+        expect(Number(printed), id).toBe(q.answer);
+        continue;
+      }
+      expect(f.stdout, `${id}: an APIs figure is an item count or a header`).toBeUndefined();
+      const header = f.header ? Object.entries(api!.expect?.headers ?? {}).find(([k]) => k.toLowerCase() === f.header!.toLowerCase())?.[1] : undefined;
+      expect(f.items ? api!.expect?.items : Number(header), id).toBe(q.answer);
     }
   });
 
-  it("asks APIs questions of its own, not a walkthrough's predict step or a task again", () => {
+  it("asks walkthrough-lesson questions of their own, never a predict step or a task word for word", () => {
+    // Word for word once case, spaces and punctuation are set aside; a reworded repeat is the content check's to catch.
     const squash = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
-    for (const l of apiLessons) {
+    for (const l of [...apiLessons, ...linuxLessons]) {
       const theirs = new Set([...l.walk.flatMap((s) => (s.predict ? [squash(s.predict.ask)] : [])), ...l.tasks.map((t) => squash(t.prompt))]);
       for (const q of practiceQuestions.filter((x) => x.lesson === l.id)) expect(theirs.has(squash(q.prompt)), q.id).toBe(false);
     }

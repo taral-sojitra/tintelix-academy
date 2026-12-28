@@ -40,4 +40,17 @@ describe("ApiLessonView and saved progress", () => {
     await waitFor(() => expect(screen.getByText("2 of 4 solved")).toBeTruthy());
     expect(screen.getByText("Task 1 of 4")).toBeTruthy();
   });
+
+  it("stays on the task the learner sent from when saved progress lands just before the click is drawn", async () => {
+    const broken = async (): Promise<Sandbox> => ({ send: async () => Promise.reject(new Error("boom")), live: true, dispose: vi.fn() });
+    render(<ApiLessonView slug="what-is-an-api" open={broken} />);
+    const send = screen.getByRole("button", { name: "Send" });
+    await waitFor(() => expect(send.hasAttribute("disabled")).toBe(false));
+    // Task 1 was solved on an earlier visit: the saved place, task 2, is set, but not yet drawn, when Send is clicked.
+    release(["product-five"]);
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    fireEvent.click(send);
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Something went wrong checking that request. Try again."));
+    expect(screen.getByText("Task 1 of 4")).toBeTruthy();
+  });
 });

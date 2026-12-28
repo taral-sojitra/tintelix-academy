@@ -8,7 +8,7 @@ import re
 import sys
 import urllib.request
 
-from playwright.async_api import async_playwright, expect
+from playwright.async_api import TimeoutError as PwTimeout, async_playwright, expect
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3123"
 STAGE_READY = ".stage-host[data-ready='true']"
@@ -2545,11 +2545,11 @@ async def api_subject(page):
     return "APIs lists 20 lessons in 5 modules, all 20 open; its Home card links in"
 
 
-async def walk_reached(page, lesson_id, step):
+async def walk_reached(page, lesson_id, step, timeout=15000):
     """Waits until the device store has saved the walkthrough's furthest step, so Practice reads it. It never opens the
-    database before the app has made it: opening a missing one would create it empty, without the app's tables."""
-    await page.wait_for_function(
-        """([id, step]) => indexedDB.databases().then(list => !list.some(d => d.name === 'tintelix') ? false : new Promise(done => {
+    database before the app has made it: opening a missing one would create it empty, without the app's tables.
+    Each read is awaited in Python: wait_for_function would take the read's promise itself as a truthy answer."""
+    read = """([id, step]) => indexedDB.databases().then(list => !list.some(d => d.name === 'tintelix') ? false : new Promise(done => {
             const r = indexedDB.open('tintelix');
             r.onsuccess = () => {
                 const db = r.result;
@@ -2559,10 +2559,12 @@ async def walk_reached(page, lesson_id, step):
                 g.onerror = () => { db.close(); done(false); };
             };
             r.onerror = () => done(false);
-        }))""",
-        arg=[lesson_id, step],
-        timeout=15000,
-    )
+        }))"""
+    deadline = asyncio.get_running_loop().time() + timeout / 1000
+    while not await page.evaluate(read, [lesson_id, step]):
+        if asyncio.get_running_loop().time() > deadline:
+            raise PwTimeout(f"{lesson_id} never saved walkthrough step {step}")
+        await asyncio.sleep(0.2)
 
 
 async def api_practice_flow(page):
@@ -2591,6 +2593,38 @@ async def api_practice_flow(page):
     await expect(card).to_contain_text("APIs")
     await expect(card).to_contain_text("staff table")
     return "APIs walkthrough: at step 5 Practice has no cards; at step 6 it offers that step's one question"
+
+
+async def walk_reached_waits(page):
+    """walk_reached really waits: on step 1 of a lesson it times out waiting for step 8, and it passes for step 1."""
+    await page.goto(BASE + "/linux/file-system", wait_until="load")
+    await walk_reached(page, "linux-file-system", 0)
+    try:
+        await walk_reached(page, "linux-file-system", 7, timeout=2000)
+    except PwTimeout:
+        return "walk_reached waits for the step, and gives up when it's never saved"
+    raise AssertionError("walk_reached returned for a step that was never reached")
+
+
+async def linux_practice_flow(page):
+    """Linux questions unlock as the walkthrough is read: none on step 3, the lesson's first one once step 4 is open."""
+    term = page.locator(".walk [data-panel='terminal']")
+    await page.goto(BASE + "/linux/file-system?step=where-you-start", wait_until="load")
+    await expect(term).to_contain_text("/home/dev", timeout=15000)
+    await walk_reached(page, "linux-file-system", 2)
+    await page.goto(BASE + "/practice", wait_until="load")
+    # This lesson's first question is on step 4, settings in /etc.
+    await expect(page.get_by_role("heading", name="No cards yet")).to_be_visible(timeout=10000)
+    await page.goto(BASE + "/linux/file-system?step=settings", wait_until="load")
+    await expect(term).to_contain_text("shop-server", timeout=15000)
+    await walk_reached(page, "linux-file-system", 3)
+    await page.goto(BASE + "/practice", wait_until="load")
+    await expect(page.get_by_role("heading", name="Due today: 1 card")).to_be_visible(timeout=10000)
+    await page.get_by_role("button", name="Start review").click()
+    card = page.locator(".px-session .px-card")
+    await expect(card).to_contain_text("Linux")
+    await expect(card).to_contain_text("a setting for the whole machine")
+    return "Linux walkthrough: on step 3 Practice has no cards; on step 4 it offers that step's one question"
 
 
 async def api_walkthrough(page):
@@ -4204,7 +4238,7 @@ async def main() -> None:
     failed = 0
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
-        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, ms_module2, ms_module3, ms_module4, ms_module5, ms_module6, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow, practice_flow, practice_phone_options, api_practice_flow]:
+        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, ms_module2, ms_module3, ms_module4, ms_module5, ms_module6, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow, practice_flow, practice_phone_options, walk_reached_waits, api_practice_flow, linux_practice_flow]:
             ctx = await browser.new_context(viewport={"width": 1440, "height": 900})
             page = await ctx.new_page()
             errors: list[str] = []

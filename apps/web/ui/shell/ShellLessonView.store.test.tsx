@@ -33,6 +33,17 @@ describe("ShellLessonView and saved progress", () => {
     expect(input().value).toBe("cd /var");
   });
 
+  it("leaves the learner on their task when they type just after the saved progress lands, before it's drawn", async () => {
+    render(<ShellLessonView slug="file-system" />);
+    // The saved place, task 2, is set but not yet drawn when the learner types.
+    release(["go-to-tmp"]);
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    fireEvent.change(input(), { target: { value: "cd /var" } });
+    await waitFor(() => expect(screen.getByText("1 of 4 solved")).toBeTruthy());
+    expect(screen.getByText("Task 1 of 4")).toBeTruthy();
+    expect(input().value).toBe("cd /var");
+  });
+
   it("opens on the first unsolved task when the learner hasn't started", async () => {
     render(<ShellLessonView slug="file-system" />);
     release(["go-to-tmp"]);

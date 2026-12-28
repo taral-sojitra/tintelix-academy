@@ -21,6 +21,27 @@ describe("openStore", () => {
     expect(await s.getProgress("api-rest")).toMatchObject({ walkStep: 3, furthestStep: 3, done: true });
   });
 
+  it("keeps every other field of a lesson's record when saving its walkthrough step", async () => {
+    const factory = new IDBFactory();
+    const s = openStore(factory);
+    await s.saveStep("api-rest", 1, 4);
+    // A field a later version of the site might add, written straight to the database.
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const r = factory.open("tintelix");
+      r.onsuccess = () => resolve(r.result);
+    });
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction("progress", "readwrite");
+      const store = tx.objectStore("progress");
+      const get = store.get("api-rest");
+      get.onsuccess = () => store.put({ ...get.result, notes: "kept" });
+      tx.oncomplete = () => resolve();
+    });
+    db.close();
+    await s.saveWalkStep("api-rest", 2);
+    expect(await s.getProgress("api-rest")).toMatchObject({ notes: "kept", walkStep: 2, lastStep: 1 });
+  });
+
   it("starts a walkthrough's record as opening a lesson does", async () => {
     const s = fresh();
     await s.saveWalkStep("api-json", 2);

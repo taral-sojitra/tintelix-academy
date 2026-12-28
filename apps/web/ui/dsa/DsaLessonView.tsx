@@ -116,15 +116,19 @@ export function DsaLessonView({ slug }: { slug: string }) {
     setPlaying(true);
   }
 
+  // Bumped by an answer. The stop below can run just after a quick answer's "play on", from the render that showed the
+  // question; it stands down if an answer came since, so playback isn't left stalled after the answered frame.
+  const answeredCount = useRef(0);
+  const answersSeen = answeredCount.current;
   useEffect(() => {
     if (!playing || !ready) return;
     if (frameIndex >= stopAt) {
-      setPlaying(false);
+      if (answeredCount.current === answersSeen) setPlaying(false);
       return;
     }
     const t = setTimeout(() => setFrameIndex((i) => Math.min(i + 1, stopAt)), FRAME_MS / speed);
     return () => clearTimeout(t);
-  }, [playing, ready, frameIndex, stopAt, speed]);
+  }, [playing, ready, frameIndex, stopAt, speed, answersSeen]);
 
   const go = useCallback(
     (i: number) => {
@@ -138,6 +142,7 @@ export function DsaLessonView({ slug }: { slug: string }) {
 
   const pick = (i: number) => {
     const next = { ...answers, [step.id]: i };
+    answeredCount.current += 1;
     setAnswers(next);
     void getStore().setPref(`dsa.predict.${lesson.id}`, next);
     setFrameIndex((f) => Math.min(f + 1, slice.end));
