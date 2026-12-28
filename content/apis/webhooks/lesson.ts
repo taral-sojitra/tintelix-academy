@@ -130,7 +130,7 @@ export const webhooksLesson: ApiLesson = {
       id: "fast-2xx",
       tag: "concept",
       title: "Answer fast, work later",
-      body: "So a receiver checks the signature, stores the event, answers **2xx** at once, and does the work afterwards from a queue. Retries can bring an event twice, so the work must be safe to repeat: skip any `webhook-id` already handled, the same idea as the Idempotency-Key in the lesson before.",
+      body: "So a receiver checks the signature, stores the event, answers **2xx** at once, and does the work afterwards from a queue. Retries can bring an event twice, so the work must be safe to repeat: skip any `webhook-id` already handled, the same idea as the Idempotency-Key in the Idempotency lesson.",
       summary: "The endpoint list again. Verify, store, answer 2xx within the timeout, then do the work; skip repeated webhook-ids.",
     },
   ],

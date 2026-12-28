@@ -42,7 +42,7 @@ function dropStepLink() {
  * An API lesson's guided walkthrough: each step sends its request to a fresh shop and shows the request as it went,
  * the reply and the page an app builds from it (the APIs design, "Walkthrough"). The next step is sent while this one is read.
  */
-export function ApiWalkthrough({ lesson, send }: { lesson: ApiLesson; send: Send | null }) {
+export function ApiWalkthrough({ lesson, send, onStep }: { lesson: ApiLesson; send: Send | null; onStep?: (index: number) => void }) {
   const walk = lesson.walk;
   const [at, setAt] = useState(0);
   const [opened, setOpened] = useState(false);
@@ -63,6 +63,11 @@ export function ApiWalkthrough({ lesson, send }: { lesson: ApiLesson; send: Send
     setHost(window.location.host);
     setOpened(true);
   }, [walk]);
+
+  // Reports each step reached, so Practice can offer the questions on it.
+  useEffect(() => {
+    if (opened) onStep?.(at);
+  }, [opened, at, onStep]);
 
   useEffect(() => {
     if (!send || !opened) return;

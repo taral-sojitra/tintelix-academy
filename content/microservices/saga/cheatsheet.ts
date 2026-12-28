@@ -11,6 +11,6 @@ export const sagaCheatsheet: Lesson["cheatsheet"] = [
   },
   {
     heading: "When the undo fails",
-    text: ["Retry with backoff ({retryWindowSec} in the example) and an idempotency key, then hand it to a person. A {outageMin}-min provider outage leaves {parkedRefunds} refunds for a person."],
+    text: ["Retry with backoff ({retryWindowSec} in the example) and an idempotency key, then hand it to a person. An outage of {outageMin} min at the provider leaves {parkedRefunds} refunds for a person."],
   },
 ];

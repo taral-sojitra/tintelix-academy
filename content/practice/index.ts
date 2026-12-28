@@ -70,6 +70,26 @@ import { httpQuestions } from "./networks/http";
 import { portsSocketsQuestions } from "./networks/ports-sockets";
 import { tcpVsUdpQuestions } from "./networks/tcp-vs-udp";
 import { tlsQuestions } from "./networks/tls";
+import { apiKeysQuestions } from "./apis/api-keys";
+import { oauthJwtQuestions } from "./apis/oauth-jwt";
+import { corsQuestions } from "./apis/cors";
+import { apiRateLimitingQuestions } from "./apis/rate-limiting";
+import { apiIdempotencyQuestions } from "./apis/idempotency";
+import { graphqlQuestions } from "./apis/graphql";
+import { grpcQuestions } from "./apis/grpc";
+import { webhooksQuestions } from "./apis/webhooks";
+import { restQuestions } from "./apis/rest";
+import { endpointsQuestions } from "./apis/endpoints";
+import { parametersQuestions } from "./apis/parameters";
+import { paginationQuestions } from "./apis/pagination";
+import { versioningQuestions } from "./apis/versioning";
+import { openapiQuestions } from "./apis/openapi";
+import { whatIsAnApiQuestions } from "./apis/what-is-an-api";
+import { requestAndResponseQuestions } from "./apis/request-and-response";
+import { httpMethodsQuestions } from "./apis/http-methods";
+import { statusCodesQuestions } from "./apis/status-codes";
+import { headersQuestions } from "./apis/headers";
+import { jsonQuestions } from "./apis/json";
 import { dockerQuestions } from "./microservices/docker";
 import { kubernetesQuestions } from "./microservices/kubernetes";
 import { serviceMeshQuestions } from "./microservices/service-mesh";
@@ -194,6 +214,31 @@ export const practiceQuestions: Question[] = [
   // Networks, module 6: Performance
   ...latencyQuestions,
   ...bandwidthQuestions,
+  // APIs, HTTP basics
+  ...whatIsAnApiQuestions,
+  ...requestAndResponseQuestions,
+  ...httpMethodsQuestions,
+  ...statusCodesQuestions,
+  ...headersQuestions,
+  ...jsonQuestions,
+  // APIs, Designing REST APIs
+  ...restQuestions,
+  ...endpointsQuestions,
+  ...parametersQuestions,
+  ...paginationQuestions,
+  ...versioningQuestions,
+  ...openapiQuestions,
+  // APIs, Security
+  ...apiKeysQuestions,
+  ...oauthJwtQuestions,
+  ...corsQuestions,
+  // APIs, Reliability
+  ...apiRateLimitingQuestions,
+  ...apiIdempotencyQuestions,
+  // APIs, Beyond REST
+  ...graphqlQuestions,
+  ...grpcQuestions,
+  ...webhooksQuestions,
   // Microservices, Foundations (monolith vs microservices is shared with System Design)
   ...serviceBoundariesQuestions,
   ...databasePerServiceQuestions,

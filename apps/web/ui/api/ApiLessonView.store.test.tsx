@@ -7,11 +7,13 @@ import type { Sandbox } from "./sandbox";
 
 /** A store whose saved progress arrives only when the test lets it. */
 let release: (done: string[]) => void = () => undefined;
+const { saveWalkStep } = vi.hoisted(() => ({ saveWalkStep: vi.fn(async () => undefined) }));
 vi.mock("../store", () => ({
   getStore: () => ({
     getPref: () => new Promise<string[]>((resolve) => (release = resolve)),
     setPref: async () => undefined,
     saveStep: async () => undefined,
+    saveWalkStep,
     getProgress: async () => null,
   }),
 }));
@@ -22,6 +24,11 @@ vi.mock("../sql/QueryEditor", () => ({
 const open = async (): Promise<Sandbox> => ({ send: direct, live: true, dispose: vi.fn() });
 
 describe("ApiLessonView and saved progress", () => {
+  it("saves the walkthrough step it opens on, so Practice can offer that step's questions", async () => {
+    render(<ApiLessonView slug="what-is-an-api" open={open} />);
+    await waitFor(() => expect(saveWalkStep).toHaveBeenCalledWith("api-what-is-an-api", 0));
+  });
+
   it("keeps a task solved before the saved progress arrived", async () => {
     render(<ApiLessonView slug="what-is-an-api" open={open} />);
     const send = screen.getByRole("button", { name: "Send" });

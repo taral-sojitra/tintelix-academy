@@ -50,9 +50,9 @@ describe("Microservices lesson text", () => {
   it("never puts \"a\" in front of a live number, which reads \"a 8 s\" or \"a 11 ms\"", () => {
     const ms = lessons.filter((l) => l.id.startsWith("ms-"));
     expect(ms).toHaveLength(15);
-    const found = ms.flatMap((l) =>
-      [...l.steps.flatMap((st) => st.text), ...l.cheatsheet.flatMap((c) => c.text)].filter((t) => /\ba \*{0,2}\{/.test(t)).map((t) => `${l.id}: ${t.slice(0, 70)}`),
-    );
+    // Every string in the lesson: steps, notes, cheatsheet, scene tiles, control readouts; "A {" at a sentence start too.
+    const strings = (x: unknown): string[] => (typeof x === "string" ? [x] : Array.isArray(x) ? x.flatMap(strings) : x && typeof x === "object" ? Object.values(x).flatMap(strings) : []);
+    const found = ms.flatMap((l) => strings(l).filter((t) => /\ba \*{0,2}\{/i.test(t)).map((t) => `${l.id}: ${t.slice(0, 70)}`));
     expect(found).toEqual([]);
   });
 });

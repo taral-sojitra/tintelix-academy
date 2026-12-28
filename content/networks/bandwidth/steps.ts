@@ -7,7 +7,7 @@ export const bandwidthSteps: Step[] = [
     title: "A fast plan, a slow download",
     short: "The problem",
     text: [
-      "Your internet plan is **{bandwidthMbps} Mbit/s**. A {fileMB} MB file should take **{idealSec}**. Downloading it from a server in London takes **{actualSec}**.",
+      "Your internet plan is **{bandwidthMbps} Mbit/s**. A file of {fileMB} MB should take **{idealSec}**. Downloading it from a server in London takes **{actualSec}**.",
       "Nothing is broken. The plan says how wide the pipe is; it doesn't promise how much one connection will push through it from the other side of the world.",
     ],
     sim: { mode: "steady", speed: 1 },

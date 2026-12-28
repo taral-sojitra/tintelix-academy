@@ -4,6 +4,8 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import type { Checked, Replay } from "@tintelix/sql";
 import { vi } from "vitest";
 import type { SqlClient } from "./client";
+import { getSqlLesson } from "@tintelix/content";
+import { getStore } from "../store";
 import { SqlLessonView } from "./SqlLessonView";
 
 // CodeMirror needs a real browser; a textarea stands in.
@@ -33,6 +35,13 @@ function fakeClient() {
 }
 
 describe("SqlLessonView", () => {
+  it("saves the walkthrough step it opens on, so Practice can offer that step's questions", async () => {
+    const f = fakeClient();
+    render(<SqlLessonView slug="select" makeClient={f.make} />);
+    const id = getSqlLesson("select")!.id;
+    await waitFor(async () => expect((await getStore().getProgress(id))?.walkStep).toBe(0));
+  });
+
   it("runs a query pressed during start-up once Postgres is ready", async () => {
     const f = fakeClient();
     render(<SqlLessonView slug="select" makeClient={f.make} />);

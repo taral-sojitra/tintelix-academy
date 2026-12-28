@@ -109,7 +109,7 @@ export const osiSteps: Step[] = [
     title: "Seven layers, one message",
     short: "Recap",
     text: [
-      "Each layer does one job and adds one header on the way down; its peer reads and removes that header on the way up. HTTP sits at 7, TCP at 4, IP at 3, Ethernet at 2. A {payloadBytes}-byte message became {segments} segments and {wireBytes} bytes on the wire.",
+      "Each layer does one job and adds one header on the way down; its peer reads and removes that header on the way up. HTTP sits at 7, TCP at 4, IP at 3, Ethernet at 2. The {payloadBytes}-byte message became {segments} segments and {wireBytes} bytes on the wire.",
     ],
     sim: { mode: "steady", speed: 1 },
     model: { mode: 2 },

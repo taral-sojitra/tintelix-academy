@@ -42,7 +42,7 @@ function dropStepLink() {
  * A SQL lesson's guided walkthrough (LLD §13): steps with a tag, a query and three panels, before the tasks.
  * Each step is worked out by the worker from a clean shop; the next one is fetched while this one is read.
  */
-export function Walkthrough({ lesson, client }: { lesson: SqlLesson; client: Pick<SqlClient, "step"> | null }) {
+export function Walkthrough({ lesson, client, onStep }: { lesson: SqlLesson; client: Pick<SqlClient, "step"> | null; onStep?: (index: number) => void }) {
   const walk = lesson.walk;
   const [at, setAt] = useState(0);
   const [opened, setOpened] = useState(false);
@@ -63,6 +63,11 @@ export function Walkthrough({ lesson, client }: { lesson: SqlLesson; client: Pic
     dropStepLink();
     setOpened(true);
   }, [walk]);
+
+  // Reports each step reached, so Practice can offer the questions on it.
+  useEffect(() => {
+    if (opened) onStep?.(at);
+  }, [opened, at, onStep]);
 
   // Fetch this step and the next one, each once per client; a failed fetch can be tried again.
   useEffect(() => {

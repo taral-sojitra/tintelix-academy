@@ -45,7 +45,7 @@ export const cqrsScene: SceneSpec = {
         flows: [{ flow: "w", weight: 1 }, { flow: "r_join", weight: 3 }],
         rate: 2,
         tiles: [
-          { id: "a", label: "Each view", icon: "activity", hue: "amber", value: "{joinMs}", note: "a {joinTables}-table join" },
+          { id: "a", label: "Each view", icon: "activity", hue: "amber", value: "{joinMs}", note: "joining {joinTables} tables" },
           { id: "b", label: "Database work", icon: "alert", hue: "violet", value: "{joinSec}", note: "every minute, about {joinCores} cores", mood: "bad" },
           { id: "c", label: "Views per order", icon: "users", hue: "cyan", value: "{readRatio}", note: "reads far outnumber writes" },
         ],

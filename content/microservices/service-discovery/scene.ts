@@ -56,7 +56,7 @@ export const discoveryScene: SceneSpec = {
         rate: 2,
         tiles: [
           { id: "a", label: "Calls failing", icon: "alert", hue: "amber", value: "{hardFailPct}", note: "to addresses that are gone", mood: "bad" },
-          { id: "b", label: "Failed calls", icon: "activity", hue: "violet", value: "{hardFailed}", note: "over a {fixMin}-minute fix" },
+          { id: "b", label: "Failed calls", icon: "activity", hue: "violet", value: "{hardFailed}", note: "while the fix takes {fixMin} min" },
           { id: "c", label: "Payments lives at", icon: "target", hue: "cyan", value: "New addresses", note: "since this morning's deploy" },
         ],
       },

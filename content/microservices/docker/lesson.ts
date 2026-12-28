@@ -29,7 +29,7 @@ export const dockerLesson: Lesson = {
       max: 1024,
       step: 64,
       unit: "MB",
-      readout: "OOM kills an hour: **{oomKillsPerHour}**; **{perHost}** fit on a {hostGb} GB host.",
+      readout: "OOM kills an hour: **{oomKillsPerHour}**; **{perHost}** fit on a host with {hostGb} GB.",
     },
   },
   steps: dockerSteps,

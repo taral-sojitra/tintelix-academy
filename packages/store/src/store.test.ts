@@ -11,6 +11,22 @@ describe("openStore", () => {
     expect(await s.getProgress("caching")).toMatchObject({ lessonId: "caching", lastStep: 2, furthestStep: 2, done: false });
   });
 
+  it("keeps a walkthrough's furthest step beside tasks progress, never lowering it", async () => {
+    const s = fresh();
+    await s.saveStep("api-rest", 1, 4);
+    await s.saveWalkStep("api-rest", 3);
+    await s.saveWalkStep("api-rest", 1);
+    expect(await s.getProgress("api-rest")).toMatchObject({ walkStep: 3, lastStep: 1, furthestStep: 1, done: false });
+    await s.saveStep("api-rest", 3, 4);
+    expect(await s.getProgress("api-rest")).toMatchObject({ walkStep: 3, furthestStep: 3, done: true });
+  });
+
+  it("starts a walkthrough's record as opening a lesson does", async () => {
+    const s = fresh();
+    await s.saveWalkStep("api-json", 2);
+    expect(await s.getProgress("api-json")).toMatchObject({ lessonId: "api-json", walkStep: 2, lastStep: 0, furthestStep: 0, done: false });
+  });
+
   it("never lowers the furthest step", async () => {
     const s = fresh();
     await s.saveStep("caching", 4, 6);

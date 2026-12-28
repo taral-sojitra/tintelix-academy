@@ -31,6 +31,8 @@ interface Session {
 export function ShellLessonView({ slug }: { slug: string }) {
   const lesson = getLinuxLesson(slug)!;
   const prefKey = `linux-tasks:${lesson.id}`;
+  // The walkthrough step reached, kept beside tasks progress: Practice offers the questions on it.
+  const saveWalk = useCallback((i: number) => void getStore().saveWalkStep(lesson.id, i), [lesson.id]);
   const fresh = useCallback((): Session => ({ shell: createShell(lesson.start ?? {}), entries: [], last: null, parts: [], feedback: null, typed: "" }), [lesson]);
   const sessions = useRef(new Map<string, Session>());
   const [, setTick] = useState(0);
@@ -135,7 +137,7 @@ export function ShellLessonView({ slug }: { slug: string }) {
 
   return (
     <>
-      <ShellWalkthrough lesson={lesson} />
+      <ShellWalkthrough lesson={lesson} onStep={saveWalk} />
       <div className="sql-grid api-grid shell-grid" id="tasks" tabIndex={-1}>
         <div className="sql-learn">
           <div className="sql-intro">

@@ -69,6 +69,9 @@ export function ApiLessonView({ slug, open = openSandbox }: { slug: string; open
     };
   }, [lesson, prefKey, open]);
 
+  // The walkthrough step reached, kept beside tasks progress: Practice offers the questions on it.
+  const saveWalk = useCallback((i: number) => void getStore().saveWalkStep(lesson.id, i), [lesson.id]);
+
   const run = useCallback(async () => {
     if (!box || busy) return;
     acted.current = true;
@@ -114,7 +117,7 @@ export function ApiLessonView({ slug, open = openSandbox }: { slug: string; open
 
   return (
     <>
-      <ApiWalkthrough lesson={lesson} send={box?.send ?? null} />
+      <ApiWalkthrough lesson={lesson} send={box?.send ?? null} onStep={saveWalk} />
       <div className="sql-grid api-grid" id="tasks" tabIndex={-1}>
         <div className="sql-learn">
           <div className="sql-intro">

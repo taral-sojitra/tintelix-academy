@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { getLinuxLesson } from "@tintelix/content";
 import { ShellWalkthrough } from "./ShellWalkthrough";
 
@@ -10,6 +10,14 @@ const next = () => fireEvent.click(screen.getByRole("button", { name: "Next" }))
 afterEach(() => window.history.replaceState(null, "", "/"));
 
 describe("ShellWalkthrough", () => {
+  it("reports the step it's on, and each step moved to", async () => {
+    const seen: number[] = [];
+    render(<ShellWalkthrough lesson={lesson} onStep={(i) => seen.push(i)} />);
+    await waitFor(() => expect(seen).toContain(0));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(seen).toContain(1));
+  });
+
   it("opens on the file view for a concept step", () => {
     const { container } = render(<ShellWalkthrough lesson={lesson} />);
     expect(screen.getByText("Step 1 of 8")).toBeTruthy();

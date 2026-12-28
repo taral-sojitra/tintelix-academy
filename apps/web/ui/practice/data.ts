@@ -2,7 +2,7 @@ import { learnCards, lessonSteps, practiceQuestions, predictionCard, subjects, t
 import { dueToday, mark, mastery, nextDue, schedule, weakest, type SubjectMastery, type TopicMastery } from "@tintelix/practice";
 import type { Answer, Question } from "@tintelix/schema";
 import type { Store } from "@tintelix/store";
-import { dayKey, freshQuestions, NEW_PREF, type PracticeIndex } from "./due";
+import { dayKey, freshQuestions, furthestByLesson, NEW_PREF, type PracticeIndex } from "./due";
 
 /** What a card asks: a bank question, or a lesson prediction with its step. */
 export type CardContent = { kind: "question"; question: Question } | { kind: "prediction"; prediction: PredictionCard };
@@ -45,6 +45,9 @@ const lessonsIndex = () => (index ??= lessonSteps());
 const questions = new Map(practiceQuestions.map((q) => [q.id, q]));
 
 /** The content facts Home's card needs, built on the server and passed down (see due.ts). */
+/** Subjects taught by a walkthrough then tasks, whose questions sit on walkthrough steps. */
+const WALK_SUBJECTS = ["apis", "sql", "linux"];
+
 let built: PracticeIndex | null = null;
 export function practiceIndex(): PracticeIndex {
   if (built) return built;
@@ -60,6 +63,7 @@ export function practiceIndex(): PracticeIndex {
       .sort((a, b) => rank(a.q.lesson) - rank(b.q.lesson) || a.q.lesson.localeCompare(b.q.lesson) || a.q.at - b.q.at || a.i - b.i)
       .map(({ q }) => q),
     cards: [...practiceQuestions.map((q) => `q:${q.id}`), ...learnCards.map((id) => `learn:${id}`)],
+    walk: subjects.filter((x) => WALK_SUBJECTS.includes(x.id)).flatMap((x) => x.modules.flatMap((m) => m.lessons.filter((l) => !l.home).map((l) => l.id))),
   });
 }
 
@@ -91,7 +95,7 @@ const present = (c: SessionCard | null): c is SessionCard => c !== null;
 /** Everything the Practice page and Home's card show, read from this device. */
 export async function loadPractice(store: Store, now: Date): Promise<PracticeData> {
   const [available, cards, attempts, progress, newPref] = await Promise.all([store.available(), store.allCards(), store.allAttempts(), store.allProgress(), store.getPref(NEW_PREF, { day: "", count: 0 })]);
-  const furthest = new Map(progress.map((p) => [p.lessonId, p.furthestStep]));
+  const furthest = furthestByLesson(progress, new Set(practiceIndex().walk));
   // Every stored id counts as seen, so a removed question's card is never offered as new again; the rest of the page
   // reads only cards whose question or prediction still exists.
   const seen = new Set(cards.map((c) => c.questionId));

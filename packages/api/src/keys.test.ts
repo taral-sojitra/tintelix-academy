@@ -21,6 +21,13 @@ const body = (r: HttpResponse) => JSON.parse(r.body);
 const detail = (r: HttpResponse) => [r.status, body(r).detail];
 
 describe("a shop with API keys", () => {
+  it("dates the storefront's live key to the day its leaked key was revoked", () => {
+    const keys: { ends_with: string; created: string; revoked: string | null }[] = body(ask(withKey(LIVE, "GET /v1/keys"))).data;
+    const live = keys.find((k) => k.ends_with === LIVE.slice(-4))!;
+    const leaked = keys.find((k) => k.ends_with === OLD.slice(-4))!;
+    expect(live.created).toBe(leaked.revoked);
+  });
+
   it("asks for a key, and says how", () => {
     const r = ask("GET /v1/products/3");
     expect(detail(r)).toEqual([401, "Send your app's API key in the X-API-Key header."]);
@@ -65,7 +72,7 @@ describe("a shop with API keys", () => {
   it("lists, makes and revokes the app's keys", () => {
     expect(body(ask(withKey(LIVE, "GET /v1/keys")))).toEqual({
       data: [
-        { id: 1, app: "Tintelix storefront server", ends_with: "7a1b", created: "2026-03-04", revoked: null },
+        { id: 1, app: "Tintelix storefront server", ends_with: "7a1b", created: "2026-10-28", revoked: null },
         { id: 3, app: "Tintelix storefront server", ends_with: "44f8", created: "2025-11-12", revoked: "2026-10-28" },
       ],
       next: null,

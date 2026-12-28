@@ -14,6 +14,16 @@ afterEach(() => {
 });
 
 describe("ApiWalkthrough", () => {
+  it("reports the step it's on once opened, and each step moved to", async () => {
+    const seen: number[] = [];
+    render(<ApiWalkthrough lesson={lesson} send={direct} onStep={(i) => seen.push(i)} />);
+    await waitFor(() => expect(seen).toContain(0));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(seen).toContain(2));
+    expect(seen.filter((i, n) => seen.indexOf(i) === n)).toEqual([0, 1, 2]);
+  });
+
   it("opens on the endpoint list for a concept step", () => {
     const { container } = render(<ApiWalkthrough lesson={lesson} send={direct} />);
     expect(screen.getByText("Step 1 of 8")).toBeTruthy();

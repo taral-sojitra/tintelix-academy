@@ -5,6 +5,8 @@ import { schedule } from "@tintelix/practice";
 import { openStore } from "@tintelix/store";
 import { subjects } from "@tintelix/content";
 import { loadPractice, nextCardText, practiceIndex } from "./data";
+import { countDue, furthestByLesson } from "./due";
+import { apiLessons, linuxLessons, sqlLessons } from "@tintelix/content";
 
 const now = new Date(2026, 11, 27, 10);
 
@@ -22,26 +24,57 @@ describe("Practice's data", () => {
     expect(lessons).toEqual(order.filter((id) => lessons.includes(id)));
   });
 
+  it("lists the lessons whose questions sit on walkthrough steps: APIs, SQL and Linux", () => {
+    const walk = new Set(practiceIndex().walk);
+    for (const l of [...apiLessons, ...sqlLessons, ...linuxLessons]) expect(walk.has(l.id), l.id).toBe(true);
+    expect(walk.has("caching")).toBe(false);
+    expect(walk.has("net-dns")).toBe(false);
+  });
+
+  it("reads a walkthrough lesson's progress from its walkthrough step, or its end once every task is done", () => {
+    const at = (p: Partial<{ walkStep: number; furthestStep: number; done: boolean }>, id = "api-rest") => ({ lessonId: id, lastStep: 0, furthestStep: 0, done: false, updatedAt: "", ...p });
+    const walk = new Set(["api-rest", "api-json", "api-cors"]);
+    const m = furthestByLesson([at({ walkStep: 4, furthestStep: 1 }), at({ furthestStep: 2 }, "api-json"), at({ furthestStep: 3, done: true }, "api-cors"), at({ furthestStep: 5 }, "caching")], walk);
+    expect(m.get("api-rest")).toBe(4);
+    expect(m.get("api-json")).toBe(-1);
+    expect(m.get("api-cors")).toBe(Number.POSITIVE_INFINITY);
+    expect(m.get("caching")).toBe(5);
+  });
+
+  it("counts walkthrough questions by the walkthrough step reached, or a whole lesson once its tasks are done", async () => {
+    const store = openStore(new IDBFactory());
+    const index = practiceIndex();
+    const reached = index.questions.filter((q) => q.lesson === "api-what-is-an-api" && q.at <= 5).length;
+    expect(reached).toBeGreaterThan(0);
+    await store.saveWalkStep("api-what-is-an-api", 5);
+    expect(await countDue(store, index, now)).toBe(reached);
+    expect((await loadPractice(store, now)).fresh).toHaveLength(reached);
+    // Every task done counts as walked to the end; a task or two, with no walkthrough step, doesn't.
+    const json = apiLessons.find((l) => l.id === "api-json")!;
+    const rest = apiLessons.find((l) => l.id === "api-rest")!;
+    await store.saveStep(json.id, json.tasks.length - 1, json.tasks.length);
+    await store.saveStep(rest.id, 1, rest.tasks.length);
+    expect(await countDue(store, index, now)).toBe(reached + 3);
+    expect((await loadPractice(store, now)).fresh).toHaveLength(reached + 3);
+  });
+
   it("says when the next card is due as tomorrow, in N days, or a date", () => {
     expect(nextCardText(new Date(2026, 11, 28, 9), now)).toBe("tomorrow");
     expect(nextCardText(new Date(2026, 11, 31, 23), now)).toBe("in 4 days");
     expect(nextCardText(new Date(2027, 0, 4, 10), now)).toBe("Monday 4 January");
   });
 
-  it("brings Networks questions after every System Design one", () => {
-    const lessons = practiceIndex().questions.map((q) => q.lesson);
-    const firstNet = lessons.findIndex((l) => l.startsWith("net-"));
-    expect(firstNet).toBeGreaterThan(0);
-    expect(lessons.slice(firstNet).every((l) => l.startsWith("net-") || l.startsWith("ms-"))).toBe(true);
-  });
-
-  it("brings Microservices questions after every Networks one", () => {
-    const lessons = practiceIndex().questions.map((q) => q.lesson);
-    const lastNet = lessons.findLastIndex((l) => l.startsWith("net-"));
-    const firstMs = lessons.findIndex((l) => l.startsWith("ms-"));
-    expect(lastNet).toBeGreaterThan(0);
-    if (firstMs !== -1) expect(firstMs).toBeGreaterThan(lastNet);
-    expect(lessons.slice(lastNet + 1).every((l) => l.startsWith("ms-"))).toBe(true);
+  it("keeps each subject's questions together, in the subjects' order on the site", () => {
+    const subjectOf = new Map(subjects.flatMap((x) => x.modules.flatMap((m) => m.lessons.filter((l) => !l.home).map((l) => [l.id, x.id] as const))));
+    const runs: string[] = [];
+    for (const q of practiceIndex().questions) {
+      const s = subjectOf.get(q.lesson)!;
+      if (runs.at(-1) !== s) runs.push(s);
+    }
+    expect(new Set(runs).size, runs.join(" ")).toBe(runs.length);
+    const order: string[] = subjects.map((x) => x.id);
+    expect(runs).toEqual([...runs].sort((x, y) => order.indexOf(x) - order.indexOf(y)));
+    expect(runs.slice(0, 2)).toEqual(["system-design", "networks"]);
   });
 
   it("cards whose content is gone are left out", async () => {

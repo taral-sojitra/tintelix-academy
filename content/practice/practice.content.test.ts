@@ -1,5 +1,5 @@
 import { checkQuestions, NUMBER_TOLERANCE } from "@tintelix/schema";
-import { lessons, learnCards, lessonSteps, practiceQuestions, predictionCard, subjects } from "../index";
+import { apiLessons, lessons, learnCards, lessonSteps, practiceQuestions, predictionCard, subjects } from "../index";
 
 describe("the Practice question bank", () => {
   const steps = new Map([...lessonSteps()].map(([id, l]) => [id, l.steps]));
@@ -13,14 +13,19 @@ describe("the Practice question bank", () => {
     "system-design": ["Measuring systems", "Scaling out", "Speed", "Data storage", "Consistency", "Messaging and reliability", "Services", "Staying up", "Case studies: the method and the classics", "Case studies: social and real time", "Case studies: media and files", "Case studies: data pipelines", "Case studies: money and orders"],
     networks: ["Models", "Addressing", "Transport", "Application", "Moving packets", "Performance"],
     microservices: ["Foundations", "Communication", "Events", "Resilience", "Deploying", "Observability"],
+    apis: ["HTTP basics", "Designing REST APIs", "Security", "Reliability", "Beyond REST"],
   };
   /** Subjects that must have every module covered. */
-  const COMPLETE = ["system-design", "networks", "microservices"];
+  const COMPLETE = ["system-design", "networks", "microservices", "apis"];
   const coveredModules = () =>
-    Object.entries(COVERED).flatMap(([id, titles]) => subjects.find((x) => x.id === id)!.modules.filter((m) => titles.includes(m.title)));
-  /** A module's own lessons: those whose home is this subject. A lesson shared from another subject is checked there. */
+    Object.entries(COVERED).flatMap(([id, titles]) => subjects.find((x) => x.id === id)!.modules.filter((m) => titles.includes(m.title)).map((m) => ({ ...m, subject: id })));
+  /** A lesson that lives in this subject: no home set, or this subject's own. A lesson shared from elsewhere is checked there. */
+  const isOwn = (l: { home?: string }, subject: string) => !l.home || l.home === subject;
+  /** A module's own lessons' questions. */
   const ownQuestions = (m: ReturnType<typeof coveredModules>[number]) =>
-    practiceQuestions.filter((q) => m.lessons.some((l) => !l.home && l.id === q.lesson));
+    practiceQuestions.filter((q) => m.lessons.some((l) => isOwn(l, m.subject) && l.id === q.lesson));
+  /** Lessons with a model to check numbers against; walkthrough lessons (APIs, SQL, Linux) have none. */
+  const modelled = new Set(lessons.map((l) => l.id));
 
   it("has 3 questions on 3 different steps for each covered lesson, and every type among each covered module's own lessons", () => {
     for (const [id, titles] of Object.entries(COVERED)) {
@@ -38,12 +43,16 @@ describe("the Practice question bank", () => {
       }
       // Every type among the module's own lessons; a module made only of shared lessons gets this check in their home subject.
       const own = ownQuestions(m);
-      if (own.length) expect(new Set(own.map((q) => q.type)), m.title).toEqual(new Set(["choice", "tradeoff", "number", "order"]));
+      if (!own.length) continue;
+      const types = new Set(own.map((q) => q.type));
+      // Without a model, a number question needs a figure the walkthrough checks, so number is optional there.
+      const withModel = m.lessons.some((l) => isOwn(l, m.subject) && modelled.has(l.id));
+      for (const t of withModel ? ["choice", "tradeoff", "number", "order"] : ["choice", "tradeoff", "order"]) expect(types.has(t as never), `${m.title}: ${t}`).toBe(true);
     }
   });
 
   /** Subjects whose number questions list their likely slips. */
-  const SLIP_CHECKED = ["microservices"];
+  const SLIP_CHECKED = ["microservices", "apis"];
   /** Per number question, the slips a learner is likely to make besides the trap. Each must fall outside the margin. */
   const SLIPS: Record<string, number[]> = {
     // Only the changes needing both services; every change deploying both.
@@ -68,14 +77,19 @@ describe("the Practice question bank", () => {
     "log-volume": [3, 0.6],
     // Every slow trace, as tail sampling keeps; 2% of the slow ones.
     "trace-head-sampling": [40000, 800],
+    // The number of pages; 60 − 25, as if only one page came before.
+    "pg-last-page": [3, 35],
+    // One second per request; a minute.
+    "rl-retry-after": [1, 60],
   };
 
   it("keeps the likely slips outside the margin, not just the trap", () => {
-    const checked = new Set(subjects.filter((s) => SLIP_CHECKED.includes(s.id)).flatMap((s) => s.modules.flatMap((m) => m.lessons.filter((l) => !l.home).map((l) => l.id))));
+    const checked = new Set(subjects.filter((s) => SLIP_CHECKED.includes(s.id)).flatMap((s) => s.modules.flatMap((m) => m.lessons.filter((l) => isOwn(l, s.id)).map((l) => l.id))));
     for (const q of practiceQuestions) {
       if (q.type !== "number" || !checked.has(q.lesson)) continue;
       const slips = SLIPS[q.id];
       expect(slips, `${q.id} lists its likely slips`).toBeDefined();
+      expect(slips!.length, `${q.id} lists at least one slip`).toBeGreaterThan(0);
       for (const x of [...(q.trap === undefined ? [] : [q.trap]), ...slips!]) {
         expect(Math.abs(x - q.answer), `${q.id}: ${x} against ${q.answer}`).toBeGreaterThan(NUMBER_TOLERANCE * Math.abs(q.answer));
       }
@@ -91,7 +105,35 @@ describe("the Practice question bank", () => {
       const decimals = (String(q.answer).split(".")[1] ?? "").length;
       expect(Math.abs(q.answer - out), q.id).toBeLessThanOrEqual(0.5 * 10 ** -decimals + 1e-9);
     }
-    expect(practiceQuestions.filter((q) => q.type === "number" && !q.model)).toEqual([]);
+    expect(practiceQuestions.filter((q) => q.type === "number" && !q.model && !WALK_FIGURES[q.id]).map((q) => q.id)).toEqual([]);
+  });
+
+  /** Number questions on walkthrough lessons: the step whose checked figure (item count or reply header) is the answer. */
+  const WALK_FIGURES: Record<string, { step: string; items?: true; header?: string }> = {
+    "pg-last-page": { step: "loop", items: true },
+    "rl-retry-after": { step: "too-fast", header: "Retry-After" },
+  };
+
+  it("pins each walkthrough lesson's number question to a figure its walkthrough checks against the shop", () => {
+    for (const [id, f] of Object.entries(WALK_FIGURES)) {
+      const q = practiceQuestions.find((x) => x.id === id);
+      expect(q?.type, id).toBe("number");
+      if (q?.type !== "number") continue;
+      // Linked to that step, so it's offered only once the figure has been shown.
+      expect(q.step, id).toBe(f.step);
+      const step = apiLessons.find((l) => l.id === q.lesson)?.walk.find((s) => s.id === f.step);
+      expect(step, `${id}: step ${f.step}`).toBeDefined();
+      const header = f.header ? Object.entries(step!.expect?.headers ?? {}).find(([k]) => k.toLowerCase() === f.header!.toLowerCase())?.[1] : undefined;
+      expect(f.items ? step!.expect?.items : Number(header), id).toBe(q.answer);
+    }
+  });
+
+  it("asks APIs questions of its own, not a walkthrough's predict step or a task again", () => {
+    const squash = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
+    for (const l of apiLessons) {
+      const theirs = new Set([...l.walk.flatMap((s) => (s.predict ? [squash(s.predict.ask)] : [])), ...l.tasks.map((t) => squash(t.prompt))]);
+      for (const q of practiceQuestions.filter((x) => x.lesson === l.id)) expect(theirs.has(squash(q.prompt)), q.id).toBe(false);
+    }
   });
 
   it("never makes the right option stand out by length: at most 1.5 times the longest wrong one", () => {
@@ -118,6 +160,8 @@ describe("the Practice question bank", () => {
 
   it("agrees with the lesson steps its case-study questions link to", () => {
     const step = (lesson: string, id: string) => lessons.find((l) => l.id === lesson)!.steps.find((x) => x.id === id)!.text.join(" ");
+    // Orchestrator or choreography: offered once both sides of the trade are taught.
+    expect(practiceQuestions.find((q) => q.id === "saga-who-runs-it")!.step).toBe("choreography");
     // NAT's out-and-back links to the step that tells the whole round trip, reply included.
     const nat = practiceQuestions.find((q) => q.id === "nat-out-and-back")!;
     expect(step("net-nat", nat.step)).toContain("40001");

@@ -6,6 +6,8 @@ export interface LessonProgress {
   lastStep: number;
   done: boolean;
   updatedAt: string;
+  /** A walkthrough lesson's furthest walkthrough step (APIs, SQL, Linux), kept beside its tasks progress. */
+  walkStep?: number;
 }
 
 /** Where an answer came from: a Practice session, a lesson task, or a lesson's prediction. */
@@ -46,6 +48,8 @@ export interface Store {
   getProgress(id: string): Promise<LessonProgress | null>;
   allProgress(): Promise<LessonProgress[]>;
   saveStep(id: string, step: number, total: number): Promise<void>;
+  /** Records the walkthrough step reached, never lowering it, and leaves tasks progress alone. */
+  saveWalkStep(id: string, step: number): Promise<void>;
   getPref<T>(key: string, fallback: T): Promise<T>;
   setPref(key: string, value: unknown): Promise<void>;
   addAttempt(a: Attempt): Promise<void>;
@@ -131,11 +135,26 @@ export function openStore(factory?: IDBFactory | null, opts: { openTimeoutMs?: n
         const tx = d.transaction("progress", "readwrite");
         const prev = await tx.store.get(id);
         await tx.store.put({
+          ...prev,
           lessonId: id,
           lastStep: step,
           furthestStep: Math.max(step, prev?.furthestStep ?? 0),
           done: (prev?.done ?? false) || step >= total - 1,
           updatedAt: new Date().toISOString(),
+        });
+        await tx.done;
+      }),
+    saveWalkStep: (id, step) =>
+      safe(undefined, async (d) => {
+        const tx = d.transaction("progress", "readwrite");
+        const prev = await tx.store.get(id);
+        await tx.store.put({
+          lessonId: id,
+          lastStep: prev?.lastStep ?? 0,
+          furthestStep: prev?.furthestStep ?? 0,
+          done: prev?.done ?? false,
+          updatedAt: new Date().toISOString(),
+          walkStep: Math.max(step, prev?.walkStep ?? -1),
         });
         await tx.done;
       }),
