@@ -160,6 +160,11 @@ import { rowNumberQuestions } from "./sql/row-number";
 import { rankQuestions } from "./sql/rank";
 import { runningTotalsQuestions } from "./sql/running-totals";
 import { lagLeadQuestions } from "./sql/lag-lead";
+import { insertQuestions } from "./sql/insert";
+import { updateQuestions } from "./sql/update";
+import { deleteQuestions } from "./sql/delete";
+import { upsertQuestions } from "./sql/upsert";
+import { transactionsQuestions } from "./sql/transactions";
 
 export { learnCards } from "./learn";
 
@@ -366,4 +371,10 @@ export const practiceQuestions: Question[] = [
   ...rankQuestions,
   ...runningTotalsQuestions,
   ...lagLeadQuestions,
+  // SQL, Changing data
+  ...insertQuestions,
+  ...updateQuestions,
+  ...deleteQuestions,
+  ...upsertQuestions,
+  ...transactionsQuestions,
 ];
