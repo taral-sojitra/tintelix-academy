@@ -117,7 +117,7 @@ export const liveSchema: SqlLesson = {
       tag: "watch-out",
       title: "CONCURRENTLY doesn't hold writes, and refuses a transaction",
       body: "**CREATE INDEX CONCURRENTLY** builds the index while writes carry on. It takes longer, and it can't run inside a transaction: Postgres refuses it inside BEGIN … COMMIT. Every run here is inside one, so this is the error it gives; on a real database, send it on its own. If it fails partway, it leaves an invalid index to drop and build again.",
-      sql: "CREATE INDEX CONCURRENTLY products_category_name ON products (category, name)",
+      sql: "CREATE INDEX CONCURRENTLY products_category_live ON products (category)",
       expect: { error: "can't run inside a transaction block" },
       app: null,
       summary: "An error: CREATE INDEX CONCURRENTLY can't run inside a transaction block.",

@@ -48,8 +48,10 @@ describe("SQL lesson slips the Practice content check found", () => {
     expect(step("sql-many-to-many", "comma-list").summary).not.toContain("8 orders");
   });
 
-  it("builds the CONCURRENTLY index under a name the step before hasn't taken", () => {
-    expect(step("sql-live-schema", "concurrently").sql).not.toContain("products_category ON");
+  it("builds the CONCURRENTLY index under a name the step before hasn't taken, on the same column the body names", () => {
+    const sql = step("sql-live-schema", "concurrently").sql;
+    expect(sql).not.toContain("products_category ON");
+    expect(sql).toContain("ON products (category)");
   });
 
   it("says where the views lesson's 61st order comes from", () => {
