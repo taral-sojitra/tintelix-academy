@@ -132,6 +132,13 @@ import { natQuestions } from "./networks/nat";
 import { proxiesVpnsQuestions } from "./networks/proxies-vpns";
 import { routingQuestions } from "./networks/routing";
 import { switchesRoutersQuestions } from "./networks/switches-routers";
+import { appAndDatabaseQuestions } from "./sql/app-and-database";
+import { selectQuestions } from "./sql/select";
+import { whereQuestions } from "./sql/where";
+import { nullQuestions } from "./sql/null";
+import { orderByQuestions } from "./sql/order-by";
+import { distinctQuestions } from "./sql/distinct";
+import { limitOffsetQuestions } from "./sql/limit-offset";
 
 export { learnCards } from "./learn";
 
@@ -305,4 +312,12 @@ export const practiceQuestions: Question[] = [
   // Microservices, Observability
   ...loggingMonitoringQuestions,
   ...distributedTracingQuestions,
+  // SQL, Reading rows
+  ...appAndDatabaseQuestions,
+  ...selectQuestions,
+  ...whereQuestions,
+  ...nullQuestions,
+  ...orderByQuestions,
+  ...distinctQuestions,
+  ...limitOffsetQuestions,
 ];
