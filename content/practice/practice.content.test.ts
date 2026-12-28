@@ -17,7 +17,7 @@ describe("the Practice question bank", () => {
     apis: ["HTTP basics", "Designing REST APIs", "Security", "Reliability", "Beyond REST"],
     linux: ["Getting around", "Permissions and users", "Finding and combining", "Processes", "Shell environment", "Remote and network"],
     sql: ["Reading rows", "Summarising", "Combining tables", "Subqueries and sets", "Window functions", "Changing data", "Defining tables", "Indexes and performance", "Databases in real apps", "Designing tables"],
-    dsa: ["Basics", "Array patterns", "Recursion", "Lists, stacks and queues", "Trees"],
+    dsa: ["Basics", "Array patterns", "Recursion", "Lists, stacks and queues", "Trees", "Graphs"],
   };
   /** Subjects that must have every module covered. */
   const COMPLETE = ["system-design", "networks", "microservices", "apis", "linux", "sql"];

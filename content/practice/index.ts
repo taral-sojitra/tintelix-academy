@@ -198,6 +198,10 @@ import { binaryTreesQuestions } from "./dsa/binary-trees";
 import { bstQuestions } from "./dsa/bst";
 import { heapsQuestions } from "./dsa/heaps";
 import { triesQuestions } from "./dsa/tries";
+import { bfsDfsQuestions } from "./dsa/bfs-dfs";
+import { dijkstraQuestions } from "./dsa/dijkstra";
+import { topologicalSortQuestions } from "./dsa/topological-sort";
+import { unionFindQuestions } from "./dsa/union-find";
 
 export { learnCards } from "./learn";
 
@@ -452,4 +456,9 @@ export const practiceQuestions: Question[] = [
   ...bstQuestions,
   ...heapsQuestions,
   ...triesQuestions,
+  // DSA, Graphs
+  ...bfsDfsQuestions,
+  ...topologicalSortQuestions,
+  ...dijkstraQuestions,
+  ...unionFindQuestions,
 ];
