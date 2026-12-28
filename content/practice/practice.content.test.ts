@@ -17,7 +17,7 @@ describe("the Practice question bank", () => {
     apis: ["HTTP basics", "Designing REST APIs", "Security", "Reliability", "Beyond REST"],
     linux: ["Getting around", "Permissions and users", "Finding and combining", "Processes", "Shell environment", "Remote and network"],
     sql: ["Reading rows", "Summarising", "Combining tables", "Subqueries and sets", "Window functions", "Changing data", "Defining tables", "Indexes and performance", "Databases in real apps", "Designing tables"],
-    dsa: ["Basics", "Array patterns"],
+    dsa: ["Basics", "Array patterns", "Recursion", "Lists, stacks and queues"],
   };
   /** Subjects that must have every module covered. */
   const COMPLETE = ["system-design", "networks", "microservices", "apis", "linux", "sql"];
@@ -83,6 +83,10 @@ describe("the Practice question bank", () => {
     "hts-pairs": [256, 16],
     // A million's 20 probes; halving the billion once.
     "bs-billion": [20, 500000000],
+    // One call per number; the plain call count for fib(6) shown beside it.
+    "rec-memo-calls": [40, 25],
+    // Every day against every later day counted both ways (8 × 7); 8 + 7 + … + 1; one per day.
+    "sq-look-ahead": [56, 36, 8],
     // Only the changes needing both services; every change deploying both.
     "sb-split-deploys": [12, 60],
     // The minutes alone; 3,600 ÷ 15; an hour's orders.
@@ -206,6 +210,8 @@ describe("the Practice question bank", () => {
   const DSA_FIGURES: Record<string, { step: string; run?: string; text?: string }> = {
     "hts-pairs": { step: "count", run: "slow" },
     "bs-billion": { step: "compare", text: "30" },
+    "rec-memo-calls": { step: "compare", text: "79" },
+    "sq-look-ahead": { step: "compare", run: "scan" },
   };
 
   it("pins each DSA number question to a count its step quotes on the step's own preset, or a figure its text states", () => {

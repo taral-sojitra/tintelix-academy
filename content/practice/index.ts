@@ -190,6 +190,10 @@ import { stringsQuestions } from "./dsa/strings";
 import { binarySearchQuestions } from "./dsa/binary-search";
 import { slidingWindowQuestions } from "./dsa/sliding-window";
 import { twoPointersQuestions } from "./dsa/two-pointers";
+import { backtrackingQuestions } from "./dsa/backtracking";
+import { linkedListsQuestions } from "./dsa/linked-lists";
+import { recursionQuestions } from "./dsa/recursion";
+import { stacksQueuesQuestions } from "./dsa/stacks-queues";
 
 export { learnCards } from "./learn";
 
@@ -433,4 +437,10 @@ export const practiceQuestions: Question[] = [
   ...twoPointersQuestions,
   ...slidingWindowQuestions,
   ...binarySearchQuestions,
+  // DSA, Recursion
+  ...recursionQuestions,
+  ...backtrackingQuestions,
+  // DSA, Lists, stacks and queues
+  ...linkedListsQuestions,
+  ...stacksQueuesQuestions,
 ];
