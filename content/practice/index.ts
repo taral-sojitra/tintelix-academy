@@ -150,6 +150,11 @@ import { leftJoinQuestions } from "./sql/left-join";
 import { leftJoinWhereQuestions } from "./sql/left-join-where";
 import { otherJoinsQuestions } from "./sql/other-joins";
 import { rowExplosionQuestions } from "./sql/row-explosion";
+import { subqueriesQuestions } from "./sql/subqueries";
+import { correlatedExistsQuestions } from "./sql/correlated-exists";
+import { cteQuestions } from "./sql/cte";
+import { recursiveCteQuestions } from "./sql/recursive-cte";
+import { setOperationsQuestions } from "./sql/set-operations";
 
 export { learnCards } from "./learn";
 
@@ -344,4 +349,10 @@ export const practiceQuestions: Question[] = [
   ...leftJoinWhereQuestions,
   ...otherJoinsQuestions,
   ...rowExplosionQuestions,
+  // SQL, Subqueries and sets
+  ...subqueriesQuestions,
+  ...correlatedExistsQuestions,
+  ...cteQuestions,
+  ...recursiveCteQuestions,
+  ...setOperationsQuestions,
 ];
