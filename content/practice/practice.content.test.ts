@@ -79,14 +79,10 @@ describe("the Practice question bank", () => {
     "ci-full-scan": [1, 10000],
     // March alone, as a two-column index would read; the whole table.
     "comp-one-col": [67, 20000],
-    // Every pair counted from both ends (16 × 16); just the numbers.
-    "hts-pairs": [256, 16],
     // A million's 20 probes; halving the billion once.
     "bs-billion": [20, 500000000],
     // One call per number; the plain call count for fib(6) shown beside it.
     "rec-memo-calls": [40, 25],
-    // Pushes alone; pops alone.
-    "sq-look-ahead": [8, 7],
     // Only the value found; half the values, as if the search halved them.
     "bst-sorted-inserts": [1, 4],
     // Only the changes needing both services; every change deploying both.
@@ -210,10 +206,8 @@ describe("the Practice question bank", () => {
    * step's own preset, which the step's text quotes as {<run>Steps}; `text` is a figure the step's text states.
    */
   const DSA_FIGURES: Record<string, { step: string; run?: string; text?: string }> = {
-    "hts-pairs": { step: "count", run: "slow" },
     "bs-billion": { step: "compare", text: "30" },
     "rec-memo-calls": { step: "compare", text: "79" },
-    "sq-look-ahead": { step: "compare", run: "mono" },
     "bst-sorted-inserts": { step: "breaks", run: "pattern" },
   };
 
@@ -369,6 +363,17 @@ describe("the Practice question bank", () => {
     expect(prompt("dp-fewest-coins")).toContain("coins 1, 3 and 4");
     // Counted from 1, the children of 3 would be 6 and 7, one of the wrong options.
     expect(prompt("heap-children")).toContain("positions counted from 0");
+  });
+
+  it("asks counts whose likely slip sits inside the margin as a choice that offers that slip", () => {
+    const options = (id: string) => {
+      const q = practiceQuestions.find((x) => x.id === id)!;
+      return q.type === "choice" ? q.options : [];
+    };
+    // Each number paired with itself too, n(n + 1) / 2 = 136, is within 25% of 120.
+    expect(options("hts-pairs")).toContain("136");
+    // Every day pushed and popped, 2n = 16, is within 25% of 15: 99 itself is never popped.
+    expect(options("sq-look-ahead")).toContain("16");
   });
 
   it("knows every lesson's steps and page", () => {

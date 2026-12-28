@@ -3339,7 +3339,7 @@ async def dsa_practice_flow(page):
 
 async def dsa_questions_flow(page):
     """DSA questions unlock as the lesson is read: none on step 1, the lesson's first one once step 2 is open, and its
-    review link opens the lesson at that step."""
+    review link opens the lesson at that step, even when the lesson would resume elsewhere."""
     await page.goto(BASE + "/dsa/how-to-solve", wait_until="load")
     await page.wait_for_selector(DSA_READY, timeout=10000)
     await lesson_reached(page, "dsa-how-to-solve", 0)
@@ -3350,6 +3350,22 @@ async def dsa_questions_flow(page):
     await page.wait_for_selector(DSA_READY, timeout=10000)
     await expect(page.locator(".narr h2")).to_have_text("Step 2: ask the questions that change the tool")
     await lesson_reached(page, "dsa-how-to-solve", 1)
+    # Back on step 1, so the lesson would resume there: only the review link's #clarify can open step 2.
+    await page.locator(".track .st").nth(0).click()
+    await expect(page.locator(".narr h2")).to_have_text("Step 1: say it back in your own words")
+    await page.wait_for_function(
+        """id => new Promise(done => {
+            const r = indexedDB.open('tintelix');
+            r.onsuccess = () => {
+                const g = r.result.transaction('progress').objectStore('progress').get(id);
+                g.onsuccess = () => { r.result.close(); done(g.result?.lastStep === 0); };
+                g.onerror = () => { r.result.close(); done(false); };
+            };
+            r.onerror = () => done(false);
+        })""",
+        arg="dsa-how-to-solve",
+        timeout=5000,
+    )
     await page.goto(BASE + "/practice", wait_until="load")
     await expect(page.get_by_role("heading", name="Due today: 1 card")).to_be_visible(timeout=10000)
     await page.get_by_role("button", name="Start review").click()
@@ -3362,7 +3378,8 @@ async def dsa_questions_flow(page):
     link = session.get_by_role("link", name="Go to the lesson step")
     await expect(link).to_have_attribute("href", "/dsa/how-to-solve#clarify")
     await link.click()
-    await expect(page).to_have_url(BASE + "/dsa/how-to-solve#clarify")
+    # The page reads #clarify, then drops it so a reload resumes from the saved step.
+    await expect(page).to_have_url(re.compile(r"/dsa/how-to-solve(#clarify)?$"))
     await page.wait_for_selector(DSA_READY, timeout=10000)
     await expect(page.locator(".narr h2")).to_have_text("Step 2: ask the questions that change the tool")
     return "DSA questions: none on step 1; step 2 offers its one question, whose review link opens the lesson at step 2"

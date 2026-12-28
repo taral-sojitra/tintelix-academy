@@ -52,4 +52,16 @@ describe("DSA lesson slips the Practice content check found", () => {
   it("rounds a heap parent's position down", () => {
     expect(sheet("heaps", "Layout")).toContain("the parent of i is (i − 1) ÷ 2, rounded down");
   });
+
+  it("says a monotonic stack pops each item at most once: the warmest days are never popped", () => {
+    expect(step("stacks-queues", "mono")).toContain("Each day is pushed once and popped at most once: {monoSteps} steps.");
+    expect(step("stacks-queues", "recap")).toContain("so each is pushed once and popped at most once");
+    expect(lesson("stacks-queues").card?.whyItWorks).toContain("each item is pushed once and popped at most once");
+  });
+
+  it("says each item leaves a sliding window at most once, in the recap, the card and the cheatsheet too", () => {
+    expect(step("sliding-window", "recap")).toContain("Each item enters once and leaves at most once");
+    expect(lesson("sliding-window").card?.whyItWorks).toContain("Each item enters once and leaves at most once");
+    expect(sheet("sliding-window", "Grow and shrink")).toContain("each item enters once and leaves at most once");
+  });
 });
