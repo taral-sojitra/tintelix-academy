@@ -77,4 +77,32 @@ describe("ApiLessonView and saved progress", () => {
     expect(screen.getByText("Task 1 of 4")).toBeTruthy();
     expect(box.value).toBe("GET /v1/products/5");
   });
+
+  describe("a ?task= link", () => {
+    afterEach(() => window.history.replaceState(null, "", "/"));
+
+    it("opens the task it names, even when saved progress would pick another", async () => {
+      window.history.replaceState(null, "", "/apis/what-is-an-api?task=diyas-orders");
+      render(<ApiLessonView slug="what-is-an-api" open={open} />);
+      getProgress.mockClear();
+      release(["product-five"]);
+      for (let i = 0; i < 50 && !getProgress.mock.calls.length; i++) await Promise.resolve();
+      await waitFor(() => expect(screen.getByText("1 of 4 solved")).toBeTruthy());
+      expect(screen.getByText("Task 3 of 4")).toBeTruthy();
+    });
+
+    it("drops ?task= from the address once it has opened its task", async () => {
+      window.history.replaceState(null, "", "/apis/what-is-an-api?task=diyas-orders#x");
+      render(<ApiLessonView slug="what-is-an-api" open={open} />);
+      await waitFor(() => expect(window.location.search).toBe(""));
+      expect(window.location.pathname + window.location.hash).toBe("/apis/what-is-an-api#x");
+    });
+
+    it("ignores a ?task= that names no task", async () => {
+      window.history.replaceState(null, "", "/apis/what-is-an-api?task=nope");
+      render(<ApiLessonView slug="what-is-an-api" open={open} />);
+      release(["product-five"]);
+      await waitFor(() => expect(screen.getByText("Task 2 of 4")).toBeTruthy());
+    });
+  });
 });

@@ -7,6 +7,7 @@ import type { Checked, Replay } from "@tintelix/sql";
 import { getStore } from "../store";
 import { Icon } from "../Icon";
 import { changedNote } from "./changedNote";
+import { showTasks, takeTaskLink } from "../taskLink";
 import { SqlClient, workerClient } from "./client";
 import { DatasetCard } from "./DatasetCard";
 import { FeedbackCard } from "./FeedbackCard";
@@ -16,16 +17,6 @@ import { ReplayStage } from "./Replay";
 import { Walkthrough } from "./Walkthrough";
 import { ResultTable } from "./ResultTable";
 import { runStatus } from "./status";
-
-/** The task a ?task= link names (Practice's "Go to the lesson task"), or -1; the link is dropped once read. */
-function takeTaskLink(tasks: { id: string }[]): number {
-  const url = new URL(window.location.href);
-  const id = url.searchParams.get("task");
-  if (id === null) return -1;
-  url.searchParams.delete("task");
-  window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
-  return tasks.findIndex((t) => t.id === id);
-}
 
 /**
  * A SQL task lesson: explanation and tasks, the replay and editor, then feedback, result and dataset.
@@ -81,7 +72,7 @@ export function SqlLessonView({ slug, makeClient = workerClient }: { slug: strin
     if (linked >= 0) {
       acted.current = true;
       setCurrent(linked);
-      requestAnimationFrame(() => document.getElementById("tasks")?.scrollIntoView?.({ block: "start" }));
+      showTasks();
     }
     void (async () => {
       const done = await store.getPref<string[]>(prefKey, []);
