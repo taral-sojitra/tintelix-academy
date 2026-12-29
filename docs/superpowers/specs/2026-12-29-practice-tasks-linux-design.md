@@ -16,7 +16,7 @@ Linux tasks a learner has solved in a lesson come back as Practice cards, solved
 3. **One machine per card, kept for the whole card.** The machine is built fresh from the lesson's start state when the card appears. Commands build on each other, so `cd /tmp`, then `pwd`, works as in the lesson. "Start this task over" builds a fresh machine and doesn't unmark the card.
 4. **Marking:**
    - The first whole command that the lesson's check passes marks the card right, with that command as the answer.
-   - A line at the `>` prompt joins the lines before it. A line answering a program is not checked.
+   - A line at the `>` prompt joins the lines before it, and the command is checked once it's whole. A line that answers a program's question finishes that command, so it is checked, as in the lesson. (This replaces the first version of this line, which said such a line wasn't checked: the card must check as the lesson does.) An empty line is never checked, in the lesson or on the card.
    - Show the solution, once confirmed, puts the solution at the prompt and marks the card wrong.
    - Wrong commands, the hint, Ctrl+C, Ctrl+D and Ctrl+L count for nothing.
 5. **Links:** the Linux lesson page reads `?task=<id>` through `ui/taskLink.ts`, as the SQL and API pages do. The card's "Go to the lesson task" opens `/linux/<lesson>?task=<id>`.

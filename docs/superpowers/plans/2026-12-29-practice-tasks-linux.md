@@ -21,7 +21,7 @@
 
 ## Review Focus
 
-1. **A command typed over several lines at the `>` prompt:** the whole command is checked once it's complete and is recorded as the answer. A line answering a program's question isn't checked. Tested in Task 1.
+1. **A command typed over several lines at the `>` prompt:** the whole command is checked once it's complete and is recorded as the answer. A line answering a program's question finishes that command and is checked, as in the lesson (the Task 1 ruling). Tested in Task 1.
 2. **Start this task over after the card is marked:** the card stays marked, and the machine is fresh (back at the lesson's starting folder). Tested in Task 1.
 3. **All 81 solutions, each typed at the card's prompt:** each one marks the card right, with every lesson's own start state. That covers sudo, ssh, cron's `sleep`, apt and the scripts. Tested in Task 1.
 4. **A session with only a Linux card:** it never starts a SQL database. Tested in Task 2.

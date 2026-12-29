@@ -77,6 +77,8 @@
 .px-task .fb { grid-template-columns: minmax(0, 1fr); }
 /* Its prose wraps even inside one long word (a whole $PATH, a key's path); its pre blocks keep their lines and scroll. */
 .px-task .fb { overflow-wrap: anywhere; }
+/* A SQL card's row comparison (missing and extra rows) is a table as wide as its longest values: it scrolls in place. */
+.px-task .fb-rows { min-width: 0; overflow-x: auto; }
 /* The open endpoint list scrolls inside itself, its header row kept in view, so it doesn't push Send a screen away. */
 .px-shop .api-ref { max-height: min(55vh, 420px); overflow-y: auto; }
 /* On a phone the request column wraps, after a path's slashes and dots, so the whole table fits the card. */
