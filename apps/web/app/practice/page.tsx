@@ -3,6 +3,7 @@ import { PracticeView } from "../../ui/practice/PracticeView";
 import "../../ui/practice/practice.css";
 // Task cards use the SQL lessons' editor, feedback and result table.
 import "../../ui/sql/sql.css";
+import "../../ui/api/api.css";
 
 export const metadata: Metadata = { title: "Practice" };
 

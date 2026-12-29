@@ -53,7 +53,7 @@ describe("Home's Due today card", () => {
   it("loads no lesson content, scheduler or schema on Home: the page hands it a small index", () => {
     const reached = packagesReached(resolve(__dirname, "DueCard.tsx"));
     expect([...reached].filter((p) => /^@tintelix\/(content|schema)$|^@tintelix\/practice$|^ts-fsrs|^zod/.test(p))).toEqual([]);
-    expect(index.questions.find((q) => q.id === "latency-which-number")).toEqual({ id: "latency-which-number", lesson: "latency-percentiles", at: 2 });
+    expect(index.fresh.find((f) => f.card === "q:latency-which-number")).toEqual({ card: "q:latency-which-number", lesson: "latency-percentiles", at: 2 });
     expect(index.cards).toContain("learn:sql-null/not-mumbai");
     expect(index.cards).toContain("q:estimation-average-rate");
   });

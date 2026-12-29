@@ -2,7 +2,7 @@
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { practiceQuestions, sqlLessons } from "@tintelix/content";
+import { apiLessons, practiceQuestions, sqlLessons } from "@tintelix/content";
 import type { Checked } from "@tintelix/sql";
 import { vi } from "vitest";
 import { SqlClient, type WorkerLike } from "../sql/client";
@@ -12,7 +12,7 @@ import { ReviewSession } from "./ReviewSession";
 
 // CodeMirror needs a real browser; a textarea stands in.
 vi.mock("../sql/QueryEditor", () => ({
-  QueryEditor: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => <textarea aria-label="SQL query" value={value} onChange={(e) => onChange(e.target.value)} />,
+  QueryEditor: ({ value, onChange, lang }: { value: string; onChange: (v: string) => void; lang?: string }) => <textarea aria-label={lang === "http" ? "HTTP request" : "SQL query"} value={value} onChange={(e) => onChange(e.target.value)} />,
 }));
 
 const now = new Date(2026, 11, 27, 10);
@@ -104,6 +104,7 @@ describe("a review session", () => {
     fireEvent.click(screen.getByRole("button", { name: "18" }));
     expect(screen.getByText(/Not quite/)).toBeTruthy();
   });
+});
 
 describe("a review session with a SQL task card", () => {
   const select = sqlLessons.find((l) => l.slug === "select")!;
@@ -193,4 +194,18 @@ describe("a review session's task card engines", () => {
     expect(await store.allAttempts()).toEqual([]);
   });
 });
+
+describe("a review session with an API task card", () => {
+  const first = apiLessons.find((l) => l.slug === "what-is-an-api")!;
+  const t1 = first.tasks[0]!;
+
+  it("sends an API task card in the page and records its mark", async () => {
+    const store = openStore(new IDBFactory());
+    render(<ReviewSession cards={[toSessionCard(`task:${first.id}/${t1.id}`)!]} store={store} now={() => now} onExit={() => {}} />);
+    fireEvent.change(screen.getByRole("textbox", { name: "HTTP request" }), { target: { value: t1.solution } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(document.querySelector(".px-verdict b")?.textContent).toBe("Solved."));
+    expect(screen.getByRole("link", { name: "Go to the lesson task" }).getAttribute("href")).toBe(`/apis/what-is-an-api?task=${t1.id}`);
+    await waitFor(async () => expect((await store.allAttempts()).map((a) => [a.questionId, a.correct])).toEqual([[`task:${first.id}/${t1.id}`, true]]));
+  });
 });

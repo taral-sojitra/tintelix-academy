@@ -5,7 +5,7 @@ import { sqlLessons } from "@tintelix/content";
 import type { Checked } from "@tintelix/sql";
 import { vi } from "vitest";
 import type { SqlClient } from "../sql/client";
-import { toSessionCard, type TaskCardContent } from "./data";
+import { toSessionCard, type SqlTaskContent } from "./data";
 import { makeEngines } from "./engines";
 import { SqlTaskCard } from "./SqlTaskCard";
 
@@ -19,9 +19,9 @@ const useEffectOnUnmount = (f: () => void) => useEffect(() => f, []);
 
 const select = sqlLessons.find((l) => l.slug === "select")!;
 const task = select.tasks[0]!;
-const content = (lesson = select, i = 0): TaskCardContent => {
+const content = (lesson = select, i = 0): SqlTaskContent => {
   const c = toSessionCard(`task:${lesson.id}/${lesson.tasks[i]!.id}`)!.content;
-  if (c.kind !== "task") throw new Error("not a task card");
+  if (c.kind !== "task" || c.task.subject !== "sql") throw new Error("not a SQL task card");
   return c.task;
 };
 const passed: Checked = { run: { ok: true, result: { columns: ["name"], rows: [["Earbuds"]] }, command: "SELECT", rowCount: 1, ms: 1 }, feedback: { ok: true } };
@@ -85,11 +85,34 @@ describe("a SQL task card", () => {
     expect(document.querySelector(".px-verdict code")?.textContent).toBe(task.solution);
   });
 
-  it("puts the solution in and marks the card wrong on Show the solution", async () => {
+  it("asks before Show the solution puts the solution in and marks the card wrong", async () => {
     const { onResult } = renderCard();
     fireEvent.click(screen.getByRole("button", { name: "Show the solution" }));
+    expect(onResult).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Keep trying" }));
+    expect(onResult).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Show the solution" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show it" }));
     expect((screen.getByRole("textbox", { name: "SQL query" }) as HTMLTextAreaElement).value).toBe(task.solution);
     expect(onResult).toHaveBeenCalledWith(false, task.solution);
+  });
+
+  it("shows Running… while a retried run is under way after a failed start", async () => {
+    const { f } = renderCard();
+    let finish!: (c: Checked) => void;
+    f.client.check.mockImplementationOnce(() => new Promise<Checked>((r) => (finish = r)));
+    await act(async () => f.boot(false));
+    expect(screen.getByRole("status").textContent).toBe("The practice database couldn't start. Try again, and if it still won't, reload the page.");
+    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(screen.getByRole("status").textContent).toBe("Running…");
+    await act(async () => finish(passed));
+  });
+
+  it("says a run pressed while Postgres starts will run when it's ready", async () => {
+    const { f } = renderCard();
+    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(screen.getByRole("status").textContent).toBe("Starting Postgres in your browser… your query will run when it's ready.");
+    await act(async () => f.boot(true));
   });
 
   it("shows the hint without marking", async () => {

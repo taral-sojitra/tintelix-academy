@@ -9,6 +9,7 @@ import { answerCard, isRight, loadPractice, nextCardText, type SessionCard } fro
 import { dayKey } from "./due";
 import { makeEngines, type Engines } from "./engines";
 import { QuestionCard, type CardResult } from "./QuestionCard";
+import { ApiTaskCard } from "./ApiTaskCard";
 import { SqlTaskCard } from "./SqlTaskCard";
 
 /**
@@ -53,6 +54,9 @@ export function ReviewSession({
 
   if (done || !card) return <SessionEnd right={right} answered={answered} left={cards.length - answered} saved={saves.current} store={store} now={now} onExit={onExit} />;
 
+  /** A task card's content, which picks the card that runs it. */
+  const task = card.content.kind === "task" ? card.content.task : null;
+
   const answer = (a: Answer, given?: boolean) => {
     if (over.current) return;
     const correct = given ?? isRight(card, a);
@@ -82,8 +86,10 @@ export function ReviewSession({
           End session
         </button>
       </div>
-      {card.content.kind === "task" ? (
-        <SqlTaskCard key={card.id} content={card.content.task} engines={engines} result={result} onResult={(correct, sql) => answer(sql, correct)} />
+      {task?.subject === "sql" ? (
+        <SqlTaskCard key={card.id} content={task} engines={engines} result={result} onResult={(correct, sql) => answer(sql, correct)} />
+      ) : task ? (
+        <ApiTaskCard key={card.id} content={task} result={result} onResult={(correct, request) => answer(request, correct)} />
       ) : (
         <QuestionCard key={card.id} card={card} day={dayKey(now())} result={result} onAnswer={answer} />
       )}

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { checkApiTask, type ApiChecked } from "@tintelix/api";
 import { getApiLesson } from "@tintelix/content";
 import { getStore } from "../store";
+import { showTasks, takeTaskLink } from "../taskLink";
 import { Icon } from "../Icon";
 import { Md } from "../sql/Md";
 import { QueryEditor } from "../sql/QueryEditor";
@@ -62,6 +63,13 @@ export function ApiLessonView({ slug, open = openSandbox }: { slug: string; open
       else s.dispose();
     });
     const store = getStore();
+    // A link to a task opens it, whatever saved progress would pick, as a learner's own pick does.
+    const linked = takeTaskLink(lesson.tasks);
+    if (linked >= 0) {
+      acted.current = true;
+      setCurrent(linked);
+      showTasks();
+    }
     void (async () => {
       const done = await store.getPref<string[]>(prefKey, []);
       if (!live) return;
