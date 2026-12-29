@@ -30,6 +30,12 @@ export function SqlTaskCard({ content, engines, result, onResult }: { content: T
   const [hint, setHint] = useState(false);
   const marked = useRef(result !== null);
   marked.current = marked.current || result !== null;
+  // The verdict takes the focus once, when the card is marked, so a screen reader reads it; typing after that stays put.
+  const verdict = useRef<HTMLDivElement>(null);
+  const isMarked = result !== null;
+  useEffect(() => {
+    if (isMarked) verdict.current?.focus();
+  }, [isMarked]);
 
   useEffect(() => {
     let live = true;
@@ -116,7 +122,7 @@ export function SqlTaskCard({ content, engines, result, onResult }: { content: T
           <p className="sql-more">{changedNote(ran.command, ran.rowCount)}</p>
         ))}
       {result && (
-        <div className="px-verdict" tabIndex={-1} ref={(el) => el?.focus()}>
+        <div className="px-verdict" tabIndex={-1} ref={verdict}>
           <p>
             <b>{result.correct ? "Solved." : "Not this time."}</b> {result.correct ? "It comes back in a few days." : "You looked at the solution, so it comes back tomorrow."}
           </p>

@@ -119,4 +119,16 @@ describe("a SQL task card", () => {
     engines.dispose();
     expect(f.client.dispose).toHaveBeenCalledTimes(2);
   });
+
+  it("moves focus to the verdict once, then leaves it where the learner puts it", async () => {
+    const f = fakeClient();
+    const engines = makeEngines(f.make);
+    const view = render(<SqlTaskCard content={content()} engines={engines} result={null} onResult={() => {}} />);
+    view.rerender(<SqlTaskCard content={content()} engines={engines} result={{ correct: true, answer: task.solution }} onResult={() => {}} />);
+    expect(document.activeElement?.classList.contains("px-verdict")).toBe(true);
+    const box = screen.getByRole("textbox", { name: "SQL query" });
+    box.focus();
+    fireEvent.change(box, { target: { value: "SELECT 1" } });
+    expect(document.activeElement).toBe(box);
+  });
 });
