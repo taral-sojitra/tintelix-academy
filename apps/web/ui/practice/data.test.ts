@@ -183,10 +183,30 @@ describe("solved API tasks in Practice", () => {
   });
 });
 
+describe("solved Linux tasks in Practice", () => {
+  it("offers a solved Linux task as a new card, linking to /linux/<slug>?task=", async () => {
+    const store = openStore(new IDBFactory());
+    await store.setPref("linux-tasks:linux-file-system", ["go-to-tmp"]);
+    expect((await loadPractice(store, now)).fresh.map((c) => c.id)).toEqual(["task:linux-file-system/go-to-tmp"]);
+    expect(await countDue(store, practiceIndex(), now)).toBe(1);
+    const c = toSessionCard("task:linux-file-system/go-to-tmp")!;
+    expect(c).toMatchObject({ level: 2, href: "/linux/file-system?task=go-to-tmp" });
+    expect(c.content.kind === "task" && c.content.task.subject).toBe("linux");
+  });
+
+  it("makes a Linux task card carry its lesson's start state", () => {
+    const started = linuxLessons.find((l) => l.start)!;
+    const c = toSessionCard(`task:${started.id}/${started.tasks[0]!.id}`)!;
+    expect(c.content.kind === "task" && c.content.task.subject === "linux" && c.content.task.start).toEqual(started.start);
+  });
+});
+
 describe("the index Home carries", () => {
-  it("keeps Home's index smaller than PR 1's 28 KB gzipped, with every API task in it", () => {
+  // 22 KB, not PR 1's 28 KB: PR 2 slimmed the index, and the bound keeps that, with room for more tasks.
+  it("keeps Home's index under 22 KB gzipped, headroom under PR 1's 28 KB, with every API and Linux task in it", () => {
     const index = practiceIndex();
     expect(index.fresh.filter((f) => f.pref?.startsWith("api-tasks:")).length).toBe(apiLessons.reduce((n, l) => n + l.tasks.length, 0));
+    expect(index.fresh.filter((f) => f.pref?.startsWith("linux-tasks:")).length).toBe(81);
     expect(Object.keys(index).sort()).toEqual(["cards", "fresh", "walk"]);
     expect(gzipSync(JSON.stringify(index)).length).toBeLessThan(22_000);
   });

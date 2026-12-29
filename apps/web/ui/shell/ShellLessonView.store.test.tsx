@@ -52,4 +52,32 @@ describe("ShellLessonView and saved progress", () => {
     release(["go-to-tmp"]);
     await waitFor(() => expect(screen.getByText("Task 2 of 4")).toBeTruthy());
   });
+
+  describe("a ?task= link", () => {
+    afterEach(() => window.history.replaceState(null, "", "/"));
+
+    it("opens the task it names, even when saved progress would pick another", async () => {
+      window.history.replaceState(null, "", "/linux/file-system?task=which-linux");
+      render(<ShellLessonView slug="file-system" />);
+      getProgress.mockClear();
+      release(["go-to-tmp"]);
+      for (let i = 0; i < 50 && !getProgress.mock.calls.length; i++) await Promise.resolve();
+      await waitFor(() => expect(screen.getByText("1 of 4 solved")).toBeTruthy());
+      expect(screen.getByText("Task 3 of 4")).toBeTruthy();
+    });
+
+    it("drops ?task= from the address once it has opened its task", async () => {
+      window.history.replaceState(null, "", "/linux/file-system?task=which-linux#x");
+      render(<ShellLessonView slug="file-system" />);
+      await waitFor(() => expect(window.location.search).toBe(""));
+      expect(window.location.pathname + window.location.hash).toBe("/linux/file-system#x");
+    });
+
+    it("ignores a ?task= that names no task", async () => {
+      window.history.replaceState(null, "", "/linux/file-system?task=nope");
+      render(<ShellLessonView slug="file-system" />);
+      release(["go-to-tmp"]);
+      await waitFor(() => expect(screen.getByText("Task 2 of 4")).toBeTruthy());
+    });
+  });
 });

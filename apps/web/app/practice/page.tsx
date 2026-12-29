@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { PracticeView } from "../../ui/practice/PracticeView";
 import "../../ui/practice/practice.css";
-// Task cards use the SQL lessons' editor, feedback and result table.
+// Task cards use the SQL lessons' editor, feedback and result table, the API lessons' reply, and the Linux terminal.
 import "../../ui/sql/sql.css";
 import "../../ui/api/api.css";
+import "../../ui/shell/shell.css";
 
 export const metadata: Metadata = { title: "Practice" };
 

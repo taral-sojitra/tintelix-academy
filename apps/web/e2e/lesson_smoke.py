@@ -2553,6 +2553,111 @@ async def sql_task_cards_flow(page):
     return "SQL task cards: a task solved in the lesson is the one card due; a wrong run gets the lesson's feedback unmarked; a right one is Solved; its link opens the lesson at task 1"
 
 
+async def linux_task_cards_flow(page):
+    """A Linux task solved in its lesson comes back as a Practice card, solved again in a machine of its own that keeps
+    its state between commands, and its link opens the lesson at that task."""
+    await page.goto(BASE + "/practice", wait_until="load")
+    await expect(page.get_by_role("heading", name="No cards yet")).to_be_visible(timeout=10000)
+    await page.goto(BASE + "/linux/file-system", wait_until="load")
+    cmd = page.get_by_role("textbox", name="Command")
+    await cmd.fill("cd /tmp && pwd")
+    await cmd.press("Enter")
+    await expect(page.locator(".sql-status")).to_have_text("That command solves the task.", timeout=10000)
+    await page.goto(BASE + "/practice", wait_until="load")
+    await expect(page.get_by_role("heading", name="Due today: 1 card")).to_be_visible(timeout=10000)
+    await page.get_by_role("button", name="Start review").click()
+    card = page.locator(".px-task")
+    await expect(card.locator(".eyebrow").first).to_have_text("Task · One tree, starting at /")
+    await expect(card.locator("details.px-files summary")).to_have_text("Files")
+    cmd = card.get_by_role("textbox", name="Command")
+    await expect(cmd).to_have_value("cd /tmp")
+    # The starter moves but prints nothing: the lesson's feedback shows, and nothing is marked.
+    await cmd.press("Enter")
+    await expect(card.locator(".sql-status")).to_have_text("Not solved yet: the feedback below says why.")
+    await expect(card.locator(".px-verdict")).to_have_count(0)
+    # The card's machine kept the cd: pwd now prints /tmp and solves it.
+    await cmd.fill("pwd")
+    await cmd.press("Enter")
+    await expect(card.locator(".px-verdict")).to_contain_text("Solved.")
+    link = page.get_by_role("link", name="Go to the lesson task")
+    await expect(link).to_have_attribute("href", "/linux/file-system?task=go-to-tmp")
+    await link.click()
+    # The lesson reads ?task=, then drops it; without it, it would open on task 2, the first unsolved one.
+    await expect(page).to_have_url(re.compile(r"/linux/file-system$"))
+    await expect(page.locator(".sql-now .eyebrow")).to_have_text("Task 1 of 4", timeout=10000)
+    return "Linux task cards: a task solved in the lesson is the one card due; the starter gets feedback unmarked; pwd in the same machine is Solved; its link opens the lesson at task 1"
+
+
+async def linux_task_cards_phone(page):
+    """A Linux task card on a phone: wide output (ps aux) and the open file list scroll inside the card, never the page."""
+    await page.set_viewport_size({"width": 390, "height": 844})
+    await page.goto(BASE + "/practice", wait_until="load")
+    await expect(page.get_by_role("heading", name="No cards yet")).to_be_visible(timeout=10000)
+    await page.evaluate(
+        """async () => {
+            await new Promise((res, rej) => {
+                const r = indexedDB.open("tintelix");
+                r.onsuccess = () => { const db = r.result; const tx = db.transaction("prefs", "readwrite"); tx.objectStore("prefs").put({ key: "linux-tasks:linux-processes", value: ["api-pid"] }); tx.objectStore("prefs").put({ key: "linux-tasks:linux-environment", value: ["path-add"] }); tx.oncomplete = () => { db.close(); res(); }; tx.onerror = rej; };
+                r.onerror = rej;
+            });
+        }"""
+    )
+    await page.reload(wait_until="load")
+    await page.get_by_role("button", name="Start review").click()
+    card = page.locator(".px-task")
+    cmd = card.get_by_role("textbox", name="Command")
+    await cmd.fill("ps aux")
+    await cmd.press("Enter")
+    await expect(card.locator(".term-log")).to_contain_text("COMMAND")
+    await card.locator("details.px-files summary").click()
+    fit = await page.evaluate(
+        """() => {
+            const term = document.querySelector('.px-task .term');
+            const files = document.querySelector('.px-files[open]');
+            return { page: document.documentElement.scrollWidth, term: term.scrollWidth - term.clientWidth, cardRight: document.querySelector('.px-task').getBoundingClientRect().right, files: files ? files.getBoundingClientRect().right : null };
+        }"""
+    )
+    assert fit["page"] == 390, fit
+    assert fit["cardRight"] <= 390, fit
+    assert fit["files"] is not None and fit["files"] <= 390, fit
+    # The next card's starter echoes $PATH: its feedback quotes one long word, which wraps rather than widening the page.
+    await page.get_by_role("button", name="Skip this card").click()
+    cmd = card.get_by_role("textbox", name="Command")
+    await expect(cmd).to_have_value("echo $PATH")
+    await cmd.press("Enter")
+    await expect(card.locator(".sql-status")).to_have_text("Not solved yet: the feedback below says why.")
+    wide = await page.evaluate("document.documentElement.scrollWidth")
+    assert wide == 390, f"after echo $PATH the page is {wide} px wide"
+    return f"Linux task card on a phone: page {fit['page']} px wide; ps aux scrolls {fit['term']} px inside the terminal; $PATH's feedback wraps"
+
+
+async def sql_task_cards_phone(page):
+    """A SQL task card on a phone: a wrong query whose rows hold long values shows the lesson's row comparison, which
+    scrolls inside the feedback card rather than widening the page."""
+    await page.set_viewport_size({"width": 390, "height": 844})
+    await page.goto(BASE + "/practice", wait_until="load")
+    await expect(page.get_by_role("heading", name="No cards yet")).to_be_visible(timeout=10000)
+    await page.evaluate(
+        """async () => {
+            await new Promise((res, rej) => {
+                const r = indexedDB.open("tintelix");
+                r.onsuccess = () => { const db = r.result; const tx = db.transaction("prefs", "readwrite"); tx.objectStore("prefs").put({ key: "sql-tasks:sql-select", value: ["names-prices"] }); tx.oncomplete = () => { db.close(); res(); }; tx.onerror = rej; };
+                r.onerror = rej;
+            });
+        }"""
+    )
+    await page.reload(wait_until="load")
+    await page.get_by_role("button", name="Start review").click()
+    card = page.locator(".px-task")
+    await expect(card.locator(".sql-status")).not_to_contain_text("Starting", timeout=60000)
+    await type_sql(page, "SELECT name, 'a very long text value that goes on and on and on and further still past the edge' AS price FROM products")
+    await page.keyboard.press("Control+Enter")
+    await expect(card.locator(".fb-rows").first).to_be_visible(timeout=15000)
+    wide = await page.evaluate("document.documentElement.scrollWidth")
+    assert wide == 390, f"with the row comparison showing the page is {wide} px wide"
+    return f"SQL task card on a phone: a wrong query's row comparison scrolls inside the card; page {wide} px wide"
+
+
 async def sql_timeout(page):
     await page.goto(BASE + "/sql/select", wait_until="load")
     await sql_ready(page)
@@ -4415,7 +4520,7 @@ async def main() -> None:
     failed = 0
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
-        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_task_cards_flow, api_task_cards_flow, api_task_cards_phone, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, ms_module2, ms_module3, ms_module4, ms_module5, ms_module6, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_questions_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow, practice_flow, practice_phone_options, walk_reached_waits, api_practice_flow, linux_practice_flow, sql_practice_flow]:
+        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_task_cards_flow, api_task_cards_flow, api_task_cards_phone, linux_task_cards_flow, linux_task_cards_phone, sql_task_cards_phone, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, ms_module2, ms_module3, ms_module4, ms_module5, ms_module6, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_questions_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow, practice_flow, practice_phone_options, walk_reached_waits, api_practice_flow, linux_practice_flow, sql_practice_flow]:
             ctx = await browser.new_context(viewport={"width": 1440, "height": 900})
             page = await ctx.new_page()
             errors: list[str] = []

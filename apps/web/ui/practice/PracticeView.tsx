@@ -58,7 +58,7 @@ export function PracticeView({ store: given, now: fixed }: { store?: Store; now?
       {empty && (
         <section className="px-empty">
           <h2>No cards yet</h2>
-          <p>Answer a prediction in a SQL, API or Linux lesson, reach a step that has Practice questions, or solve a SQL or API task, and its card turns up here.</p>
+          <p>Answer a prediction in a SQL, API or Linux lesson, reach a step that has Practice questions, or solve a task in a SQL, API or Linux lesson, and its card turns up here.</p>
           <Link className="btn primary" href="/">
             Go to the lessons
           </Link>

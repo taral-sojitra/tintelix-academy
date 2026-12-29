@@ -10,6 +10,7 @@ import { dayKey } from "./due";
 import { makeEngines, type Engines } from "./engines";
 import { QuestionCard, type CardResult } from "./QuestionCard";
 import { ApiTaskCard } from "./ApiTaskCard";
+import { LinuxTaskCard } from "./LinuxTaskCard";
 import { SqlTaskCard } from "./SqlTaskCard";
 
 /**
@@ -88,8 +89,10 @@ export function ReviewSession({
       </div>
       {task?.subject === "sql" ? (
         <SqlTaskCard key={card.id} content={task} engines={engines} result={result} onResult={(correct, sql) => answer(sql, correct)} />
-      ) : task ? (
+      ) : task?.subject === "api" ? (
         <ApiTaskCard key={card.id} content={task} result={result} onResult={(correct, request) => answer(request, correct)} />
+      ) : task ? (
+        <LinuxTaskCard key={card.id} content={task} result={result} onResult={(correct, command) => answer(command, correct)} />
       ) : (
         <QuestionCard key={card.id} card={card} day={dayKey(now())} result={result} onAnswer={answer} />
       )}
