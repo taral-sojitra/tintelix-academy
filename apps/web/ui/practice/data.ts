@@ -1,7 +1,7 @@
 import type { ShopOptions } from "@tintelix/api";
 import { apiLessons, learnCards, lessonSteps, practiceQuestions, predictionCard, sqlLessons, subjects, type PredictionCard } from "@tintelix/content";
 import { dueToday, mark, mastery, nextDue, schedule, weakest, type SubjectMastery, type TopicMastery } from "@tintelix/practice";
-import type { Answer, ApiTask, Question, SqlTask } from "@tintelix/schema";
+import type { Answer, ApiTask, Question, ShellLesson, ShellTask, SqlTask } from "@tintelix/schema";
 import type { Store } from "@tintelix/store";
 import { dayKey, freshCards, furthestByLesson, NEW_PREF, readSolved, unlocked, type FreshEntry, type PracticeIndex } from "./due";
 
@@ -26,8 +26,18 @@ export interface ApiTaskContent {
   shop?: ShopOptions;
 }
 
+/** A Linux lesson task as a card, with the lesson's start state, which each card's machine is built from. */
+export interface LinuxTaskContent {
+  subject: "linux";
+  lessonId: string;
+  slug: string;
+  title: string;
+  task: ShellTask;
+  start?: ShellLesson["start"];
+}
+
 /** A lesson task as a card: the task, and what its engine needs to run it the way its lesson does. */
-export type TaskCardContent = SqlTaskContent | ApiTaskContent;
+export type TaskCardContent = SqlTaskContent | ApiTaskContent | LinuxTaskContent;
 
 /** What a card asks: a bank question, a lesson prediction with its step, or a lesson task to solve again. */
 export type CardContent = { kind: "question"; question: Question } | { kind: "prediction"; prediction: PredictionCard } | { kind: "task"; task: TaskCardContent };
@@ -35,7 +45,7 @@ export type CardContent = { kind: "question"; question: Question } | { kind: "pr
 /** Task cards are applied skill, so they weigh as level 2 in mastery. */
 export const TASK_LEVEL = 2;
 /** The pref where a subject's task pages list the tasks solved in a lesson. */
-const TASK_PREFS = { sql: "sql-tasks:", api: "api-tasks:" } as const;
+const TASK_PREFS = { sql: "sql-tasks:", api: "api-tasks:", linux: "linux-tasks:" } as const;
 const taskCards = new Map<string, TaskCardContent>([
   ...sqlLessons.flatMap((l) =>
     l.tasks.map((t): [string, TaskCardContent] => [`task:${l.id}/${t.id}`, { subject: "sql", lessonId: l.id, slug: l.slug, title: l.title, task: t, ...(l.setup ? { setup: l.setup } : {}), ...(l.transactions ? { transactions: true } : {}) }]),
