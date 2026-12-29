@@ -5,7 +5,7 @@ import { sqlLessons } from "@tintelix/content";
 import type { Checked } from "@tintelix/sql";
 import { vi } from "vitest";
 import type { SqlClient } from "../sql/client";
-import { toSessionCard, type TaskCardContent } from "./data";
+import { toSessionCard, type SqlTaskContent } from "./data";
 import { makeEngines } from "./engines";
 import { SqlTaskCard } from "./SqlTaskCard";
 
@@ -19,9 +19,9 @@ const useEffectOnUnmount = (f: () => void) => useEffect(() => f, []);
 
 const select = sqlLessons.find((l) => l.slug === "select")!;
 const task = select.tasks[0]!;
-const content = (lesson = select, i = 0): TaskCardContent => {
+const content = (lesson = select, i = 0): SqlTaskContent => {
   const c = toSessionCard(`task:${lesson.id}/${lesson.tasks[i]!.id}`)!.content;
-  if (c.kind !== "task") throw new Error("not a task card");
+  if (c.kind !== "task" || c.task.subject !== "sql") throw new Error("not a SQL task card");
   return c.task;
 };
 const passed: Checked = { run: { ok: true, result: { columns: ["name"], rows: [["Earbuds"]] }, command: "SELECT", rowCount: 1, ms: 1 }, feedback: { ok: true } };

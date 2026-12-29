@@ -10,7 +10,7 @@ import { Md } from "../sql/Md";
 import { QueryEditor } from "../sql/QueryEditor";
 import { ResultTable } from "../sql/ResultTable";
 import { runStatus } from "../sql/status";
-import type { TaskCardContent } from "./data";
+import type { SqlTaskContent } from "./data";
 import type { Engines } from "./engines";
 import type { CardResult } from "./QuestionCard";
 
@@ -21,7 +21,7 @@ const NO_START = "The practice database couldn't start. Try again, and if it sti
  * A SQL task to solve again, in its lesson's database: Run checks it the way the lesson does. Passing marks it right;
  * Show the solution puts the lesson's solution in and marks it wrong. Wrong runs and the hint don't count.
  */
-export function SqlTaskCard({ content, engines, result, onResult }: { content: TaskCardContent; engines: Engines; result: CardResult | null; onResult: (correct: boolean, answer: string) => void }) {
+export function SqlTaskCard({ content, engines, result, onResult }: { content: SqlTaskContent; engines: Engines; result: CardResult | null; onResult: (correct: boolean, answer: string) => void }) {
   const { task } = content;
   // The client is taken when the card mounts, not while it renders: a session that stops its engines (StrictMode's
   // extra unmount, say) hands the remounted card a fresh one rather than the stopped one.

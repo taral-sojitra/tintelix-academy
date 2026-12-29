@@ -13,12 +13,10 @@ export const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1
  * still has content.
  */
 export interface PracticeIndex {
-  questions: { id: string; lesson: string; at: number }[];
-  /** Each lesson task that can become a card once solved: its card id, its lesson, and the pref listing solved tasks. */
-  tasks: { id: string; lesson: string; pref: string; task: string }[];
   /**
    * Every bank question and task in site order, as new cards are offered: a lesson's tasks follow its walkthrough
-   * questions (a task's `at` counts on past the last step). `pref` and `task` mark a task.
+   * questions (a task's `at` counts on past the last step). `pref` marks a task. Home carries this inline, so it
+   * holds only what counting needs.
    */
   fresh: FreshEntry[];
   cards: string[];
@@ -35,20 +33,19 @@ export function furthestByLesson(progress: LessonProgress[], walk: ReadonlySet<s
   return new Map(progress.map((p) => [p.lessonId, walk.has(p.lessonId) ? (p.done ? Number.POSITIVE_INFINITY : (p.walkStep ?? -1)) : p.furthestStep]));
 }
 
-/** One new-card candidate: a bank question on a step, or a task once its lesson lists it as solved. */
+/** One new-card candidate: a bank question on a step, or a task (`task:<lesson>/<task>`) once its lesson lists it as solved. */
 export interface FreshEntry {
   card: string;
   lesson: string;
   at: number;
   pref?: string;
-  task?: string;
 }
 
 /** Which tasks each pref lists as solved: the pref key, then its task ids. */
 export type Solved = ReadonlyMap<string, readonly string[]>;
 
 /** The prefs that list solved tasks, once each, in index order. */
-export const solvedPrefs = (index: PracticeIndex) => [...new Set(index.tasks.map((t) => t.pref))];
+export const solvedPrefs = (index: PracticeIndex) => [...new Set(index.fresh.flatMap((f) => (f.pref ? [f.pref] : [])))];
 
 /** Reads which tasks the learner has solved, one read for every lesson. */
 export async function readSolved(store: Store, index: PracticeIndex): Promise<Solved> {
@@ -59,7 +56,7 @@ export async function readSolved(store: Store, index: PracticeIndex): Promise<So
 
 /** Whether a candidate is unlocked: a question once its step is reached, a task once it's solved. */
 export const unlocked = (f: FreshEntry, furthest: ReadonlyMap<string, number>, solved: Solved) =>
-  f.pref ? (solved.get(f.pref) ?? []).includes(f.task!) : (furthest.get(f.lesson) ?? -1) >= f.at;
+  f.pref ? (solved.get(f.pref) ?? []).includes(f.card.slice(f.card.indexOf("/") + 1)) : (furthest.get(f.lesson) ?? -1) >= f.at;
 
 /** Today's new cards, by card id: unseen, unlocked, in site order, within what's left of today's limit. */
 export function freshCards(index: PracticeIndex, seen: ReadonlySet<string>, furthest: ReadonlyMap<string, number>, solved: Solved, introduced: number): string[] {

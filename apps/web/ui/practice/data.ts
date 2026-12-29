@@ -1,11 +1,12 @@
-import { learnCards, lessonSteps, practiceQuestions, predictionCard, sqlLessons, subjects, type PredictionCard } from "@tintelix/content";
+import type { ShopOptions } from "@tintelix/api";
+import { apiLessons, learnCards, lessonSteps, practiceQuestions, predictionCard, sqlLessons, subjects, type PredictionCard } from "@tintelix/content";
 import { dueToday, mark, mastery, nextDue, schedule, weakest, type SubjectMastery, type TopicMastery } from "@tintelix/practice";
-import type { Answer, Question, SqlTask } from "@tintelix/schema";
+import type { Answer, ApiTask, Question, SqlTask } from "@tintelix/schema";
 import type { Store } from "@tintelix/store";
 import { dayKey, freshCards, furthestByLesson, NEW_PREF, readSolved, unlocked, type FreshEntry, type PracticeIndex } from "./due";
 
-/** A lesson task as a card: the task, and what its engine needs to run it the way its lesson does. */
-export interface TaskCardContent {
+/** A SQL lesson task as a card, with what its database needs to run it the way its lesson does. */
+export interface SqlTaskContent {
   subject: "sql";
   lessonId: string;
   slug: string;
@@ -15,18 +16,32 @@ export interface TaskCardContent {
   transactions?: boolean;
 }
 
+/** An API lesson task as a card, with the lesson's shop options (API keys, OAuth, rate limits…) for its check. */
+export interface ApiTaskContent {
+  subject: "api";
+  lessonId: string;
+  slug: string;
+  title: string;
+  task: ApiTask;
+  shop?: ShopOptions;
+}
+
+/** A lesson task as a card: the task, and what its engine needs to run it the way its lesson does. */
+export type TaskCardContent = SqlTaskContent | ApiTaskContent;
+
 /** What a card asks: a bank question, a lesson prediction with its step, or a lesson task to solve again. */
 export type CardContent = { kind: "question"; question: Question } | { kind: "prediction"; prediction: PredictionCard } | { kind: "task"; task: TaskCardContent };
 
 /** Task cards are applied skill, so they weigh as level 2 in mastery. */
 export const TASK_LEVEL = 2;
 /** The pref where a subject's task pages list the tasks solved in a lesson. */
-const TASK_PREFS = { sql: "sql-tasks:" } as const;
-const taskCards = new Map<string, TaskCardContent>(
-  sqlLessons.flatMap((l) =>
-    l.tasks.map((t) => [`task:${l.id}/${t.id}`, { subject: "sql" as const, lessonId: l.id, slug: l.slug, title: l.title, task: t, ...(l.setup ? { setup: l.setup } : {}), ...(l.transactions ? { transactions: true } : {}) }] as const),
+const TASK_PREFS = { sql: "sql-tasks:", api: "api-tasks:" } as const;
+const taskCards = new Map<string, TaskCardContent>([
+  ...sqlLessons.flatMap((l) =>
+    l.tasks.map((t): [string, TaskCardContent] => [`task:${l.id}/${t.id}`, { subject: "sql", lessonId: l.id, slug: l.slug, title: l.title, task: t, ...(l.setup ? { setup: l.setup } : {}), ...(l.transactions ? { transactions: true } : {}) }]),
   ),
-);
+  ...apiLessons.flatMap((l) => l.tasks.map((t): [string, TaskCardContent] => [`task:${l.id}/${t.id}`, { subject: "api", lessonId: l.id, slug: l.slug, title: l.title, task: t, ...(l.shop ? { shop: l.shop } : {}) }])),
+]);
 
 /** One card as a session shows it. `href` opens the lesson at the step the card tests. */
 export interface SessionCard {
@@ -85,18 +100,14 @@ export function practiceIndex(): PracticeIndex {
       .map((x, i) => ({ x, i }))
       .sort((a, b) => rank(a.x.lesson) - rank(b.x.lesson) || a.x.lesson.localeCompare(b.x.lesson) || a.x.at - b.x.at || a.i - b.i)
       .map(({ x }) => x);
-  const tasks = [...taskCards.entries()].map(([id, c]) => ({ id, lesson: c.lessonId, pref: `${TASK_PREFS[c.subject]}${c.lessonId}`, task: c.task.id }));
   // A lesson's tasks come after its walkthrough, so they count on past its last step, in the lesson's own order.
-  const taskAt = (lesson: string, i: number) => (lessonsIndex().get(lesson)?.steps.length ?? 0) + i;
-  const fresh: FreshEntry[] = siteOrder([
-    ...entries.map((q) => ({ card: `q:${q.id}`, lesson: q.lesson, at: q.at })),
-    ...tasks.map((t) => ({ card: t.id, lesson: t.lesson, at: taskAt(t.lesson, tasks.filter((x) => x.lesson === t.lesson).indexOf(t)), pref: t.pref, task: t.task })),
-  ]);
+  const steps = (lesson: string) => lessonsIndex().get(lesson)?.steps.length ?? 0;
+  const taskIndex = (c: TaskCardContent) => (c.subject === "sql" ? sqlLessons : apiLessons).find((l) => l.id === c.lessonId)!.tasks.findIndex((t) => t.id === c.task.id);
+  const tasks = [...taskCards.entries()].map(([card, c]) => ({ card, lesson: c.lessonId, at: steps(c.lessonId) + taskIndex(c), pref: `${TASK_PREFS[c.subject]}${c.lessonId}` }));
+  const fresh: FreshEntry[] = siteOrder([...entries.map((q) => ({ card: `q:${q.id}`, lesson: q.lesson, at: q.at })), ...tasks]);
   return (built = {
-    questions: siteOrder(entries),
-    tasks,
     fresh,
-    cards: [...practiceQuestions.map((q) => `q:${q.id}`), ...learnCards.map((id) => `learn:${id}`), ...tasks.map((t) => t.id)],
+    cards: [...practiceQuestions.map((q) => `q:${q.id}`), ...learnCards.map((id) => `learn:${id}`), ...tasks.map((t) => t.card)],
     walk: subjects.filter((x) => WALK_SUBJECTS.includes(x.id)).flatMap((x) => x.modules.flatMap((m) => m.lessons.filter((l) => isOwn(l, x.id)).map((l) => l.id))),
   });
 }

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
+import { gzipSync } from "node:zlib";
 import { IDBFactory } from "fake-indexeddb";
 import { schedule } from "@tintelix/practice";
 import { openStore } from "@tintelix/store";
@@ -9,18 +10,23 @@ import { countDue, dayKey, furthestByLesson, NEW_PREF } from "./due";
 import { apiLessons, linuxLessons, sqlLessons } from "@tintelix/content";
 
 const now = new Date(2026, 11, 27, 10);
+/** The bank questions as the index offers them, in site order. */
+const questionsOf = () =>
+  practiceIndex()
+    .fresh.filter((f) => f.card.startsWith("q:"))
+    .map((f) => ({ id: f.card.slice(2), lesson: f.lesson, at: f.at }));
 
 describe("Practice's data", () => {
   it("new questions come in site order, then step order", () => {
-    const ids = practiceIndex().questions.map((q) => q.id);
+    const ids = questionsOf().map((q) => q.id);
     expect(ids.indexOf("queueing-the-last-few-percent")).toBeLessThan(ids.indexOf("queueing-ninety-busy"));
-    const lessonOf = practiceIndex().questions.map((q) => q.lesson);
+    const lessonOf = questionsOf().map((q) => q.lesson);
     expect(lessonOf.lastIndexOf("latency-percentiles")).toBeLessThan(lessonOf.indexOf("queueing"));
   });
 
   it("puts System Design's questions in its own lesson order, even for lessons other subjects also list", () => {
     const order = subjects.find((x) => x.id === "system-design")!.modules.flatMap((m) => m.lessons.map((l) => l.id));
-    const lessons = [...new Set(practiceIndex().questions.map((q) => q.lesson))].filter((id) => order.includes(id));
+    const lessons = [...new Set(questionsOf().map((q) => q.lesson))].filter((id) => order.includes(id));
     expect(lessons).toEqual(order.filter((id) => lessons.includes(id)));
   });
 
@@ -44,7 +50,7 @@ describe("Practice's data", () => {
   it("counts walkthrough questions by the walkthrough step reached, or a whole lesson once its tasks are done", async () => {
     const store = openStore(new IDBFactory());
     const index = practiceIndex();
-    const reached = index.questions.filter((q) => q.lesson === "api-what-is-an-api" && q.at <= 5).length;
+    const reached = questionsOf().filter((q) => q.lesson === "api-what-is-an-api" && q.at <= 5).length;
     expect(reached).toBeGreaterThan(0);
     await store.saveWalkStep("api-what-is-an-api", 5);
     expect(await countDue(store, index, now)).toBe(reached);
@@ -67,7 +73,7 @@ describe("Practice's data", () => {
   it("keeps each subject's questions together, in the subjects' order on the site", () => {
     const subjectOf = new Map(subjects.flatMap((x) => x.modules.flatMap((m) => m.lessons.filter((l) => !l.home).map((l) => [l.id, x.id] as const))));
     const runs: string[] = [];
-    for (const q of practiceIndex().questions) {
+    for (const q of questionsOf()) {
       const s = subjectOf.get(q.lesson)!;
       if (runs.at(-1) !== s) runs.push(s);
     }
@@ -91,6 +97,7 @@ describe("Practice's data", () => {
     expect(data.cards).toEqual([]);
     expect(data.topicCards("caching")).toEqual([]);
   });
+});
 
 describe("solved SQL tasks in Practice", () => {
   const select = sqlLessons.find((l) => l.slug === "select")!;
@@ -133,7 +140,7 @@ describe("solved SQL tasks in Practice", () => {
     expect(c.content.task).toMatchObject({ subject: "sql", lessonId: select.id, slug: "select", title: select.title, task: t1 });
     const paged = sqlLessons.find((l) => l.slug === "limit-offset")!;
     const setupCard = toSessionCard(`task:${paged.id}/${paged.tasks[0]!.id}`)!;
-    expect(setupCard.content.kind === "task" && setupCard.content.task.setup).toBe(paged.setup);
+    expect(setupCard.content.kind === "task" && setupCard.content.task.subject === "sql" && setupCard.content.task.setup).toBe(paged.setup);
   });
 
   it("takes a task card's mark from the card, and counts its first answer as new", async () => {
@@ -154,4 +161,33 @@ describe("solved SQL tasks in Practice", () => {
     expect((await loadPractice(store, now)).topicCards(select.id).map((c) => c.id)).toEqual([card(t2!)]);
   });
 });
+
+describe("solved API tasks in Practice", () => {
+  const first = apiLessons.find((l) => l.slug === "what-is-an-api")!;
+  const t1 = first.tasks[0]!;
+
+  it("offers a solved API task as a new card, linking to /apis/<slug>?task=", async () => {
+    const store = openStore(new IDBFactory());
+    await store.setPref(`api-tasks:${first.id}`, [t1.id]);
+    expect((await loadPractice(store, now)).fresh.map((c) => c.id)).toEqual([`task:${first.id}/${t1.id}`]);
+    expect(await countDue(store, practiceIndex(), now)).toBe(1);
+    const c = toSessionCard(`task:${first.id}/${t1.id}`)!;
+    expect(c).toMatchObject({ level: 2, href: `/apis/what-is-an-api?task=${t1.id}` });
+    expect(c.content.kind === "task" && c.content.task.subject).toBe("api");
+  });
+
+  it("makes an API task card carry its lesson's shop options", () => {
+    const keyed = apiLessons.find((l) => l.shop?.apiKeys)!;
+    const c = toSessionCard(`task:${keyed.id}/${keyed.tasks[0]!.id}`)!;
+    expect(c.content.kind === "task" && c.content.task.subject === "api" && c.content.task.shop).toEqual(keyed.shop);
+  });
+});
+
+describe("the index Home carries", () => {
+  it("keeps Home's index smaller than PR 1's 28 KB gzipped, with every API task in it", () => {
+    const index = practiceIndex();
+    expect(index.fresh.filter((f) => f.pref?.startsWith("api-tasks:")).length).toBe(apiLessons.reduce((n, l) => n + l.tasks.length, 0));
+    expect(Object.keys(index).sort()).toEqual(["cards", "fresh", "walk"]);
+    expect(gzipSync(JSON.stringify(index)).length).toBeLessThan(22_000);
+  });
 });

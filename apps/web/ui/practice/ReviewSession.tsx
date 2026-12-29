@@ -82,7 +82,7 @@ export function ReviewSession({
           End session
         </button>
       </div>
-      {card.content.kind === "task" ? (
+      {card.content.kind === "task" && card.content.task.subject === "sql" ? (
         <SqlTaskCard key={card.id} content={card.content.task} engines={engines} result={result} onResult={(correct, sql) => answer(sql, correct)} />
       ) : (
         <QuestionCard key={card.id} card={card} day={dayKey(now())} result={result} onAnswer={answer} />

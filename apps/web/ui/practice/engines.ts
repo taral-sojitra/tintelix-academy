@@ -1,9 +1,9 @@
 import type { SqlClient } from "../sql/client";
-import type { TaskCardContent } from "./data";
+import type { SqlTaskContent } from "./data";
 
 /** The engines a review session runs task cards on: built on first use, all stopped together. */
 export interface Engines {
-  sql(content: TaskCardContent): SqlClient;
+  sql(content: SqlTaskContent): SqlClient;
   dispose(): void;
 }
 
