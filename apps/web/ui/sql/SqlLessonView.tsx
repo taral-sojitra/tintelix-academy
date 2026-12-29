@@ -7,7 +7,7 @@ import type { Checked, Replay } from "@tintelix/sql";
 import { getStore } from "../store";
 import { Icon } from "../Icon";
 import { changedNote } from "./changedNote";
-import { SqlClient } from "./client";
+import { SqlClient, workerClient } from "./client";
 import { DatasetCard } from "./DatasetCard";
 import { FeedbackCard } from "./FeedbackCard";
 import { Md } from "./Md";
@@ -17,7 +17,15 @@ import { Walkthrough } from "./Walkthrough";
 import { ResultTable } from "./ResultTable";
 import { runStatus } from "./status";
 
-const workerClient = () => new SqlClient(() => new Worker(new URL("./sql.worker.ts", import.meta.url), { type: "module" }));
+/** The task a ?task= link names (Practice's "Go to the lesson task"), or -1; the link is dropped once read. */
+function takeTaskLink(tasks: { id: string }[]): number {
+  const url = new URL(window.location.href);
+  const id = url.searchParams.get("task");
+  if (id === null) return -1;
+  url.searchParams.delete("task");
+  window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  return tasks.findIndex((t) => t.id === id);
+}
 
 /**
  * A SQL task lesson: explanation and tasks, the replay and editor, then feedback, result and dataset.
@@ -68,6 +76,13 @@ export function SqlLessonView({ slug, makeClient = workerClient }: { slug: strin
     setWalkClient(c);
     let live = true;
     const store = getStore();
+    // A link to a task opens it, whatever saved progress would pick, as a learner's own pick does.
+    const linked = takeTaskLink(lesson.tasks);
+    if (linked >= 0) {
+      acted.current = true;
+      setCurrent(linked);
+      requestAnimationFrame(() => document.getElementById("tasks")?.scrollIntoView?.({ block: "start" }));
+    }
     void (async () => {
       const done = await store.getPref<string[]>(prefKey, []);
       if (!live) return;
@@ -78,7 +93,8 @@ export function SqlLessonView({ slug, makeClient = workerClient }: { slug: strin
       if (!acted.current) setCurrent((now) => (acted.current ? now : first));
       if (!(await store.getProgress(lesson.id))) void store.saveStep(lesson.id, 0, lesson.tasks.length);
       // The stage shows the first unsolved task's starter, or, if the learner stayed put, the task they stayed on.
-      const t = (acted.current && lesson.tasks.find((x) => x.id === showing.current)) || lesson.tasks[first]!;
+      const stayed = acted.current ? lesson.tasks.find((x) => x.id === showing.current) : undefined;
+      const t = lesson.tasks[linked] ?? stayed ?? lesson.tasks[first]!;
       const r = await c.replay(t.starter);
       if (!live) return;
       if (showing.current === t.id) setReplay(r);

@@ -2,17 +2,34 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { workerClient, type SqlClient } from "../sql/client";
 import type { Answer } from "@tintelix/schema";
 import type { Store } from "@tintelix/store";
 import { answerCard, isRight, loadPractice, nextCardText, type SessionCard } from "./data";
 import { dayKey } from "./due";
+import { makeEngines, type Engines } from "./engines";
 import { QuestionCard, type CardResult } from "./QuestionCard";
+import { SqlTaskCard } from "./SqlTaskCard";
 
 /**
  * A review session over a list fixed when it starts: one card at a time, marked at once, then the verdict, the
  * explanation and a link to the lesson step; at the end, how many were right.
  */
-export function ReviewSession({ cards, store, now = () => new Date(), onExit, countNew = false }: { cards: SessionCard[]; store: Store; now?: () => Date; onExit: () => void; countNew?: boolean }) {
+export function ReviewSession({
+  cards,
+  store,
+  now = () => new Date(),
+  onExit,
+  countNew = false,
+  makeSqlClient = workerClient,
+}: {
+  cards: SessionCard[];
+  store: Store;
+  now?: () => Date;
+  onExit: () => void;
+  countNew?: boolean;
+  makeSqlClient?: () => SqlClient;
+}) {
   const [at, setAt] = useState(0);
   const [result, setResult] = useState<CardResult | null>(null);
   const [right, setRight] = useState(0);
@@ -22,17 +39,29 @@ export function ReviewSession({ cards, store, now = () => new Date(), onExit, co
   /** The session's saves, one after another, so the end screen can wait for them. */
   const saves = useRef<Promise<unknown>>(Promise.resolve());
   const card = cards[at];
+  // Task cards' engines: one set for the session, a database started only when a task card needs one, and stopped
+  // when the session ends or the page goes (the set stays usable, so StrictMode's remount starts afresh).
+  const [engines] = useState<Engines>(() => makeEngines(makeSqlClient));
+  const ended = done || !card;
+  /** Set once the session ends: a run that finishes after that marks nothing. */
+  const over = useRef(false);
+  over.current = ended;
+  useEffect(() => {
+    if (ended) engines.dispose();
+  }, [ended, engines]);
+  useEffect(() => () => engines.dispose(), [engines]);
 
   if (done || !card) return <SessionEnd right={right} answered={answered} left={cards.length - answered} saved={saves.current} store={store} now={now} onExit={onExit} />;
 
-  const answer = (a: Answer) => {
-    const correct = isRight(card, a);
+  const answer = (a: Answer, given?: boolean) => {
+    if (over.current) return;
+    const correct = given ?? isRight(card, a);
     setResult({ correct, answer: a });
     setAnswered((n) => n + 1);
     if (correct) setRight((r) => r + 1);
     const ms = Date.now() - shownAt.current;
     const when = now();
-    saves.current = saves.current.then(() => answerCard(store, card, a, ms, when, countNew)).catch(() => undefined);
+    saves.current = saves.current.then(() => answerCard(store, card, a, ms, when, countNew, correct)).catch(() => undefined);
   };
   const next = () => {
     if (at + 1 >= cards.length) setDone(true);
@@ -53,11 +82,23 @@ export function ReviewSession({ cards, store, now = () => new Date(), onExit, co
           End session
         </button>
       </div>
-      <QuestionCard key={card.id} card={card} day={dayKey(now())} result={result} onAnswer={answer} />
+      {card.content.kind === "task" ? (
+        <SqlTaskCard key={card.id} content={card.content.task} engines={engines} result={result} onResult={(correct, sql) => answer(sql, correct)} />
+      ) : (
+        <QuestionCard key={card.id} card={card} day={dayKey(now())} result={result} onAnswer={answer} />
+      )}
+      {!result && card.content.kind === "task" && (
+        <div className="px-next">
+          {/* The database may not start, or a learner may just want to move on: skipping marks nothing, and the card stays due. */}
+          <button type="button" className="btn" onClick={next}>
+            Skip this card
+          </button>
+        </div>
+      )}
       {result && (
         <div className="px-next">
           <Link className="btn" href={card.href}>
-            Go to the lesson step
+            {card.content.kind === "task" ? "Go to the lesson task" : "Go to the lesson step"}
           </Link>
           <button type="button" className="btn primary" onClick={next}>
             {at + 1 >= cards.length ? "Finish" : "Next"}

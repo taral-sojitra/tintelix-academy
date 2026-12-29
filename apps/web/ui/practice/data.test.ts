@@ -4,8 +4,8 @@ import { IDBFactory } from "fake-indexeddb";
 import { schedule } from "@tintelix/practice";
 import { openStore } from "@tintelix/store";
 import { subjects } from "@tintelix/content";
-import { loadPractice, nextCardText, practiceIndex } from "./data";
-import { countDue, furthestByLesson } from "./due";
+import { answerCard, loadPractice, nextCardText, practiceIndex, toSessionCard } from "./data";
+import { countDue, dayKey, furthestByLesson, NEW_PREF } from "./due";
 import { apiLessons, linuxLessons, sqlLessons } from "@tintelix/content";
 
 const now = new Date(2026, 11, 27, 10);
@@ -91,4 +91,67 @@ describe("Practice's data", () => {
     expect(data.cards).toEqual([]);
     expect(data.topicCards("caching")).toEqual([]);
   });
+
+describe("solved SQL tasks in Practice", () => {
+  const select = sqlLessons.find((l) => l.slug === "select")!;
+  const [t1, t2] = select.tasks;
+  const card = (t: { id: string }) => `task:${select.id}/${t.id}`;
+
+  it("offers a solved SQL task as a new card once it's solved, in site order after its lesson's questions", async () => {
+    const store = openStore(new IDBFactory());
+    expect((await loadPractice(store, now)).fresh.map((c) => c.id)).not.toContain(card(t1!));
+    await store.setPref(`sql-tasks:${select.id}`, [t1!.id]);
+    expect((await loadPractice(store, now)).fresh.map((c) => c.id)).toEqual([card(t1!)]);
+    expect(await countDue(store, practiceIndex(), now)).toBe(1);
+    const order = practiceIndex().fresh;
+    const lastQuestion = order.reduce((at, f, i) => (f.lesson === select.id && f.card.startsWith("q:") ? i : at), -1);
+    expect(lastQuestion).toBeGreaterThan(-1);
+    expect(order.findIndex((f) => f.card === card(t1!))).toBe(lastQuestion + 1);
+  });
+
+  it("shares the daily new limit between questions and tasks", async () => {
+    const store = openStore(new IDBFactory());
+    await store.setPref(`sql-tasks:${select.id}`, [t1!.id, t2!.id]);
+    await store.setPref(NEW_PREF, { day: dayKey(now), count: 9 });
+    expect((await loadPractice(store, now)).fresh.map((c) => c.id)).toEqual([card(t1!)]);
+    expect(await countDue(store, practiceIndex(), now)).toBe(1);
+  });
+
+  it("never offers a solved id whose task no longer exists", async () => {
+    const store = openStore(new IDBFactory());
+    await store.setPref(`sql-tasks:${select.id}`, ["gone", t1!.id]);
+    expect((await loadPractice(store, now)).fresh.map((c) => c.id)).toEqual([card(t1!)]);
+    expect(await countDue(store, practiceIndex(), now)).toBe(1);
+    expect(toSessionCard(`task:${select.id}/gone`)).toBeNull();
+  });
+
+  it("makes a task card that links to the lesson's task", () => {
+    const c = toSessionCard(card(t1!))!;
+    expect(c).toMatchObject({ lessonId: select.id, level: 2, href: `/sql/select?task=${t1!.id}` });
+    expect(c.content.kind).toBe("task");
+    if (c.content.kind !== "task") return;
+    expect(c.content.task).toMatchObject({ subject: "sql", lessonId: select.id, slug: "select", title: select.title, task: t1 });
+    const paged = sqlLessons.find((l) => l.slug === "limit-offset")!;
+    const setupCard = toSessionCard(`task:${paged.id}/${paged.tasks[0]!.id}`)!;
+    expect(setupCard.content.kind === "task" && setupCard.content.task.setup).toBe(paged.setup);
+  });
+
+  it("takes a task card's mark from the card, and counts its first answer as new", async () => {
+    const store = openStore(new IDBFactory());
+    const c = toSessionCard(card(t1!))!;
+    expect(await answerCard(store, c, "SELECT 1", 900, now, true, false)).toBe(false);
+    const [a] = await store.allAttempts();
+    expect(a).toMatchObject({ questionId: card(t1!), source: "practice", answer: "SELECT 1", correct: false });
+    expect(await store.getCard(card(t1!))).toMatchObject({ level: 2, lessonId: select.id });
+    expect(await store.getPref(NEW_PREF, { day: "", count: 0 })).toEqual({ day: dayKey(now), count: 1 });
+    expect(await answerCard(store, c, t1!.solution, 900, now, true, true)).toBe(true);
+    expect(await store.getPref(NEW_PREF, { day: "", count: 0 })).toEqual({ day: dayKey(now), count: 1 });
+  });
+
+  it("adds a lesson's unseen solved tasks to its topic's session", async () => {
+    const store = openStore(new IDBFactory());
+    await store.setPref(`sql-tasks:${select.id}`, [t2!.id]);
+    expect((await loadPractice(store, now)).topicCards(select.id).map((c) => c.id)).toEqual([card(t2!)]);
+  });
+});
 });

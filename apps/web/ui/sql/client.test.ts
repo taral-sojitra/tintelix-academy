@@ -139,4 +139,52 @@ describe("SqlClient", () => {
     await vi.advanceTimersByTimeAsync(3000);
     expect((await check).feedback).toEqual({ ok: false, kind: "error", message: "That query took longer than 3 seconds, so it was stopped." });
   });
+
+  it("says when the database is ready, starting it if needed, and false when it can't start", async () => {
+    const { make, made } = fakeWorkers((m) => (m.op === "warm" ? true : result));
+    const client = new SqlClient(make);
+    expect(await client.ready()).toBe(true);
+    expect(made[0]!.posted.map((m) => m.op)).toEqual(["warm"]);
+    expect(await client.run("SELECT 1")).toEqual(result);
+    expect(made).toHaveLength(1);
+    const failing = new SqlClient(() => {
+      const w: WorkerLike & { onmessage: ((e: MessageEvent) => void) | null } = {
+        onmessage: null,
+        postMessage(m: Msg) { queueMicrotask(() => w.onmessage?.({ data: { id: m.id, ok: false, error: "boot" } } as MessageEvent)); },
+        terminate() {},
+      };
+      return w;
+    });
+    expect(await failing.ready()).toBe(false);
+  });
+
+  it("stays stopped once disposed: a request waiting on the start doesn't start another worker", async () => {
+    let warm: (() => void) | null = null;
+    const made: { terminated: boolean }[] = [];
+    const make = () => {
+      const w = {
+        terminated: false,
+        onmessage: null as ((e: MessageEvent) => void) | null,
+        postMessage(m: Msg) {
+          const reply = () => w.onmessage?.({ data: { id: m.id, ok: true, data: m.op === "warm" ? true : result } } as MessageEvent);
+          if (m.op === "warm") warm = reply;
+          else queueMicrotask(reply);
+        },
+        terminate() { w.terminated = true; },
+      };
+      made.push(w);
+      return w;
+    };
+    const client = new SqlClient(make);
+    const starting = client.ready();
+    const waiting = client.run("SELECT 1");
+    await Promise.resolve();
+    client.dispose();
+    expect(await starting).toBe(false);
+    expect(await waiting).toMatchObject({ ok: false });
+    expect(await client.ready()).toBe(false);
+    expect(made).toHaveLength(1);
+    expect(made.every((w) => w.terminated)).toBe(true);
+    (warm as (() => void) | null)?.();
+  });
 });

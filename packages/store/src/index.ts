@@ -51,6 +51,8 @@ export interface Store {
   /** Records the walkthrough step reached, never lowering it, and leaves tasks progress alone. */
   saveWalkStep(id: string, step: number): Promise<void>;
   getPref<T>(key: string, fallback: T): Promise<T>;
+  /** Several prefs in one read, in the order asked, each missing one as the fallback. */
+  getPrefs<T>(keys: string[], fallback: T): Promise<T[]>;
   setPref(key: string, value: unknown): Promise<void>;
   addAttempt(a: Attempt): Promise<void>;
   /** Every attempt, oldest first. */
@@ -160,6 +162,16 @@ export function openStore(factory?: IDBFactory | null, opts: { openTimeoutMs?: n
         await tx.done;
       }),
     getPref: <T>(key: string, fallback: T) => safe(fallback, async (d) => ((await d.get("prefs", key))?.value as T | undefined) ?? fallback),
+    getPrefs: <T>(keys: string[], fallback: T) =>
+      safe(
+        keys.map(() => fallback),
+        async (d) => {
+          const tx = d.transaction("prefs");
+          const got = await Promise.all(keys.map((k) => tx.store.get(k)));
+          await tx.done;
+          return got.map((r) => (r?.value as T | undefined) ?? fallback);
+        },
+      ),
     setPref: (key, value) =>
       safe(undefined, async (d) => {
         await d.put("prefs", { key, value });

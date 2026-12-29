@@ -1,11 +1,32 @@
-import { learnCards, lessonSteps, practiceQuestions, predictionCard, subjects, type PredictionCard } from "@tintelix/content";
+import { learnCards, lessonSteps, practiceQuestions, predictionCard, sqlLessons, subjects, type PredictionCard } from "@tintelix/content";
 import { dueToday, mark, mastery, nextDue, schedule, weakest, type SubjectMastery, type TopicMastery } from "@tintelix/practice";
-import type { Answer, Question } from "@tintelix/schema";
+import type { Answer, Question, SqlTask } from "@tintelix/schema";
 import type { Store } from "@tintelix/store";
-import { dayKey, freshQuestions, furthestByLesson, NEW_PREF, type PracticeIndex } from "./due";
+import { dayKey, freshCards, furthestByLesson, NEW_PREF, readSolved, unlocked, type FreshEntry, type PracticeIndex } from "./due";
 
-/** What a card asks: a bank question, or a lesson prediction with its step. */
-export type CardContent = { kind: "question"; question: Question } | { kind: "prediction"; prediction: PredictionCard };
+/** A lesson task as a card: the task, and what its engine needs to run it the way its lesson does. */
+export interface TaskCardContent {
+  subject: "sql";
+  lessonId: string;
+  slug: string;
+  title: string;
+  task: SqlTask;
+  setup?: string;
+  transactions?: boolean;
+}
+
+/** What a card asks: a bank question, a lesson prediction with its step, or a lesson task to solve again. */
+export type CardContent = { kind: "question"; question: Question } | { kind: "prediction"; prediction: PredictionCard } | { kind: "task"; task: TaskCardContent };
+
+/** Task cards are applied skill, so they weigh as level 2 in mastery. */
+export const TASK_LEVEL = 2;
+/** The pref where a subject's task pages list the tasks solved in a lesson. */
+const TASK_PREFS = { sql: "sql-tasks:" } as const;
+const taskCards = new Map<string, TaskCardContent>(
+  sqlLessons.flatMap((l) =>
+    l.tasks.map((t) => [`task:${l.id}/${t.id}`, { subject: "sql" as const, lessonId: l.id, slug: l.slug, title: l.title, task: t, ...(l.setup ? { setup: l.setup } : {}), ...(l.transactions ? { transactions: true } : {}) }] as const),
+  ),
+);
 
 /** One card as a session shows it. `href` opens the lesson at the step the card tests. */
 export interface SessionCard {
@@ -59,12 +80,23 @@ export function practiceIndex(): PracticeIndex {
   for (const id of subjects.flatMap((x) => x.modules.flatMap((m) => m.lessons.map((l) => l.id)))) if (!place.has(id)) place.set(id, place.size);
   const rank = (lesson: string) => place.get(lesson) ?? Number.MAX_SAFE_INTEGER;
   const entries = practiceQuestions.map((q) => ({ id: q.id, lesson: q.lesson, at: lessonsIndex().get(q.lesson)?.steps.indexOf(q.step) ?? -1 }));
+  const siteOrder = <T extends { lesson: string; at: number }>(xs: T[]) =>
+    xs
+      .map((x, i) => ({ x, i }))
+      .sort((a, b) => rank(a.x.lesson) - rank(b.x.lesson) || a.x.lesson.localeCompare(b.x.lesson) || a.x.at - b.x.at || a.i - b.i)
+      .map(({ x }) => x);
+  const tasks = [...taskCards.entries()].map(([id, c]) => ({ id, lesson: c.lessonId, pref: `${TASK_PREFS[c.subject]}${c.lessonId}`, task: c.task.id }));
+  // A lesson's tasks come after its walkthrough, so they count on past its last step, in the lesson's own order.
+  const taskAt = (lesson: string, i: number) => (lessonsIndex().get(lesson)?.steps.length ?? 0) + i;
+  const fresh: FreshEntry[] = siteOrder([
+    ...entries.map((q) => ({ card: `q:${q.id}`, lesson: q.lesson, at: q.at })),
+    ...tasks.map((t) => ({ card: t.id, lesson: t.lesson, at: taskAt(t.lesson, tasks.filter((x) => x.lesson === t.lesson).indexOf(t)), pref: t.pref, task: t.task })),
+  ]);
   return (built = {
-    questions: entries
-      .map((q, i) => ({ q, i }))
-      .sort((a, b) => rank(a.q.lesson) - rank(b.q.lesson) || a.q.lesson.localeCompare(b.q.lesson) || a.q.at - b.q.at || a.i - b.i)
-      .map(({ q }) => q),
-    cards: [...practiceQuestions.map((q) => `q:${q.id}`), ...learnCards.map((id) => `learn:${id}`)],
+    questions: siteOrder(entries),
+    tasks,
+    fresh,
+    cards: [...practiceQuestions.map((q) => `q:${q.id}`), ...learnCards.map((id) => `learn:${id}`), ...tasks.map((t) => t.id)],
     walk: subjects.filter((x) => WALK_SUBJECTS.includes(x.id)).flatMap((x) => x.modules.flatMap((m) => m.lessons.filter((l) => isOwn(l, x.id)).map((l) => l.id))),
   });
 }
@@ -75,7 +107,12 @@ export function stepLink(lessonId: string, stepId: string): string {
   return href.startsWith("/dsa/") ? `${href}#${stepId}` : `${href}?step=${encodeURIComponent(stepId)}`;
 }
 
-/** The card a card id names (`q:<question>` or `learn:<lesson>/<step>`), or null when its content is gone. */
+/** The link that opens a task lesson at one of its tasks. */
+export function taskLink(lessonId: string, taskId: string): string {
+  return `${lessonsIndex().get(lessonId)?.href ?? "/"}?task=${encodeURIComponent(taskId)}`;
+}
+
+/** The card a card id names (`q:<question>`, `learn:<lesson>/<step>` or `task:<lesson>/<task>`), or null when its content is gone. */
 export function toSessionCard(id: string): SessionCard | null {
   if (id.startsWith("q:")) {
     const q = questions.get(id.slice(2));
@@ -89,6 +126,12 @@ export function toSessionCard(id: string): SessionCard | null {
     if (!p || !lesson) return null;
     return { id, subject: lesson.subject, topic: lesson.topic, lessonId: p.lessonId, stepId: p.stepId, level: 1, href: stepLink(p.lessonId, p.stepId), content: { kind: "prediction", prediction: p } };
   }
+  if (id.startsWith("task:")) {
+    const t = taskCards.get(id);
+    const lesson = t && lessonsIndex().get(t.lessonId);
+    if (!t || !lesson) return null;
+    return { id, subject: lesson.subject, topic: lesson.topic, lessonId: t.lessonId, stepId: t.task.id, level: TASK_LEVEL, href: taskLink(t.lessonId, t.task.id), content: { kind: "task", task: t } };
+  }
   return null;
 }
 
@@ -98,6 +141,7 @@ const present = (c: SessionCard | null): c is SessionCard => c !== null;
 export async function loadPractice(store: Store, now: Date): Promise<PracticeData> {
   const [available, cards, attempts, progress, newPref] = await Promise.all([store.available(), store.allCards(), store.allAttempts(), store.allProgress(), store.getPref(NEW_PREF, { day: "", count: 0 })]);
   const furthest = furthestByLesson(progress, new Set(practiceIndex().walk));
+  const solved = await readSolved(store, practiceIndex());
   // Every stored id counts as seen, so a removed question's card is never offered as new again; the rest of the page
   // reads only cards whose question or prediction still exists.
   const seen = new Set(cards.map((c) => c.questionId));
@@ -109,7 +153,7 @@ export async function loadPractice(store: Store, now: Date): Promise<PracticeDat
   return {
     available,
     due: dueToday(live, now).map((c) => toSessionCard(c.questionId)).filter(present),
-    fresh: freshQuestions(index, seen, furthest, introduced).map((q) => toSessionCard(`q:${q.id}`)).filter(present),
+    fresh: freshCards(index, seen, furthest, solved, introduced).map(toSessionCard).filter(present),
     next: nextDue(live, now),
     topics: m.topics,
     subjects: m.subjects,
@@ -117,7 +161,7 @@ export async function loadPractice(store: Store, now: Date): Promise<PracticeDat
     cards: soonest.map((c) => toSessionCard(c.questionId)).filter(present),
     topicCards: (lessonId) => [
       ...soonest.filter((c) => c.lessonId === lessonId).map((c) => toSessionCard(c.questionId)),
-      ...index.questions.filter((q) => q.lesson === lessonId && !seen.has(`q:${q.id}`) && q.at >= 0 && (furthest.get(lessonId) ?? -1) >= q.at).map((q) => toSessionCard(`q:${q.id}`)),
+      ...index.fresh.filter((f) => f.lesson === lessonId && !seen.has(f.card) && f.at >= 0 && unlocked(f, furthest, solved)).map((f) => toSessionCard(f.card)),
     ].filter(present),
   };
 }
@@ -131,21 +175,23 @@ export function nextCardText(next: Date, now: Date): string {
   return next.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 }
 
-/** Whether an answer to a card is right. */
+/** Whether an answer to a card is right. A task card marks itself, by running the answer in its engine. */
 export function isRight(card: SessionCard, answer: Answer): boolean {
+  if (card.content.kind === "task") throw new Error("A task card is marked by its engine: pass correct to answerCard.");
   return card.content.kind === "question" ? mark(card.content.question, answer) : answer === card.content.prediction.answer;
 }
 
 /**
  * Marks an answer, keeps it as a Practice attempt and reschedules the card. `countNew` counts a first answer to a
- * bank question against today's new questions (the "Start review" queue; a topic's session doesn't).
+ * bank question or task against today's new cards (the "Start review" queue; a topic's session doesn't). A task card
+ * passes `correct`, as its engine marked it.
  */
-export async function answerCard(store: Store, card: SessionCard, answer: Answer, ms: number, now: Date, countNew = false): Promise<boolean> {
-  const correct = isRight(card, answer);
+export async function answerCard(store: Store, card: SessionCard, answer: Answer, ms: number, now: Date, countNew = false, given?: boolean): Promise<boolean> {
+  const correct = given ?? isRight(card, answer);
   const prev = await store.getCard(card.id);
   await store.addAttempt({ questionId: card.id, source: "practice", answer, correct, ms, at: now.toISOString(), synced: false });
   await store.putCard(schedule(prev, { questionId: card.id, lessonId: card.lessonId, subject: card.subject, topic: card.topic, level: card.level }, correct, now));
-  if (!prev && countNew && card.content.kind === "question") {
+  if (!prev && countNew && card.content.kind !== "prediction") {
     const pref = await store.getPref(NEW_PREF, { day: "", count: 0 });
     const today = dayKey(now);
     await store.setPref(NEW_PREF, { day: today, count: (pref.day === today ? pref.count : 0) + 1 });

@@ -191,4 +191,12 @@ describe("Practice's data (version 2)", () => {
     expect(await s.allCards()).toEqual([]);
     expect(await s.getCard("q:a")).toBeNull();
   });
+
+  it("reads several prefs at once, with the fallback for missing ones", async () => {
+    const s = fresh();
+    await s.setPref("sql-tasks:a", ["one"]);
+    await s.setPref("sql-tasks:c", ["two", "three"]);
+    expect(await s.getPrefs(["sql-tasks:a", "sql-tasks:b", "sql-tasks:c"], [] as string[])).toEqual([["one"], [], ["two", "three"]]);
+    expect(await s.getPrefs([], [])).toEqual([]);
+  });
 });

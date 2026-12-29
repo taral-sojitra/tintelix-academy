@@ -24,8 +24,18 @@ export function nextDue(cards: CardState[], now: Date): Date | null {
   return later.length === 0 ? null : new Date(Math.min(...later));
 }
 
-/** Today's new bank questions: unseen, on reached steps, in the order given, up to what's left of the daily limit. */
-export function pickNew<Q extends { id: string }>(questions: Q[], seen: ReadonlySet<string>, reached: (q: Q) => boolean, introducedToday: number, limit = NEW_PER_DAY): Q[] {
+/**
+ * Today's new cards: unseen, unlocked, in the order given, up to what's left of the daily limit. `cardOf` names the
+ * card an item becomes, which is what `seen` holds: a bank question's by default.
+ */
+export function pickNew<Q extends { id: string }>(
+  questions: Q[],
+  seen: ReadonlySet<string>,
+  reached: (q: Q) => boolean,
+  introducedToday: number,
+  limit = NEW_PER_DAY,
+  cardOf: (q: Q) => string = (q) => `q:${q.id}`,
+): Q[] {
   const left = Math.max(0, limit - introducedToday);
-  return questions.filter((q) => !seen.has(`q:${q.id}`) && reached(q)).slice(0, left);
+  return questions.filter((q) => !seen.has(cardOf(q)) && reached(q)).slice(0, left);
 }

@@ -105,6 +105,12 @@ describe("due cards", () => {
     expect(pickNew(qs, new Set(["q:q0"]), (q) => q.id !== "q1", 8).map((q) => q.id)).toEqual(["q2", "q3"]);
     expect(pickNew(qs, new Set(), () => true, 12)).toEqual([]);
   });
+
+  it("counts a card as seen by the id cardOf gives", () => {
+    const qs = Array.from({ length: 3 }, (_, i): Question => ({ ...choice, id: `q${i}` }));
+    const cardOf = (q: Question) => (q.id === "q0" ? "task:lesson/q0" : `q:${q.id}`);
+    expect(pickNew(qs, new Set(["task:lesson/q0", "q:q1"]), () => true, 0, 10, cardOf).map((q) => q.id)).toEqual(["q2"]);
+  });
 });
 
 describe("mastery", () => {

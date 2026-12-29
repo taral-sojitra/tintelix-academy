@@ -71,4 +71,31 @@ describe("SqlLessonView and saved progress", () => {
     await waitFor(() => expect(screen.getByText(`1 ${of} solved`)).toBeTruthy());
     expect(screen.getByText(`Task 3 ${of}`)).toBeTruthy();
   });
+
+  describe("a ?task= link", () => {
+    afterEach(() => window.history.replaceState(null, "", "/"));
+
+    it("opens the task it names, even when saved progress would pick another", async () => {
+      window.history.replaceState(null, "", `/sql/select?task=${lesson.tasks[2]!.id}`);
+      render(<SqlLessonView slug="select" makeClient={make} />);
+      release([lesson.tasks[0]!.id]);
+      await landed();
+      await waitFor(() => expect(screen.getByText(`1 ${of} solved`)).toBeTruthy());
+      expect(screen.getByText(`Task 3 ${of}`)).toBeTruthy();
+    });
+
+    it("drops ?task= from the address once it has opened its task", async () => {
+      window.history.replaceState(null, "", `/sql/select?task=${lesson.tasks[2]!.id}#x`);
+      render(<SqlLessonView slug="select" makeClient={make} />);
+      await waitFor(() => expect(window.location.search).toBe(""));
+      expect(window.location.pathname + window.location.hash).toBe("/sql/select#x");
+    });
+
+    it("ignores a ?task= that names no task", async () => {
+      window.history.replaceState(null, "", "/sql/select?task=nope");
+      render(<SqlLessonView slug="select" makeClient={make} />);
+      release([lesson.tasks[0]!.id]);
+      await waitFor(() => expect(screen.getByText(`Task 2 ${of}`)).toBeTruthy());
+    });
+  });
 });
