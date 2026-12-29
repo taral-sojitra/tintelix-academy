@@ -85,11 +85,34 @@ describe("a SQL task card", () => {
     expect(document.querySelector(".px-verdict code")?.textContent).toBe(task.solution);
   });
 
-  it("puts the solution in and marks the card wrong on Show the solution", async () => {
+  it("asks before Show the solution puts the solution in and marks the card wrong", async () => {
     const { onResult } = renderCard();
     fireEvent.click(screen.getByRole("button", { name: "Show the solution" }));
+    expect(onResult).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Keep trying" }));
+    expect(onResult).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Show the solution" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show it" }));
     expect((screen.getByRole("textbox", { name: "SQL query" }) as HTMLTextAreaElement).value).toBe(task.solution);
     expect(onResult).toHaveBeenCalledWith(false, task.solution);
+  });
+
+  it("shows Running… while a retried run is under way after a failed start", async () => {
+    const { f } = renderCard();
+    let finish!: (c: Checked) => void;
+    f.client.check.mockImplementationOnce(() => new Promise<Checked>((r) => (finish = r)));
+    await act(async () => f.boot(false));
+    expect(screen.getByRole("status").textContent).toBe("The practice database couldn't start. Try again, and if it still won't, reload the page.");
+    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(screen.getByRole("status").textContent).toBe("Running…");
+    await act(async () => finish(passed));
+  });
+
+  it("says a run pressed while Postgres starts will run when it's ready", async () => {
+    const { f } = renderCard();
+    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(screen.getByRole("status").textContent).toBe("Starting Postgres in your browser… your query will run when it's ready.");
+    await act(async () => f.boot(true));
   });
 
   it("shows the hint without marking", async () => {

@@ -64,3 +64,8 @@
 .px-task-result { min-width: 0; }
 .px-task .px-verdict { display: grid; gap: 6px; }
 .px-task .px-verdict pre { margin: 0; padding: 10px 12px; overflow-x: auto; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--border); }
+.px-confirm { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--border); }
+.px-confirm p { margin: 0; flex: 1 1 14em; }
+.px-shop summary { cursor: pointer; font-weight: 600; }
+.px-shop[open] { display: grid; gap: 8px; }
+.px-shop .api-ref, .px-task-reply { min-width: 0; overflow-x: auto; }
