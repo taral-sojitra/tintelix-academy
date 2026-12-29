@@ -209,3 +209,18 @@ describe("a review session with an API task card", () => {
     await waitFor(async () => expect((await store.allAttempts()).map((a) => [a.questionId, a.correct])).toEqual([[`task:${first.id}/${t1.id}`, true]]));
   });
 });
+
+describe("a review session with a Linux task card", () => {
+  it("runs a Linux task card, records its mark, and starts no database", async () => {
+    const store = openStore(new IDBFactory());
+    const make = vi.fn();
+    render(<ReviewSession cards={[toSessionCard("task:linux-file-system/go-to-tmp")!]} store={store} now={() => now} onExit={() => {}} makeSqlClient={make} />);
+    const input = screen.getByRole("textbox", { name: "Command" });
+    fireEvent.change(input, { target: { value: "cd /tmp && pwd" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(document.querySelector(".px-verdict b")?.textContent).toBe("Solved."));
+    expect(screen.getByRole("link", { name: "Go to the lesson task" }).getAttribute("href")).toBe("/linux/file-system?task=go-to-tmp");
+    await waitFor(async () => expect((await store.allAttempts()).map((a) => [a.questionId, a.correct])).toEqual([["task:linux-file-system/go-to-tmp", true]]));
+    expect(make).not.toHaveBeenCalled();
+  });
+});
