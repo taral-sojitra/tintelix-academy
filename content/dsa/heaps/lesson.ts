@@ -206,7 +206,7 @@ export const heaps: DsaLesson = {
   buildsOn: ["dsa-linked-lists", "dsa-binary-trees"],
   questions: [],
   cheatsheet: [
-    { heading: "Layout", text: ["An array: the children of i are 2i + 1 and 2i + 2, the parent of i is (i − 1) ÷ 2. Every parent is no bigger than its children."] },
+    { heading: "Layout", text: ["An array: the children of i are 2i + 1 and 2i + 2, the parent of i is (i − 1) ÷ 2, rounded down. Every parent is no bigger than its children."] },
     { heading: "Push and pop", text: ["Push: add at the end, swap up while smaller than the parent. Pop: take the top, move the last value up, swap down past the smaller child. O(log n) each."] },
     { heading: "Top k", text: ["k largest: a min-heap of size k; replace the top when something bigger arrives. k smallest: a max-heap of size k (in Python, push negatives)."] },
   ],

@@ -183,6 +183,30 @@ import { normalizationQuestions } from "./sql/normalization";
 import { manyToManyQuestions } from "./sql/many-to-many";
 import { choosingKeysQuestions } from "./sql/choosing-keys";
 import { viewsQuestions } from "./sql/views";
+import { arraysBigOQuestions } from "./dsa/arrays-big-o";
+import { hashingQuestions } from "./dsa/hashing";
+import { howToSolveQuestions } from "./dsa/how-to-solve";
+import { stringsQuestions } from "./dsa/strings";
+import { binarySearchQuestions } from "./dsa/binary-search";
+import { slidingWindowQuestions } from "./dsa/sliding-window";
+import { twoPointersQuestions } from "./dsa/two-pointers";
+import { backtrackingQuestions } from "./dsa/backtracking";
+import { linkedListsQuestions } from "./dsa/linked-lists";
+import { recursionQuestions } from "./dsa/recursion";
+import { stacksQueuesQuestions } from "./dsa/stacks-queues";
+import { binaryTreesQuestions } from "./dsa/binary-trees";
+import { bstQuestions } from "./dsa/bst";
+import { heapsQuestions } from "./dsa/heaps";
+import { triesQuestions } from "./dsa/tries";
+import { bfsDfsQuestions } from "./dsa/bfs-dfs";
+import { dijkstraQuestions } from "./dsa/dijkstra";
+import { topologicalSortQuestions } from "./dsa/topological-sort";
+import { unionFindQuestions } from "./dsa/union-find";
+import { dp1dQuestions } from "./dsa/dp-1d";
+import { dpTablesQuestions } from "./dsa/dp-tables";
+import { greedyIntervalsQuestions } from "./dsa/greedy-intervals";
+import { spottingPatternsQuestions } from "./dsa/spotting-patterns";
+import { wordLadderQuestions } from "./dsa/word-ladder";
 
 export { learnCards } from "./learn";
 
@@ -417,4 +441,36 @@ export const practiceQuestions: Question[] = [
   ...manyToManyQuestions,
   ...choosingKeysQuestions,
   ...viewsQuestions,
+  // DSA, Basics
+  ...howToSolveQuestions,
+  ...arraysBigOQuestions,
+  ...stringsQuestions,
+  ...hashingQuestions,
+  // DSA, Array patterns
+  ...twoPointersQuestions,
+  ...slidingWindowQuestions,
+  ...binarySearchQuestions,
+  // DSA, Recursion
+  ...recursionQuestions,
+  ...backtrackingQuestions,
+  // DSA, Lists, stacks and queues
+  ...linkedListsQuestions,
+  ...stacksQueuesQuestions,
+  // DSA, Trees
+  ...binaryTreesQuestions,
+  ...bstQuestions,
+  ...heapsQuestions,
+  ...triesQuestions,
+  // DSA, Graphs
+  ...bfsDfsQuestions,
+  ...topologicalSortQuestions,
+  ...dijkstraQuestions,
+  ...unionFindQuestions,
+  // DSA, Optimisation
+  ...dp1dQuestions,
+  ...dpTablesQuestions,
+  ...greedyIntervalsQuestions,
+  // DSA, Solving new problems
+  ...spottingPatternsQuestions,
+  ...wordLadderQuestions,
 ];

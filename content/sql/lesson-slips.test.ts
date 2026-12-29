@@ -31,7 +31,14 @@ describe("SQL lesson slips the Practice content check found", () => {
   });
 
   it("says TRUNCATE empties the table at once, not that it skips checks the table's rules make", () => {
-    expect(step("sql-truncate", "empty").body).toContain("It empties the table at once instead of removing rows one by one");
+    const body = step("sql-truncate", "empty").body;
+    expect(body).toContain("It doesn't go through the rows one by one");
+    // Said once: two sentences running both said "at once".
+    expect(body.split("at once").length - 1).toBe(1);
+  });
+
+  it("says on the gone step that a DELETE matching nothing isn't an error", () => {
+    expect(step("sql-delete", "gone").body).toContain("A DELETE whose WHERE matches nothing removes 0 rows, with no error.");
   });
 
   it("says a new NOT NULL column needs a DEFAULT, not every new column", () => {

@@ -148,7 +148,7 @@ export const stacksQueues: DsaLesson = {
       short: "Monotonic",
       text: [
         "Keep the days still waiting for warmth on a stack. A new day pops every cooler day off the top (it's their answer), then waits itself.",
-        "The stack is always warmest at the bottom, coolest on top: a **monotonic stack**. Each day is pushed once and popped once: {monoSteps} steps.",
+        "The stack is always warmest at the bottom, coolest on top: a **monotonic stack**. Each day is pushed once and popped at most once: {monoSteps} steps.",
       ],
       run: "mono",
       preset: "example",
@@ -197,7 +197,7 @@ export const stacksQueues: DsaLesson = {
       part: "recap",
       title: "What to remember",
       short: "Recap",
-      text: ["A stack hands back the newest item first: matching brackets, undo, unfinished work. A queue hands back the oldest. A monotonic stack keeps waiting items in order, so each is pushed and popped once: O(n) for the next bigger value."],
+      text: ["A stack hands back the newest item first: matching brackets, undo, unfinished work. A queue hands back the oldest. A monotonic stack keeps waiting items in order, so each is pushed once and popped at most once: O(n) for the next bigger value."],
       run: "pattern",
       preset: "worst",
       from: "end",
@@ -207,7 +207,7 @@ export const stacksQueues: DsaLesson = {
     signal: "Matching pairs, the most recent unfinished item, or the next bigger value to the right",
     reachFor: "A stack for last in, first out; a queue for first in, first out; a monotonic stack for the next bigger",
     askYourself: "Is the item I need to deal with next the newest one, or the oldest?",
-    whyItWorks: "A stack keeps unfinished work with the newest on top, so each item is pushed once and popped once",
+    whyItWorks: "A stack keeps unfinished work with the newest on top, so each item is pushed once and popped at most once",
     trap: "Check the stack isn't empty before popping, and check what's still on it at the end",
   },
   practice: [

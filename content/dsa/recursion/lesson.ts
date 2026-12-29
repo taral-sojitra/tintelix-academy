@@ -180,7 +180,7 @@ export const recursion: DsaLesson = {
   questions: [],
   cheatsheet: [
     { heading: "The shape", text: ["If the input is a base case, return its answer directly. Otherwise return something built from a call on a smaller input."] },
-    { heading: "The call stack", text: ["Each call waits until the call it made returns. Depth n costs O(n) memory; tens of thousands of levels overflow the stack in many languages."] },
+    { heading: "The call stack", text: ["Each call waits until the call it made returns. Depth n costs O(n) memory; a few thousand levels can overflow the stack (Python stops at 1,000 by default)."] },
     { heading: "Memo", text: ["Store each answer the first time; check the store before working anything out. Repeated calls drop from exponential to one each."] },
   ],
 };

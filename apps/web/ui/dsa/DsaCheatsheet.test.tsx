@@ -9,7 +9,7 @@ describe("a DSA cheatsheet", () => {
     const lesson = getDsaLesson("arrays-big-o")!;
     const counts = cheatsheetCounts(lesson, dsaCode["arrays-big-o"]!.algos);
     render(await CheatsheetPage({ params: Promise.resolve({ subject: "dsa", slug: "arrays-big-o" }) }));
-    const card = screen.getByRole("heading", { name: "Sliding a window" }).closest("section")!;
+    const card = screen.getByRole("heading", { name: "Prefix sums" }).closest("section")!;
     expect(card.textContent).not.toMatch(/\{\w+\}/);
     expect(card.textContent).toContain(`${counts.slowSteps} additions`);
     expect(card.textContent).toContain(`${counts.patternSteps} steps`);

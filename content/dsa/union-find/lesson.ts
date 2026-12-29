@@ -96,7 +96,7 @@ export const unionFind: DsaLesson = {
       part: "pattern",
       title: "Pointers beat relabelling",
       short: "Compare",
-      text: ["10 computers, every cable to computer 0. Relabelling checks all 10 for each of the 9 cables: {slowSteps} checks. Union-find takes {patternSteps} steps."],
+      text: ["10 computers, every cable to computer 0. For each of the 9 cables, relabelling reads the cable and then checks all 10 computers: {slowSteps} checks. Union-find takes {patternSteps} steps."],
       run: "pattern",
       preset: "star",
       compare: ["slow", "pattern"],
@@ -107,7 +107,7 @@ export const unionFind: DsaLesson = {
       title: "Without the tricks, trees grow tall",
       short: "Breaks",
       text: [
-        "Drop both tricks and always put a's root under b's. With every cable to 0, the tree grows into a chain, and each find walks the whole chain: {plainSteps} steps against {patternSteps}.",
+        "Drop both tricks and always put a's root under b's. With the cables written 0-1, 0-2 and so on, the tree grows into a chain, and each find walks the whole chain: {plainSteps} steps against {patternSteps}.",
         "One more limit: union-find only joins. When a cable is unplugged, it can't split a group; you start again.",
       ],
       run: "plain",

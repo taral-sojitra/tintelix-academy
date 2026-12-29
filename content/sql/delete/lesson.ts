@@ -69,7 +69,7 @@ export const remove: SqlLesson = {
       id: "gone",
       tag: "data-change",
       title: "Later steps see the rows gone",
-      body: "Order 1's four lines are deleted, and this step keeps the change.",
+      body: "Order 1's four lines are deleted, and this step keeps the change. Running it again would find nothing left. A DELETE whose WHERE matches nothing removes 0 rows, with no error.",
       change: "DELETE FROM order_items WHERE order_id = 1",
       sql: "SELECT count(*) AS lines\nFROM order_items",
       expect: { rows: 1, first: [146] },

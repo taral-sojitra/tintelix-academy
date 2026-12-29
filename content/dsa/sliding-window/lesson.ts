@@ -136,7 +136,7 @@ export const slidingWindow: DsaLesson = {
       part: "pattern",
       title: "Even the busiest shrinking is O(n)",
       short: "Busy",
-      text: ["In bbbbb every new b forces the old one out, so the window never grows past 1. That's still only {patternSteps} steps: every b enters once and leaves once."],
+      text: ["In bbbbb every new b forces the old one out, so the window never grows past 1. That's still only {patternSteps} steps: every b enters once and leaves at most once."],
       run: "pattern",
       preset: "dupes",
     },
@@ -180,7 +180,7 @@ export const slidingWindow: DsaLesson = {
       part: "recap",
       title: "What to remember",
       short: "Recap",
-      text: ["A fixed window slides: one item in, one out. A variable window grows on the right and shrinks on the left until it follows the rule again. Each item enters and leaves once, so it's O(n)."],
+      text: ["A fixed window slides: one item in, one out. A variable window grows on the right and shrinks on the left until it follows the rule again. Each item enters once and leaves at most once, so it's O(n)."],
       run: "pattern",
       preset: "worst",
       from: "end",
@@ -190,7 +190,7 @@ export const slidingWindow: DsaLesson = {
     signal: "The best run of neighbouring items in an array or string: longest, shortest, or a fixed size",
     reachFor: "A sliding window: right grows it one item at a time; left shrinks it until the rule holds again",
     askYourself: "When the window breaks the rule, does dropping items from the left always fix it?",
-    whyItWorks: "Each item enters once and leaves once, so the window does at most 2n moves and never starts over",
+    whyItWorks: "Each item enters once and leaves at most once, so the window does at most 2n moves and never starts over",
     trap: "It needs a rule that only gets worse as the window grows; sums with negative numbers need a running sum",
   },
   practice: [
@@ -205,7 +205,7 @@ export const slidingWindow: DsaLesson = {
   questions: [],
   cheatsheet: [
     { heading: "Fixed size k", text: ["Fill the first k, then each slide adds the item coming in and removes the one going out. O(n)."] },
-    { heading: "Grow and shrink", text: ["For each right: add it; while the window breaks the rule, remove the left item and move left on; then update the best. O(n): each item enters and leaves once."] },
+    { heading: "Grow and shrink", text: ["For each right: add it; while the window breaks the rule, remove the left item and move left on; then update the best. O(n): each item enters once and leaves at most once."] },
     { heading: "When not to", text: ["The rule must only get worse as the window grows. Sums with negative numbers break that: use a running sum and a map instead."] },
   ],
 };

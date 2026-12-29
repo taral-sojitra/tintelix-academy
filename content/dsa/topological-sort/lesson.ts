@@ -169,7 +169,7 @@ export const topologicalSort: DsaLesson = {
   questions: [],
   cheatsheet: [
     { heading: "Kahn's algorithm", text: ["Count incoming edges. Queue every node at 0. Take one, add it to the order, and lower the count of each node it points to; queue any that reach 0."] },
-    { heading: "Cycles", text: ["If the order ends up shorter than the number of nodes, the rest sit on a cycle. Course Schedule is just that check."] },
+    { heading: "Cycles", text: ["If the order ends up shorter than the number of nodes, the rest sit on a cycle or wait on one. Course Schedule is just that check."] },
     { heading: "Cost", text: ["O(nodes + edges) time and space: every node is queued once, every edge lowers one count once."] },
   ],
 };

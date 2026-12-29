@@ -133,7 +133,7 @@ export const dpTables: DsaLesson = {
       short: "Breaks",
       text: [
         "Here the only way through runs left along the middle row, and the robot can't move left, so the table says 0. That's right for this problem.",
-        "But let the robot move in all four directions and the table has no order to fill in: cell (2, 0) would need (2, 1), which would need (2, 0) back. Moves that can loop need BFS from lesson 16, not a table.",
+        "But let the robot move in all four directions and the table has no order to fill in: cell (2, 0) would need (2, 1), which would need (2, 0) back. Moves that can loop need a graph search instead: BFS from lesson 16 says whether the robot can get through, and in how few moves.",
       ],
       run: "pattern",
       preset: "maze",

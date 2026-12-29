@@ -86,7 +86,7 @@ export const twoPointers: DsaLesson = {
       short: "Two pointers",
       text: [
         "Put **lo** on the smallest number and **hi** on the largest. Add them. Too small? Only a bigger left number can help, so lo moves right. Too big? hi moves left.",
-        "Here that's {patternSteps} checks, each one moving a pointer: O(n) time and O(1) space.",
+        "Here that's {patternSteps} checks: each one finds the pair or moves a pointer. O(n) time and O(1) space.",
       ],
       run: "pattern",
       preset: "example",

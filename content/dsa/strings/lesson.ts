@@ -114,7 +114,7 @@ export const strings: DsaLesson = {
       short: "Stop early",
       text: [
         "rocket fails on its very first pair, r against t. Two indices stop after {indicesSteps} step.",
-        "Copying first has already spent {reverseSteps} steps before it compares anything.",
+        "Copying first takes {reverseSteps} steps: it copies all 6 letters before the one comparison that fails.",
       ],
       run: "indices",
       preset: "none",

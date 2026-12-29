@@ -126,7 +126,7 @@ export const backtracking: DsaLesson = {
       part: "pattern",
       title: "Pruning pays",
       short: "Compare",
-      text: ["5 queens: checking every board takes {slowSteps} boards; backtracking tries {patternSteps} squares, because a dead end is never built on."],
+      text: ["5 queens: checking every board takes {slowSteps} boards; backtracking tries {patternSteps} squares, because an attacked square is skipped at once and nothing is ever built on it."],
       run: "pattern",
       preset: "worst",
       compare: ["slow", "pattern"],
