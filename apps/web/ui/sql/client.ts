@@ -90,6 +90,18 @@ export class SqlClient {
     return job;
   }
 
+  /** Starts the database if it isn't running and says whether it came up, queued behind any request already waiting. */
+  async ready(): Promise<boolean> {
+    const job = this.queue.then(async () => {
+      if (!this.worker) this.start();
+      const warmed = await this.warm!;
+      if (!warmed.ok) this.stop("boot");
+      return warmed.ok;
+    });
+    this.queue = job.catch(() => undefined);
+    return job;
+  }
+
   async run(sql: string): Promise<RunOutcome> {
     const r = await this.call("run", { sql });
     return r.ok ? (r.data as RunOutcome) : { ok: false, message: this.why(r) };
@@ -129,3 +141,6 @@ export class SqlClient {
     this.stop("restarted");
   }
 }
+
+/** The client the pages use: PGlite in a module worker of its own. */
+export const workerClient = () => new SqlClient(() => new Worker(new URL("./sql.worker.ts", import.meta.url), { type: "module" }));

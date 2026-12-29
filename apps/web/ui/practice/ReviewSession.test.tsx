@@ -2,10 +2,18 @@
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { practiceQuestions } from "@tintelix/content";
+import { practiceQuestions, sqlLessons } from "@tintelix/content";
+import type { Checked } from "@tintelix/sql";
+import { vi } from "vitest";
+import type { SqlClient } from "../sql/client";
 import { openStore } from "@tintelix/store";
 import { toSessionCard } from "./data";
 import { ReviewSession } from "./ReviewSession";
+
+// CodeMirror needs a real browser; a textarea stands in.
+vi.mock("../sql/QueryEditor", () => ({
+  QueryEditor: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => <textarea aria-label="SQL query" value={value} onChange={(e) => onChange(e.target.value)} />,
+}));
 
 const now = new Date(2026, 11, 27, 10);
 const card = (id: string) => toSessionCard(`q:${id}`)!;
@@ -96,4 +104,43 @@ describe("a review session", () => {
     fireEvent.click(screen.getByRole("button", { name: "18" }));
     expect(screen.getByText(/Not quite/)).toBeTruthy();
   });
+
+describe("a review session with a SQL task card", () => {
+  const select = sqlLessons.find((l) => l.slug === "select")!;
+  const t1 = select.tasks[0]!;
+  const passed: Checked = { run: { ok: true, result: { columns: ["n"], rows: [[1]] }, command: "SELECT", rowCount: 1, ms: 1 }, feedback: { ok: true } };
+  const fake = () => {
+    const client = { ready: vi.fn(async () => true), check: vi.fn(async () => passed), setSetup: vi.fn(), setTransactions: vi.fn(), dispose: vi.fn() };
+    return { client, make: vi.fn(() => client as unknown as SqlClient) };
+  };
+  const taskCard = () => toSessionCard(`task:${select.id}/${t1.id}`)!;
+
+  it("runs a SQL task card, records the card's own mark, and links to the lesson task", async () => {
+    const store = openStore(new IDBFactory());
+    const f = fake();
+    render(<ReviewSession cards={[taskCard()]} store={store} now={() => now} onExit={() => {}} makeSqlClient={f.make} />);
+    fireEvent.change(screen.getByRole("textbox", { name: "SQL query" }), { target: { value: t1.solution } });
+    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(await screen.findByText("Solved.", { exact: false })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Go to the lesson task" }).getAttribute("href")).toBe(`/sql/select?task=${t1.id}`);
+    await waitFor(async () => expect((await store.allAttempts()).map((a) => [a.questionId, a.correct, a.answer])).toEqual([[`task:${select.id}/${t1.id}`, true, t1.solution]]));
+    fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+    expect(await screen.findByText("You got 1 of 1 right.")).toBeTruthy();
+  });
+
+  it("stops every database it started when the session ends or unmounts", async () => {
+    const store = openStore(new IDBFactory());
+    const f = fake();
+    const view = render(<ReviewSession cards={[taskCard()]} store={store} now={() => now} onExit={() => {}} makeSqlClient={f.make} />);
+    await waitFor(() => expect(f.make).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("button", { name: "End session" }));
+    await waitFor(() => expect(f.client.dispose).toHaveBeenCalledTimes(1));
+    view.unmount();
+    const g = fake();
+    const again = render(<ReviewSession cards={[taskCard()]} store={store} now={() => now} onExit={() => {}} makeSqlClient={g.make} />);
+    await waitFor(() => expect(g.make).toHaveBeenCalledTimes(1));
+    again.unmount();
+    expect(g.client.dispose).toHaveBeenCalledTimes(1);
+  });
+});
 });

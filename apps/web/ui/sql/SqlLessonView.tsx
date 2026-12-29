@@ -7,7 +7,7 @@ import type { Checked, Replay } from "@tintelix/sql";
 import { getStore } from "../store";
 import { Icon } from "../Icon";
 import { changedNote } from "./changedNote";
-import { SqlClient } from "./client";
+import { SqlClient, workerClient } from "./client";
 import { DatasetCard } from "./DatasetCard";
 import { FeedbackCard } from "./FeedbackCard";
 import { Md } from "./Md";
@@ -16,8 +16,6 @@ import { ReplayStage } from "./Replay";
 import { Walkthrough } from "./Walkthrough";
 import { ResultTable } from "./ResultTable";
 import { runStatus } from "./status";
-
-const workerClient = () => new SqlClient(() => new Worker(new URL("./sql.worker.ts", import.meta.url), { type: "module" }));
 
 /**
  * A SQL task lesson: explanation and tasks, the replay and editor, then feedback, result and dataset.

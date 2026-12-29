@@ -139,4 +139,22 @@ describe("SqlClient", () => {
     await vi.advanceTimersByTimeAsync(3000);
     expect((await check).feedback).toEqual({ ok: false, kind: "error", message: "That query took longer than 3 seconds, so it was stopped." });
   });
+
+  it("says when the database is ready, starting it if needed, and false when it can't start", async () => {
+    const { make, made } = fakeWorkers((m) => (m.op === "warm" ? true : result));
+    const client = new SqlClient(make);
+    expect(await client.ready()).toBe(true);
+    expect(made[0]!.posted.map((m) => m.op)).toEqual(["warm"]);
+    expect(await client.run("SELECT 1")).toEqual(result);
+    expect(made).toHaveLength(1);
+    const failing = new SqlClient(() => {
+      const w: WorkerLike & { onmessage: ((e: MessageEvent) => void) | null } = {
+        onmessage: null,
+        postMessage(m: Msg) { queueMicrotask(() => w.onmessage?.({ data: { id: m.id, ok: false, error: "boot" } } as MessageEvent)); },
+        terminate() {},
+      };
+      return w;
+    });
+    expect(await failing.ready()).toBe(false);
+  });
 });
