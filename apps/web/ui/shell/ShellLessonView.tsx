@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { checkShellTask, createShell, explainLine, treeView, type Part, type RunResult, type Shell, type ShellFeedback } from "@tintelix/shell";
 import { getLinuxLesson } from "@tintelix/content";
 import { getStore } from "../store";
+import { showTasks, takeTaskLink } from "../taskLink";
 import { Icon } from "../Icon";
 import { Md } from "../sql/Md";
 import { Breakdown } from "./Breakdown";
@@ -59,6 +60,13 @@ export function ShellLessonView({ slug }: { slug: string }) {
   useEffect(() => {
     let live = true;
     const store = getStore();
+    // A link to a task opens it, whatever saved progress would pick, as a learner's own pick does.
+    const linked = takeTaskLink(lesson.tasks);
+    if (linked >= 0) {
+      acted.current = true;
+      setCurrent(linked);
+      showTasks();
+    }
     void (async () => {
       const done = await store.getPref<string[]>(prefKey, []);
       if (!live) return;
