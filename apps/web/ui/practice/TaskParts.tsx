@@ -32,6 +32,18 @@ export function useTaskCardFocus(result: CardResult | null) {
 export function TaskHelp({ hint, marked, onGiveUp }: { hint: string; marked: boolean; onGiveUp: () => void }) {
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState(false);
+  // The button pressed leaves the page as the question replaces it, so focus moves with it: to Keep trying, the safe
+  // answer, when the question opens, and back to Show the solution on Keep trying. Show it leaves focus to the verdict.
+  const keep = useRef<HTMLButtonElement>(null);
+  const show = useRef<HTMLButtonElement>(null);
+  const back = useRef(false);
+  useEffect(() => {
+    if (asking) keep.current?.focus();
+    else if (back.current) {
+      back.current = false;
+      show.current?.focus();
+    }
+  }, [asking]);
   return (
     <>
       <div className="tk-btns">
@@ -40,7 +52,7 @@ export function TaskHelp({ hint, marked, onGiveUp }: { hint: string; marked: boo
           Show hint
         </button>
         {!(asking && !marked) && (
-          <button type="button" className="btn sm" onClick={() => setAsking(true)} disabled={marked}>
+          <button type="button" className="btn sm" ref={show} onClick={() => setAsking(true)} disabled={marked}>
             <Icon name="sheet" />
             Show the solution
           </button>
@@ -59,7 +71,15 @@ export function TaskHelp({ hint, marked, onGiveUp }: { hint: string; marked: boo
           >
             Show it
           </button>
-          <button type="button" className="btn sm ghost" onClick={() => setAsking(false)}>
+          <button
+            type="button"
+            className="btn sm ghost"
+            ref={keep}
+            onClick={() => {
+              back.current = true;
+              setAsking(false);
+            }}
+          >
             Keep trying
           </button>
         </div>

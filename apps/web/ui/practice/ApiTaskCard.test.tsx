@@ -89,4 +89,12 @@ describe("an API task card", () => {
     expect(onResult).toHaveBeenCalledWith(false, t1.solution);
     expect(editor().value).toBe(t1.solution);
   });
+
+  it("moves focus into the confirm row, and back to Show the solution on Keep trying", () => {
+    renderCard();
+    fireEvent.click(screen.getByRole("button", { name: "Show the solution" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Keep trying" }));
+    fireEvent.click(screen.getByRole("button", { name: "Keep trying" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Show the solution" }));
+  });
 });
