@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { StrictMode } from "react";
 import { sqlLessons } from "@tintelix/content";
 import type { Checked } from "@tintelix/sql";
 import { vi } from "vitest";
@@ -12,6 +13,9 @@ import { SqlTaskCard } from "./SqlTaskCard";
 vi.mock("../sql/QueryEditor", () => ({
   QueryEditor: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => <textarea aria-label="SQL query" value={value} onChange={(e) => onChange(e.target.value)} />,
 }));
+
+import { useEffect } from "react";
+const useEffectOnUnmount = (f: () => void) => useEffect(() => f, []);
 
 const select = sqlLessons.find((l) => l.slug === "select")!;
 const task = select.tasks[0]!;
@@ -130,5 +134,59 @@ describe("a SQL task card", () => {
     box.focus();
     fireEvent.change(box, { target: { value: "SELECT 1" } });
     expect(document.activeElement).toBe(box);
+  });
+
+  it("keeps one database running: a card from another lesson stops the last one", () => {
+    const made: { dispose: ReturnType<typeof vi.fn> }[] = [];
+    const engines = makeEngines(() => {
+      const c = { ...fakeClient().client };
+      made.push(c);
+      return c as unknown as SqlClient;
+    });
+    const paged = sqlLessons.find((l) => l.slug === "limit-offset")!;
+    const a = engines.sql(content(select, 0));
+    expect(engines.sql(content(select, 1))).toBe(a);
+    engines.sql(content(paged, 0));
+    expect(made).toHaveLength(2);
+    expect(made[0]!.dispose).toHaveBeenCalledTimes(1);
+    expect(made[1]!.dispose).not.toHaveBeenCalled();
+    engines.dispose();
+    expect(made[1]!.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes the focus when it appears, as a question card does", () => {
+    renderCard();
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Task card");
+  });
+
+  it("runs on a live database under StrictMode, whose extra unmount stops the first one", async () => {
+    const made: { disposed: boolean }[] = [];
+    const engines = makeEngines(() => {
+      const c = {
+        disposed: false,
+        ready: vi.fn(async () => !c.disposed),
+        check: vi.fn(async (): Promise<Checked> => (c.disposed ? { run: { ok: false, message: "stopped" }, feedback: { ok: false, kind: "error", message: "stopped" } } as Checked : passed)),
+        setSetup: vi.fn(),
+        setTransactions: vi.fn(),
+        dispose: vi.fn(() => (c.disposed = true)),
+      };
+      made.push(c);
+      return c as unknown as SqlClient;
+    });
+    const onResult = vi.fn();
+    function Session() {
+      // The session stops its engines on unmount, as ReviewSession does.
+      useEffectOnUnmount(() => engines.dispose());
+      return <SqlTaskCard content={content()} engines={engines} result={null} onResult={onResult} />;
+    }
+    render(
+      <StrictMode>
+        <Session />
+      </StrictMode>,
+    );
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Postgres is ready · runs in your browser"));
+    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith(true, task.starter));
+    expect(made.filter((c) => !c.disposed)).toHaveLength(1);
   });
 });

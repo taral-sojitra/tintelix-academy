@@ -25,6 +25,8 @@ export class SqlClient {
   private setupSql: string | undefined;
   /** Whether the lesson's runs may use BEGIN, COMMIT and ROLLBACK, played on a savepoint; sent with warm, like the setup. */
   private transactions = false;
+  /** Set by dispose: from then on nothing starts a worker again, not even a request that was waiting on the start. */
+  private disposed = false;
 
   constructor(
     private readonly make: () => WorkerLike,
@@ -81,6 +83,7 @@ export class SqlClient {
 
   private call(op: string, body: object, ms = this.timeoutMs): Promise<Reply> {
     const job = this.queue.then(async (): Promise<Reply> => {
+      if (this.disposed) return { ok: false, error: "restarted" };
       if (!this.worker) this.start();
       const warmed = await this.warm!;
       if (!warmed.ok) { this.stop("boot"); return { ok: false, error: "boot" }; }
@@ -93,6 +96,7 @@ export class SqlClient {
   /** Starts the database if it isn't running and says whether it came up, queued behind any request already waiting. */
   async ready(): Promise<boolean> {
     const job = this.queue.then(async () => {
+      if (this.disposed) return false;
       if (!this.worker) this.start();
       const warmed = await this.warm!;
       if (!warmed.ok) this.stop("boot");
@@ -138,6 +142,7 @@ export class SqlClient {
   }
 
   dispose() {
+    this.disposed = true;
     this.stop("restarted");
   }
 }

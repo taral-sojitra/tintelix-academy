@@ -39,26 +39,22 @@ export function ReviewSession({
   /** The session's saves, one after another, so the end screen can wait for them. */
   const saves = useRef<Promise<unknown>>(Promise.resolve());
   const card = cards[at];
-  // Task cards' engines: built when a task first needs one, stopped when the session ends or the page goes.
-  const engines = useRef<Engines | null>(null);
+  // Task cards' engines: one set for the session, a database started only when a task card needs one, and stopped
+  // when the session ends or the page goes (the set stays usable, so StrictMode's remount starts afresh).
+  const [engines] = useState<Engines>(() => makeEngines(makeSqlClient));
   const ended = done || !card;
+  /** Set once the session ends: a run that finishes after that marks nothing. */
+  const over = useRef(false);
+  over.current = ended;
   useEffect(() => {
-    if (ended) {
-      engines.current?.dispose();
-      engines.current = null;
-    }
-  }, [ended]);
-  useEffect(
-    () => () => {
-      engines.current?.dispose();
-      engines.current = null;
-    },
-    [],
-  );
+    if (ended) engines.dispose();
+  }, [ended, engines]);
+  useEffect(() => () => engines.dispose(), [engines]);
 
   if (done || !card) return <SessionEnd right={right} answered={answered} left={cards.length - answered} saved={saves.current} store={store} now={now} onExit={onExit} />;
 
   const answer = (a: Answer, given?: boolean) => {
+    if (over.current) return;
     const correct = given ?? isRight(card, a);
     setResult({ correct, answer: a });
     setAnswered((n) => n + 1);
@@ -87,9 +83,17 @@ export function ReviewSession({
         </button>
       </div>
       {card.content.kind === "task" ? (
-        <SqlTaskCard key={card.id} content={card.content.task} engines={(engines.current ??= makeEngines(makeSqlClient))} result={result} onResult={(correct, sql) => answer(sql, correct)} />
+        <SqlTaskCard key={card.id} content={card.content.task} engines={engines} result={result} onResult={(correct, sql) => answer(sql, correct)} />
       ) : (
         <QuestionCard key={card.id} card={card} day={dayKey(now())} result={result} onAnswer={answer} />
+      )}
+      {!result && card.content.kind === "task" && (
+        <div className="px-next">
+          {/* The database may not start, or a learner may just want to move on: skipping marks nothing, and the card stays due. */}
+          <button type="button" className="btn" onClick={next}>
+            Skip this card
+          </button>
+        </div>
       )}
       {result && (
         <div className="px-next">

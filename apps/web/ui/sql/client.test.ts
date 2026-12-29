@@ -157,4 +157,34 @@ describe("SqlClient", () => {
     });
     expect(await failing.ready()).toBe(false);
   });
+
+  it("stays stopped once disposed: a request waiting on the start doesn't start another worker", async () => {
+    let warm: (() => void) | null = null;
+    const made: { terminated: boolean }[] = [];
+    const make = () => {
+      const w = {
+        terminated: false,
+        onmessage: null as ((e: MessageEvent) => void) | null,
+        postMessage(m: Msg) {
+          const reply = () => w.onmessage?.({ data: { id: m.id, ok: true, data: m.op === "warm" ? true : result } } as MessageEvent);
+          if (m.op === "warm") warm = reply;
+          else queueMicrotask(reply);
+        },
+        terminate() { w.terminated = true; },
+      };
+      made.push(w);
+      return w;
+    };
+    const client = new SqlClient(make);
+    const starting = client.ready();
+    const waiting = client.run("SELECT 1");
+    await Promise.resolve();
+    client.dispose();
+    expect(await starting).toBe(false);
+    expect(await waiting).toMatchObject({ ok: false });
+    expect(await client.ready()).toBe(false);
+    expect(made).toHaveLength(1);
+    expect(made.every((w) => w.terminated)).toBe(true);
+    (warm as (() => void) | null)?.();
+  });
 });

@@ -5,7 +5,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { practiceQuestions, sqlLessons } from "@tintelix/content";
 import type { Checked } from "@tintelix/sql";
 import { vi } from "vitest";
-import type { SqlClient } from "../sql/client";
+import { SqlClient, type WorkerLike } from "../sql/client";
 import { openStore } from "@tintelix/store";
 import { toSessionCard } from "./data";
 import { ReviewSession } from "./ReviewSession";
@@ -141,6 +141,56 @@ describe("a review session with a SQL task card", () => {
     await waitFor(() => expect(g.make).toHaveBeenCalledTimes(1));
     again.unmount();
     expect(g.client.dispose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a review session's task card engines", () => {
+  const select = sqlLessons.find((l) => l.slug === "select")!;
+  const t1 = select.tasks[0]!;
+  const taskCard = () => toSessionCard(`task:${select.id}/${t1.id}`)!;
+
+  it("stops a database that's still starting when the session ends, and never marks the card afterwards", async () => {
+    const store = openStore(new IDBFactory());
+    const workers: { terminated: boolean; warm?: () => void }[] = [];
+    const make = () =>
+      new SqlClient(() => {
+        const w = {
+          terminated: false,
+          warm: undefined as (() => void) | undefined,
+          onmessage: null as ((e: MessageEvent) => void) | null,
+          postMessage(m: { id: number; op: string }) {
+            const ok = m.op === "warm" ? true : { run: { ok: true, result: { columns: [], rows: [] }, command: "SELECT", rowCount: 0, ms: 1 }, feedback: { ok: true } };
+            const reply = () => w.onmessage?.({ data: { id: m.id, ok: true, data: ok } } as MessageEvent);
+            if (m.op === "warm") w.warm = reply;
+            else queueMicrotask(reply);
+          },
+          terminate() { w.terminated = true; },
+        };
+        workers.push(w);
+        return w as WorkerLike;
+      });
+    render(<ReviewSession cards={[taskCard()]} store={store} now={() => now} onExit={() => {}} makeSqlClient={make} />);
+    await waitFor(() => expect(workers).toHaveLength(1));
+    fireEvent.change(screen.getByRole("textbox", { name: "SQL query" }), { target: { value: t1.solution } });
+    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    fireEvent.click(screen.getByRole("button", { name: "End session" }));
+    expect(await screen.findByText("No cards answered.")).toBeTruthy();
+    workers[0]!.warm?.();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(workers.every((w) => w.terminated)).toBe(true);
+    expect(await store.allAttempts()).toEqual([]);
+    expect(screen.getByText("No cards answered.")).toBeTruthy();
+  });
+
+  it("lets a learner skip a task card the database can't run, without marking it", async () => {
+    const store = openStore(new IDBFactory());
+    const client = { ready: vi.fn(async () => false), check: vi.fn(), setSetup: vi.fn(), setTransactions: vi.fn(), dispose: vi.fn() };
+    render(<ReviewSession cards={[taskCard()]} store={store} now={() => now} onExit={() => {}} makeSqlClient={() => client as unknown as SqlClient} />);
+    expect(await screen.findByText("The practice database couldn't start. Try again, and if it still won't, reload the page.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Skip this card" }));
+    expect(await screen.findByText("No cards answered.")).toBeTruthy();
+    expect(screen.getByText("1 card wasn't answered: it stays due.")).toBeTruthy();
+    expect(await store.allAttempts()).toEqual([]);
   });
 });
 });
