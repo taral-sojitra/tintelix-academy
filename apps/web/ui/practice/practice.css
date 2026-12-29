@@ -67,5 +67,7 @@
 .px-confirm { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--border); }
 .px-confirm p { margin: 0; flex: 1 1 14em; }
 .px-shop summary { cursor: pointer; font-weight: 600; }
-.px-shop[open] { display: grid; gap: 8px; }
-.px-shop .api-ref, .px-task-reply { min-width: 0; overflow-x: auto; }
+.px-shop[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+/* The card is a grid: its parts must be allowed to shrink, so a wide table scrolls inside them, not the page. */
+.px-task > * { min-width: 0; }
+.px-shop .api-ref, .px-task-reply { min-width: 0; max-width: 100%; overflow-x: auto; }
