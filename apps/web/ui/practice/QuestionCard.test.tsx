@@ -24,7 +24,8 @@ describe("a question card", () => {
     // No position holds the right answer for more than half the questions.
     for (const n of positions) expect(n).toBeLessThanOrEqual(optioned.length / 2);
     expect(firstIsRight.length).toBeLessThan(optioned.length / 2);
-  });
+    // It renders every choice and tradeoff question twice: over 700 of them since DSA's came in.
+  }, 30_000);
 
   it("changes the order from day to day, so a position can't be learned, but not under a card on screen", () => {
     const optioned = practiceQuestions.filter((q) => q.type === "choice" || q.type === "tradeoff");
