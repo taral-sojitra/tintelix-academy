@@ -119,7 +119,9 @@ export function LinuxTaskCard({ content, result, onResult }: { content: LinuxTas
       <ShellFeedbackCard feedback={machine.feedback} />
       <details className="px-files">
         <summary>Files</summary>
-        <FileView rows={treeView(box, box.fs.changes)} />
+        <div className="px-files-view">
+          <FileView rows={treeView(box, box.fs.changes)} />
+        </div>
       </details>
       {result && <TaskVerdict result={result} solution={task.solution} verdict={verdict} />}
     </article>
