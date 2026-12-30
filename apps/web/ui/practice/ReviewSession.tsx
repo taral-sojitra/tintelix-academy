@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { workerClient, type SqlClient } from "../sql/client";
@@ -12,6 +13,12 @@ import { QuestionCard, type CardResult } from "./QuestionCard";
 import { ApiTaskCard } from "./ApiTaskCard";
 import { LinuxTaskCard } from "./LinuxTaskCard";
 import { SqlTaskCard } from "./SqlTaskCard";
+
+/** A DSA prediction card brings the structure scene, the tracer and the lessons' algorithms: loaded only when one comes up. */
+const DsaFrameCard = dynamic(() => import("./DsaFrameCard"), {
+  ssr: false,
+  loading: () => <p className="px-card px-loading">Loading the run…</p>,
+});
 
 /**
  * A review session over a list fixed when it starts: one card at a time, marked at once, then the verdict, the
@@ -92,7 +99,9 @@ export function ReviewSession({
           End session
         </button>
       </div>
-      {task?.subject === "sql" ? (
+      {card.content.kind === "dsa" ? (
+        <DsaFrameCard key={card.id} card={card} result={result} onAnswer={answer} />
+      ) : task?.subject === "sql" ? (
         <SqlTaskCard key={card.id} content={task} engines={engines} result={result} onResult={(correct, sql) => answer(sql, correct)} />
       ) : task?.subject === "api" ? (
         <ApiTaskCard key={card.id} content={task} result={result} onResult={(correct, request) => answer(request, correct)} />

@@ -5,6 +5,8 @@ import "../../ui/practice/practice.css";
 import "../../ui/sql/sql.css";
 import "../../ui/api/api.css";
 import "../../ui/shell/shell.css";
+// DSA prediction cards use the DSA lessons' code panel and note.
+import "../../ui/dsa/dsa.css";
 
 export const metadata: Metadata = { title: "Practice" };
 

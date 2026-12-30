@@ -65,6 +65,7 @@ export function answerLabel(unit?: string): string {
 function rightAnswer(card: SessionCard): string {
   const c = card.content;
   if (c.kind === "prediction") return c.prediction.options[c.prediction.answer]!;
+  if (c.kind === "dsa") return c.dsa.options[c.dsa.answer]!;
   if (c.kind === "task") return c.task.task.solution;
   const q = c.question;
   if (q.type === "choice" || q.type === "pattern") return q.options[q.answer]!;

@@ -224,3 +224,13 @@ describe("a review session with a Linux task card", () => {
     expect(make).not.toHaveBeenCalled();
   });
 });
+
+describe("a review session with a DSA prediction card", () => {
+  it("draws the card once its code has loaded, and records the answer", async () => {
+    const store = openStore(new IDBFactory());
+    render(<ReviewSession cards={[toSessionCard("learn:dsa-two-pointers/inward")!]} store={store} now={() => now} onExit={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "hi, left to 8" }, { timeout: 10000 }));
+    expect(await screen.findByText("Right: hi, left to 8.")).toBeTruthy();
+    await waitFor(async () => expect((await store.allAttempts()).map((a) => [a.questionId, a.correct])).toEqual([["learn:dsa-two-pointers/inward", true]]));
+  });
+});

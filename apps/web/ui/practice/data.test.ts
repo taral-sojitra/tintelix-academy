@@ -5,7 +5,7 @@ import { IDBFactory } from "fake-indexeddb";
 import { schedule } from "@tintelix/practice";
 import { openStore } from "@tintelix/store";
 import { subjects } from "@tintelix/content";
-import { answerCard, loadPractice, nextCardText, practiceIndex, toSessionCard } from "./data";
+import { answerCard, isRight, loadPractice, nextCardText, practiceIndex, toSessionCard } from "./data";
 import { apartFromTheirLessons, countDue, dayKey, freshCards, furthestByLesson, NEW_PREF, unlocked } from "./due";
 import { apiLessons, dsaLessons, linuxLessons, practiceQuestions, sqlLessons } from "@tintelix/content";
 
@@ -316,5 +316,14 @@ describe("Spot the pattern cards in Practice", () => {
     const drill = (await loadPractice(store, now)).patternCards.map((c) => c.id);
     expect(drill.sort()).toEqual(within(four).sort());
     expect(drill).toContain("q:spot-16");
+  });
+});
+
+describe("DSA prediction cards", () => {
+  it("makes a DSA prediction's card with its run, preset and anchor, marked by its option", () => {
+    const c = toSessionCard("learn:dsa-two-pointers/inward")!;
+    expect(c).toMatchObject({ subject: "DSA", topic: "Two pointers", lessonId: "dsa-two-pointers", stepId: "inward", level: 1, href: "/dsa/two-pointers#inward" });
+    expect(c.content.kind === "dsa" && c.content.dsa).toMatchObject({ run: "pattern", preset: "example", at: { site: "check", nth: 1 }, answer: 0 });
+    expect([isRight(c, 0), isRight(c, 1)]).toEqual([true, false]);
   });
 });
