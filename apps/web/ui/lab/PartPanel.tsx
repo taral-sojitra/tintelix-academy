@@ -42,7 +42,7 @@ export function PartPanel({ design, part, onChange, usersNote }: Props) {
               <button type="button" className="btn sm" aria-label={`Fewer ${info.plural}`} disabled={part.machines <= 1} onClick={() => onChange(setMachines(design, part.id, part.machines - 1))}>
                 −
               </button>
-              <output className="lab-machines">{part.machines}</output>
+              <span className="lab-machines">{part.machines}</span>
               <button type="button" className="btn sm" aria-label={`More ${info.plural}`} disabled={part.machines >= info.maxMachines} onClick={() => onChange(setMachines(design, part.id, part.machines + 1))}>
                 +
               </button>
