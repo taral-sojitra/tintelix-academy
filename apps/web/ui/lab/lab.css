@@ -37,7 +37,7 @@
 .lab-dot.d-fail { fill: var(--red); }
 
 .lab-box {
-  position: absolute; display: flex; align-items: center; gap: 10px; padding: 10px 12px; text-align: left; font: inherit; color: var(--node-ink);
+  position: absolute; display: flex; align-items: center; gap: 14px; padding: 10px 12px; text-align: left; font: inherit; color: var(--node-ink);
   background: var(--node-bg); border: 1px solid var(--node-stroke); border-radius: 14px; box-shadow: var(--node-shadow); touch-action: none; user-select: none;
 }
 button.lab-box { cursor: grab; }
