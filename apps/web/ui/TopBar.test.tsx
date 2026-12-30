@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { PRACTICE_HOME } from "./practice/events";
 import { TopBar } from "./TopBar";
 
@@ -74,5 +74,20 @@ describe("TopBar Practice tab", () => {
     path = "/system-design/caching";
     render(<TopBar />);
     expect(current()).toEqual(["Learn"]);
+  });
+});
+
+describe("TopBar Design Lab tab", () => {
+  it("opens Design Lab, which is current on the Lab pages and Learn isn't", () => {
+    path = "/";
+    render(<TopBar />);
+    expect(screen.getByRole("link", { name: "Design Lab" }).getAttribute("href")).toBe("/lab");
+    cleanup();
+    for (const p of ["/lab", "/lab/recipe-rush"]) {
+      path = p;
+      const { unmount } = render(<TopBar />);
+      expect(current()).toEqual(["Design Lab"]);
+      unmount();
+    }
   });
 });

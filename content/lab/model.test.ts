@@ -1,0 +1,143 @@
+import type { LabDesign, LabPartKind } from "@tintelix/schema";
+import { checkGoals, evaluate, sampleMs, type LabResult } from "./model";
+import { linkProblem, PARTS, SLOTS } from "./parts";
+
+const traffic = { reads: 6000, writes: 300, hitRate: 0.9 };
+
+/** A design from machine counts (0 leaves a kind out) and links written "from>to". */
+function d(machines: Partial<Record<LabPartKind, number>>, links: string[]): LabDesign {
+  const parts = [{ id: "users", kind: "users" as const, machines: 0, ...SLOTS.users }];
+  for (const [kind, n] of Object.entries(machines) as [LabPartKind, number][]) if (n) parts.push({ id: kind, kind: kind as never, machines: n, ...SLOTS[kind] });
+  return { parts, links: links.map((l) => ({ from: l.split(">")[0]!, to: l.split(">")[1]! })) };
+}
+const ok = (r: LabResult) => {
+  if (!r.ok) throw new Error(r.problem);
+  return r;
+};
+
+const REFERENCE = d({ lb: 1, app: 5, cache: 1, db: 1 }, ["users>lb", "lb>app", "app>cache", "app>db"]);
+
+describe("the part table and link rules", () => {
+  it("gives each part the spec's capacity", () => {
+    expect(PARTS.app.capacity).toBe(1600);
+    expect(PARTS.lb.capacity).toBe(50000);
+    expect(PARTS.cache.capacity).toBe(100000);
+    expect(PARTS.db.capacity).toBe(5000);
+  });
+
+  it("allows only the spec's links", () => {
+    const all = d({ lb: 1, app: 1, cache: 1, db: 1 }, []);
+    for (const l of ["users>lb", "users>app", "lb>app", "app>cache", "app>db", "cache>db"]) expect(linkProblem(all, ...(l.split(">") as [string, string])), l).toBeNull();
+    expect(linkProblem(all, "cache", "lb")).toBe("A cache can't send to a load balancer.");
+    expect(linkProblem(all, "db", "app")).toBe("A database can't send to app servers.");
+    expect(linkProblem(all, "app", "users")).toBe("App servers can't send to users.");
+    expect(linkProblem(all, "app", "app")).toBe("A part can't send to itself.");
+  });
+});
+
+describe("the load model", () => {
+  it("says why a design can't run, in the spec's order", () => {
+    const problem = (x: LabDesign) => {
+      const r = evaluate(x, traffic);
+      return r.ok ? null : r.problem;
+    };
+    expect(problem(d({ app: 1, db: 1 }, ["app>db"]))).toBe("Users need a way in: connect them to a load balancer or an app server.");
+    expect(problem(d({ lb: 1, app: 1, db: 1 }, ["users>lb", "app>db"]))).toBe("The load balancer has nowhere to send requests: connect it to app servers.");
+    expect(problem(d({ lb: 1, db: 1 }, ["users>lb"]))).toBe("The load balancer has nowhere to send requests: connect it to app servers.");
+    expect(problem(d({ app: 1, cache: 1 }, ["users>app", "app>cache"]))).toBe("Writes need a database: connect app servers, or the cache, to a database.");
+    expect(problem(d({ app: 1, db: 1 }, ["users>app"]))).toBe("Writes need a database: connect app servers, or the cache, to a database.");
+  });
+
+  it("spreads requests over every app machine behind a balancer, and onto one without", () => {
+    const behind = ok(evaluate(d({ lb: 1, app: 5, db: 3 }, ["users>lb", "lb>app", "app>db"]), traffic));
+    expect(behind.parts.app!.busy).toBeCloseTo(6300 / 8000, 6);
+    expect(behind.parts.app!.idle).toBe(0);
+    const direct = ok(evaluate(d({ app: 5, cache: 1, db: 1 }, ["users>app", "app>cache", "app>db"]), traffic));
+    expect(direct.parts.app!.busy).toBeCloseTo(6300 / 1600, 6);
+    expect(direct.parts.app!.idle).toBe(4);
+  });
+
+  it("sends cache misses and writes to the database", () => {
+    const r = ok(evaluate(REFERENCE, traffic));
+    expect(r.parts.db!.busy).toBeCloseTo(900 / 5000, 6);
+    expect(r.parts.cache!.busy).toBeCloseTo(6000 / 100000, 6);
+    expect(r.parts.lb!.busy).toBeCloseTo(6300 / 50000, 6);
+  });
+
+  it("splits a database into a primary for writes and replicas for reads", () => {
+    const r = ok(evaluate(d({ lb: 1, app: 5, db: 3 }, ["users>lb", "lb>app", "app>db"]), traffic));
+    expect(r.parts.db!.primary).toBeCloseTo(300 / 5000, 6);
+    expect(r.parts.db!.replicas).toBeCloseTo(3000 / 5000, 6);
+    expect(r.parts.db!.busy).toBeCloseTo(0.6, 6);
+  });
+
+  it("adds writes to the cache's load when they reach the database through it", () => {
+    const r = ok(evaluate(d({ lb: 1, app: 5, cache: 1, db: 1 }, ["users>lb", "lb>app", "app>cache", "cache>db"]), traffic));
+    expect(r.parts.cache!.busy).toBeCloseTo(6300 / 100000, 6);
+    expect(r.parts.db!.busy).toBeCloseTo(900 / 5000, 6);
+  });
+
+  it("turns away what an overloaded part can't take, and later parts see only what got through", () => {
+    const r = ok(evaluate(d({ app: 1, db: 1 }, ["users>app", "app>db"]), traffic));
+    expect(r.offered).toBe(6300);
+    expect(r.parts.app!.busy).toBeCloseTo(6300 / 1600, 6);
+    expect(r.served).toBeCloseTo(1600, 6);
+    expect(r.parts.db!.busy).toBeCloseTo(1600 / 5000, 6);
+    expect(r.p99).toBeNull();
+    expect(r.overloaded).toEqual(["app"]);
+    expect(r.busiest).toEqual({ id: "app", busy: r.parts.app!.busy });
+    expect(r.classes.every((c) => c.failedAt === "app")).toBe(true);
+  });
+
+  it("samples a one-worker part's time with the M/M/1 p99", () => {
+    let a = 1;
+    const rand = () => {
+      a = (a * 16807) % 2147483647;
+      return a / 2147483647;
+    };
+    const xs = Array.from({ length: 50000 }, () => sampleMs(1, 10, 60, rand)).sort((x, y) => x - y);
+    const p99 = xs[Math.floor(0.99 * xs.length)]!;
+    // M/M/1 with mu = 100 and lambda = 60 a second: response time is exponential with rate 40.
+    expect(p99 / ((Math.log(100) / 40) * 1000)).toBeGreaterThan(0.97);
+    expect(p99 / ((Math.log(100) / 40) * 1000)).toBeLessThan(1.03);
+  });
+
+  it("gives the same p99 for the same design every time, and a higher one when busier", () => {
+    const a = ok(evaluate(REFERENCE, traffic)).p99!;
+    expect(ok(evaluate(REFERENCE, traffic)).p99).toBe(a);
+    expect(Number.isInteger(a)).toBe(true);
+    const busier = ok(evaluate(d({ lb: 1, app: 4, cache: 1, db: 1 }, ["users>lb", "lb>app", "app>cache", "app>db"]), traffic)).p99!;
+    expect(busier).toBeGreaterThan(a);
+  });
+
+  it("counts every machine, connected or not, and never Users", () => {
+    const r = ok(evaluate(d({ app: 5, cache: 2, db: 1 }, ["users>app", "app>db"]), traffic));
+    expect(r.machines).toBe(8);
+    expect(r.parts.cache!.onPath).toBe(false);
+    expect(r.parts.cache!.busy).toBe(0);
+    expect(r.parts.users).toBeUndefined();
+  });
+
+  it("marks the goals", () => {
+    const goals = { p99Ms: 50, machines: 8 };
+    const r = evaluate(REFERENCE, traffic);
+    expect(checkGoals(r, goals)).toEqual([
+      { id: "served", met: true },
+      { id: "p99", met: true },
+      { id: "machines", met: true },
+    ]);
+    const p99 = ok(r).p99!;
+    expect(checkGoals(r, { p99Ms: p99, machines: 8 }).find((g) => g.id === "p99")!.met).toBe(false);
+    expect(checkGoals(evaluate(d({ app: 1, db: 1 }, ["users>app", "app>db"]), traffic), goals).map((g) => g.met)).toEqual([false, false, true]);
+    expect(checkGoals(evaluate(d({ app: 1, db: 1 }, ["app>db"]), traffic), goals)).toEqual([]);
+  });
+
+  it("gives only the database a primary and replicas", () => {
+    const r = ok(evaluate(d({ lb: 1, app: 5, db: 3 }, ["users>lb", "lb>app", "app>db"]), traffic));
+    expect(r.parts.app!.primary).toBeUndefined();
+    expect(r.parts.lb!.replicas).toBeUndefined();
+    expect(r.parts.db!.primary).toBeCloseTo(0.06, 6);
+    const start = ok(evaluate(d({ app: 1, db: 2 }, ["users>app", "app>db"]), traffic));
+    expect(start.parts.app!.primary).toBeUndefined();
+  });
+});

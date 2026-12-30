@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./stage.css": "./src/stage.css",
-    "./icons": "./src/icons.ts"
+    "./icons": "./src/icons.ts",
+    "./geometry": "./src/geometry.ts"
   },
   "dependencies": {
     "@tintelix/schema": "workspace:*"

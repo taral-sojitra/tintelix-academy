@@ -1,0 +1,270 @@
+// @vitest-environment jsdom
+import "fake-indexeddb/auto";
+import { IDBFactory } from "fake-indexeddb";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { recipeRush } from "@tintelix/content/lab";
+import { openStore, type Store } from "@tintelix/store";
+import { addPart, setMachines } from "./design";
+import { ChallengeView } from "./ChallengeView";
+import { labKey } from "./saved";
+
+const LESSONS = [{ href: "/system-design/caching", title: "Survive the flash sale" }];
+let store: Store;
+
+beforeEach(() => {
+  store = openStore(new IDBFactory());
+});
+
+const view = (s: Store = store, opts: { reducedMotion?: boolean } = { reducedMotion: true }) => render(<ChallengeView challenge={recipeRush} lessons={LESSONS} store={s} {...opts} />);
+const mine = () => screen.getByRole("group", { name: "Your design" });
+const box = (id: string) => mine().querySelector<HTMLElement>(`.lab-box[data-part="${id}"]`)!;
+const boxes = () => [...mine().querySelectorAll(".lab-box")].map((b) => b.getAttribute("data-part"));
+const loaded = () => waitFor(() => expect(document.querySelector(".lab-ready")).toBeTruthy());
+const status = () => screen.getByRole("status").textContent ?? "";
+const pick = (id: string) => fireEvent.click(box(id));
+const sendTo = (name: string) => fireEvent.click(within(screen.getByRole("group", { name: "Sends requests to" })).getByRole("button", { name }));
+const add = (name: string) => fireEvent.click(within(screen.getByRole("group", { name: "Add a part" })).getByRole("button", { name }));
+const run = () => fireEvent.click(screen.getByRole("button", { name: "Run load" }));
+
+/** The reference design, built through the palette and the panel. */
+function buildReference() {
+  add("Load balancer");
+  pick("users");
+  sendTo("Load balancer");
+  pick("lb");
+  sendTo("App server");
+  add("Cache");
+  pick("app");
+  sendTo("Cache");
+  for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole("button", { name: "More app servers" }));
+}
+
+describe("a Design Lab challenge", () => {
+  it("shows the brief, the goals and the starting design", async () => {
+    view();
+    await loaded();
+    expect(screen.getByRole("heading", { level: 1, name: "Recipe site: dinner rush" })).toBeTruthy();
+    expect(screen.getByText(/Every evening at 7, 6,000 people a second open recipes/)).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Goals" }).textContent).toBe("Serve every request (6,300 a second)p99 under 50 msAt most 8 machines");
+    expect(boxes()).toEqual(["users", "app", "db"]);
+    expect(box("users").querySelector(".lab-sub")!.textContent).toBe("6,300 a second");
+    pick("users");
+    expect(screen.getByRole("region", { name: "Users" }).textContent).toContain("This challenge: 6,000 reads and 300 writes a second.");
+    expect(screen.getByRole("link", { name: "Design Lab" }).getAttribute("href")).toBe("/lab");
+  });
+
+  it("running the starting design reports the overload, word for word", async () => {
+    view();
+    await loaded();
+    run();
+    expect(status()).toContain("✗ Serves 1,600 of 6,300 a second");
+    expect(status()).toContain("✗ p99: climbs without end");
+    expect(status()).toContain("✓ 2 machines");
+    expect(status()).toContain("Overloaded: App server, 394% busy. Its line grows without end, so requests time out.");
+    expect(box("app").querySelector(".lab-busy")!.textContent).toBe("Overloaded: 394% busy");
+    expect(screen.queryByText("Passed ✓")).toBeNull();
+  });
+
+  it("says why a design can't run instead of showing results", async () => {
+    view();
+    await loaded();
+    pick("users");
+    sendTo("App server");
+    run();
+    expect(status()).toBe("Users need a way in: connect them to a load balancer or an app server.");
+  });
+
+  it("building the reference through the panel and running it passes, and shows the lesson's design with its lessons", async () => {
+    view();
+    await loaded();
+    buildReference();
+    run();
+    expect(status()).toContain("✓ Serves 6,300 of 6,300 a second");
+    expect(status()).toMatch(/✓ p99: \d+ ms/);
+    expect(status()).toContain("✓ 8 machines");
+    expect(status()).toContain("Busiest: App server, 79% busy.");
+    const passed = screen.getByRole("region", { name: "Passed ✓" });
+    expect(within(passed).getByRole("group", { name: "The lesson's design" }).querySelectorAll(".lab-box")).toHaveLength(5);
+    expect(within(passed).getByRole("link", { name: "Survive the flash sale" }).getAttribute("href")).toBe("/system-design/caching");
+    expect(within(passed).getByRole("link", { name: "Back to Design Lab" }).getAttribute("href")).toBe("/lab");
+  });
+
+  it("explains a near-full part and app servers with no load balancer", async () => {
+    view();
+    await loaded();
+    add("Load balancer");
+    pick("users");
+    sendTo("Load balancer");
+    pick("lb");
+    sendTo("App server");
+    add("Cache");
+    pick("app");
+    sendTo("Cache");
+    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByRole("button", { name: "More app servers" }));
+    run();
+    expect(status()).toContain("Busiest: App server, 98% busy.");
+    expect(status()).toContain("Near full, requests wait in line, so p99 climbs (Queueing lesson)");
+    pick("users");
+    sendTo("App server");
+    run();
+    expect(status()).toContain("Without a load balancer, every request lands on one app server; the other 3 sit idle.");
+  });
+
+  it("clears the results when the design changes after a run", async () => {
+    view();
+    await loaded();
+    run();
+    expect(status()).toContain("Overloaded");
+    pick("app");
+    fireEvent.click(screen.getByRole("button", { name: "More app servers" }));
+    expect(status()).toBe("Changed since the last run");
+    expect(box("app").querySelector(".lab-busy")).toBeNull();
+  });
+
+  it("clears the results and stops the dots when a part is removed during the run", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame", "performance"] });
+    try {
+      view(store, { reducedMotion: false });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(50);
+      });
+      await act(async () => {
+        await vi.runAllTicks();
+      });
+      run();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(900);
+      });
+      expect(document.querySelectorAll(".lab-dot").length).toBeGreaterThan(0);
+      expect(screen.getByText("Dots show where requests go; the numbers come from the model.")).toBeTruthy();
+      pick("db");
+      fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      expect(document.querySelectorAll(".lab-dot")).toHaveLength(0);
+      expect(status()).toBe("Changed since the last run");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the design and the pass across a reload of the page", async () => {
+    const first = view();
+    await loaded();
+    buildReference();
+    run();
+    await waitFor(async () => expect(((await store.getPref<{ passed: boolean } | null>(labKey("recipe-rush"), null)) ?? { passed: false }).passed).toBe(true));
+    first.unmount();
+    view();
+    await waitFor(() => expect(mine().querySelector('.lab-box[data-part="cache"]')).toBeTruthy());
+    expect(box("app").textContent).toContain("×5");
+    expect(screen.getByRole("region", { name: "Passed ✓" })).toBeTruthy();
+  });
+
+  it("falls back to the starting design when the saved one no longer fits, keeping the pass", async () => {
+    await store.setPref(labKey("recipe-rush"), { design: { parts: [{ id: "q", kind: "queue" }], links: [] }, passed: true, touched: true });
+    view();
+    await loaded();
+    expect(boxes()).toEqual(["users", "app", "db"]);
+    expect(screen.getByRole("region", { name: "Passed ✓" })).toBeTruthy();
+  });
+
+  it("starts over only after the inline confirm, and keeps the pass", async () => {
+    await store.setPref(labKey("recipe-rush"), { design: addPart(recipeRush.start, "cache"), passed: true, touched: true });
+    view();
+    await waitFor(() => expect(mine().querySelector('.lab-box[data-part="cache"]')).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Start over" }));
+    expect(screen.getByText("Start over? Your design goes back to the starting one.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Keep my design" }));
+    expect(box("cache")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Start over" }));
+    fireEvent.click(within(document.querySelector<HTMLElement>(".lab-confirm")!).getByRole("button", { name: "Start over" }));
+    expect(mine().querySelector('.lab-box[data-part="cache"]')).toBeNull();
+    expect(screen.getByRole("region", { name: "Passed ✓" })).toBeTruthy();
+  });
+
+  it("says the design won't be kept when storage is blocked", async () => {
+    view(openStore(null));
+    await loaded();
+    expect(screen.getByText("Your design won't be kept in this browser.")).toBeTruthy();
+  });
+
+  it("shows no dots with reduced motion", async () => {
+    view(store, { reducedMotion: true });
+    await loaded();
+    run();
+    await new Promise((r) => setTimeout(r, 80));
+    expect(document.querySelectorAll(".lab-dot")).toHaveLength(0);
+    expect(screen.queryByText("Dots show where requests go; the numbers come from the model.")).toBeNull();
+  });
+
+  it("explains how the numbers work, with every part's capacity and source", async () => {
+    view();
+    await loaded();
+    const how = screen.getByText("How the numbers work").closest("details")!;
+    expect(how.textContent).toContain("App server: about 1,600 requests a second per machine, working on 8 at once, 5 ms each on average. Scaling lesson: 200 requests a second per core, on 8-core machines.");
+    expect(how.textContent).toContain("20,000 requests");
+  });
+
+  it("names an overloaded app server plainly when the database has replicas, and gives other boxes their own load", async () => {
+    await store.setPref(labKey("recipe-rush"), { design: setMachines(recipeRush.start, "db", 2), passed: false, touched: true });
+    view();
+    await waitFor(() => expect(box("db").textContent).toContain("×2"));
+    run();
+    expect(status()).toContain("Overloaded: App server, 394% busy.");
+    expect(box("app").querySelector(".lab-busy")!.textContent).toBe("Overloaded: 394% busy");
+  });
+
+  it("keeps a saved pass when the design is run before the save has loaded", async () => {
+    await store.setPref(labKey("recipe-rush"), { design: recipeRush.start, passed: true, touched: true });
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    // The read starts at once, as the page's does, but its answer arrives late.
+    const slow: Store = {
+      ...store,
+      getPref: <T,>(key: string, fallback: T) => {
+        const read = store.getPref(key, fallback);
+        return gate.then(() => read);
+      },
+    };
+    view(slow);
+    run();
+    release();
+    await loaded();
+    await waitFor(async () => expect(((await store.getPref<{ passed: boolean } | null>(labKey("recipe-rush"), null)) ?? { passed: false }).passed).toBe(true));
+    expect(screen.getByRole("region", { name: "Passed ✓" })).toBeTruthy();
+    expect(status()).toContain("Overloaded");
+  });
+
+  it("keeps the results region in place before the first run, so the first results are announced", async () => {
+    view();
+    await loaded();
+    expect(screen.getByRole("status").textContent).toBe("");
+    const css = readFileSync(join(__dirname, "lab.css"), "utf8");
+    expect(css).not.toMatch(/\.lab-status:empty\s*\{[^}]*display:\s*none/);
+  });
+
+  it("puts keyboard focus on a part just added, and back on its palette button once removed", async () => {
+    view();
+    await loaded();
+    const lbButton = within(screen.getByRole("group", { name: "Add a part" })).getByRole("button", { name: "Load balancer" });
+    lbButton.focus();
+    fireEvent.click(lbButton);
+    await waitFor(() => expect(document.activeElement).toBe(box("lb")));
+    pick("lb");
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(document.activeElement).toBe(within(screen.getByRole("group", { name: "Add a part" })).getByRole("button", { name: "Load balancer" })));
+  });
+
+  it("labels how many requests each machine works on at once, and which of those are the Lab's assumptions", async () => {
+    view();
+    await loaded();
+    const how = screen.getByText("How the numbers work").closest("details")!;
+    expect(how.textContent).toContain("Load balancer: about 50,000 requests a second per machine, working on 16 at once, 0.32 ms each on average. Components: under 1 ms added. The 50,000 a second and 16 at once are assumed for the Lab.");
+    expect(how.textContent).toContain("App server: about 1,600 requests a second per machine, working on 8 at once, 5 ms each on average.");
+    expect(how.textContent).toContain("The 10 at once is assumed for the Lab.");
+  });
+});

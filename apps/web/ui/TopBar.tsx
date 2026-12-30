@@ -11,11 +11,13 @@ type Tab = { label: string; icon: IconName; href?: string; match?: (p: string) =
 
 /** The cheatsheets index, a lesson's cheatsheet, or DSA's page of every pattern card. */
 const isSheet = (p: string) => p === "/cheatsheets" || p.endsWith("/cheatsheet") || p === "/dsa/patterns";
+/** The Design Lab page or one of its challenges. */
+const isLab = (p: string) => p === "/lab" || p.startsWith("/lab/");
 
 const TABS: Tab[] = [
-  { label: "Learn", icon: "learn", href: "/", match: (p) => p === "/" || (/^\/[a-z-]+(\/[a-z0-9-]+)?$/.test(p) && !p.startsWith("/components") && !p.startsWith("/practice") && !isSheet(p)) },
+  { label: "Learn", icon: "learn", href: "/", match: (p) => p === "/" || (/^\/[a-z-]+(\/[a-z0-9-]+)?$/.test(p) && !p.startsWith("/components") && !p.startsWith("/practice") && !isSheet(p) && !isLab(p)) },
   { label: "Practice", icon: "practice", href: "/practice", match: (p) => p.startsWith("/practice") },
-  { label: "Design Lab", icon: "lab" },
+  { label: "Design Lab", icon: "lab", href: "/lab", match: isLab },
   { label: "Components", icon: "blocks", href: "/components", match: (p) => p.startsWith("/components") },
   { label: "Cheatsheets", icon: "sheet", href: "/cheatsheets", match: isSheet },
 ];
