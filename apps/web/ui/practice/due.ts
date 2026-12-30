@@ -66,7 +66,28 @@ export const unlocked = (f: FreshEntry, furthest: ReadonlyMap<string, number>, s
 /** Today's new cards, by card id: unseen, unlocked, in site order, within what's left of today's limit. */
 export function freshCards(index: PracticeIndex, seen: ReadonlySet<string>, furthest: ReadonlyMap<string, number>, solved: Solved, introduced: number): string[] {
   const entries = index.fresh.map((f) => ({ ...f, id: f.card }));
-  return pickNew(entries, seen, (f) => unlocked(f, furthest, solved), introduced, undefined, (f) => f.card).map((f) => f.card);
+  return apartFromTheirLessons(pickNew(entries, seen, (f) => unlocked(f, furthest, solved), introduced, undefined, (f) => f.card)).map((f) => f.card);
+}
+
+/**
+ * Today's new cards in site order, except that a Spot the pattern card (one with `also`) never comes straight after a
+ * card of its own lesson: that card's eyebrow names the answer, and so does a pattern card with the same answer once
+ * it's answered. Such a card moves to the earliest place whose card before it is from another lesson and whose card
+ * after it isn't a pattern card with the same answer. With no such place (every card from one lesson), it stays put.
+ */
+export function apartFromTheirLessons<T extends Pick<FreshEntry, "lesson" | "also">>(cards: T[]): T[] {
+  const out = [...cards];
+  const fits = (list: T[], at: number, p: T) => (at === 0 || list[at - 1]!.lesson !== p.lesson) && !(list[at]?.also && list[at]!.lesson === p.lesson);
+  const stuck = new Set<T>();
+  for (let guard = 0; guard < out.length * out.length; guard++) {
+    const i = out.findIndex((c, k) => c.also && !stuck.has(c) && k > 0 && out[k - 1]!.lesson === c.lesson);
+    if (i < 0) break;
+    const [p] = out.splice(i, 1) as [T];
+    const place = Array.from({ length: out.length + 1 }, (_, k) => k).find((k) => fits(out, k, p));
+    if (place === undefined) stuck.add(p);
+    out.splice(place ?? i, 0, p);
+  }
+  return out;
 }
 
 /** How many cards are due today, new ones included: 0 when this browser can't keep answers. */

@@ -6,7 +6,7 @@ import { schedule } from "@tintelix/practice";
 import { openStore } from "@tintelix/store";
 import { subjects } from "@tintelix/content";
 import { answerCard, loadPractice, nextCardText, practiceIndex, toSessionCard } from "./data";
-import { countDue, dayKey, furthestByLesson, NEW_PREF, unlocked } from "./due";
+import { apartFromTheirLessons, countDue, dayKey, freshCards, furthestByLesson, NEW_PREF, unlocked } from "./due";
 import { apiLessons, dsaLessons, linuxLessons, practiceQuestions, sqlLessons } from "@tintelix/content";
 
 const now = new Date(2026, 11, 27, 10);
@@ -243,6 +243,41 @@ describe("Spot the pattern cards in Practice", () => {
     // Lesson 23's own questions up to its spot step come first; those after it (none today) would follow.
     const lesson23 = practiceIndex().fresh.filter((f) => f.lesson === "dsa-spotting-patterns" && f.at <= spotAt("dsa-spotting-patterns")).map((f) => fresh.indexOf(f.card));
     expect(Math.max(...lesson23)).toBeLessThan(fresh.indexOf(pattern[0]!));
+  });
+
+  it("moves a pattern card away from its own lesson's cards, and leaves it where nothing else fits", () => {
+    const c = (lesson: string, pattern = false) => ({ lesson, ...(pattern ? { also: [] as [string, number][] } : {}), name: `${pattern ? "p" : ""}${lesson}` });
+    const names = (xs: ReturnType<typeof c>[]) => apartFromTheirLessons(xs).map((x) => x.name);
+    expect(names([c("a"), c("b"), c("b", true), c("b", true)])).toEqual(["pb", "a", "pb", "b"]);
+    // Nothing before it is fine: the card it would follow comes after it instead.
+    expect(names([c("a"), c("a", true)])).toEqual(["pa", "a"]);
+    // Only same-answer pattern cards: nowhere fits, so they stay as they are.
+    expect(names([c("a", true), c("a", true), c("a", true)])).toEqual(["pa", "pa", "pa"]);
+  });
+
+  it("never queues a new pattern card straight after a card of its own lesson, for a learner taking DSA in order", () => {
+    // That card's eyebrow names the answer, and so does a pattern card with the same answer once it's answered.
+    const index = practiceIndex();
+    const entry = new Map(index.fresh.map((f) => [f.card, f]));
+    const seen = new Set<string>();
+    const furthest = new Map<string, number>();
+    const problems: string[] = [];
+    let patternsMet = 0;
+    for (const l of dsaLessons.slice(0, 22)) {
+      furthest.set(l.id, l.steps.length - 1);
+      for (let day = 0; day < 30; day++) {
+        const batch = freshCards(index, seen, furthest, new Map(), 0);
+        if (!batch.length) break;
+        batch.forEach((c, i) => {
+          const e = entry.get(c)!;
+          if (e.also) patternsMet++;
+          if (e.also && i > 0 && entry.get(batch[i - 1]!)!.lesson === e.lesson) problems.push(`after ${l.id}: ${batch[i - 1]} then ${c}`);
+          seen.add(c);
+        });
+      }
+    }
+    expect(problems).toEqual([]);
+    expect(patternsMet).toBe(42);
   });
 
   it("shows a pattern card's options as lesson topics, counts it towards its own lesson, and links to its pattern card", () => {

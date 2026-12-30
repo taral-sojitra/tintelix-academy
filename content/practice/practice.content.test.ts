@@ -487,6 +487,33 @@ describe("Spot the pattern", () => {
     expect(ps.slice(1).filter((q, i) => q.lesson === ps[i]!.lesson).map((q) => q.id)).toEqual([]);
   });
 
+  it("offers every lesson as a near miss at least twice, so no option is right more often than wrong", () => {
+    const misses = new Map(patternLessons.map((id) => [id, 0]));
+    for (const q of patterns()) for (const o of q.options) if (o !== q.lesson) misses.set(o, misses.get(o)! + 1);
+    expect([...misses].filter(([, n]) => n < 2).map(([id, n]) => `${id}: ${n}`)).toEqual([]);
+  });
+
+  it("keeps the final review's content rulings", () => {
+    const q = (id: string) => patterns().find((p) => p.id === id)!;
+    // Values alone could be sorted and found with two pointers; positions are what need remembering.
+    expect(q("spot-01").prompt).toMatch(/positions/);
+    // A map from date to running total also answers range totals in one step.
+    expect(q("spot-05").options).not.toContain("dsa-hashing");
+    // An in-order walk is what the Binary trees lesson teaches for this tree.
+    expect(q("spot-07").options).not.toContain("dsa-binary-trees");
+    // With every page linking on, a finite site always loops: there'd be nothing to detect.
+    expect(q("spot-26").prompt).toMatch(/at most one next page/);
+    // Without one book a day, the answer is just total pages ÷ 10, with nothing to search.
+    expect(q("spot-42").prompt).toMatch(/all from one book/);
+    // Up to about 30 squarings plus up to 30 more multiplications.
+    expect(q("spot-30").prompt).not.toMatch(/about 30 multiplications/);
+    expect(q("spot-20").signal).not.toMatch(/1 plus/);
+    expect(q("spot-35").signal).toMatch(/balanced/);
+    // Close to LeetCode's own wording: reskinned.
+    expect(q("spot-28").prompt).not.toMatch(/zero/);
+    expect(q("spot-13").prompt).not.toMatch(/robot/);
+  });
+
   it("gives each a signal of one sentence", () => {
     expect(patterns().filter((q) => !q.signal.endsWith(".") || /[.!?] [A-Z]/.test(q.signal)).map((q) => q.id)).toEqual([]);
   });

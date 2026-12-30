@@ -83,7 +83,7 @@ describe("a question card", () => {
     it("names the right topic and the signal once answered", () => {
       render(<QuestionCard card={toSessionCard("q:spot-01")!} day="2026-12-27" result={{ correct: false, answer: 1 }} onAnswer={() => {}} />);
       expect(screen.getByText("Not quite: it's Hashing.")).toBeTruthy();
-      expect(screen.getByText(/The signal:/).closest("p")?.textContent).toContain("remember each price as you go");
+      expect(screen.getByText(/The signal:/).closest("p")?.textContent).toContain("remember each price and where it was");
     });
   });
 });
