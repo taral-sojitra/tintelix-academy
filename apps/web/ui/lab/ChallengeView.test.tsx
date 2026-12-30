@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { recipeRush } from "@tintelix/content/lab";
 import { openStore, type Store } from "@tintelix/store";
-import { addPart } from "./design";
+import { addPart, setMachines } from "./design";
 import { ChallengeView } from "./ChallengeView";
 import { labKey } from "./saved";
 
@@ -203,7 +205,66 @@ describe("a Design Lab challenge", () => {
     view();
     await loaded();
     const how = screen.getByText("How the numbers work").closest("details")!;
-    expect(how.textContent).toContain("App server: about 1,600 requests a second per machine, 5 ms each on average. Scaling lesson: 200 requests a second per core, on 8-core machines.");
+    expect(how.textContent).toContain("App server: about 1,600 requests a second per machine, working on 8 at once, 5 ms each on average. Scaling lesson: 200 requests a second per core, on 8-core machines.");
     expect(how.textContent).toContain("20,000 requests");
+  });
+
+  it("names an overloaded app server plainly when the database has replicas, and gives other boxes their own load", async () => {
+    await store.setPref(labKey("recipe-rush"), { design: setMachines(recipeRush.start, "db", 2), passed: false, touched: true });
+    view();
+    await waitFor(() => expect(box("db").textContent).toContain("×2"));
+    run();
+    expect(status()).toContain("Overloaded: App server, 394% busy.");
+    expect(box("app").querySelector(".lab-busy")!.textContent).toBe("Overloaded: 394% busy");
+  });
+
+  it("keeps a saved pass when the design is run before the save has loaded", async () => {
+    await store.setPref(labKey("recipe-rush"), { design: recipeRush.start, passed: true, touched: true });
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    // The read starts at once, as the page's does, but its answer arrives late.
+    const slow: Store = {
+      ...store,
+      getPref: <T,>(key: string, fallback: T) => {
+        const read = store.getPref(key, fallback);
+        return gate.then(() => read);
+      },
+    };
+    view(slow);
+    run();
+    release();
+    await loaded();
+    await waitFor(async () => expect(((await store.getPref<{ passed: boolean } | null>(labKey("recipe-rush"), null)) ?? { passed: false }).passed).toBe(true));
+    expect(screen.getByRole("region", { name: "Passed ✓" })).toBeTruthy();
+    expect(status()).toContain("Overloaded");
+  });
+
+  it("keeps the results region in place before the first run, so the first results are announced", async () => {
+    view();
+    await loaded();
+    expect(screen.getByRole("status").textContent).toBe("");
+    const css = readFileSync(join(__dirname, "lab.css"), "utf8");
+    expect(css).not.toMatch(/\.lab-status:empty\s*\{[^}]*display:\s*none/);
+  });
+
+  it("puts keyboard focus on a part just added, and back on its palette button once removed", async () => {
+    view();
+    await loaded();
+    const lbButton = within(screen.getByRole("group", { name: "Add a part" })).getByRole("button", { name: "Load balancer" });
+    lbButton.focus();
+    fireEvent.click(lbButton);
+    await waitFor(() => expect(document.activeElement).toBe(box("lb")));
+    pick("lb");
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(document.activeElement).toBe(within(screen.getByRole("group", { name: "Add a part" })).getByRole("button", { name: "Load balancer" })));
+  });
+
+  it("labels how many requests each machine works on at once, and which of those are the Lab's assumptions", async () => {
+    view();
+    await loaded();
+    const how = screen.getByText("How the numbers work").closest("details")!;
+    expect(how.textContent).toContain("Load balancer: about 50,000 requests a second per machine, working on 16 at once, 0.32 ms each on average. Components: under 1 ms added. The 50,000 a second and 16 at once are assumed for the Lab.");
+    expect(how.textContent).toContain("App server: about 1,600 requests a second per machine, working on 8 at once, 5 ms each on average.");
+    expect(how.textContent).toContain("The 10 at once is assumed for the Lab.");
   });
 });

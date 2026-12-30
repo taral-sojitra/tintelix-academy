@@ -98,7 +98,9 @@ export function LabCanvas({ design, selected = null, onSelect, onChange, onProbl
     setRubber(null);
     if (g?.kind !== "link") return;
     const hit = document.elementFromPoint(e.clientX, e.clientY);
-    const to = hit instanceof Element ? hit.closest<HTMLElement>(".lab-box")?.dataset.part : undefined;
+    const target = hit instanceof Element ? hit.closest<HTMLElement>(".lab-box") : null;
+    // Only a box on this canvas: the lesson's design below has boxes with the same names.
+    const to = target && inner.current?.contains(target) ? target.dataset.part : undefined;
     if (!to || to === g.from) return;
     const d = latest.current;
     if (d.links.some((l) => l.from === g.from && l.to === to)) return;
@@ -119,6 +121,13 @@ export function LabCanvas({ design, selected = null, onSelect, onChange, onProbl
     if (!step || selected !== p.id) return;
     e.preventDefault();
     onChange?.(movePart(latest.current, p.id, p.x + step[0], p.y + step[1]));
+  };
+
+  /** Read as one phrase: "App server, 5 machines, 79% busy". */
+  const boxLabel = (p: LabPart) => {
+    const load = loads?.[p.id];
+    const machines = p.kind === "users" ? "" : `, ${p.machines} ${p.machines === 1 ? "machine" : "machines"}`;
+    return `${PARTS[p.kind].name}${machines}${load ? `, ${busyText(load)}` : ""}`;
   };
 
   const boxBody = (p: LabPart) => {
@@ -147,7 +156,7 @@ export function LabCanvas({ design, selected = null, onSelect, onChange, onProbl
   return (
     <div className="lab-canvas" ref={outer} role="group" aria-label={label}>
       <div className="lab-world" style={{ width: WORLD.w * scale, height: WORLD.h * scale }}>
-        <div className="lab-inner" ref={inner} data-scale={scale} style={{ width: WORLD.w, height: WORLD.h, transform: `scale(${scale})` }}>
+        <div className="lab-inner" ref={inner} data-scale={scale} data-editable={readOnly ? undefined : "true"} style={{ width: WORLD.w, height: WORLD.h, transform: `scale(${scale})` }}>
           <svg className="lab-wires" viewBox={`0 0 ${WORLD.w} ${WORLD.h}`} width={WORLD.w} height={WORLD.h} aria-hidden="true">
             <defs>
               <marker id={arrow} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -177,6 +186,7 @@ export function LabCanvas({ design, selected = null, onSelect, onChange, onProbl
                 data-part={p.id}
                 style={style}
                 aria-pressed={selected === p.id}
+                aria-label={boxLabel(p)}
                 onClick={() => onSelect?.(p.id)}
                 onKeyDown={onKey(p)}
                 onPointerDown={startMove(p)}

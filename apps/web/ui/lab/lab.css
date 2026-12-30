@@ -94,8 +94,7 @@ button.lab-box:active { cursor: grabbing; }
 .lab-goals li { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-size: 13.5px; font-weight: 600; }
 .lab-note { font-size: 14px; color: var(--amber-ink); }
 .lab-caption { margin: -4px 0 0; font-size: 12.5px; color: var(--muted); }
-.lab-status:empty { display: none; }
-.lab-status { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 12px 16px; font-size: 14.5px; }
+.lab-status-box { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 12px 16px; font-size: 14.5px; }
 .lab-results { display: grid; gap: 8px; }
 .lab-goal-results { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 22px; font-weight: 600; }
 .lab-goal-results .met { color: var(--green-ink); }

@@ -46,7 +46,8 @@ export function Palette({ design, onAdd }: Props) {
       suppress.current = null;
     }, 0);
     const hit = document.elementFromPoint(e.clientX, e.clientY);
-    const inner = hit instanceof Element ? hit.closest<HTMLElement>(".lab-inner") : null;
+    // Only the design being edited takes drops, not the lesson's design drawn for comparison.
+    const inner = hit instanceof Element ? hit.closest<HTMLElement>(".lab-inner[data-editable]") : null;
     if (!inner) return;
     const r = inner.getBoundingClientRect();
     const s = Number(inner.dataset.scale) || 1;

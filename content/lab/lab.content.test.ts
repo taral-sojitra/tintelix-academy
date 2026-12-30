@@ -81,4 +81,10 @@ describe("Design Lab challenges", () => {
       }
     for (const s of Object.values(SLOTS)) expect(s.x + BOX.w <= WORLD.w && s.y + BOX.h <= WORLD.h).toBe(true);
   });
+
+  it("puts a load balancer added with a click off the Users → App server wire, so it doesn't look connected", () => {
+    const wireY = SLOTS.users.y + BOX.h / 2;
+    expect(SLOTS.app.y + BOX.h / 2).toBe(wireY);
+    expect(SLOTS.lb.y > wireY || SLOTS.lb.y + BOX.h < wireY).toBe(true);
+  });
 });

@@ -39,6 +39,9 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
   const [confirm, setConfirm] = useState(false);
   const [runId, setRunId] = useState(0);
   const edited = useRef(false);
+  const root = useRef<HTMLElement>(null);
+  /** What gets keyboard focus after the next change: a part just added, or the palette button of one just removed. */
+  const focusNext = useRef<string | null>(null);
   const [motion, setMotion] = useState(false);
 
   useEffect(() => {
@@ -50,8 +53,14 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
     void Promise.all([store.available(), loadSave(store, challenge)]).then(([ok, s]) => {
       if (!live) return;
       setKept(ok);
-      // Edits made while the save was loading win over it.
       if (!edited.current) setSave(s);
+      else
+        // Edits made while the save was loading win over its design, but never lose its pass.
+        setSave((cur) => {
+          const merged = { ...cur, passed: cur.passed || s.passed, touched: cur.touched || s.touched };
+          void writeSave(store, challenge.id, merged).catch(() => {});
+          return merged;
+        });
       setReady(true);
     });
     return () => {
@@ -72,8 +81,21 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
       setChanged(true);
     }
     setProblem(null);
-    if (selected && !design.parts.some((p) => p.id === selected)) setSelected(null);
+    const gone = selected ? save.design.parts.find((p) => p.id === selected && !design.parts.some((q) => q.id === p.id)) : undefined;
+    if (gone) {
+      setSelected(null);
+      focusNext.current = `.lab-palette button[aria-label="${PARTS[gone.kind].name}"]`;
+    }
+    const added = design.parts.find((p) => !save.design.parts.some((q) => q.id === p.id));
+    if (added) focusNext.current = `.lab-inner[data-editable] .lab-box[data-part="${added.id}"]`;
   };
+
+  useEffect(() => {
+    const sel = focusNext.current;
+    if (!sel) return;
+    focusNext.current = null;
+    root.current?.querySelector<HTMLElement>(sel)?.focus();
+  }, [save.design]);
 
   const run = () => {
     const r = evaluate(save.design, challenge.traffic);
@@ -107,7 +129,7 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
   const reference = useMemo(() => evaluate(challenge.reference, challenge.traffic), [challenge]);
 
   return (
-    <main className={`page lab-page${ready ? " lab-ready" : ""}`}>
+    <main ref={root} className={`page lab-page${ready ? " lab-ready" : ""}`}>
       <header className="page-head">
         <div className="crumb">
           <Link href="/lab">Design Lab</Link>
@@ -164,8 +186,15 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
             )}
           </div>
           {part && <PartPanel design={save.design} part={part} onChange={update} usersNote={usersPanel} />}
+          {/* Always in the page, empty until a run, so the first results are announced. */}
           <div role="status" className="lab-status">
-            {result ? <Results challenge={challenge} design={save.design} result={result} /> : changed ? "Changed since the last run" : null}
+            {result ? (
+              <div className="lab-status-box">
+                <Results challenge={challenge} design={save.design} result={result} />
+              </div>
+            ) : changed ? (
+              <div className="lab-status-box">Changed since the last run</div>
+            ) : null}
           </div>
           {save.passed && (
             <section className="lab-passed" aria-label="Passed ✓">
@@ -195,7 +224,7 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
             <ul>
               {KINDS.map((k) => (
                 <li key={k}>
-                  {PARTS[k].name}: about {num(PARTS[k].capacity)} requests a second per machine, {PARTS[k].workMs} ms each on average. {PARTS[k].source}
+                  {PARTS[k].name}: about {num(PARTS[k].capacity)} requests a second per machine, working on {PARTS[k].workers} at once, {PARTS[k].workMs} ms each on average. {PARTS[k].source}
                 </li>
               ))}
             </ul>

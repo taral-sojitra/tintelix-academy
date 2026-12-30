@@ -1,8 +1,6 @@
 import { checkGoals, PARTS, type LabResult } from "@tintelix/content/lab";
 import type { LabChallenge, LabDesign } from "@tintelix/schema";
-import { num } from "./wires";
-
-const pct = (x: number) => `${Math.round(x * 100)}%`;
+import { busyPct as pct, num } from "./wires";
 
 /** A part's name for the results, with which half of a database it means. */
 function partName(design: LabDesign, id: string, which?: "primary" | "replicas"): string {

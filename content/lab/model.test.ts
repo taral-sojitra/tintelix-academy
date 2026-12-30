@@ -131,4 +131,13 @@ describe("the load model", () => {
     expect(checkGoals(evaluate(d({ app: 1, db: 1 }, ["users>app", "app>db"]), traffic), goals).map((g) => g.met)).toEqual([false, false, true]);
     expect(checkGoals(evaluate(d({ app: 1, db: 1 }, ["app>db"]), traffic), goals)).toEqual([]);
   });
+
+  it("gives only the database a primary and replicas", () => {
+    const r = ok(evaluate(d({ lb: 1, app: 5, db: 3 }, ["users>lb", "lb>app", "app>db"]), traffic));
+    expect(r.parts.app!.primary).toBeUndefined();
+    expect(r.parts.lb!.replicas).toBeUndefined();
+    expect(r.parts.db!.primary).toBeCloseTo(0.06, 6);
+    const start = ok(evaluate(d({ app: 1, db: 2 }, ["users>app", "app>db"]), traffic));
+    expect(start.parts.app!.primary).toBeUndefined();
+  });
 });

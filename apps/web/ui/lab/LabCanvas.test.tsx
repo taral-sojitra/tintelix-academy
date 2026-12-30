@@ -191,4 +191,42 @@ describe("the Design Lab canvas", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cache" }));
     expect(box("cache")).toBeTruthy();
   });
+
+  it("names each box for a screen reader: part, machines and load", () => {
+    const d = setMachines(recipeRush.start, "app", 5);
+    const r = evaluate(d, recipeRush.traffic);
+    if (!r.ok) throw new Error("expected a run");
+    render(<Harness initial={d} loads={r.parts} />);
+    expect(box("app").getAttribute("aria-label")).toBe("App server, 5 machines, Overloaded: 394% busy · 4 idle");
+    expect(box("db").getAttribute("aria-label")).toBe(`Database, 1 machine, ${box("db").querySelector(".lab-busy")!.textContent}`);
+    expect(box("users").getAttribute("aria-label")).toBe("Users");
+  });
+
+  it("never shows 100% busy for a part that isn't overloaded", () => {
+    render(<Harness loads={{ app: { id: "app", kind: "app", onPath: true, busy: 0.996, idle: 0 } }} />);
+    expect(box("app").querySelector(".lab-busy")!.textContent).toBe("99% busy");
+  });
+
+  it("ignores drops on another canvas, such as the lesson's design", () => {
+    render(
+      <>
+        <Harness initial={addPart(recipeRush.start, "lb")} />
+        <LabCanvas design={addPart(recipeRush.start, "lb")} readOnly label="The lesson's design" />
+      </>,
+    );
+    const other = screen.getByRole("group", { name: "The lesson's design" });
+    const mine = () => [...screen.getByRole("group", { name: "Your design" }).querySelectorAll(".lab-wire")].map((w) => w.getAttribute("data-link")).sort();
+    drag(handle("users"), other.querySelector('.lab-box[data-part="lb"]'));
+    expect(mine()).toEqual(["app>db", "users>app"]);
+    document.elementFromPoint ??= () => null;
+    const spy = vi.spyOn(document, "elementFromPoint").mockReturnValue(other.querySelector(".lab-inner"));
+    const cache = screen.getByRole("button", { name: "Cache" });
+    act(() => {
+      fireEvent.pointerDown(cache, { pointerId: 1, clientX: 5, clientY: 5, button: 0 });
+      fireEvent.pointerMove(cache, { pointerId: 1, clientX: 300, clientY: 100 });
+      fireEvent.pointerUp(cache, { pointerId: 1, clientX: 300, clientY: 100 });
+    });
+    spy.mockRestore();
+    expect(current().parts.some((p) => p.kind === "cache")).toBe(false);
+  });
 });

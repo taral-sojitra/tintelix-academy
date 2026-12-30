@@ -167,7 +167,7 @@ export function evaluate(design: LabDesign, traffic: LabTraffic, opts: { samples
           c.failedAt ??= part.id;
         }
     }
-    if (split) {
+    if (split && kind === "db") {
       load.primary ??= 0;
       load.replicas ??= 0;
     }

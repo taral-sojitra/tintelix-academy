@@ -131,10 +131,10 @@ Each machine is a queue with workers, as in the Queueing lesson (M/M/c: random a
 
 | Part | Workers per machine | Average work | Capacity per machine | Source |
 |---|---|---|---|---|
-| Load balancer | 16 | 0.32 ms | 50,000 a second | Components: under 1 ms added. Capacity assumed for the Lab. |
+| Load balancer | 16 | 0.32 ms | 50,000 a second | Components: under 1 ms added. Capacity and workers assumed for the Lab. |
 | App server | 8 (cores) | 5 ms | 1,600 a second | Scaling lesson: 200 a second per core, 8-core machines. |
-| Cache | 50 | 0.5 ms | 100,000 a second | Components: about 0.5 ms from memory. Capacity assumed for the Lab. |
-| Database | 10 | 2 ms | 5,000 a second | Replication lesson: 5,000 a second per machine. Components: simple indexed read 1–10 ms. |
+| Cache | 50 | 0.5 ms | 100,000 a second | Components: about 0.5 ms from memory. Capacity and workers assumed for the Lab. |
+| Database | 10 | 2 ms | 5,000 a second | Replication lesson: 5,000 a second per machine. Components: simple indexed read 1–10 ms. Workers assumed for the Lab. |
 
 - **Busy** for a part = requests per machine ÷ capacity per machine. Without a load balancer, app servers count as one machine for this, and the box says how many sit idle. For a database with replicas, the primary and the replicas are worked out separately and the box shows both.
 - **Served:** a part at 100% busy or more gets through only capacity ÷ load of what reaches it; the rest are turned away, and parts after it see only what got through. "Serve every request" passes only when nothing is turned away.

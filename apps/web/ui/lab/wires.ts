@@ -28,7 +28,9 @@ export const pathOf = (pts: Point[]) => pts.map(([x, y], i) => `${i ? "L" : "M"}
 export type BusyLevel = "ok" | "warn" | "high" | "over";
 export const busyLevel = (busy: number): BusyLevel => (busy >= 1 ? "over" : busy >= 0.9 ? "high" : busy >= 0.7 ? "warn" : "ok");
 
-const pct = (x: number) => `${Math.round(x * 100)}%`;
+/** Busy as a percentage; never 100% for a part that isn't overloaded. */
+export const busyPct = (x: number) => `${x < 1 ? Math.min(99, Math.round(x * 100)) : Math.round(x * 100)}%`;
+const pct = busyPct;
 
 /** What a box says about its load after a run. */
 export function busyText(l: PartLoad): string {
