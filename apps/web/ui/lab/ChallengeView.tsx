@@ -100,7 +100,8 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
   };
 
   const t = challenge.traffic;
-  const usersBox = `${num(t.reads)} reads and ${num(t.writes)} writes a second`;
+  const usersBox = `${num(t.reads + t.writes)} a second`;
+  const usersPanel = `This challenge: ${num(t.reads)} reads and ${num(t.writes)} writes a second.`;
   const dots = useDots(save.design, result, runId, motion && !!result);
   const part = save.design.parts.find((p) => p.id === selected);
   const reference = useMemo(() => evaluate(challenge.reference, challenge.traffic), [challenge]);
@@ -162,7 +163,7 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
               </button>
             )}
           </div>
-          {part && <PartPanel design={save.design} part={part} onChange={update} usersNote={`This challenge: ${usersBox}.`} />}
+          {part && <PartPanel design={save.design} part={part} onChange={update} usersNote={usersPanel} />}
           <div role="status" className="lab-status">
             {result ? <Results challenge={challenge} design={save.design} result={result} /> : changed ? "Changed since the last run" : null}
           </div>

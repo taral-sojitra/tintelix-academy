@@ -173,4 +173,22 @@ describe("the Design Lab canvas", () => {
     expect(box("cache").querySelector(".lab-busy")!.className).toContain("busy-ok");
     expect(box("lb").querySelector(".lab-busy")!.textContent).toBe("Not on the path: it costs machines and does nothing");
   });
+
+  it("adds a part dropped from the palette, and still takes the next click after the drag", async () => {
+    render(<Harness />);
+    document.elementFromPoint ??= () => null;
+    const spy = vi.spyOn(document, "elementFromPoint").mockReturnValue(document.querySelector(".lab-inner"));
+    const lb = screen.getByRole("button", { name: "Load balancer" });
+    act(() => {
+      fireEvent.pointerDown(lb, { pointerId: 1, clientX: 5, clientY: 5, button: 0 });
+      fireEvent.pointerMove(lb, { pointerId: 1, clientX: 300, clientY: 100 });
+      fireEvent.pointerUp(lb, { pointerId: 1, clientX: 300, clientY: 100 });
+    });
+    spy.mockRestore();
+    expect(box("lb")).toBeTruthy();
+    // The browser sends no click to the dragged button once it's disabled; the next click elsewhere still counts.
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    fireEvent.click(screen.getByRole("button", { name: "Cache" }));
+    expect(box("cache")).toBeTruthy();
+  });
 });

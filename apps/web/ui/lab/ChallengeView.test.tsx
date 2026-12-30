@@ -47,7 +47,9 @@ describe("a Design Lab challenge", () => {
     expect(screen.getByText(/Every evening at 7, 6,000 people a second open recipes/)).toBeTruthy();
     expect(screen.getByRole("list", { name: "Goals" }).textContent).toBe("Serve every request (6,300 a second)p99 under 50 msAt most 8 machines");
     expect(boxes()).toEqual(["users", "app", "db"]);
-    expect(box("users").textContent).toContain("6,000 reads and 300 writes a second");
+    expect(box("users").querySelector(".lab-sub")!.textContent).toBe("6,300 a second");
+    pick("users");
+    expect(screen.getByRole("region", { name: "Users" }).textContent).toContain("This challenge: 6,000 reads and 300 writes a second.");
     expect(screen.getByRole("link", { name: "Design Lab" }).getAttribute("href")).toBe("/lab");
   });
 

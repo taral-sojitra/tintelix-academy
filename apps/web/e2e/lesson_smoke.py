@@ -2872,6 +2872,102 @@ async def dsa_guided_card_phone(page):
     return f"Guided solve on a phone: the page stays 390 px wide through the checkpoints, the code and the run ({widths})"
 
 
+async def _lab_drag(page, src, dst, dx=0, dy=0):
+    """Drags with the mouse from the middle of `src` to the middle of `dst` (or by dx, dy when dst is None)."""
+    a = await src.bounding_box()
+    x, y = a["x"] + a["width"] / 2, a["y"] + a["height"] / 2
+    if dst is not None:
+        b = await dst.bounding_box()
+        tx, ty = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+    else:
+        tx, ty = x + dx, y + dy
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(tx, ty, steps=10)
+    await page.mouse.up()
+
+
+async def lab_flow(page):
+    """Design Lab: the starting design overloads; the lesson's design, built by dragging and with the panel, passes and is kept."""
+    await page.goto(BASE + "/", wait_until="load")
+    await page.get_by_role("navigation", name="Sections").get_by_role("link", name="Design Lab").click()
+    await expect(page).to_have_url(re.compile(r"/lab$"))
+    await page.get_by_role("link", name=re.compile("Recipe site: dinner rush")).click()
+    await page.wait_for_selector(".lab-ready")
+    canvas = page.get_by_role("group", name="Your design")
+    box = lambda kind: canvas.locator(f'.lab-box[data-part="{kind}"]')
+    status = page.get_by_role("status")
+    await page.get_by_role("button", name="Run load").click()
+    await expect(status).to_contain_text("Overloaded: App server, 394% busy.")
+    palette = page.get_by_role("group", name="Add a part")
+    # A part dragged from the palette lands where it's dropped.
+    c = await canvas.bounding_box()
+    b = await palette.get_by_role("button", name="Load balancer").bounding_box()
+    await page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+    await page.mouse.down()
+    await page.mouse.move(c["x"] + 315, c["y"] + 70, steps=10)
+    await page.mouse.up()
+    await expect(box("lb")).to_have_count(1)
+    # The canvas's 1 px border puts the drop a pixel up and left of the point aimed at.
+    at = await box("lb").evaluate("e => [parseFloat(e.style.left), parseFloat(e.style.top)]")
+    assert abs(at[0] - 230) <= 2 and abs(at[1] - 34) <= 2, at
+    await palette.get_by_role("button", name="Cache").click()
+    await expect(status).to_have_text("Changed since the last run")
+    # A box moves where it's dragged, and a link is made by dragging from a handle onto a box.
+    before = await box("cache").evaluate("e => e.style.top")
+    await _lab_drag(page, box("cache"), None, 0, -40)
+    assert await box("cache").evaluate("e => e.style.top") != before, "the cache didn't move"
+    await _lab_drag(page, page.locator('.lab-handle[data-handle="users"]'), box("lb"))
+    await expect(page.locator('.lab-wire[data-link="users>lb"]')).to_have_count(1)
+    await expect(page.locator('.lab-wire[data-link="users>app"]')).to_have_count(0)
+    await box("lb").click()
+    await page.get_by_role("group", name="Sends requests to").get_by_role("button", name="App server").click()
+    await box("app").click()
+    await page.get_by_role("group", name="Sends requests to").get_by_role("button", name="Cache").click()
+    for _ in range(4):
+        await page.get_by_role("button", name="More app servers").click()
+    await page.get_by_role("button", name="Run load").click()
+    await expect(status).to_contain_text("✓ 8 machines")
+    await expect(status).to_contain_text("Busiest: App server, 79% busy.")
+    passed = page.get_by_role("region", name="Passed ✓")
+    await expect(passed).to_be_visible()
+    await expect(passed.get_by_role("group", name="The lesson's design").locator(".lab-box")).to_have_count(5)
+    await expect(passed.get_by_role("link", name="Caching")).to_have_attribute("href", "/system-design/caching")
+    await page.reload(wait_until="load")
+    await page.wait_for_selector(".lab-ready")
+    await expect(box("cache")).to_have_count(1)
+    await expect(box("app")).to_contain_text("×5")
+    await expect(page.get_by_role("region", name="Passed ✓")).to_be_visible()
+    await page.get_by_role("region", name="Passed ✓").get_by_role("link", name="Back to Design Lab").click()
+    await expect(page.locator(".lab-card .lab-badge")).to_have_text("Passed ✓")
+    return "Design Lab: the tab opens it; the starting design overloads (394%); a part drops from the palette where it's let go, a box moves and a link is made by dragging; the lesson's design passes on 8 machines; the design and the pass survive a reload and show on the Lab page"
+
+
+async def lab_phone(page):
+    """Design Lab on a phone: the canvas scrolls sideways inside the page, which never does; parts add and connect with buttons."""
+    await page.set_viewport_size({"width": 390, "height": 844})
+    await page.goto(BASE + "/lab/recipe-rush", wait_until="load")
+    await page.wait_for_selector(".lab-ready")
+    width = lambda: page.evaluate("document.documentElement.scrollWidth")
+    widths = [await width()]
+    scroller = page.get_by_role("group", name="Your design")
+    await scroller.evaluate("e => { e.scrollLeft = 400; }")
+    assert await scroller.evaluate("e => e.scrollLeft") > 0, "the canvas didn't scroll sideways"
+    widths.append(await width())
+    await _lab_drag(page, scroller.locator('.lab-box[data-part="db"]'), None, -30, 20)
+    widths.append(await width())
+    await page.get_by_role("group", name="Add a part").get_by_role("button", name="Load balancer").click()
+    await scroller.locator('.lab-box[data-part="users"]').click()
+    await page.get_by_role("group", name="Sends requests to").get_by_role("button", name="Load balancer").click()
+    await scroller.locator('.lab-box[data-part="lb"]').click()
+    await page.get_by_role("group", name="Sends requests to").get_by_role("button", name="App server").click()
+    await page.get_by_role("button", name="Run load").click()
+    await expect(page.get_by_role("status")).to_contain_text("Overloaded: App server, 394% busy.")
+    widths.append(await width())
+    assert widths == [390, 390, 390, 390], widths
+    return f"Design Lab on a phone: the canvas scrolls sideways and a box drags while the page stays 390 px wide ({widths}); parts add and connect with buttons, and a run reports"
+
+
 async def dsa_prediction_cards_flow(page):
     """A DSA prediction answered in its lesson comes back as a card on its paused frame, the code covered until answered."""
     await _dsa_prediction_card(page, phone=False)
@@ -4747,7 +4843,7 @@ async def main() -> None:
     failed = 0
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
-        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_task_cards_flow, api_task_cards_flow, api_task_cards_phone, linux_task_cards_flow, linux_task_cards_phone, sql_task_cards_phone, dsa_pattern_drill_flow, dsa_prediction_cards_flow, dsa_prediction_cards_phone, dsa_bug_card_flow, dsa_bug_card_phone, dsa_guided_card_flow, dsa_guided_card_phone, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, ms_module2, ms_module3, ms_module4, ms_module5, ms_module6, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_questions_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow, practice_flow, practice_phone_options, walk_reached_waits, api_practice_flow, linux_practice_flow, sql_practice_flow]:
+        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_task_cards_flow, api_task_cards_flow, api_task_cards_phone, linux_task_cards_flow, linux_task_cards_phone, sql_task_cards_phone, dsa_pattern_drill_flow, dsa_prediction_cards_flow, dsa_prediction_cards_phone, dsa_bug_card_flow, dsa_bug_card_phone, dsa_guided_card_flow, dsa_guided_card_phone, lab_flow, lab_phone, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, ms_module2, ms_module3, ms_module4, ms_module5, ms_module6, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_questions_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow, practice_flow, practice_phone_options, walk_reached_waits, api_practice_flow, linux_practice_flow, sql_practice_flow]:
             ctx = await browser.new_context(viewport={"width": 1440, "height": 900})
             page = await ctx.new_page()
             errors: list[str] = []

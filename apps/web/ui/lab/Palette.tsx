@@ -19,7 +19,8 @@ interface Props {
 export function Palette({ design, onAdd }: Props) {
   const id = useId();
   const drag = useRef<{ kind: LabPartKind; px: number; py: number; moved: boolean } | null>(null);
-  const suppress = useRef(false);
+  /** The button just dragged: the click a browser may send it after the drop isn't a second add. */
+  const suppress = useRef<LabPartKind | null>(null);
   const [ghost, setGhost] = useState<{ kind: LabPartKind; x: number; y: number } | null>(null);
 
   const down = (kind: LabPartKind) => (e: PointerEvent<HTMLButtonElement>) => {
@@ -39,7 +40,11 @@ export function Palette({ design, onAdd }: Props) {
     drag.current = null;
     setGhost(null);
     if (!g?.moved) return;
-    suppress.current = true;
+    suppress.current = g.kind;
+    // That click, if it comes, comes before any timer; a disabled button gets none at all.
+    setTimeout(() => {
+      suppress.current = null;
+    }, 0);
     const hit = document.elementFromPoint(e.clientX, e.clientY);
     const inner = hit instanceof Element ? hit.closest<HTMLElement>(".lab-inner") : null;
     if (!inner) return;
@@ -65,7 +70,7 @@ export function Palette({ design, onAdd }: Props) {
             aria-describedby={`${id}-${kind}`}
             disabled={there}
             onClick={() => {
-              if (suppress.current) suppress.current = false;
+              if (suppress.current === kind) suppress.current = null;
               else onAdd(kind);
             }}
             onPointerDown={down(kind)}
