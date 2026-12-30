@@ -464,7 +464,6 @@ describe("Spot the pattern", () => {
   // The pattern lessons: 2 (Arrays and Big O) to 22 (Greedy and intervals). Lesson 1 teaches the method; 23 and 24 use the patterns.
   const patternLessons = dsaLessons.slice(1, 22).map((l) => l.id);
   const topic = (id: string) => dsaLessons.find((l) => l.id === id)!.topic;
-  /** Words that hand over a lesson's pattern without the learner reading the problem's structure. */
   /** Words that hand over a lesson's pattern without the learner reading the problem's structure. A stem ends in *. */
   const GIVEAWAYS: Record<string, string[]> = {
     "dsa-arrays-big-o": ["prefix*", "big o"],
@@ -473,7 +472,7 @@ describe("Spot the pattern", () => {
     "dsa-two-pointers": ["pointer*"],
     "dsa-sliding-window": ["window*"],
     "dsa-binary-search": ["binary search*", "halv*", "bisect*"],
-    "dsa-recursion": ["recursi*"],
+    "dsa-recursion": ["recursi*", "recurse*"],
     "dsa-backtracking": ["backtrack*"],
     "dsa-linked-lists": ["linked", "node*"],
     "dsa-stacks-queues": ["stack*", "queue*"],
@@ -485,8 +484,8 @@ describe("Spot the pattern", () => {
     "dsa-topological-sort": ["topolog*", "prerequisite*", "depend*"],
     "dsa-dijkstra": ["dijkstra*", "shortest path*"],
     "dsa-union-find": ["union*", "disjoint"],
-    "dsa-dp-1d": ["dynamic programming", "memoi*"],
-    "dsa-dp-tables": ["dynamic programming", "memoi*", "table*"],
+    "dsa-dp-1d": ["dynamic programming", "memoi*", "memo", "memos"],
+    "dsa-dp-tables": ["dynamic programming", "memoi*", "memo", "memos", "table*"],
     "dsa-greedy-intervals": ["greedy", "interval*"],
   };
 
@@ -515,6 +514,9 @@ describe("Spot the pattern", () => {
     expect([names("two heaps", "heap*"), names("the cheapest", "heap*"), names("a Trie", "trie*")]).toEqual([true, false, true]);
     // A stem ends in *; anything else is a whole word or phrase, so "memo" stems can't catch "memory".
     expect([names("no extra memory", "memoi*"), names("recurring costs", "recursi*"), names("Big O", "big o"), names("big order", "big o"), names("the top k", "top k")]).toEqual([false, false, true, false, true]);
+    // The bare words the DP and recursion lessons use: a memo, to recurse.
+    const words = (o: string, text: string) => GIVEAWAYS[o]!.some((w) => names(text, w));
+    expect([words("dsa-dp-1d", "keep a memo"), words("dsa-dp-tables", "a memo of answers"), words("dsa-recursion", "recurse on each half"), words("dsa-dp-1d", "spare memory")]).toEqual([true, true, true, false]);
     const leaks = patterns().flatMap((q) =>
       q.options.flatMap((o) => [topic(o), ...GIVEAWAYS[o]!].filter((w) => names(q.prompt, w)).map((w) => `${q.id}: "${w}"`)),
     );

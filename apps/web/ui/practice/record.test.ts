@@ -40,6 +40,23 @@ describe("recordPrediction", () => {
       ]);
     });
 
+    it("adds one attempt when two loads backfill at once", async () => {
+      const store = openStore(new IDBFactory());
+      await store.setPref("dsa.predict.dsa-hashing", { buckets: 1 });
+      await Promise.all([backfillDsaPredictions(store, now), backfillDsaPredictions(store, now)]);
+      expect((await store.allAttempts()).map((a) => a.questionId)).toEqual(["learn:dsa-hashing/buckets"]);
+    });
+
+    it("ignores a kept answer that isn't one of the prediction's options", async () => {
+      const store = openStore(new IDBFactory());
+      // buckets has three options: 0, 1 and 2.
+      for (const junk of [7, -1, 1.5, Number.NaN]) {
+        await store.setPref("dsa.predict.dsa-hashing", { buckets: junk });
+        await backfillDsaPredictions(store, now);
+      }
+      expect([await store.allCards(), await store.allAttempts()]).toEqual([[], []]);
+    });
+
     it("makes nothing for a DSA prediction that isn't a card, however often it runs", async () => {
       const store = openStore(new IDBFactory());
       await store.setPref("dsa.predict.dsa-spotting-patterns", { hash: 0 });

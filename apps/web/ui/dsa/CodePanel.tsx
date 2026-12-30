@@ -49,7 +49,8 @@ export function CodePanel({
     // Measured against the scrolling box itself: offsetTop counts from the nearest positioned ancestor, which isn't the box.
     const offset = line.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
     box.scrollTop = Math.max(0, offset - box.clientHeight / 2 + line.clientHeight / 2);
-  }, [lit, lang, all]);
+    // `covered` too: revealing the code puts the lit line back, and the box must scroll to it.
+  }, [lit, lang, all, covered]);
   return (
     <section className={`dsa-code${all ? " all" : ""}${covered ? " covered" : ""}`} aria-label="Code">
       <div className="dsa-code-head">

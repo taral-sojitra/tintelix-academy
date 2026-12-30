@@ -93,7 +93,8 @@
 .px-dsa > * { min-width: 0; }
 .px-dsa h3 { margin: 0; font-size: 18px; }
 .px-dsa-run { margin: -6px 0 0; color: var(--muted); font-size: 13px; }
-.px-dsa-stage { border: 1px solid var(--border); border-radius: var(--radius); background: var(--stage, var(--surface)); padding: 12px; overflow-x: auto; }
+/* The scene draws its own frame (.tx-struct): this box only scrolls a wide structure inside the card. */
+.px-dsa-stage { overflow-x: auto; }
 .px-dsa .dsa-note { margin: 0; }
 .px-dsa .dsa-code { margin-bottom: 0; }
 .px-dsa-q { display: grid; gap: 8px; }

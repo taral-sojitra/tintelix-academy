@@ -34,20 +34,24 @@ export function bstSearch(t: Tracer, { tree: values, target }: In) {
   t.set("target", target);
   t.at("start", !root ? "An empty tree: nothing to find" : isBst(root) ? `Find ${target}: smaller left, bigger right` : "This tree breaks the left-smaller, right-bigger rule, so the search can miss");
   let n = root;
+  // Each move is told on arrival: a note that named the way before the move would answer the lesson's question.
+  let came = "";
   while (n) {
     t.count();
     tree.mark(n.id, "active");
     if (target === n.val) {
       tree.mark(n.id, "found");
-      t.at("step", `${n.val}: found it`);
+      t.at("step", `${came}${n.val}: found it`);
       return t.result(true);
     }
     const left = target < n.val;
-    t.at("step", `${target} is ${left ? "smaller" : "bigger"} than ${n.val}: go ${left ? "left" : "right"}`);
+    t.at("step", `${came}${target} is ${left ? "smaller" : "bigger"} than ${n.val}`);
     tree.mark(n.id, "done");
+    const from = n.val;
     n = left ? n.left : n.right;
+    came = n ? `${left ? "Left" : "Right"} to ${n.val}: ` : `Nothing to the ${left ? "left" : "right"} of ${from}: `;
   }
-  t.at("none", `The path ran out: ${target} isn't in the tree`);
+  t.at("none", `${came || "The path ran out: "}${target} isn't in the tree`);
   t.result(false);
 }
 

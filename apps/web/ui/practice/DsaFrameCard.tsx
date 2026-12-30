@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { dsaCode, getDsaLesson } from "@tintelix/content";
 import { parseListing, resolveAnchor, trace } from "@tintelix/dsa";
 import { createStructureScene, type StructureScene } from "@tintelix/stage";
+import type { Store } from "@tintelix/store";
 import { CodePanel, type Lang } from "../dsa/CodePanel";
-import { getStore } from "../store";
 import type { SessionCard } from "./data";
 import type { CardResult } from "./QuestionCard";
 import { optionOrder } from "./order";
@@ -19,11 +19,14 @@ import { useTaskCardFocus } from "./TaskParts";
  */
 export default function DsaFrameCard({
   card,
+  store,
   day,
   result,
   onAnswer,
 }: {
   card: SessionCard;
+  /** The session's store, for the learner's language. */
+  store: Store;
   /** Seeds the options' order with the card, as bank questions are: the same all day, different the next. */
   day: string;
   result: CardResult | null;
@@ -47,16 +50,15 @@ export default function DsaFrameCard({
   const [lang, setLang] = useState<Lang>("ts");
   useEffect(() => {
     let live = true;
-    void getStore()
-      .getPref<Lang>("dsa.lang", "ts")
-      .then((l) => live && setLang(l));
+    // A kept value that isn't a language the listings have falls back to TypeScript, as the lesson does.
+    void store.getPref<string>("dsa.lang", "ts").then((l) => live && setLang(l === "py" ? "py" : "ts"));
     return () => {
       live = false;
     };
-  }, []);
+  }, [store]);
   const chooseLang = (l: Lang) => {
     setLang(l);
-    void getStore().setPref("dsa.lang", l);
+    void store.setPref("dsa.lang", l);
   };
   const listing = useMemo(() => parseListing(code.listings[run.listing]![lang], lang), [code, run.listing, lang]);
   const lit = listing.sites[frame.site] ?? [];

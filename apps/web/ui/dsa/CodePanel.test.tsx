@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from "@testing-library/react";
+import { vi } from "vitest";
 import type { Listing } from "@tintelix/dsa";
 import { CodePanel } from "./CodePanel";
 
@@ -42,5 +43,23 @@ describe("CodePanel during a prediction", () => {
     expect(body.hasAttribute("inert")).toBe(false);
     expect(screen.queryByRole("button", { name: "Show the code" })).toBeNull();
     expect(container.querySelector<HTMLLIElement>(".dsa-code-body li.lit")!.dataset.n).toBe("5");
+  });
+});
+
+describe("CodePanel when the code is shown", () => {
+  it("scrolls to the lit line once covered code is revealed", () => {
+    // jsdom lays nothing out: the lit line sits 300 px down the box.
+    const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      return { top: this.classList.contains("lit") ? 300 : 0, height: 0, width: 0, left: 0, right: 0, bottom: 0, x: 0, y: 0, toJSON() {} } as DOMRect;
+    });
+    // The cards pass the listing's own array for the lit line, the same one before and after the reveal.
+    const lit = [30];
+    const long = listing(40);
+    const { container, rerender } = render(<CodePanel listing={long} lit={lit} lang="ts" onLang={() => {}} covered />);
+    const box = container.querySelector<HTMLElement>(".dsa-code-body")!;
+    expect(box.scrollTop).toBe(0);
+    rerender(<CodePanel listing={long} lit={lit} lang="ts" onLang={() => {}} covered={false} />);
+    expect(box.scrollTop).toBe(300);
+    rect.mockRestore();
   });
 });

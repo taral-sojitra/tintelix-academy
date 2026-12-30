@@ -17,13 +17,21 @@ import { SqlTaskCard } from "./SqlTaskCard";
 /** A DSA prediction card brings the structure scene, the tracer and the lessons' algorithms: loaded only when one comes up. */
 const DsaFrameCard = dynamic(() => import("./DsaFrameCard").catch(() => ({ default: DsaCardFailed })), {
   ssr: false,
-  loading: () => <p className="px-card px-loading">Loading the run…</p>,
+  loading: () => (
+    <p className="px-card px-loading" role="status">
+      Loading the run…
+    </p>
+  ),
 });
 
 /** A Find the bug card brings the same: the tracer, the structure scene and its buggy run, loaded only when one comes up. */
 const DsaBugCard = dynamic(() => import("./DsaBugCard").catch(() => ({ default: DsaCardFailed })), {
   ssr: false,
-  loading: () => <p className="px-card px-loading">Loading the code…</p>,
+  loading: () => (
+    <p className="px-card px-loading" role="status">
+      Loading the code…
+    </p>
+  ),
 });
 
 /** In place of a DSA card whose code didn't load (offline, or a deploy replaced it): skipping marks nothing. */
@@ -120,7 +128,7 @@ export function ReviewSession({
         </button>
       </div>
       {card.content.kind === "dsa" ? (
-        <DsaFrameCard key={card.id} card={card} day={dayKey(now())} result={result} onAnswer={answer} onSkip={next} />
+        <DsaFrameCard key={card.id} card={card} store={store} day={dayKey(now())} result={result} onAnswer={answer} onSkip={next} />
       ) : card.content.kind === "bug" ? (
         <DsaBugCard key={card.id} card={card} store={store} result={result} onAnswer={answer} onSkip={next} />
       ) : task?.subject === "sql" ? (
