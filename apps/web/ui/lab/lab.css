@@ -106,3 +106,15 @@ button.lab-box:active { cursor: grabbing; }
 .lab-how { font-size: 14px; color: var(--ink-2); }
 .lab-how summary { cursor: pointer; font-weight: 600; color: var(--ink); }
 .lab-how ul { margin: 8px 0; padding-left: 20px; display: grid; gap: 4px; }
+
+/* The Design Lab page */
+.lab-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.lab-card { display: grid; gap: 8px; padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.lab-card:hover { text-decoration: none; border-color: var(--border-strong); }
+.lab-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.lab-card-title { font-family: var(--head); font-size: 19px; font-weight: 650; }
+.lab-card-line { color: var(--ink-2); font-size: 14.5px; }
+.lab-card-goals { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.lab-badge { flex: none; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); }
+.lab-card.passed .lab-badge { background: var(--green-soft); border-color: color-mix(in srgb, var(--green) 50%, var(--border)); color: var(--green-ink); }
+.lab-more { margin-top: 18px; color: var(--muted); font-size: 14px; }
