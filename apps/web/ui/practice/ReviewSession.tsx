@@ -17,6 +17,11 @@ import { SqlTaskCard } from "./SqlTaskCard";
  * A review session over a list fixed when it starts: one card at a time, marked at once, then the verdict, the
  * explanation and a link to the lesson step; at the end, how many were right.
  */
+/** A task subject with no card: never at runtime, and a type error once a new subject joins TaskCardContent. */
+function unhandled(task: never): never {
+  throw new Error(`No card for task ${JSON.stringify(task)}`);
+}
+
 export function ReviewSession({
   cards,
   store,
@@ -91,8 +96,10 @@ export function ReviewSession({
         <SqlTaskCard key={card.id} content={task} engines={engines} result={result} onResult={(correct, sql) => answer(sql, correct)} />
       ) : task?.subject === "api" ? (
         <ApiTaskCard key={card.id} content={task} result={result} onResult={(correct, request) => answer(request, correct)} />
-      ) : task ? (
+      ) : task?.subject === "linux" ? (
         <LinuxTaskCard key={card.id} content={task} result={result} onResult={(correct, command) => answer(command, correct)} />
+      ) : task ? (
+        unhandled(task)
       ) : (
         <QuestionCard key={card.id} card={card} day={dayKey(now())} result={result} onAnswer={answer} />
       )}

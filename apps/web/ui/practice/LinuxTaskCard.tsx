@@ -16,7 +16,7 @@ interface Machine {
   shell: Shell;
   entries: RunResult[];
   feedback: ShellFeedback | null;
-  /** The lines typed so far of a command that isn't finished (the > prompt): the answer is the whole command. */
+  /** The command that isn't finished yet (the > prompt, or a program's question): the answer recorded when it's done. */
   typed: string;
 }
 
@@ -39,9 +39,10 @@ export function LinuxTaskCard({ content, result, onResult }: { content: LinuxTas
 
   const submit = (line: string) => {
     const m = machine;
-    // A line at the > prompt, or one answering a program's question, finishes the command before it: the answer
-    // kept is the whole thing.
-    const whole = m.shell.waiting() ? `${m.typed}\n${line}` : line;
+    // A line at the > prompt joins the command before it. A line answering a program's question finishes that
+    // command, and the answer kept is the command alone: an answer can be a secret, like a passphrase.
+    const before = m.shell.waiting();
+    const whole = before === "more" ? `${m.typed}\n${line}` : before === "answer" ? m.typed : line;
     const ran = m.shell.run(line);
     m.typed = ran.waiting ? whole : "";
     m.entries = ran.clear ? [] : [...m.entries, ran];
@@ -77,6 +78,8 @@ export function LinuxTaskCard({ content, result, onResult }: { content: LinuxTas
   };
 
   const giveUp = () => {
+    // A command left half typed (an open quote, a question) would swallow the solution: clear it first.
+    if (machine.shell.waiting()) interrupt();
     setDraft(task.solution);
     if (marked.current) return;
     marked.current = true;

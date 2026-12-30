@@ -207,6 +207,7 @@ import { dpTablesQuestions } from "./dsa/dp-tables";
 import { greedyIntervalsQuestions } from "./dsa/greedy-intervals";
 import { spottingPatternsQuestions } from "./dsa/spotting-patterns";
 import { wordLadderQuestions } from "./dsa/word-ladder";
+import { patternQuestions } from "./dsa/patterns";
 
 export { learnCards } from "./learn";
 
@@ -473,4 +474,6 @@ export const practiceQuestions: Question[] = [
   // DSA, Solving new problems
   ...spottingPatternsQuestions,
   ...wordLadderQuestions,
+  // DSA, Spot the pattern: statements for lessons 2–22, each card counted towards its pattern's lesson
+  ...patternQuestions,
 ];

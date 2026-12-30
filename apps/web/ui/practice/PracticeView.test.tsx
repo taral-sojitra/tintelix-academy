@@ -6,6 +6,7 @@ import { schedule } from "@tintelix/practice";
 import { openStore, type Store } from "@tintelix/store";
 import { PRACTICE_HOME } from "./events";
 import { PracticeView } from "./PracticeView";
+import { dsaLessons, practiceQuestions } from "@tintelix/content";
 
 const now = new Date(2026, 11, 27, 10);
 const yesterday = new Date(2026, 11, 26, 9);
@@ -81,5 +82,33 @@ describe("the Practice page", () => {
     });
     expect(await screen.findByRole("button", { name: "Start review" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1, name: "Practice" })).toBeTruthy();
+  });
+
+  describe("the Spot the pattern drill", () => {
+    const four = ["dsa-hashing", "dsa-two-pointers", "dsa-binary-search", "dsa-sliding-window"];
+    const reach = async (store: Store) => {
+      for (const id of four) {
+        const steps = dsaLessons.find((l) => l.id === id)!.steps;
+        await store.saveStep(id, steps.findIndex((s) => s.part === "spot"), steps.length);
+      }
+    };
+    const unlockedCount = practiceQuestions.filter((q) => q.type === "pattern" && q.options.every((o) => four.includes(o))).length;
+
+    it("offers the drill once a pattern card is unlocked, and runs it", async () => {
+      const store = openStore(new IDBFactory());
+      await reach(store);
+      render(<PracticeView store={store} now={now} />);
+      expect(await screen.findByRole("heading", { name: "Spot the pattern" })).toBeTruthy();
+      expect(screen.getByText(`${unlockedCount} problem statements unlocked`, { exact: false })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Practise spotting patterns" }));
+      expect(await screen.findByText(`Card 1 of ${unlockedCount}`)).toBeTruthy();
+      expect(document.querySelector(".px-card .eyebrow")?.textContent).toBe("DSA · Spot the pattern");
+    });
+
+    it("isn't offered before any pattern card is unlocked", async () => {
+      render(<PracticeView store={openStore(new IDBFactory())} now={now} />);
+      await screen.findByRole("heading", { name: "No cards yet" });
+      expect(screen.queryByRole("button", { name: "Practise spotting patterns" })).toBeNull();
+    });
   });
 });

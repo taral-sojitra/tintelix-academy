@@ -6,11 +6,12 @@ import { answerLabel, optionOrder, QuestionCard } from "./QuestionCard";
 
 describe("a question card", () => {
   it("doesn't give the answer away by position: options show shuffled, the same way all day for one question", () => {
-    const optioned = practiceQuestions.filter((q) => q.type === "choice" || q.type === "tradeoff");
+    const optioned = practiceQuestions.filter((q) => q.type === "choice" || q.type === "tradeoff" || q.type === "pattern");
     const firstIsRight: string[] = [];
     const positions = [0, 0, 0, 0, 0];
     for (const q of optioned) {
-      const right = q.type === "choice" ? q.options[q.answer]! : q.type === "tradeoff" ? q.options[q.answer]!.text : "";
+      const shownQ = toSessionCard(`q:${q.id}`)!.content;
+      const right = shownQ.kind === "question" && (shownQ.question.type === "choice" || shownQ.question.type === "pattern") ? shownQ.question.options[shownQ.question.answer]! : q.type === "tradeoff" ? q.options[q.answer]!.text : "";
       render(<QuestionCard card={toSessionCard(`q:${q.id}`)!} day="2026-12-27" result={null} onAnswer={() => {}} />);
       const shown = screen.getAllByRole("button").map((b) => b.textContent);
       // On one day, the same question always shows the same order.
@@ -67,5 +68,22 @@ describe("a question card", () => {
       "Your answer (orders a second)",
       "Your answer",
     ]);
+  });
+
+  describe("a Spot the pattern card", () => {
+    it("shows DSA · Spot the pattern, never its topic, until it's answered", () => {
+      const { container } = render(<QuestionCard card={toSessionCard("q:spot-01")!} day="2026-12-27" result={null} onAnswer={() => {}} />);
+      expect(container.querySelector(".eyebrow")?.textContent).toBe("DSA · Spot the pattern");
+      expect(screen.getAllByRole("button").map((b) => b.textContent).sort()).toEqual(["Binary search", "Hashing", "Sliding window", "Two pointers"]);
+      // The answer's topic shows only as one of the four options.
+      for (const b of container.querySelectorAll("button")) b.remove();
+      expect(container.textContent).not.toContain("Hashing");
+    });
+
+    it("names the right topic and the signal once answered", () => {
+      render(<QuestionCard card={toSessionCard("q:spot-01")!} day="2026-12-27" result={{ correct: false, answer: 1 }} onAnswer={() => {}} />);
+      expect(screen.getByText("Not quite: it's Hashing.")).toBeTruthy();
+      expect(screen.getByText(/The signal:/).closest("p")?.textContent).toContain("remember each price and where it was");
+    });
   });
 });
