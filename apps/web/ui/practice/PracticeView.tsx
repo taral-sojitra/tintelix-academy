@@ -11,6 +11,16 @@ import { ReviewSession } from "./ReviewSession";
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** The Practice page: what's due, the weakest topic and mastery, or a review session once one starts. */
+/** The cards in a random order (Fisher–Yates). */
+function shuffled<T>(xs: readonly T[]): T[] {
+  const out = [...xs];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
 export function PracticeView({ store: given, now: fixed }: { store?: Store; now?: Date } = {}) {
   const store = given ?? getStore();
   const [data, setData] = useState<PracticeData | null>(null);
@@ -98,6 +108,18 @@ export function PracticeView({ store: given, now: fixed }: { store?: Store; now?
                 Practise it
               </button>
             </p>
+          )}
+          {data.patternCards.length > 0 && (
+            <section className="px-drill" aria-labelledby="px-drill">
+              <div>
+                <h2 id="px-drill">Spot the pattern</h2>
+                <p>{plural(data.patternCards.length, "problem statement", "problem statements")} unlocked: read each one and pick the pattern it needs.</p>
+              </div>
+              {/* A fresh order every time, so the order can't be learned. */}
+              <button type="button" className="btn" onClick={() => setSession({ cards: shuffled(data.patternCards), countNew: false })}>
+                Practise spotting patterns
+              </button>
+            </section>
           )}
           {data.subjects.length > 0 && (
             <section className="px-mastery" aria-labelledby="px-mastery">

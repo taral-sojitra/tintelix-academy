@@ -6,8 +6,8 @@ import { schedule } from "@tintelix/practice";
 import { openStore } from "@tintelix/store";
 import { subjects } from "@tintelix/content";
 import { answerCard, loadPractice, nextCardText, practiceIndex, toSessionCard } from "./data";
-import { countDue, dayKey, furthestByLesson, NEW_PREF } from "./due";
-import { apiLessons, linuxLessons, sqlLessons } from "@tintelix/content";
+import { countDue, dayKey, furthestByLesson, NEW_PREF, unlocked } from "./due";
+import { apiLessons, dsaLessons, linuxLessons, practiceQuestions, sqlLessons } from "@tintelix/content";
 
 const now = new Date(2026, 11, 27, 10);
 /** The bank questions as the index offers them, in site order. */
@@ -209,5 +209,65 @@ describe("the index Home carries", () => {
     expect(index.fresh.filter((f) => f.pref?.startsWith("linux-tasks:")).length).toBe(81);
     expect(Object.keys(index).sort()).toEqual(["cards", "fresh", "walk"]);
     expect(gzipSync(JSON.stringify(index)).length).toBeLessThan(22_000);
+  });
+});
+
+describe("Spot the pattern cards in Practice", () => {
+  const spotAt = (id: string) => dsaLessons.find((l) => l.id === id)!.steps.findIndex((s) => s.part === "spot");
+  const stepsOf = (id: string) => dsaLessons.find((l) => l.id === id)!.steps.length;
+  const patterns = practiceQuestions.filter((q) => q.type === "pattern");
+  // spot-01's options: Hashing (its answer), Two pointers, Binary search and Sliding window.
+  const four = ["dsa-hashing", "dsa-two-pointers", "dsa-binary-search", "dsa-sliding-window"];
+  const reach = async (store: ReturnType<typeof openStore>, ids: string[]) => {
+    for (const id of ids) await store.saveStep(id, spotAt(id), stepsOf(id));
+  };
+  const within = (ids: string[]) => patterns.filter((q) => q.type === "pattern" && q.options.every((o) => ids.includes(o))).map((q) => `q:${q.id}`);
+
+  it("keeps a pattern card locked until every lesson its options name has reached its spot step", () => {
+    const entry = practiceIndex().fresh.find((f) => f.card === "q:spot-01")!;
+    const furthest = (ids: string[]) => new Map(ids.map((id) => [id, spotAt(id)]));
+    expect(unlocked(entry, furthest(["dsa-hashing"]), new Map())).toBe(false);
+    expect(unlocked(entry, furthest(four.slice(0, 3)), new Map())).toBe(false);
+    expect(unlocked(entry, furthest(four), new Map())).toBe(true);
+    expect(unlocked(entry, new Map([...furthest(four), ["dsa-sliding-window", spotAt("dsa-sliding-window") - 1]]), new Map())).toBe(false);
+  });
+
+  it("puts new pattern cards after every lesson 2–22 card, at lesson 23's spot step, in the bank's order", () => {
+    const fresh = practiceIndex().fresh.map((f) => f.card);
+    const ids = new Set(patterns.map((q) => `q:${q.id}`));
+    const pattern = fresh.filter((c) => ids.has(c));
+    expect(pattern).toEqual(patterns.map((q) => `q:${q.id}`));
+    const lessons2to22 = new Set(dsaLessons.slice(1, 22).map((l) => l.id));
+    const lastLessonCard = Math.max(...practiceIndex().fresh.flatMap((f, i) => (lessons2to22.has(f.lesson) && !ids.has(f.card) ? [i] : [])));
+    expect(fresh.indexOf(pattern[0]!)).toBeGreaterThan(lastLessonCard);
+    // Lesson 23's own questions up to its spot step come first; those after it (none today) would follow.
+    const lesson23 = practiceIndex().fresh.filter((f) => f.lesson === "dsa-spotting-patterns" && f.at <= spotAt("dsa-spotting-patterns")).map((f) => fresh.indexOf(f.card));
+    expect(Math.max(...lesson23)).toBeLessThan(fresh.indexOf(pattern[0]!));
+  });
+
+  it("shows a pattern card's options as lesson topics, counts it towards its own lesson, and links to its pattern card", () => {
+    const c = toSessionCard("q:spot-01")!;
+    expect(c.content.kind === "question" && c.content.question.type === "pattern" && c.content.question.options).toEqual(["Hashing", "Two pointers", "Binary search", "Sliding window"]);
+    expect([c.topic, c.lessonId, c.href]).toEqual(["Hashing", "dsa-hashing", "/dsa/hashing#spot"]);
+  });
+
+  it("leaves pattern cards out of a topic's session, new or due", async () => {
+    const store = openStore(new IDBFactory());
+    await reach(store, four);
+    await answerCard(store, toSessionCard("q:spot-16")!, 1, 900, new Date(2026, 11, 20, 10));
+    const data = await loadPractice(store, now);
+    const ids = new Set(patterns.map((q) => `q:${q.id}`));
+    for (const id of four) expect(data.topicCards(id).map((c) => c.id).filter((c) => ids.has(c)), id).toEqual([]);
+    expect(data.topicCards("dsa-hashing").length).toBeGreaterThan(0);
+  });
+
+  it("offers every unlocked pattern card, seen or new, as the drill", async () => {
+    const store = openStore(new IDBFactory());
+    expect((await loadPractice(store, now)).patternCards).toEqual([]);
+    await reach(store, four);
+    await answerCard(store, toSessionCard("q:spot-16")!, 1, 900, new Date(2026, 11, 20, 10));
+    const drill = (await loadPractice(store, now)).patternCards.map((c) => c.id);
+    expect(drill.sort()).toEqual(within(four).sort());
+    expect(drill).toContain("q:spot-16");
   });
 });

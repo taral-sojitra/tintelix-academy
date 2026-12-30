@@ -2,10 +2,11 @@
 .px-page { display: grid; gap: 22px; }
 .px-note { margin: 0; padding: 10px 14px; border-radius: var(--radius); border: 1px solid var(--amber); background: var(--amber-soft); color: var(--amber-ink); }
 
-.px-empty, .px-due, .px-end, .px-duecard { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; padding: 18px 20px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow); }
+.px-empty, .px-due, .px-drill, .px-end, .px-duecard { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; padding: 18px 20px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow); }
 .px-empty { display: grid; justify-items: start; }
 .px-empty h2, .px-due h2, .px-end h2, .px-duecard h2 { margin: 0; font-size: 20px; }
-.px-empty p, .px-due p, .px-end p, .px-duecard p { margin: 4px 0 0; color: var(--muted); }
+.px-drill h2 { margin: 0; font-size: 17px; }
+.px-empty p, .px-due p, .px-drill p, .px-end p, .px-duecard p { margin: 4px 0 0; color: var(--muted); }
 .px-end { display: grid; justify-items: start; }
 
 .px-weak { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0; font-weight: 600; }

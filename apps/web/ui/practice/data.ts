@@ -82,8 +82,10 @@ export interface PracticeData {
   weakest: TopicMastery | null;
   /** Every card the learner has, soonest due first ("Practise anyway"). */
   cards: SessionCard[];
-  /** A topic's cards, soonest due first, then its unseen questions on reached steps. */
+  /** A topic's cards, soonest due first, then its unseen questions on reached steps; never a Spot the pattern card. */
   topicCards(lessonId: string): SessionCard[];
+  /** The Spot the pattern drill: every unlocked pattern card, seen or new, in bank order (the drill shuffles them). */
+  patternCards: SessionCard[];
 }
 
 /** "Practise anyway" draws at most this many cards. */
@@ -92,6 +94,12 @@ export const ANYWAY_LIMIT = 20;
 let index: ReturnType<typeof lessonSteps> | null = null;
 const lessonsIndex = () => (index ??= lessonSteps());
 const questions = new Map(practiceQuestions.map((q) => [q.id, q]));
+/** Whether a card id is a Spot the pattern card, whose lesson is its answer. */
+const isPattern = (card: string) => card.startsWith("q:") && questions.get(card.slice(2))?.type === "pattern";
+/** Where a lesson's pattern card is: its spot step. */
+const spotAt = (lesson: string) => lessonsIndex().get(lesson)?.steps.indexOf("spot") ?? -1;
+/** Spot the pattern cards queue at lesson 23's pattern card, after every lesson they draw on, not beside their answer. */
+const PATTERN_PLACE = "dsa-spotting-patterns";
 
 /** Subjects taught by a walkthrough then tasks, whose questions sit on walkthrough steps. */
 const WALK_SUBJECTS = ["apis", "sql", "linux"];
@@ -107,17 +115,26 @@ export function practiceIndex(): PracticeIndex {
   const place = new Map<string, number>();
   for (const id of subjects.flatMap((x) => x.modules.flatMap((m) => m.lessons.map((l) => l.id)))) if (!place.has(id)) place.set(id, place.size);
   const rank = (lesson: string) => place.get(lesson) ?? Number.MAX_SAFE_INTEGER;
-  const entries = practiceQuestions.map((q) => ({ id: q.id, lesson: q.lesson, at: lessonsIndex().get(q.lesson)?.steps.indexOf(q.step) ?? -1 }));
-  const siteOrder = <T extends { lesson: string; at: number }>(xs: T[]) =>
+  const entries = practiceQuestions.map((q) => ({
+    id: q.id,
+    lesson: q.lesson,
+    at: lessonsIndex().get(q.lesson)?.steps.indexOf(q.step) ?? -1,
+    ...(q.type === "pattern" ? { also: q.options.filter((o) => o !== q.lesson).map((o): [string, number] => [o, spotAt(o)]), place: { lesson: PATTERN_PLACE, at: spotAt(PATTERN_PLACE) } } : {}),
+  }));
+  // A pattern card sorts by its place, so its neighbours never give its answer away.
+  const key = (x: { lesson: string; at: number; place?: { lesson: string; at: number } }) => x.place ?? x;
+  const siteOrder = <T extends { lesson: string; at: number; place?: { lesson: string; at: number } }>(xs: T[]) =>
     xs
-      .map((x, i) => ({ x, i }))
-      .sort((a, b) => rank(a.x.lesson) - rank(b.x.lesson) || a.x.lesson.localeCompare(b.x.lesson) || a.x.at - b.x.at || a.i - b.i)
+      .map((x, i) => ({ x, i, k: key(x) }))
+      .sort((a, b) => rank(a.k.lesson) - rank(b.k.lesson) || a.k.lesson.localeCompare(b.k.lesson) || a.k.at - b.k.at || a.i - b.i)
       .map(({ x }) => x);
   // A lesson's tasks come after its walkthrough, so they count on past its last step, in the lesson's own order.
   const steps = (lesson: string) => lessonsIndex().get(lesson)?.steps.length ?? 0;
   const taskIndex = (c: TaskCardContent) => TASK_LESSONS[c.subject].find((l) => l.id === c.lessonId)!.tasks.findIndex((t) => t.id === c.task.id);
   const tasks = [...taskCards.entries()].map(([card, c]) => ({ card, lesson: c.lessonId, at: steps(c.lessonId) + taskIndex(c), pref: `${TASK_PREFS[c.subject]}${c.lessonId}` }));
-  const fresh: FreshEntry[] = siteOrder([...entries.map((q) => ({ card: `q:${q.id}`, lesson: q.lesson, at: q.at })), ...tasks]);
+  const fresh: FreshEntry[] = siteOrder([...entries.map((q) => ({ card: `q:${q.id}`, lesson: q.lesson, at: q.at, ...(q.also ? { also: q.also } : {}), ...(q.place ? { place: q.place } : {}) })), ...tasks]).map(
+    ({ place: _place, ...f }: FreshEntry & { place?: unknown }) => f,
+  );
   return (built = {
     fresh,
     cards: [...practiceQuestions.map((q) => `q:${q.id}`), ...learnCards.map((id) => `learn:${id}`), ...tasks.map((t) => t.card)],
@@ -142,7 +159,9 @@ export function toSessionCard(id: string): SessionCard | null {
     const q = questions.get(id.slice(2));
     const lesson = q && lessonsIndex().get(q.lesson);
     if (!q || !lesson) return null;
-    return { id, subject: lesson.subject, topic: lesson.topic, lessonId: q.lesson, stepId: q.step, level: q.level, href: stepLink(q.lesson, q.step), content: { kind: "question", question: q } };
+    // A pattern card's options are lesson ids; it shows their topics.
+    const question = q.type === "pattern" ? { ...q, options: q.options.map((o) => lessonsIndex().get(o)?.topic ?? o) } : q;
+    return { id, subject: lesson.subject, topic: lesson.topic, lessonId: q.lesson, stepId: q.step, level: q.level, href: stepLink(q.lesson, q.step), content: { kind: "question", question } };
   }
   if (id.startsWith("learn:")) {
     const p = predictionCard(id.slice(6));
@@ -183,10 +202,12 @@ export async function loadPractice(store: Store, now: Date): Promise<PracticeDat
     subjects: m.subjects,
     weakest: weakest(m.topics),
     cards: soonest.map((c) => toSessionCard(c.questionId)).filter(present),
+    // In a topic's own session every pattern card's answer would be that topic, so they stay out.
     topicCards: (lessonId) => [
-      ...soonest.filter((c) => c.lessonId === lessonId).map((c) => toSessionCard(c.questionId)),
-      ...index.fresh.filter((f) => f.lesson === lessonId && !seen.has(f.card) && f.at >= 0 && unlocked(f, furthest, solved)).map((f) => toSessionCard(f.card)),
+      ...soonest.filter((c) => c.lessonId === lessonId && !isPattern(c.questionId)).map((c) => toSessionCard(c.questionId)),
+      ...index.fresh.filter((f) => f.lesson === lessonId && !isPattern(f.card) && !seen.has(f.card) && f.at >= 0 && unlocked(f, furthest, solved)).map((f) => toSessionCard(f.card)),
     ].filter(present),
+    patternCards: index.fresh.filter((f) => isPattern(f.card) && unlocked(f, furthest, solved)).map((f) => toSessionCard(f.card)).filter(present),
   };
 }
 

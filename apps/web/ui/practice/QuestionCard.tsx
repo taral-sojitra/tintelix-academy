@@ -88,7 +88,7 @@ export function QuestionCard({ card, day, result, onAnswer }: { card: SessionCar
   // under a learner, even at midnight.
   const [shown] = useState(() => (options ? (q ? optionOrder(options.length, `${q.id}:${day}`) : options.map((_, i) => i)) : []));
   /** A trade-off explains every option below the verdict instead. */
-  const why = c.kind === "prediction" ? c.prediction.why : q?.type === "pattern" ? q.signal : q && q.type !== "tradeoff" ? q.why : "";
+  const why = c.kind === "prediction" ? c.prediction.why : q?.type === "pattern" ? `**The signal:** ${q.signal}` : q && q.type !== "tradeoff" ? q.why : "";
   const move = (i: number, by: number) => setOrder((o) => {
     const next = [...o];
     [next[i], next[i + by]] = [next[i + by]!, next[i]!];
@@ -111,8 +111,9 @@ export function QuestionCard({ card, day, result, onAnswer }: { card: SessionCar
   };
   return (
     <article ref={root} tabIndex={-1} className={`px-card${answered ? (result.correct ? " right" : " wrong") : ""}`}>
+      {/* A pattern card's topic is its answer, so its eyebrow names the drill instead. */}
       <span className="eyebrow">
-        {card.subject} · {card.topic}
+        {card.subject} · {q?.type === "pattern" ? "Spot the pattern" : card.topic}
       </span>
       {c.kind === "prediction" && (
         <>

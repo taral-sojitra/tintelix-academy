@@ -39,6 +39,8 @@ export interface FreshEntry {
   lesson: string;
   at: number;
   pref?: string;
+  /** More steps it waits for, as [lesson, step index]: a Spot the pattern card waits for every lesson it offers. */
+  also?: [string, number][];
 }
 
 /** Which tasks each pref lists as solved: the pref key, then its task ids. */
@@ -54,9 +56,12 @@ export async function readSolved(store: Store, index: PracticeIndex): Promise<So
   return new Map(keys.map((k, i) => [k, Array.isArray(lists[i]) ? lists[i]! : []]));
 }
 
-/** Whether a candidate is unlocked: a question once its step is reached, a task once it's solved. */
-export const unlocked = (f: FreshEntry, furthest: ReadonlyMap<string, number>, solved: Solved) =>
-  f.pref ? (solved.get(f.pref) ?? []).includes(f.card.slice(f.card.indexOf("/") + 1)) : (furthest.get(f.lesson) ?? -1) >= f.at;
+/** Whether a candidate is unlocked: a question once its step (and any `also` step) is reached, a task once it's solved. */
+export const unlocked = (f: FreshEntry, furthest: ReadonlyMap<string, number>, solved: Solved) => {
+  if (f.pref) return (solved.get(f.pref) ?? []).includes(f.card.slice(f.card.indexOf("/") + 1));
+  const reached = (lesson: string, at: number) => (furthest.get(lesson) ?? -1) >= at;
+  return reached(f.lesson, f.at) && (f.also ?? []).every(([lesson, at]) => reached(lesson, at));
+};
 
 /** Today's new cards, by card id: unseen, unlocked, in site order, within what's left of today's limit. */
 export function freshCards(index: PracticeIndex, seen: ReadonlySet<string>, furthest: ReadonlyMap<string, number>, solved: Solved, introduced: number): string[] {
