@@ -15,6 +15,10 @@ const patternLessons = dsaLessons.slice(1, 22).map((l) => l.id);
 const distinct = (xs: unknown[]) => new Set(xs.map(show)).size === xs.length;
 
 describe("Guided solve", () => {
+  it("has one guided solve for each pattern lesson, 2 (Arrays and Big O) to 22 (Greedy and intervals), in lesson order", () => {
+    expect(guided.map((q) => q.id)).toEqual(dsaLessons.slice(1, 22).map((l) => `guided-${l.slug}`));
+  });
+
   it("resolves the two pointers guided solve, with answers from the real run", () => {
     const c = dsaGuidedCard("guided-two-pointers")!;
     expect(c).toMatchObject({ lessonId: "dsa-two-pointers", slug: "two-pointers", stepId: "practice", run: "pattern", problem: { slug: "two-sum-ii-input-array-is-sorted", title: "Two Sum II - Input Array Is Sorted" } });
@@ -46,8 +50,10 @@ describe("Guided solve", () => {
       expect(distinct(q.clarify.options)).toBe(true);
       expect(new Set(q.clarify.answer).size).toBe(2);
       for (const a of q.clarify.answer) expect(a).toBeLessThan(q.clarify.options.length);
-      // The brute force's time is the lesson's own slow run's, where it has one.
-      if (lesson.runs.slow) expect(q.brute.options[q.brute.answer], "the slow run's time").toBe(lesson.runs.slow.time);
+      // The brute force's time is the named run's: the lesson's slow run, where that's this problem's brute force.
+      if (q.brute.run) expect(q.brute.options[q.brute.answer], `${q.brute.run}'s time`).toBe(lesson.runs[q.brute.run]!.time);
+      // A lesson whose slow run is the slow way to its pattern run's problem names it.
+      if (lesson.runs.slow && q.run === "pattern") expect(q.brute.run, "the slow run named").toBe("slow");
       expect(new Set(q.pattern.misses).size).toBe(3);
       for (const m of q.pattern.misses) expect(patternLessons.filter((id) => id !== q.lesson), m).toContain(m);
     });
@@ -73,8 +79,14 @@ describe("Guided solve", () => {
       const lesson = getDsaLesson(q.lesson.replace(/^dsa-/, ""))!;
       const run = lesson.runs[q.run]!;
       const algo = dsaCode[lesson.slug]!.algos[run.algo]!;
-      const inputs = [...lesson.presets.filter((p) => !loopsOn(run, p.id)).map((p) => p.input), q.test.input];
-      const cases: OrderCase[] = inputs.map((input) => ({ args: argsFor(lesson.input, input, run.args), want: trace(algo, structuredClone(input)).result ?? null }));
+      // The lesson's presets, the test, and any inputs kept for this check; each answer is what the code as written returns.
+      const inputs = [...lesson.presets.filter((p) => !loopsOn(run, p.id)).map((p) => p.input), ...(q.code.cases ?? []), q.test.input];
+      const tsCode = parseListing(dsaCode[lesson.slug]!.listings[run.listing]!.ts, "ts").code;
+      const cases: OrderCase[] = inputs.map((input) => {
+        const args = argsFor(lesson.input, input, run.args);
+        return { args, want: runTsListing(tsCode, structuredClone(args)) ?? null };
+      });
+      expect(show(cases.at(-1)!.want), "the code's test answer is the run's").toBe(show(trace(algo, structuredClone(q.test.input)).result));
       for (const lang of python ? (["ts", "py"] as const) : (["ts"] as const)) {
         const [from, to] = q.code[lang];
         const code = parseListing(dsaCode[lesson.slug]!.listings[run.listing]![lang], lang).code;
@@ -85,7 +97,9 @@ describe("Guided solve", () => {
         // The order as written returns the test's answer, and no other order returns every answer.
         const testArgs = argsFor(lesson.input, q.test.input, run.args);
         expect(show(lang === "ts" ? runTsListing(code, structuredClone(testArgs)) : runPyListing(code, testArgs)), `${lang}: as written`).toBe(show(cases.at(-1)!.want));
-        expect(otherOrders(code, lang, from, to, cases), `${lang}: other orders that work`).toEqual([]);
+        // No other order works, but those listed as just as good: independent lines whose order doesn't matter.
+        const sorted = (os: number[][]) => os.map((o) => o.join(",")).sort();
+        expect(sorted(otherOrders(code, lang, from, to, cases)), `${lang}: other orders that work`).toEqual(sorted(q.code.also?.[lang] ?? []));
       }
       // Up to 719 orders per language, each time-limited: an order that loops forever costs the whole limit.
     }, 120_000);

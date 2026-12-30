@@ -48,11 +48,20 @@ export const Question = z.discriminatedUnion("type", [
     leetcode: z.string().regex(/^[a-z0-9-]+$/),
     restate: z.object({ options: z.array(z.string().min(1)).length(3), answer: z.number().int().min(0), why: z.string().min(1) }),
     clarify: z.object({ options: z.array(z.string().min(1)).length(4), answer: z.array(z.number().int().min(0)).length(2), why: z.string().min(1) }),
-    edge: z.object({ preset: z.string().min(1), label: z.string().min(1), wrong: z.array(z.unknown()).min(2).max(3), why: z.string().min(1) }),
-    brute: z.object({ options: z.array(z.string().min(1)).length(4), answer: z.number().int().min(0), why: z.string().min(1) }),
+    edge: z.object({ preset: z.string().min(1), label: z.string().min(1), wrong: z.array(z.unknown()).min(1).max(3), why: z.string().min(1) }),
+    // `run`: the lesson run whose time the right option must be (its slow run, when that's this problem's brute force).
+    brute: z.object({ options: z.array(z.string().min(1)).length(4), answer: z.number().int().min(0), why: z.string().min(1), run: z.string().min(1).optional() }),
     pattern: z.object({ misses: z.array(z.string().min(1)).length(3), why: z.string().min(1) }),
-    code: z.object({ ts: z.tuple([z.number().int().min(1), z.number().int().min(1)]), py: z.tuple([z.number().int().min(1), z.number().int().min(1)]) }),
-    test: z.object({ label: z.string().min(1), input: z.record(z.string(), z.unknown()), wrong: z.array(z.unknown()).min(2).max(3) }),
+    // `also`: other orders of the block that work just as well (independent lines), as indices into it; the build checks
+    // that exactly these work, and the card accepts them.
+    code: z.object({
+      ts: z.tuple([z.number().int().min(1), z.number().int().min(1)]),
+      py: z.tuple([z.number().int().min(1), z.number().int().min(1)]),
+      also: z.object({ ts: z.array(z.array(z.number().int().min(0))), py: z.array(z.array(z.number().int().min(0))) }).optional(),
+      // More inputs for the order check alone, never shown: an order can return the right answers, only far too slowly.
+      cases: z.array(z.record(z.string(), z.unknown())).optional(),
+    }),
+    test: z.object({ label: z.string().min(1), input: z.record(z.string(), z.unknown()), wrong: z.array(z.unknown()).min(1).max(3) }),
   }),
 ]);
 export type Question = z.infer<typeof Question>;
