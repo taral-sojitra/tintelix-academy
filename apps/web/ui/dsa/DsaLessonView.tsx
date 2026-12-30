@@ -14,6 +14,7 @@ import { InputPanel } from "./InputPanel";
 import { PatternCard } from "./PatternCard";
 import { PracticeList } from "./PracticeList";
 import { PredictCard } from "./PredictCard";
+import { recordPrediction } from "../practice/record";
 
 const FRAME_MS = 700;
 const SPEEDS = [0.5, 1, 1.5, 2] as const;
@@ -145,6 +146,8 @@ export function DsaLessonView({ slug }: { slug: string }) {
     playRequests.current += 1;
     setAnswers(next);
     void getStore().setPref(`dsa.predict.${lesson.id}`, next);
+    // The answer is a Practice attempt too, and a first answer makes the prediction's review card.
+    void recordPrediction(getStore(), lesson.id, step.id, i, i === step.predict!.answer);
     setFrameIndex((f) => Math.min(f + 1, slice.end));
     setPlaying(true);
   };
@@ -239,7 +242,7 @@ export function DsaLessonView({ slug }: { slug: string }) {
       </div>
       <div className="lesson-right">
         <DsaNarrative step={step} index={stepIndex} total={steps.length} outputs={outputs} />
-        {step.predict && source.kind === "step" && <PredictCard predict={step.predict} chosen={answers[step.id]} open={asking} onPick={pick} />}
+        {step.predict && source.kind === "step" && <PredictCard predict={step.predict} seed={`${lesson.id}/${step.id}`} chosen={answers[step.id]} open={asking} onPick={pick} />}
         {step.compare && (
           <div className="dsa-compare">
             {step.compare.map((r) => (

@@ -1,7 +1,7 @@
 /**
  * The lesson predictions that become Practice cards, as "<lesson id>/<step id>" (spec §Rules). A prediction is listed
  * when its step's title, explanation, code and question are enough to answer it; one that needs the lesson's data
- * panels, a scene or an earlier step stays out.
+ * panels, a scene or an earlier step stays out. Every DSA prediction is listed: its card draws the frame it pauses on.
  */
 export const learnCards: string[] = [
   // SQL
@@ -50,4 +50,43 @@ export const learnCards: string[] = [
   "linux-environment/not-exported",
   "linux-bash-scripting/set-e",
   "linux-ssh/remote-command",
+  // DSA: every prediction, since its card draws the paused frame the question is asked on, but lesson 23's: they ask
+  // which tool a problem needs while the stage already draws that tool, which tests nothing in review
+  "dsa-how-to-solve/brainstorm",
+  "dsa-arrays-big-o/insert",
+  "dsa-arrays-big-o/prefix",
+  "dsa-strings/indices",
+  "dsa-strings/counts",
+  "dsa-hashing/buckets",
+  "dsa-hashing/one-pass",
+  "dsa-two-pointers/inward",
+  "dsa-two-pointers/dedupe",
+  "dsa-sliding-window/slide",
+  "dsa-sliding-window/grow-shrink",
+  "dsa-binary-search/halve",
+  "dsa-binary-search/rotated",
+  "dsa-recursion/stack",
+  "dsa-recursion/fib",
+  "dsa-backtracking/forks",
+  "dsa-backtracking/backtrack",
+  "dsa-linked-lists/reverse",
+  "dsa-linked-lists/floyd",
+  "dsa-stacks-queues/stack",
+  "dsa-stacks-queues/mono",
+  "dsa-binary-trees/pre",
+  "dsa-binary-trees/level",
+  "dsa-binary-search-trees/search",
+  "dsa-binary-search-trees/bounds",
+  "dsa-heaps/push",
+  "dsa-heaps/top-k",
+  "dsa-tries/build",
+  "dsa-bfs-dfs/bfs",
+  "dsa-bfs-dfs/steps",
+  "dsa-topological-sort/kahn",
+  "dsa-dijkstra/dijkstra",
+  "dsa-union-find/union-find",
+  "dsa-dp-1d/memo",
+  "dsa-dp-tables/edit",
+  "dsa-greedy-intervals/pattern",
+  "dsa-word-ladder/graph",
 ];

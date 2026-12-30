@@ -54,7 +54,7 @@ describe("Home's Due today card", () => {
     const reached = packagesReached(resolve(__dirname, "DueCard.tsx"));
     expect([...reached].filter((p) => /^@tintelix\/(content|schema)$|^@tintelix\/practice$|^ts-fsrs|^zod/.test(p))).toEqual([]);
     expect(index.fresh.find((f) => f.card === "q:latency-which-number")).toEqual({ card: "q:latency-which-number", lesson: "latency-percentiles", at: 2 });
-    expect(index.cards).toContain("learn:sql-null/not-mumbai");
-    expect(index.cards).toContain("q:estimation-average-rate");
+    expect(index.learn).toContain("learn:sql-null/not-mumbai");
+    expect(index.fresh.map((f) => f.card)).toContain("q:estimation-average-rate");
   });
 });

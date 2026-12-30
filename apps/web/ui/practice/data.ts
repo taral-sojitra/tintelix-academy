@@ -1,8 +1,9 @@
 import type { ShopOptions } from "@tintelix/api";
-import { apiLessons, learnCards, lessonSteps, linuxLessons, practiceQuestions, predictionCard, sqlLessons, subjects, type PredictionCard } from "@tintelix/content";
+import { apiLessons, dsaPredictionCard, learnCards, lessonSteps, linuxLessons, practiceQuestions, predictionCard, sqlLessons, subjects, type DsaPredictionCard, type PredictionCard } from "@tintelix/content";
 import { dueToday, mark, mastery, nextDue, schedule, weakest, type SubjectMastery, type TopicMastery } from "@tintelix/practice";
 import type { Answer, ApiTask, Question, ShellLesson, ShellTask, SqlTask } from "@tintelix/schema";
 import type { Store } from "@tintelix/store";
+import { backfillDsaPredictions } from "./record";
 import { dayKey, freshCards, furthestByLesson, NEW_PREF, readSolved, unlocked, type FreshEntry, type PracticeIndex } from "./due";
 
 /** A SQL lesson task as a card, with what its database needs to run it the way its lesson does. */
@@ -39,8 +40,15 @@ export interface LinuxTaskContent {
 /** A lesson task as a card: the task, and what its engine needs to run it the way its lesson does. */
 export type TaskCardContent = SqlTaskContent | ApiTaskContent | LinuxTaskContent;
 
-/** What a card asks: a bank question, a lesson prediction with its step, or a lesson task to solve again. */
-export type CardContent = { kind: "question"; question: Question } | { kind: "prediction"; prediction: PredictionCard } | { kind: "task"; task: TaskCardContent };
+/**
+ * What a card asks: a bank question, a lesson prediction with its step, a DSA prediction on its paused frame, or a
+ * lesson task to solve again.
+ */
+export type CardContent =
+  | { kind: "question"; question: Question }
+  | { kind: "prediction"; prediction: PredictionCard }
+  | { kind: "dsa"; dsa: DsaPredictionCard }
+  | { kind: "task"; task: TaskCardContent };
 
 /** Task cards are applied skill, so they weigh as level 2 in mastery. */
 export const TASK_LEVEL = 2;
@@ -137,7 +145,7 @@ export function practiceIndex(): PracticeIndex {
   );
   return (built = {
     fresh,
-    cards: [...practiceQuestions.map((q) => `q:${q.id}`), ...learnCards.map((id) => `learn:${id}`), ...tasks.map((t) => t.card)],
+    learn: learnCards.map((id) => `learn:${id}`),
     walk: subjects.filter((x) => WALK_SUBJECTS.includes(x.id)).flatMap((x) => x.modules.flatMap((m) => m.lessons.filter((l) => isOwn(l, x.id)).map((l) => l.id))),
   });
 }
@@ -165,9 +173,12 @@ export function toSessionCard(id: string): SessionCard | null {
   }
   if (id.startsWith("learn:")) {
     const p = predictionCard(id.slice(6));
-    const lesson = p && lessonsIndex().get(p.lessonId);
-    if (!p || !lesson) return null;
-    return { id, subject: lesson.subject, topic: lesson.topic, lessonId: p.lessonId, stepId: p.stepId, level: 1, href: stepLink(p.lessonId, p.stepId), content: { kind: "prediction", prediction: p } };
+    const d = p ? null : dsaPredictionCard(id.slice(6));
+    const of = p ?? d;
+    const lesson = of && lessonsIndex().get(of.lessonId);
+    if (!of || !lesson) return null;
+    const content: CardContent = p ? { kind: "prediction", prediction: p } : { kind: "dsa", dsa: d! };
+    return { id, subject: lesson.subject, topic: lesson.topic, lessonId: of.lessonId, stepId: of.stepId, level: 1, href: stepLink(of.lessonId, of.stepId), content };
   }
   if (id.startsWith("task:")) {
     const t = taskCards.get(id);
@@ -182,6 +193,8 @@ const present = (c: SessionCard | null): c is SessionCard => c !== null;
 
 /** Everything the Practice page and Home's card show, read from this device. */
 export async function loadPractice(store: Store, now: Date): Promise<PracticeData> {
+  // DSA predictions answered before they were cards get theirs first, so they count below.
+  await backfillDsaPredictions(store, now);
   const [available, cards, attempts, progress, newPref] = await Promise.all([store.available(), store.allCards(), store.allAttempts(), store.allProgress(), store.getPref(NEW_PREF, { day: "", count: 0 })]);
   const furthest = furthestByLesson(progress, new Set(practiceIndex().walk));
   const solved = await readSolved(store, practiceIndex());
@@ -223,7 +236,8 @@ export function nextCardText(next: Date, now: Date): string {
 /** Whether an answer to a card is right. A task card marks itself, by running the answer in its engine. */
 export function isRight(card: SessionCard, answer: Answer): boolean {
   if (card.content.kind === "task") throw new Error("A task card is marked by its engine: pass correct to answerCard.");
-  return card.content.kind === "question" ? mark(card.content.question, answer) : answer === card.content.prediction.answer;
+  const c = card.content;
+  return c.kind === "question" ? mark(c.question, answer) : answer === (c.kind === "dsa" ? c.dsa.answer : c.prediction.answer);
 }
 
 /**

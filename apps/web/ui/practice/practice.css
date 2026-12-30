@@ -87,3 +87,15 @@
   .px-shop .api-ref td:first-child { white-space: normal; }
   .px-shop .api-ref td { overflow-wrap: break-word; }
 }
+
+/* A DSA prediction card: the paused frame, the move that led there, the code (covered until answered), the question. */
+.px-dsa { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.px-dsa > * { min-width: 0; }
+.px-dsa h3 { margin: 0; font-size: 18px; }
+.px-dsa-run { margin: -6px 0 0; color: var(--muted); font-size: 13px; }
+.px-dsa-stage { border: 1px solid var(--border); border-radius: var(--radius); background: var(--stage, var(--surface)); padding: 12px; overflow-x: auto; }
+.px-dsa .dsa-note { margin: 0; }
+.px-dsa .dsa-code { margin-bottom: 0; }
+.px-dsa-q { display: grid; gap: 8px; }
+.px-dsa-q .px-q { margin: 0; }
+.px-loading { color: var(--muted); }

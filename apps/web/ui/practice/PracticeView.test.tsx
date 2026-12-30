@@ -105,9 +105,11 @@ describe("the Practice page", () => {
       expect(document.querySelector(".px-card .eyebrow")?.textContent).toBe("DSA · Spot the pattern");
     });
 
-    it("isn't offered before any pattern card is unlocked", async () => {
-      render(<PracticeView store={openStore(new IDBFactory())} now={now} />);
-      await screen.findByRole("heading", { name: "No cards yet" });
+    it("isn't offered before any pattern card is unlocked, though the overview shows", async () => {
+      const store = openStore(new IDBFactory());
+      await withDueCards(store);
+      render(<PracticeView store={store} now={now} />);
+      await screen.findByRole("button", { name: "Start review" });
       expect(screen.queryByRole("button", { name: "Practise spotting patterns" })).toBeNull();
     });
   });
