@@ -133,7 +133,10 @@ export default function DsaGuidedCard({
   );
   const values = (vs: unknown[]) => vs.map((v) => literal(v, lang));
 
-  const code = c.code[lang];
+  const [givenLang, givenOrder] = given[5]?.split(":") ?? [];
+  // Once answered, the code keeps the language it was given in, whatever language is shown after.
+  const codeLang: Lang = step === 5 && answered && (givenLang === "ts" || givenLang === "py") ? givenLang : lang;
+  const code = c.code[codeLang];
   const block = code.lines.slice(code.from - 1, code.to);
   const move = (k: number, by: number) => {
     const o = [...order];
@@ -145,7 +148,6 @@ export default function DsaGuidedCard({
       <code>{code.lines[n - 1] || " "}</code>
     </li>
   );
-  const [givenLang, givenOrder] = given[5]?.split(":") ?? [];
 
   const verdictFor = (k: number): ReactNode => {
     const right = rights[k];
@@ -180,7 +182,7 @@ export default function DsaGuidedCard({
       </div>
       <h3>Guided solve: {c.problem.title}</h3>
       <p className="px-q">{c.prompt}</p>
-      <p ref={heading} tabIndex={-1} className="px-guided-step">
+      <p ref={heading} tabIndex={-1} className="px-guided-step" role="heading" aria-level={4}>
         Step {step + 1} of 7: {STEP_NAMES[step]}
       </p>
 
@@ -218,14 +220,19 @@ export default function DsaGuidedCard({
         </>
       )}
       {step === 2 && choice(2, <>What should it return for {c.edge.label}?</>, values(c.edge.options), shuffled.edge, 0)}
-      {step === 3 && choice(3, "Start with the brute force: how slow is it?", c.brute.options, shuffled.brute, c.brute.answer)}
+      {step === 3 && (
+        <>
+          <p className="px-guided-approach">The brute force: {c.brute.approach}</p>
+          {choice(3, "Start with the brute force: how slow is it?", c.brute.options, shuffled.brute, c.brute.answer)}
+        </>
+      )}
       {step === 4 && choice(4, "Which pattern beats it?", c.pattern.options, shuffled.pattern, 0)}
       {step === 5 && (
         <>
           <p className="px-guided-ask">Put the marked lines back in order.</p>
           <section className="dsa-code px-guided-code" aria-label="Code">
             <ol className="px-guided-fixed">{Array.from({ length: Math.min(AROUND, code.from - 1) }, (_, k) => codeLine(code.from - Math.min(AROUND, code.from - 1) + k))}</ol>
-            <ol className="px-guided-block">
+            <ol className="px-guided-block" aria-label="The marked lines, to put in order">
               {(answered ? givenOrder!.split(",").map(Number) : order).map((i, k, all) => (
                 <li key={i} data-i={i} data-n={code.from + k}>
                   <code>{block[i]}</code>
@@ -256,7 +263,7 @@ export default function DsaGuidedCard({
           <b>{bold}</b> {why}
           {step === 5 && why && (
             <pre className="px-guided-right">
-              <code>{c.code[(givenLang as Lang) ?? lang].lines.slice(c.code[(givenLang as Lang) ?? lang].from - 1, c.code[(givenLang as Lang) ?? lang].to).join("\n")}</code>
+              <code>{block.join("\n")}</code>
             </pre>
           )}
         </div>
@@ -270,6 +277,20 @@ export default function DsaGuidedCard({
       )}
       {done && (
         <>
+          {/* Straight after the last verdict, and announced, so the result is heard before the run. */}
+          <div className="px-guided-end" role="status">
+            <p>
+              <b>
+                {7 - missed.length} of 7 right{missed.length ? `: you missed ${names(missed)}.` : "."}
+              </b>
+            </p>
+            <p>
+              {c.problem.related ? "Now try a related problem on LeetCode:" : "Now solve it on LeetCode:"}{" "}
+              <a href={leetcodeUrl(c.problem.slug)} target="_blank" rel="noreferrer">
+                {c.problem.title}
+              </a>
+            </p>
+          </div>
           <RunPlayer
             frames={testRun.frames}
             start={0}
@@ -287,19 +308,6 @@ export default function DsaGuidedCard({
               </>
             }
           />
-          <div className="px-guided-end">
-            <p>
-              <b>
-                {7 - missed.length} of 7 right{missed.length ? `: you missed ${names(missed)}.` : "."}
-              </b>
-            </p>
-            <p>
-              Now solve it on LeetCode:{" "}
-              <a href={leetcodeUrl(c.problem.slug)} target="_blank" rel="noreferrer">
-                {c.problem.title}
-              </a>
-            </p>
-          </div>
         </>
       )}
     </article>

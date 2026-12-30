@@ -93,6 +93,19 @@ function tsReturns(code: string, cases: OrderCase[]): boolean {
   }
 }
 
+/** The strict TypeScript errors a listing has, by message: a learner's code must compile, not only run. */
+let lastProgram: ts.Program | undefined;
+function tsErrors(code: string): Set<string> {
+  const name = "/listing.ts";
+  const options: ts.CompilerOptions = { strict: true, noEmit: true, target: ts.ScriptTarget.ES2022, lib: ["lib.es2022.d.ts"], types: [], skipLibCheck: true };
+  const host = ts.createCompilerHost(options);
+  const read = host.getSourceFile.bind(host);
+  host.getSourceFile = (file, language, ...rest) => (file === name ? ts.createSourceFile(file, code, language) : read(file, language, ...rest));
+  // The last program's lib files are reused, so only the listing is parsed again.
+  lastProgram = ts.createProgram([name], options, host, lastProgram);
+  return new Set(ts.getPreEmitDiagnostics(lastProgram).map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n")));
+}
+
 const ORDERS_HARNESS = `
 import json, sys, types, signal
 req = json.loads(sys.stdin.read())
@@ -129,7 +142,14 @@ export function otherOrders(code: string, lang: "ts" | "py", from: number, to: n
   const all = [...orders(block.length)].slice(1);
   const codes = all.map((o) => [...lines.slice(0, from - 1), ...o.map((i) => block[i]!), ...lines.slice(to)].join("\n"));
   let works: boolean[];
-  if (lang === "ts") works = codes.map((c) => tsReturns(c, cases));
+  if (lang === "ts") {
+    works = codes.map((c) => tsReturns(c, cases));
+    // An order that runs must also compile: one with a strict error the code as written doesn't have fails.
+    if (works.some(Boolean)) {
+      const known = tsErrors(code);
+      works = works.map((ok, i) => ok && [...tsErrors(codes[i]!)].every((e) => known.has(e)));
+    }
+  }
   else {
     const r = spawnSync("python3", ["-I", "-c", ORDERS_HARNESS], { input: JSON.stringify({ codes, cases, limit: ORDER_LIMIT_MS / 1000 }), encoding: "utf8", timeout: 300_000 });
     if (r.status !== 0) throw new Error(r.stderr || r.error?.message || "python3 failed");

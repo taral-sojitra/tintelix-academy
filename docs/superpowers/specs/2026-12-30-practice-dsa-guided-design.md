@@ -17,7 +17,7 @@ Practise the method lesson 1 teaches, end to end, on a real problem. HLD: "Guide
 | 3 | Examples | picks what it should return for an edge case | the lesson's edge preset, from the real run |
 | 4 | Brute force | picks its time from 4 | written; equal to the lesson's slow run's time where it has one |
 | 5 | Pattern | picks the pattern from 4 lesson topics | the lesson itself |
-| 6 | Code | puts 4–6 shuffled lines back in order, inside the rest of the lesson's code, in their language | the lesson's code; the build runs every other order, in both languages, and each must fail |
+| 6 | Code | puts 4–6 shuffled lines back in order, inside the rest of the lesson's code, in their language | the lesson's code, three lines either side of the block; the build runs every other order, in both languages, and each must fail or be listed as working too |
 | 7 | Test | picks what it returns on a small example | the real run, which then plays on the lesson's picture with Back, Next and To the end |
 
 2. **The end:** "5 of 7 right: you missed Clarify and Code." and "Now solve it on LeetCode: <title>", linking the lesson's problem from its practice list.
@@ -28,7 +28,7 @@ Practise the method lesson 1 teaches, end to end, on a real problem. HLD: "Guide
    - every written answer is one of its options; Clarify has two distinct answers; the pattern's misses are three other lessons from 2–22;
    - the edge and test answers come from the real run, and their wrong options differ from it and from each other; the test input is valid for the lesson;
    - the brute force answer equals the lesson's slow run's time where it has one;
-   - the code block is 4–6 distinct, non-blank lines, and every other order of them fails a lesson preset or the test input, in TypeScript and Python (each run time-limited, so an order that loops forever counts as failing);
+   - the code block is 4–6 distinct, non-blank lines, and every other order of them fails a lesson preset, the test input or a check-only input, in TypeScript and Python (each run time-limited, so an order that loops forever counts as failing; a TypeScript order with a strict type error the code as written doesn't have fails too). An order that is correct in general is listed as working too, and the card accepts it with "Right: this order works too.";
    - all text is language-neutral (the existing TypeScript/Python rule).
 6. **PR 3's deferred minors:** the two pointers bug prompt ("two numbers at different positions") and its first bad frame's marks; "1 ways"; the fix lines wrap; a load-failure test for the bug card; whys can't quote the changed line; five bug inputs show their values (BST, binary search, BFS, union-find, tries).
 

@@ -46,11 +46,14 @@ export const Question = z.discriminatedUnion("type", [
     type: z.literal("guided"),
     run: z.string().min(1),
     leetcode: z.string().regex(/^[a-z0-9-]+$/),
+    // The LeetCode problem is a related one, not the lesson's own: the card says "try a related problem".
+    related: z.literal(true).optional(),
     restate: z.object({ options: z.array(z.string().min(1)).length(3), answer: z.number().int().min(0), why: z.string().min(1) }),
     clarify: z.object({ options: z.array(z.string().min(1)).length(4), answer: z.array(z.number().int().min(0)).length(2), why: z.string().min(1) }),
     edge: z.object({ preset: z.string().min(1), label: z.string().min(1), wrong: z.array(z.unknown()).min(1).max(3), why: z.string().min(1) }),
     // `run`: the lesson run whose time the right option must be (its slow run, when that's this problem's brute force).
-    brute: z.object({ options: z.array(z.string().min(1)).length(4), answer: z.number().int().min(0), why: z.string().min(1), run: z.string().min(1).optional() }),
+    // `approach`: the brute force in words, where no lesson run is it (otherwise the run's label names it).
+    brute: z.object({ options: z.array(z.string().min(1)).length(4), answer: z.number().int().min(0), why: z.string().min(1), run: z.string().min(1).optional(), approach: z.string().min(1).optional() }),
     pattern: z.object({ misses: z.array(z.string().min(1)).length(3), why: z.string().min(1) }),
     // `also`: other orders of the block that work just as well (independent lines), as indices into it; the build checks
     // that exactly these work, and the card accepts them.

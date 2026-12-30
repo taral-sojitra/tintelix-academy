@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -146,5 +148,64 @@ describe("a guided solve card", () => {
     for (const a of c.clarify.answer) click(c.clarify.options[a]!);
     click("Check");
     expect(document.querySelector(".px-verdict")!.classList.contains("is-right")).toBe(true);
+  });
+
+  it("keeps an answered code block in the language it was given in, whatever language is shown after", async () => {
+    const c = dsaGuidedCard("guided-two-pointers")!;
+    card("guided-two-pointers");
+    throughPattern(c);
+    arrange([0, 1, 2, 3, 4]);
+    click("Check");
+    // Two pointers' TypeScript block has five lines and its Python block four.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Python" }));
+    });
+    expect(document.querySelector(".px-verdict b")!.textContent).toBe("Right.");
+    expect([...document.querySelectorAll(".px-guided-block li code")].map((e) => e.textContent!.trim())).toEqual(["if (sum < target) {", "lo++;", "} else {", "hi--;", "}"]);
+  });
+
+  it("names the brute force it asks about", () => {
+    const c = dsaGuidedCard("guided-two-pointers")!;
+    card("guided-two-pointers");
+    click(c.restate.options[0]!);
+    click("Next step");
+    for (const a of c.clarify.answer) click(c.clarify.options[a]!);
+    click("Check");
+    click("Next step");
+    click(literal(c.edge.options[0], "ts"));
+    click("Next step");
+    expect(document.querySelector(".px-guided-approach")!.textContent).toBe("The brute force: Every pair");
+  });
+
+  it("says when the LeetCode problem is a related one rather than the same", () => {
+    for (const [id, words] of [["guided-two-pointers", "Now solve it on LeetCode:"], ["guided-binary-search", "Now try a related problem on LeetCode:"]] as const) {
+      card(id);
+      answerRight(dsaGuidedCard(id)!);
+      expect(document.querySelector(".px-guided-end")!.textContent, id).toContain(words);
+      cleanup();
+    }
+  });
+
+  it("names the step as a heading and the movable lines as a list, so a screen reader can jump to them", () => {
+    const c = dsaGuidedCard("guided-two-pointers")!;
+    card("guided-two-pointers");
+    expect(screen.getByRole("heading", { name: "Step 1 of 7: Restate" })).toBeTruthy();
+    throughPattern(c);
+    expect(screen.getByRole("list", { name: "The marked lines, to put in order" }).querySelectorAll("li")).toHaveLength(5);
+  });
+
+  it("announces the summary straight after the last verdict, before the test's run", () => {
+    card("guided-two-pointers");
+    answerRight(dsaGuidedCard("guided-two-pointers")!);
+    const summary = screen.getAllByRole("status").find((e) => e.textContent!.includes("of 7 right"))!;
+    expect(summary.textContent).toContain("7 of 7 right.");
+    expect(summary.compareDocumentPosition(document.querySelector(".px-guided-run")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("keeps the move buttons opaque on a phone, so a long line scrolling under them never shows through", () => {
+    const css = readFileSync(join(__dirname, "practice.css"), "utf8");
+    const rule = (sel: string) => css.slice(css.indexOf(`${sel} {`)).split("}")[0]!;
+    expect(rule(".px-guided-moves")).not.toMatch(/background:\s*(inherit|transparent)/);
+    expect(rule(".px-up:disabled, .px-down:disabled")).not.toMatch(/opacity/);
   });
 });

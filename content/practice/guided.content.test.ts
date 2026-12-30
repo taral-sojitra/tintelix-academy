@@ -19,6 +19,37 @@ describe("Guided solve", () => {
     expect(guided.map((q) => q.id)).toEqual(dsaLessons.slice(1, 22).map((l) => `guided-${l.slug}`));
   });
 
+  it("flags each LeetCode problem that is only related, and never marks the linked problem's reading wrong", () => {
+    expect(guided.filter((q) => q.related).map((q) => q.id)).toEqual(["guided-arrays-big-o", "guided-binary-search", "guided-recursion", "guided-backtracking", "guided-tries", "guided-bfs-dfs", "guided-dijkstra", "guided-union-find", "guided-dp-tables"]);
+    // Search Insert Position asks where the target would go; N-Queens II counts every placement.
+    const restate = (id: string) => guided.find((q) => q.id === id)!.restate.options.join(" ");
+    expect(restate("guided-binary-search")).not.toMatch(/would go/);
+    expect(restate("guided-backtracking")).not.toMatch(/Count every/);
+  });
+
+  it("names the brute force each one times: a lesson run, or the approach in words", () => {
+    expect(guided.filter((q) => !q.brute.run && !q.brute.approach).map((q) => q.id)).toEqual([]);
+    expect(dsaGuidedCard("guided-strings")!.brute.approach).toBe("Cross out each letter of the first word in the second");
+    expect(dsaGuidedCard("guided-two-pointers")!.brute.approach).toBe("Every pair");
+  });
+
+  it("makes Clarify's wrong questions plausible ones, not about printing, typing or display, so it can't be answered by elimination", () => {
+    const giveaway = /\b(print|printed|typed|screen|shown|drawn|file|named|coloured|map)\b/i;
+    expect(guided.flatMap((q) => q.clarify.options.filter((o) => giveaway.test(o)).map((o) => `${q.id}: ${o}`))).toEqual([]);
+  });
+
+  it("keeps its right restatements exact, its edge options about values, and its test answers out of their labels", () => {
+    const q = (id: string) => guided.find((x) => x.id === id)!;
+    // [3, 3] with target 6 is a fine answer: the numbers can be equal, the positions can't.
+    expect(q("guided-hashing").restate.options[q("guided-hashing").restate.answer]).not.toMatch(/different numbers/);
+    // "Nothing" isn't the empty list's job to say, so the empty list can't be the wrong option for it.
+    expect(q("guided-backtracking").edge.wrong).not.toContainEqual([]);
+    for (const g of guided) {
+      const right = JSON.stringify(dsaGuidedCard(g.id)!.test.options[0]).replace(/^\[|\]$/g, "").replace(/,/g, ", ");
+      if (right.length > 4) expect(g.test.label, g.id).not.toContain(right);
+    }
+  });
+
   it("resolves the two pointers guided solve, with answers from the real run", () => {
     const c = dsaGuidedCard("guided-two-pointers")!;
     expect(c).toMatchObject({ lessonId: "dsa-two-pointers", slug: "two-pointers", stepId: "practice", run: "pattern", problem: { slug: "two-sum-ii-input-array-is-sorted", title: "Two Sum II - Input Array Is Sorted" } });

@@ -139,9 +139,10 @@
 .px-guided-block { padding: 4px 0; border-block: 1px dashed var(--border); background: var(--primary-soft); }
 .px-guided-block li { min-height: 36px; }
 .px-guided-block li code { flex: 1; padding-right: 8px; }
-.px-guided-moves { display: inline-flex; gap: 4px; padding-right: 8px; position: sticky; right: 0; background: inherit; }
+/* Opaque, so a long line scrolling under the buttons never shows through them on a phone. */
+.px-guided-moves { display: inline-flex; gap: 4px; padding: 0 8px 0 6px; position: sticky; right: 0; background: var(--surface); }
 .px-up, .px-down { width: 32px; height: 32px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--ink); cursor: pointer; }
-.px-up:disabled, .px-down:disabled { opacity: .35; cursor: default; }
+.px-up:disabled, .px-down:disabled { color: var(--faint); border-color: transparent; cursor: default; }
 .px-guided-right { margin: 8px 0 0; padding: 8px 10px; overflow-x: auto; border-radius: 8px; background: var(--surface); font: 400 13px/1.6 var(--mono); }
 .px-guided-run { display: grid; gap: 10px; }
 .px-guided-run > * { min-width: 0; }
@@ -151,3 +152,4 @@
 /* Each checkpoint's verdict in its own colour: the card's colour says how all seven went. */
 .px-guided .px-verdict.is-right b { color: var(--green-ink); }
 .px-guided .px-verdict.is-wrong b { color: var(--red-ink); }
+.px-guided-approach { margin: 0; color: var(--muted); }

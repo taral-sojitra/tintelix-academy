@@ -45,4 +45,15 @@ describe("otherOrders", () => {
     expect(otherOrders(swap.py, "py", 2, 3, cases([[[5, 3], 2]]))).toEqual([[1, 0]]);
     expect(otherOrders(loop.py, "py", 2, 4, cases([[[3], 3], [[0], 0]]))).toEqual([]);
   });
+
+  it("counts an order that runs but doesn't type-check under strict TypeScript as failing", () => {
+    // Using found before ruling out undefined runs fine here, but a TypeScript learner's code wouldn't compile.
+    const typed = `export function pick(xs: number[]): number {
+  const found = xs.find((x) => x > 1);
+  if (found === undefined) return -1;
+  const n: number = found;
+  return n;
+}`;
+    expect(otherOrders(typed, "ts", 3, 4, cases([[[[1, 2, 3]], 2], [[[0]], -1]]))).toEqual([]);
+  });
 });

@@ -431,12 +431,14 @@ export interface DsaGuidedCard {
   run: string;
   /** The problem, as the lesson states it. */
   prompt: string;
-  problem: { slug: string; title: string };
+  /** `related`: the problem is a related one, not the lesson's own. */
+  problem: { slug: string; title: string; related: boolean };
   restate: { options: string[]; answer: number; why: string };
   clarify: { options: string[]; answer: number[]; why: string };
   /** Options as values, the right one first (the card shuffles). */
   edge: { label: string; options: unknown[]; why: string };
-  brute: { options: string[]; answer: number; why: string };
+  /** `approach`: the brute force the question times, in words. */
+  brute: { options: string[]; answer: number; why: string; approach: string };
   /** Lesson topics, the lesson's own first. */
   pattern: { options: string[]; why: string };
   /** Per language: the listing's lines (marks dropped), the block to put in order (1-based), and other orders of it that work as well. */
@@ -467,11 +469,11 @@ export function dsaGuidedCard(id: string): DsaGuidedCard | null {
     stepId: q.step,
     run: q.run,
     prompt: q.prompt,
-    problem: { slug: q.leetcode, title: allLeetCode.find((p) => p.slug === q.leetcode)?.title ?? q.leetcode },
+    problem: { slug: q.leetcode, title: allLeetCode.find((p) => p.slug === q.leetcode)?.title ?? q.leetcode, related: q.related === true },
     restate: q.restate,
     clarify: q.clarify,
     edge: { label: q.edge.label, options: [result(preset.input), ...q.edge.wrong], why: q.edge.why },
-    brute: q.brute,
+    brute: { options: q.brute.options, answer: q.brute.answer, why: q.brute.why, approach: q.brute.approach ?? (q.brute.run ? lesson.runs[q.brute.run]!.label : "") },
     pattern: { options: [lesson.topic, ...q.pattern.misses.map(topic)], why: q.pattern.why },
     code: {
       ts: { lines: parseListing(code.listings[listing]!.ts, "ts").lines, from: q.code.ts[0], to: q.code.ts[1], also: q.code.also?.ts ?? [] },
