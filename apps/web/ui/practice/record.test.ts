@@ -40,6 +40,14 @@ describe("recordPrediction", () => {
       ]);
     });
 
+    it("makes nothing for a DSA prediction that isn't a card, however often it runs", async () => {
+      const store = openStore(new IDBFactory());
+      await store.setPref("dsa.predict.dsa-spotting-patterns", { hash: 0 });
+      await backfillDsaPredictions(store, now);
+      await backfillDsaPredictions(store, now);
+      expect([await store.allCards(), await store.allAttempts()]).toEqual([[], []]);
+    });
+
     it("leaves a card made in the lesson alone, and adds no second attempt for it", async () => {
       const store = openStore(new IDBFactory());
       await recordPrediction(store, "dsa-hashing", "buckets", 0, false, now);

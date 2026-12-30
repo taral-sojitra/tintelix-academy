@@ -31,7 +31,8 @@ export async function backfillDsaPredictions(store: Store, now = new Date()): Pr
   for (const [i, lesson] of dsaLessons.entries()) {
     for (const [stepId, chosen] of Object.entries(answered[i] ?? {})) {
       const step = lesson.steps.find((s) => s.id === stepId);
-      if (!step?.predict || typeof chosen !== "number" || (await store.getCard(`learn:${lesson.id}/${stepId}`))) continue;
+      // Only predictions that are cards: recordPrediction would keep an attempt for any other on every load.
+      if (!step?.predict || !cards.has(`${lesson.id}/${stepId}`) || typeof chosen !== "number" || (await store.getCard(`learn:${lesson.id}/${stepId}`))) continue;
       await recordPrediction(store, lesson.id, stepId, chosen, chosen === step.predict.answer, now);
     }
   }

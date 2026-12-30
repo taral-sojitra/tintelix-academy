@@ -8,6 +8,7 @@ import { CodePanel, type Lang } from "../dsa/CodePanel";
 import { getStore } from "../store";
 import type { SessionCard } from "./data";
 import type { CardResult } from "./QuestionCard";
+import { optionOrder } from "./order";
 import { useTaskCardFocus } from "./TaskParts";
 
 /**
@@ -16,7 +17,20 @@ import { useTaskCardFocus } from "./TaskParts";
  * as in the lesson, since it can give the answer away. An answer plays the next move: the picture moves on, the next
  * line lights, and that move's note says what happened. ReviewSession loads this file only when a DSA card comes up.
  */
-export default function DsaFrameCard({ card, result, onAnswer }: { card: SessionCard; result: CardResult | null; onAnswer: (answer: number) => void }) {
+export default function DsaFrameCard({
+  card,
+  day,
+  result,
+  onAnswer,
+}: {
+  card: SessionCard;
+  /** Seeds the options' order with the card, as bank questions are: the same all day, different the next. */
+  day: string;
+  result: CardResult | null;
+  onAnswer: (answer: number) => void;
+  /** For the stand-in ReviewSession shows when this card's code can't load. */
+  onSkip?: () => void;
+}) {
   if (card.content.kind !== "dsa") throw new Error(`DsaFrameCard needs a DSA prediction card, not ${card.content.kind}`);
   const c = card.content.dsa;
   const lesson = getDsaLesson(c.slug)!;
@@ -63,6 +77,9 @@ export default function DsaFrameCard({ card, result, onAnswer }: { card: Session
     scene.current?.render(frame, { counter: lesson.counter });
   }, [frame, lesson.counter]);
 
+  // Every DSA prediction lists its answer first, so the options are shuffled as bank options are.
+  const [order] = useState(() => optionOrder(c.options.length, `${card.id}:${day}`));
+  const next = frames[Math.min(at + 1, frames.length - 1)]!;
   const { root, verdict } = useTaskCardFocus(result);
   const right = c.options[c.answer]!;
   return (
@@ -71,9 +88,8 @@ export default function DsaFrameCard({ card, result, onAnswer }: { card: Session
         {card.subject} · {card.topic}
       </span>
       <h3>{c.title}</h3>
-      <p className="px-dsa-run">
-        {run.label} on {preset.label}
-      </p>
+      {/* A run's name can name the tool the question asks for, so it shows once answered. */}
+      <p className="px-dsa-run">{answered ? `${run.label} on ${preset.label}` : `On ${preset.label}`}</p>
       <div className="px-dsa-stage">
         <div ref={stage} className="dsa-scene" data-frame={shown} data-site={frame.site} />
       </div>
@@ -85,7 +101,7 @@ export default function DsaFrameCard({ card, result, onAnswer }: { card: Session
         <span className="eyebrow">Predict the next move</span>
         <p className="px-q">{c.ask}</p>
         <div className="px-opts">
-          {c.options.map((o, i) => (
+          {order.map((i) => [c.options[i]!, i] as const).map(([o, i]) => (
             <button
               key={o}
               type="button"
@@ -99,7 +115,8 @@ export default function DsaFrameCard({ card, result, onAnswer }: { card: Session
         </div>
         {answered && (
           <div ref={verdict} tabIndex={-1} className="px-verdict">
-            <b>{result.correct ? `Right: ${right}.` : `Not quite: it's ${right}.`}</b>
+            <b>{result.correct ? `Right: ${right}.` : `Not quite: it's ${right}.`}</b> {/* The move plays above; on a phone that's off-screen by now. */}
+            Next move: {next.note}
           </div>
         )}
       </section>

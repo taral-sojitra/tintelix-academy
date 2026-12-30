@@ -242,7 +242,7 @@ export function DsaLessonView({ slug }: { slug: string }) {
       </div>
       <div className="lesson-right">
         <DsaNarrative step={step} index={stepIndex} total={steps.length} outputs={outputs} />
-        {step.predict && source.kind === "step" && <PredictCard predict={step.predict} chosen={answers[step.id]} open={asking} onPick={pick} />}
+        {step.predict && source.kind === "step" && <PredictCard predict={step.predict} seed={`${lesson.id}/${step.id}`} chosen={answers[step.id]} open={asking} onPick={pick} />}
         {step.compare && (
           <div className="dsa-compare">
             {step.compare.map((r) => (

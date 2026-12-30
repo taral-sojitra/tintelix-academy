@@ -50,7 +50,8 @@ export const learnCards: string[] = [
   "linux-environment/not-exported",
   "linux-bash-scripting/set-e",
   "linux-ssh/remote-command",
-  // DSA: every prediction, since its card draws the paused frame the question is asked on
+  // DSA: every prediction, since its card draws the paused frame the question is asked on, but lesson 23's: they ask
+  // which tool a problem needs while the stage already draws that tool, which tests nothing in review
   "dsa-how-to-solve/brainstorm",
   "dsa-arrays-big-o/insert",
   "dsa-arrays-big-o/prefix",
@@ -87,9 +88,5 @@ export const learnCards: string[] = [
   "dsa-dp-1d/memo",
   "dsa-dp-tables/edit",
   "dsa-greedy-intervals/pattern",
-  "dsa-spotting-patterns/hash",
-  "dsa-spotting-patterns/window",
-  "dsa-spotting-patterns/topk",
-  "dsa-spotting-patterns/search",
   "dsa-word-ladder/graph",
 ];

@@ -402,10 +402,12 @@ describe("prediction cards", () => {
     expect(new Set(learnCards).size).toBe(learnCards.length);
   });
 
-  it("lists every DSA prediction as a Practice card, since the card draws its paused frame", () => {
+  it("lists every DSA prediction as a Practice card, since the card draws its paused frame, but lesson 23's", () => {
     const predicted = dsaLessons.flatMap((l) => l.steps.filter((s) => s.predict).map((s) => `${l.id}/${s.id}`));
     expect(predicted.length).toBe(41);
-    expect(learnCards.filter((id) => id.startsWith("dsa-"))).toEqual(predicted);
+    // Lesson 23 asks which tool a problem needs while its stage already draws that tool (a map, a window, a heap):
+    // fine as a lesson's prompt, but as a review card it would test nothing. The Spot the pattern drill covers it.
+    expect(learnCards.filter((id) => id.startsWith("dsa-"))).toEqual(predicted.filter((id) => !id.startsWith("dsa-spotting-patterns/")));
   });
 
   it("describes each DSA prediction card with the run, preset and anchor its lesson step plays", () => {

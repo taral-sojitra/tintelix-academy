@@ -15,10 +15,24 @@ import { LinuxTaskCard } from "./LinuxTaskCard";
 import { SqlTaskCard } from "./SqlTaskCard";
 
 /** A DSA prediction card brings the structure scene, the tracer and the lessons' algorithms: loaded only when one comes up. */
-const DsaFrameCard = dynamic(() => import("./DsaFrameCard"), {
+const DsaFrameCard = dynamic(() => import("./DsaFrameCard").catch(() => ({ default: DsaCardFailed })), {
   ssr: false,
   loading: () => <p className="px-card px-loading">Loading the run…</p>,
 });
+
+/** In place of a DSA card whose code didn't load (offline, or a deploy replaced it): skipping marks nothing. */
+function DsaCardFailed({ onSkip }: { onSkip?: () => void }) {
+  return (
+    <article className="px-card px-failed" aria-label="Card that couldn't load">
+      <p className="px-q">This card couldn&apos;t load. Check your connection, or skip it for now.</p>
+      <div className="px-next">
+        <button type="button" className="btn" onClick={onSkip}>
+          Skip this card
+        </button>
+      </div>
+    </article>
+  );
+}
 
 /** A task subject with no card: never at runtime, and a type error once a new subject joins TaskCardContent. */
 function unhandled(task: never): never {
@@ -100,7 +114,7 @@ export function ReviewSession({
         </button>
       </div>
       {card.content.kind === "dsa" ? (
-        <DsaFrameCard key={card.id} card={card} result={result} onAnswer={answer} />
+        <DsaFrameCard key={card.id} card={card} day={dayKey(now())} result={result} onAnswer={answer} onSkip={next} />
       ) : task?.subject === "sql" ? (
         <SqlTaskCard key={card.id} content={task} engines={engines} result={result} onResult={(correct, sql) => answer(sql, correct)} />
       ) : task?.subject === "api" ? (

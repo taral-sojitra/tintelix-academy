@@ -2720,9 +2720,13 @@ async def _dsa_prediction_card(page, phone):
     note = await card.locator(".dsa-note").inner_text()
     await expect(card.get_by_text("Answer first: the code can give it away.")).to_be_visible()
     await expect(card.get_by_text("Next comes 1. Which bucket does it land in?")).to_be_visible()
+    # The run's name waits for the answer: on some cards it names the tool the question asks for.
+    await expect(card.locator(".px-dsa-run")).to_have_text(re.compile(r"^On "))
     widths = [await page.evaluate("document.documentElement.scrollWidth")]
     await card.get_by_role("button", name="Bucket 1, with 8", exact=True).click()
     await expect(card.locator(".px-verdict")).to_contain_text("Right: Bucket 1, with 8.")
+    await expect(card.locator(".px-verdict")).to_contain_text("Next move: ")
+    await expect(card.locator(".px-dsa-run")).not_to_have_text(re.compile(r"^On "))
     await expect(card.locator(".dsa-scene")).to_have_attribute("data-frame", str(int(frame) + 1))
     await expect(card.locator(".dsa-note")).not_to_have_text(note)
     await expect(card.locator(".dsa-code.covered")).to_have_count(0)

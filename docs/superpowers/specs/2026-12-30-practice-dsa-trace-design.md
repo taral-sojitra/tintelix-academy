@@ -20,9 +20,11 @@ Doing it properly means marking loop lines in every lesson's algorithm and listi
 ## Goals
 
 1. **One DSA frame card.** It shows the lesson's structure picture paused on the prediction's frame, the move that led there (the frame's note), the question and its options. It also shows the code with the line that just ran lit, in the learner's language (TypeScript or Python), covered until they answer, as in the lesson ("Answer first: the code can give it away", with "Show the code").
-   - Once answered, it shows "Right: <option>." or "Not quite: it's <option>.", then plays the next move. The picture moves on, the next line lights, and that move's note explains it.
-   - The card's code (the structure scene, the tracer, the lessons' algorithms) loads only when a DSA card comes up.
-2. **DSA predictions come back.** Every DSA prediction is a Practice card (`learn:<lesson>/<step>`, level 1), created when it's first answered in its lesson, exactly as SQL, API and Linux predictions are.
+   - Once answered, it shows "Right: <option>." or "Not quite: it's <option>.", then plays the next move. The picture moves on, the next line lights, and that move's note explains it. The verdict repeats that note ("Next move: …"), since on a phone the picture is off-screen by then.
+   - Its options are shuffled by card and day, as bank options are: every DSA prediction lists its answer first. The lesson's own prediction card shuffles too, in a fixed order per question.
+   - The line under the title names the preset only ("On 1, 3, 4, 6, 8, 11 → 10") until the learner answers, then the run as well: a run's name can name the tool the question asks for.
+   - The card's own code (the card and the structure scene) loads only when a DSA card comes up. The lessons' algorithms and listings are already in the Practice page's main code, as all content is. If that code fails to load (offline, or a deploy replaced it), the card says so and offers "Skip this card", which marks nothing.
+2. **DSA predictions come back.** Every DSA prediction but lesson 23's four is a Practice card (`learn:<lesson>/<step>`, level 1), created when it's first answered in its lesson, exactly as SQL, API and Linux predictions are. Lesson 23's ask which tool a problem needs while the stage already draws that tool (a map, a window, a heap), which tests nothing in review; the Spot the pattern drill covers that skill. That makes 37 cards.
    - Predictions already answered before this release are stored only as the lesson's pref (`dsa.predict.<lesson>`). Practice turns each one into its card once, from that first answer.
    - Practice's empty state says that a DSA prediction brings a card too.
 3. **Home's Practice data gets slimmed.** The list of every card id, which repeats the new-card list, becomes the list of cards that are never new (the lesson predictions). That keeps room for PRs 3 and 4.
