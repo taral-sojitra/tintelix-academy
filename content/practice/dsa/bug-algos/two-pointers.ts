@@ -11,7 +11,12 @@ export function overlap(t: Tracer, { nums, target }: In) {
   t.set("sum", null);
   t.at("start", `Sorted numbers; find two that add up to ${target}`);
   while (lo.at <= hi.at) {
-    if (lo.at === hi.at) t.at("bad", `lo and hi both point at position ${lo.at}, yet lo <= hi lets the loop go on`);
+    if (lo.at === hi.at) {
+      // The picture shows where it goes wrong: one cell, under both pointers.
+      a.clearMarks();
+      a.mark(lo.at, "bad");
+      t.at("bad", `lo and hi both point at position ${lo.at}, yet lo <= hi lets the loop go on`);
+    }
     t.count();
     const x = nums[lo.at]!;
     const y = nums[hi.at]!;

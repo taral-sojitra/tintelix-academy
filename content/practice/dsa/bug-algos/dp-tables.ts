@@ -2,6 +2,7 @@ import type { Tracer } from "@tintelix/dsa";
 
 type Paths = { grid: string[] };
 const nums = (n: number) => Array.from({ length: n }, (_, i) => String(i));
+const ways = (n: number) => `${n} way${n === 1 ? "" : "s"}`;
 
 /** Unique paths that keeps the bigger of the two counts instead of adding them: every cell ends at 1 way. */
 export function keepsMax(t: Tracer, { grid }: Paths) {
@@ -39,7 +40,7 @@ export function keepsMax(t: Tracer, { grid }: Paths) {
       if (c > 0 && grid[r]![c - 1] !== "#") tb.mark(r, c - 1, "compare");
       tb.put(r, c, paths[r]![c]!);
       tb.mark(r, c, up && left ? "bad" : "active");
-      if (up && left) t.at("bad", `(${r}, ${c}): ${up} ways from above and ${left} from the left are different ways in, yet it keeps only the bigger, ${paths[r]![c]}`);
+      if (up && left) t.at("bad", `(${r}, ${c}): ${ways(up)} from above and ${left} from the left are different ways in, yet it keeps only the bigger, ${paths[r]![c]}`);
       else t.at("fill", `(${r}, ${c}): ${up} from above, ${left} from the left: ${paths[r]![c]}`);
     }
   repaint();
