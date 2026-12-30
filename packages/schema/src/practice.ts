@@ -13,7 +13,7 @@ const base = {
   model: z.object({ inputs: z.record(z.string(), z.number()), output: z.string() }).optional(),
 };
 
-/** One Practice question (spec §Content): the four version 1 types, and DSA's Spot the pattern. */
+/** One Practice question (spec §Content): the four version 1 types, and DSA's Spot the pattern and Find the bug. */
 /** A number answer is right within this share of the right one (napkin maths). */
 export const NUMBER_TOLERANCE = 0.25;
 
@@ -26,6 +26,18 @@ export const Question = z.discriminatedUnion("type", [
   // Spot the pattern (DSA): the prompt is a problem statement; the options are four lesson ids, the right one the
   // question's own lesson; the signal says what in the statement gives the pattern away.
   z.object({ ...base, type: z.literal("pattern"), options: z.array(z.string().min(1)).length(4), answer: z.number().int().min(0), signal: z.string().min(1) }),
+  // Find the bug (DSA): the prompt says what the code should do. The code is the step's run's listing with one line
+  // changed in each language: `change` finds `from` and puts `to` in its place, and `to` carries the `@bad` mark. It
+  // fails on a lesson preset or on its own labelled input. The buggy run that draws its picture is bugAlgos[id].
+  z.object({
+    ...base,
+    type: z.literal("bug"),
+    run: z.string().min(1),
+    preset: z.string().min(1).optional(),
+    input: z.object({ label: z.string().min(1), value: z.record(z.string(), z.unknown()) }).optional(),
+    change: z.object({ ts: z.tuple([z.string().min(1), z.string().min(1)]), py: z.tuple([z.string().min(1), z.string().min(1)]) }),
+    why: z.string().min(1),
+  }),
 ]);
 export type Question = z.infer<typeof Question>;
 

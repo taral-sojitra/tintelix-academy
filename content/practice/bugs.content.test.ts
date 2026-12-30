@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import { argsFor, checkValue, parseListing, trace } from "@tintelix/dsa";
+import { hasPython, runPyListing, runTsListing } from "@tintelix/dsa/check";
+import { bugAlgos, bugQuestions, dsaBugCard, dsaCode, getDsaLesson, patchListing } from "../index";
+
+/**
+ * Find the bug (spec §Build checks; LLD §12): every bug is its lesson's own code with one line changed in each language,
+ * and its buggy run must reach that line, then return something other than the correct run's result or stop at the
+ * frame limit. Unless it stops, both changed listings are run and must return what the buggy run returns.
+ */
+const python = hasPython();
+const show = (v: unknown) => JSON.stringify(v ?? null);
+const bugs = bugQuestions.flatMap((q) => (q.type === "bug" ? [q] : []));
+
+describe("Find the bug", () => {
+  it("applies a change found exactly once, on one line, and refuses anything else", () => {
+    expect(patchListing("a\nb; // @x\nc", "b; // @x", "B; // @bad")).toBe("a\nB; // @bad\nc");
+    expect(() => patchListing("a\na", "a", "b")).toThrow("found 2 times");
+    expect(() => patchListing("a", "z", "b")).toThrow("found 0 times");
+    expect(() => patchListing("a", "a", "b\nc")).toThrow("one line");
+  });
+
+  it("resolves the two pointers bug: line 4 in TypeScript, line 3 in Python", () => {
+    const c = dsaBugCard("bug-two-pointers")!;
+    expect(c).toMatchObject({ lessonId: "dsa-two-pointers", slug: "two-pointers", run: "pattern", label: "1, 3, 4, 6 → 8", input: { nums: [1, 3, 4, 6], target: 8 } });
+    expect(c.lines.ts).toEqual({ bad: 4, wrong: "while (lo <= hi) {", right: "while (lo < hi) {" });
+    expect(c.lines.py).toEqual({ bad: 3, wrong: "while lo <= hi:", right: "while lo < hi:" });
+    expect(dsaBugCard("bug-nope")).toBeNull();
+    expect(dsaBugCard("spot-01")).toBeNull();
+  });
+
+  it("gives every bug a buggy algorithm, and every buggy algorithm a bug", () => {
+    expect(Object.keys(bugAlgos).sort()).toEqual(bugs.map((q) => q.id).sort());
+  });
+
+  for (const q of bugs) {
+    it(`${q.id}: changes one line of its step's code in each language, marked bad`, () => {
+      const lesson = getDsaLesson(q.lesson.replace(/^dsa-/, ""))!;
+      expect(lesson, "lesson").toBeTruthy();
+      const run = lesson.runs[q.run]!;
+      expect(run, "run").toBeTruthy();
+      expect(lesson.steps.find((s) => s.id === q.step)?.run, "the step shows the bug's run").toBe(q.run);
+      expect(q.id).toBe(`bug-${lesson.slug}`);
+      const c = dsaBugCard(q.id)!;
+      for (const lang of ["ts", "py"] as const) {
+        const before = parseListing(dsaCode[lesson.slug]!.listings[run.listing]![lang], lang);
+        const after = parseListing(c.listings[lang], lang);
+        expect(after.lines.length, lang).toBe(before.lines.length);
+        const differ = before.lines.flatMap((l, i) => (l !== after.lines[i] ? [i + 1] : []));
+        expect(differ, `${lang}: exactly one line differs`).toEqual([c.lines[lang].bad]);
+        expect(after.sites.bad, `${lang}: only the changed line is marked bad`).toEqual([c.lines[lang].bad]);
+        expect(c.lines[lang].wrong.trim()).not.toBe(c.lines[lang].right.trim());
+      }
+      // The prompt says what the code should do; quoting the changed code would point at the line.
+      for (const lang of ["ts", "py"] as const) for (const text of [c.lines[lang].wrong, c.lines[lang].right]) expect(q.prompt).not.toContain(text.trim());
+    });
+
+    it(`${q.id}: fails on its input: reaches the bad line, then returns a wrong answer or never finishes`, () => {
+      const lesson = getDsaLesson(q.lesson.replace(/^dsa-/, ""))!;
+      const c = dsaBugCard(q.id)!;
+      expect(Boolean(q.preset) !== Boolean(q.input), "a preset or its own input, not both").toBe(true);
+      expect(checkValue(lesson.input, c.input), "the input is valid for the lesson").toEqual([]);
+      const correct = trace(dsaCode[lesson.slug]!.algos[lesson.runs[q.run]!.algo]!, structuredClone(c.input));
+      expect(correct.stopped, "the correct run finishes").toBeUndefined();
+      const buggy = trace(c.algo, structuredClone(c.input));
+      const firstBad = buggy.frames.findIndex((f) => f.site === "bad");
+      expect(firstBad, "the buggy run reaches the bad line").toBeGreaterThanOrEqual(0);
+      if (!buggy.stopped) expect(show(buggy.result), "the buggy run returns a wrong answer").not.toBe(show(correct.result));
+      // Every line the buggy run lights is in both changed listings.
+      for (const lang of ["ts", "py"] as const) {
+        const marked = new Set(Object.keys(parseListing(c.listings[lang], lang).sites));
+        for (const f of buggy.frames) expect(marked.has(f.site), `${lang} marks site ${f.site}`).toBe(true);
+      }
+    });
+
+    it(`${q.id}: its changed listings return what its buggy run returns`, () => {
+      const lesson = getDsaLesson(q.lesson.replace(/^dsa-/, ""))!;
+      const c = dsaBugCard(q.id)!;
+      const buggy = trace(c.algo, structuredClone(c.input));
+      // A run that stops at the frame limit has a listing that would never return, so only its trace is checked.
+      if (buggy.stopped) return;
+      const args = argsFor(lesson.input, c.input, lesson.runs[q.run]!.args);
+      expect(show(runTsListing(parseListing(c.listings.ts, "ts").code, structuredClone(args))), "TypeScript").toBe(show(buggy.result));
+      if (python) expect(show(runPyListing(parseListing(c.listings.py, "py").code, structuredClone(args))), "Python").toBe(show(buggy.result));
+    });
+  }
+});

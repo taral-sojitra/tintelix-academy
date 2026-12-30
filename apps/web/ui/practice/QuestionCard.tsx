@@ -55,7 +55,9 @@ function rightAnswer(card: SessionCard): string {
   if (q.type === "choice" || q.type === "pattern") return q.options[q.answer]!;
   if (q.type === "tradeoff") return q.options[q.answer]!.text;
   if (q.type === "number") return `${q.answer.toLocaleString("en-US")}${q.unit ? `${q.unit === "%" ? "" : " "}${q.unit}` : ""}`;
-  return q.items.join(" → ");
+  if (q.type === "order") return q.items.join(" → ");
+  // A Find the bug question has its own card, which says its line in the shown language.
+  throw new Error(`A Find the bug question has its own card: ${q.id}`);
 }
 
 /** One card: its question and answer controls, then, once answered, the verdict and why. */

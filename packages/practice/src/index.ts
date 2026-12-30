@@ -44,6 +44,9 @@ export function mark(q: Question, answer: Answer): boolean {
     }
     case "order":
       return Array.isArray(answer) && answer.length === q.items.length && answer.every((item, i) => item === q.items[i]);
+    case "bug":
+      // Its answer is a line of a changed listing, which only the resolved card knows (Practice's isRight).
+      throw new Error(`A Find the bug card is marked against its listing, not by mark(): ${q.id}`);
   }
 }
 

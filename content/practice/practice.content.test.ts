@@ -2,8 +2,8 @@ import { runCounts } from "@tintelix/dsa";
 import { checkQuestions, NUMBER_TOLERANCE, type Question } from "@tintelix/schema";
 import { apiLessons, dsaCode, dsaLessons, dsaPredictionCard, lessons, linuxLessons, learnCards, lessonSteps, practiceQuestions as allQuestions, predictionCard, sqlLessons, subjects } from "../index";
 
-/** Each lesson's own questions: the rules below are for them. Spot the pattern questions have their own, at the end. */
-const practiceQuestions = allQuestions.filter((q) => q.type !== "pattern");
+/** Each lesson's own questions: the rules below are for them. Spot the pattern and Find the bug questions have their own. */
+const practiceQuestions = allQuestions.filter((q) => q.type !== "pattern" && q.type !== "bug");
 type PatternQuestion = Extract<Question, { type: "pattern" }>;
 
 describe("the Practice question bank", () => {
@@ -252,8 +252,8 @@ describe("the Practice question bank", () => {
   it("keeps DSA questions readable in TypeScript and Python alike", () => {
     // Lessons switch between the two, so a question uses words, or code that reads the same in both.
     const oneLanguage = /===|!==|&&|\|\||\bconst |\blet |\bdef |\belif\b|\bNone\b|\bnull\b|\bTrue\b|\bFalse\b|\/\/|\blen\(|\.length\b|\bself\./;
-    // Spot the pattern statements too, which this file's lesson rules otherwise leave out.
-    expect([...dsaQuestions(), ...allQuestions.filter((q) => q.type === "pattern")].filter((q) => oneLanguage.test(textOf(q))).map((q) => q.id)).toEqual([]);
+    // Spot the pattern statements and Find the bug prompts too, which this file's lesson rules otherwise leave out.
+    expect([...dsaQuestions(), ...allQuestions.filter((q) => q.type === "pattern" || q.type === "bug")].filter((q) => oneLanguage.test(textOf(q))).map((q) => q.id)).toEqual([]);
     expect(allQuestions.filter((q) => q.type === "pattern").length).toBe(42);
   });
 
