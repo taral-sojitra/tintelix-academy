@@ -439,8 +439,8 @@ export interface DsaGuidedCard {
   brute: { options: string[]; answer: number; why: string };
   /** Lesson topics, the lesson's own first. */
   pattern: { options: string[]; why: string };
-  /** Per language: the listing's lines (marks dropped) and the block to put in order, 1-based. */
-  code: Record<"ts" | "py", { lines: string[]; from: number; to: number }>;
+  /** Per language: the listing's lines (marks dropped), the block to put in order (1-based), and other orders of it that work as well. */
+  code: Record<"ts" | "py", { lines: string[]; from: number; to: number; also: number[][] }>;
   /** The test's input and options as values, the right one first; the run plays on it. */
   test: { label: string; input: Record<string, unknown>; options: unknown[] };
   algo: Algo;
@@ -474,8 +474,8 @@ export function dsaGuidedCard(id: string): DsaGuidedCard | null {
     brute: q.brute,
     pattern: { options: [lesson.topic, ...q.pattern.misses.map(topic)], why: q.pattern.why },
     code: {
-      ts: { lines: parseListing(code.listings[listing]!.ts, "ts").lines, from: q.code.ts[0], to: q.code.ts[1] },
-      py: { lines: parseListing(code.listings[listing]!.py, "py").lines, from: q.code.py[0], to: q.code.py[1] },
+      ts: { lines: parseListing(code.listings[listing]!.ts, "ts").lines, from: q.code.ts[0], to: q.code.ts[1], also: q.code.also?.ts ?? [] },
+      py: { lines: parseListing(code.listings[listing]!.py, "py").lines, from: q.code.py[0], to: q.code.py[1], also: q.code.also?.py ?? [] },
     },
     test: { label: q.test.label, input: q.test.input, options: [result(q.test.input), ...q.test.wrong] },
     algo,

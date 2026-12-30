@@ -122,3 +122,28 @@
 .px-bug-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .px-bug-at { color: var(--muted); font-size: 12px; }
 .px-bug-end { margin: 0; font-weight: 600; }
+
+/* Guided solve: one checkpoint at a time; the code block's lines move up and down, inside a box that scrolls sideways. */
+.px-guided-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.px-guided-step { margin: 0; font: 600 12px/1.4 var(--sans); letter-spacing: .04em; text-transform: uppercase; color: var(--primary-ink); }
+.px-guided-step:focus:not(:focus-visible) { outline: none; }
+.px-guided-ask { margin: 0; font-weight: 600; }
+.px-guided .px-opts .btn.on { border-color: var(--primary); background: var(--primary-soft); }
+.px-guided-code { overflow-x: auto; }
+.px-guided-code ol { margin: 0; padding: 0; list-style: none; }
+.px-guided-code li { display: flex; align-items: center; min-width: max-content; }
+.px-guided-code li::before { content: attr(data-n); flex: 0 0 34px; text-align: right; padding-right: 12px; color: var(--faint); font: 400 12px/1.6 var(--mono); }
+.px-guided-code li code { white-space: pre; font: 400 13px/1.6 var(--mono); color: var(--ink); }
+.px-guided-fixed li code { color: var(--muted); }
+.px-guided-block { padding: 4px 0; border-block: 1px dashed var(--border); background: var(--primary-soft); }
+.px-guided-block li { min-height: 36px; }
+.px-guided-block li code { flex: 1; padding-right: 8px; }
+.px-guided-moves { display: inline-flex; gap: 4px; padding-right: 8px; position: sticky; right: 0; background: inherit; }
+.px-up, .px-down { width: 32px; height: 32px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--ink); cursor: pointer; }
+.px-up:disabled, .px-down:disabled { opacity: .35; cursor: default; }
+.px-guided-right { margin: 8px 0 0; padding: 8px 10px; overflow-x: auto; border-radius: 8px; background: var(--surface); font: 400 13px/1.6 var(--mono); }
+.px-guided-run { display: grid; gap: 10px; }
+.px-guided-run > * { min-width: 0; }
+.px-run-end { margin: 0; font-weight: 600; }
+.px-guided-end { display: grid; gap: 4px; padding: 12px 14px; border-radius: var(--radius); background: var(--primary-soft); }
+.px-guided-end p { margin: 0; }

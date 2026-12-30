@@ -2,12 +2,13 @@
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { apiLessons, practiceQuestions, sqlLessons } from "@tintelix/content";
+import { apiLessons, dsaGuidedCard, practiceQuestions, sqlLessons } from "@tintelix/content";
 import type { Checked } from "@tintelix/sql";
 import { vi } from "vitest";
 import { SqlClient, type WorkerLike } from "../sql/client";
 import { openStore } from "@tintelix/store";
 import { toSessionCard } from "./data";
+import { answerRight } from "./guided.testutil";
 import { ReviewSession } from "./ReviewSession";
 
 // CodeMirror needs a real browser; a textarea stands in.
@@ -250,5 +251,15 @@ describe("a review session with a Find the bug card", () => {
     expect(screen.getAllByRole("button", { name: "Next" })).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Next move" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Back a move" })).toBeTruthy();
+  });
+});
+
+describe("a review session with a guided solve", () => {
+  it("loads the guided card, and keeps its seven answers and its mark as the attempt", async () => {
+    const store = openStore(new IDBFactory());
+    render(<ReviewSession cards={[toSessionCard("q:guided-two-pointers")!]} store={store} now={() => now} onExit={() => {}} />);
+    await screen.findByText("Step 1 of 7: Restate", undefined, { timeout: 10000 });
+    answerRight(dsaGuidedCard("guided-two-pointers")!);
+    await waitFor(async () => expect((await store.allAttempts()).map((a) => [a.questionId, (a.answer as string[]).length, a.correct])).toEqual([["q:guided-two-pointers", 7, true]]));
   });
 });
