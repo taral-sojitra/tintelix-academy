@@ -252,7 +252,9 @@ describe("the Practice question bank", () => {
   it("keeps DSA questions readable in TypeScript and Python alike", () => {
     // Lessons switch between the two, so a question uses words, or code that reads the same in both.
     const oneLanguage = /===|!==|&&|\|\||\bconst |\blet |\bdef |\belif\b|\bNone\b|\bnull\b|\bTrue\b|\bFalse\b|\/\/|\blen\(|\.length\b|\bself\./;
-    expect(dsaQuestions().filter((q) => oneLanguage.test(textOf(q))).map((q) => q.id)).toEqual([]);
+    // Spot the pattern statements too, which this file's lesson rules otherwise leave out.
+    expect([...dsaQuestions(), ...allQuestions.filter((q) => q.type === "pattern")].filter((q) => oneLanguage.test(textOf(q))).map((q) => q.id)).toEqual([]);
+    expect(allQuestions.filter((q) => q.type === "pattern").length).toBe(42);
   });
 
   it("asks walkthrough-lesson questions of their own, never a predict step or a task word for word", () => {
@@ -461,28 +463,29 @@ describe("Spot the pattern", () => {
   const patternLessons = dsaLessons.slice(1, 22).map((l) => l.id);
   const topic = (id: string) => dsaLessons.find((l) => l.id === id)!.topic;
   /** Words that hand over a lesson's pattern without the learner reading the problem's structure. */
+  /** Words that hand over a lesson's pattern without the learner reading the problem's structure. A stem ends in *. */
   const GIVEAWAYS: Record<string, string[]> = {
-    "dsa-arrays-big-o": ["prefix", "big o"],
-    "dsa-strings": ["string", "palindrome", "anagram"],
-    "dsa-hashing": ["hash"],
-    "dsa-two-pointers": ["pointer"],
-    "dsa-sliding-window": ["window"],
-    "dsa-binary-search": ["binary search", "halve", "halving", "bisect"],
-    "dsa-recursion": ["recurs"],
-    "dsa-backtracking": ["backtrack"],
-    "dsa-linked-lists": ["linked", "node"],
-    "dsa-stacks-queues": ["stack", "queue"],
-    "dsa-binary-trees": ["binary tree", "traversal", "level order"],
-    "dsa-binary-search-trees": ["binary search tree", "bst"],
-    "dsa-heaps": ["heap", "priority"],
-    "dsa-tries": ["trie", "prefix tree"],
-    "dsa-bfs-dfs": ["bfs", "dfs", "breadth", "depth first", "depth-first", "flood"],
-    "dsa-topological-sort": ["topolog"],
-    "dsa-dijkstra": ["dijkstra", "shortest path"],
-    "dsa-union-find": ["union", "disjoint"],
-    "dsa-dp-1d": ["dynamic programming", "memo"],
-    "dsa-dp-tables": ["dynamic programming", "memo", "table"],
-    "dsa-greedy-intervals": ["greedy", "interval"],
+    "dsa-arrays-big-o": ["prefix*", "big o"],
+    "dsa-strings": ["string*", "palindrom*", "anagram*"],
+    "dsa-hashing": ["hash*"],
+    "dsa-two-pointers": ["pointer*"],
+    "dsa-sliding-window": ["window*"],
+    "dsa-binary-search": ["binary search*", "halv*", "bisect*"],
+    "dsa-recursion": ["recursi*"],
+    "dsa-backtracking": ["backtrack*"],
+    "dsa-linked-lists": ["linked", "node*"],
+    "dsa-stacks-queues": ["stack*", "queue*"],
+    "dsa-binary-trees": ["binary tree*", "traversal*", "level order"],
+    "dsa-binary-search-trees": ["binary search tree*", "bst*"],
+    "dsa-heaps": ["heap*", "priority", "top k"],
+    "dsa-tries": ["trie*", "prefix tree*", "autocomplet*"],
+    "dsa-bfs-dfs": ["bfs", "dfs", "breadth", "depth first", "depth-first", "flood*", "island*"],
+    "dsa-topological-sort": ["topolog*", "prerequisite*", "depend*"],
+    "dsa-dijkstra": ["dijkstra*", "shortest path*"],
+    "dsa-union-find": ["union*", "disjoint"],
+    "dsa-dp-1d": ["dynamic programming", "memoi*"],
+    "dsa-dp-tables": ["dynamic programming", "memoi*", "table*"],
+    "dsa-greedy-intervals": ["greedy", "interval*"],
   };
 
   it("has 42 pattern questions, two for each of lessons 2–22, numbered spot-01 to spot-42", () => {
@@ -500,9 +503,16 @@ describe("Spot the pattern", () => {
   });
 
   it("never names an option's topic or a word that gives an option away", () => {
-    // At the start of a word, so "heap" catches "heaps" but not "cheapest".
-    const names = (text: string, w: string) => new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i").test(text);
-    expect([names("two heaps", "heap"), names("the cheapest", "heap"), names("a Trie", "trie")]).toEqual([true, false, true]);
+    // From the start of a word: a stem (ending in *) to any ending, so "heap*" catches "heaps" but not "cheapest";
+    // anything else to the end of a word, so "big o" catches "Big O" but not "big order".
+    const names = (text: string, w: string) => {
+      const stem = w.endsWith("*");
+      const body = (stem ? w.slice(0, -1) : w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return new RegExp(`\\b${body}${stem ? "" : "\\b"}`, "i").test(text);
+    };
+    expect([names("two heaps", "heap*"), names("the cheapest", "heap*"), names("a Trie", "trie*")]).toEqual([true, false, true]);
+    // A stem ends in *; anything else is a whole word or phrase, so "memo" stems can't catch "memory".
+    expect([names("no extra memory", "memoi*"), names("recurring costs", "recursi*"), names("Big O", "big o"), names("big order", "big o"), names("the top k", "top k")]).toEqual([false, false, true, false, true]);
     const leaks = patterns().flatMap((q) =>
       q.options.flatMap((o) => [topic(o), ...GIVEAWAYS[o]!].filter((w) => names(q.prompt, w)).map((w) => `${q.id}: "${w}"`)),
     );
@@ -536,6 +546,8 @@ describe("Spot the pattern", () => {
     expect(q("spot-30").prompt).not.toMatch(/about 30 multiplications/);
     expect(q("spot-20").signal).not.toMatch(/1 plus/);
     expect(q("spot-35").signal).toMatch(/balanced/);
+    // A statement asks its question.
+    expect(q("spot-11").prompt).toMatch(/who goes in/);
     // Close to LeetCode's own wording: reskinned.
     expect(q("spot-28").prompt).not.toMatch(/zero/);
     expect(q("spot-13").prompt).not.toMatch(/robot/);

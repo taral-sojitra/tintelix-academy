@@ -10,7 +10,6 @@ import { ReviewSession } from "./ReviewSession";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** The Practice page: what's due, the weakest topic and mastery, or a review session once one starts. */
 /** The cards in a random order (Fisher–Yates). */
 function shuffled<T>(xs: readonly T[]): T[] {
   const out = [...xs];
@@ -21,6 +20,7 @@ function shuffled<T>(xs: readonly T[]): T[] {
   return out;
 }
 
+/** The Practice page: what's due, the weakest topic and mastery, or a review session once one starts. */
 export function PracticeView({ store: given, now: fixed }: { store?: Store; now?: Date } = {}) {
   const store = given ?? getStore();
   const [data, setData] = useState<PracticeData | null>(null);

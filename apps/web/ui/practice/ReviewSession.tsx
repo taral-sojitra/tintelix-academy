@@ -20,15 +20,15 @@ const DsaFrameCard = dynamic(() => import("./DsaFrameCard"), {
   loading: () => <p className="px-card px-loading">Loading the run…</p>,
 });
 
-/**
- * A review session over a list fixed when it starts: one card at a time, marked at once, then the verdict, the
- * explanation and a link to the lesson step; at the end, how many were right.
- */
 /** A task subject with no card: never at runtime, and a type error once a new subject joins TaskCardContent. */
 function unhandled(task: never): never {
   throw new Error(`No card for task ${JSON.stringify(task)}`);
 }
 
+/**
+ * A review session over a list fixed when it starts: one card at a time, marked at once, then the verdict, the
+ * explanation and a link to the lesson step; at the end, how many were right.
+ */
 export function ReviewSession({
   cards,
   store,
