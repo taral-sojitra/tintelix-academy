@@ -206,7 +206,7 @@ describe("the index Home carries", () => {
   it("keeps Home's index under 22 KB gzipped, headroom under PR 1's 28 KB, with every API and Linux task in it", () => {
     const index = practiceIndex();
     expect(index.fresh.filter((f) => f.pref?.startsWith("api-tasks:")).length).toBe(apiLessons.reduce((n, l) => n + l.tasks.length, 0));
-    expect(index.fresh.filter((f) => f.pref?.startsWith("linux-tasks:")).length).toBe(81);
+    expect(index.fresh.filter((f) => f.pref?.startsWith("linux-tasks:")).length).toBe(linuxLessons.reduce((n, l) => n + l.tasks.length, 0));
     expect(Object.keys(index).sort()).toEqual(["cards", "fresh", "walk"]);
     expect(gzipSync(JSON.stringify(index)).length).toBeLessThan(22_000);
   });
