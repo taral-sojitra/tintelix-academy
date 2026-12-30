@@ -137,7 +137,7 @@ export function practiceIndex(): PracticeIndex {
   );
   return (built = {
     fresh,
-    cards: [...practiceQuestions.map((q) => `q:${q.id}`), ...learnCards.map((id) => `learn:${id}`), ...tasks.map((t) => t.card)],
+    learn: learnCards.map((id) => `learn:${id}`),
     walk: subjects.filter((x) => WALK_SUBJECTS.includes(x.id)).flatMap((x) => x.modules.flatMap((m) => m.lessons.filter((l) => isOwn(l, x.id)).map((l) => l.id))),
   });
 }

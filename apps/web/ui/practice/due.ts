@@ -19,7 +19,8 @@ export interface PracticeIndex {
    * holds only what counting needs.
    */
   fresh: FreshEntry[];
-  cards: string[];
+  /** The cards that are never new, the lesson predictions: with `fresh`, every card Home may count. */
+  learn: string[];
   /** Lessons whose questions sit on walkthrough steps (APIs, SQL, Linux): their progress is the walkthrough's. */
   walk: string[];
 }
@@ -94,7 +95,7 @@ export function apartFromTheirLessons<T extends Pick<FreshEntry, "lesson" | "als
 export async function countDue(store: Store, index: PracticeIndex, now: Date): Promise<number> {
   const [available, cards, progress, newPref, solved] = await Promise.all([store.available(), store.allCards(), store.allProgress(), store.getPref(NEW_PREF, { day: "", count: 0 }), readSolved(store, index)]);
   if (!available) return 0;
-  const known = new Set(index.cards);
+  const known = new Set([...index.fresh.map((f) => f.card), ...index.learn]);
   const furthest = furthestByLesson(progress, new Set(index.walk));
   const introduced = newPref.day === dayKey(now) ? newPref.count : 0;
   const due = dueToday(cards, now).filter((c) => known.has(c.questionId)).length;

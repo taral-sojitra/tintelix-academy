@@ -203,12 +203,24 @@ describe("solved Linux tasks in Practice", () => {
 
 describe("the index Home carries", () => {
   // 22 KB, not PR 1's 28 KB: PR 2 slimmed the index, and the bound keeps that, with room for more tasks.
-  it("keeps Home's index under 22 KB gzipped, headroom under PR 1's 28 KB, with every API and Linux task in it", () => {
+  // 16 KB: listing only the cards that are never new (lesson predictions), not every card id again, left ~6 KB of room
+  // for the DSA question types still to come.
+  it("keeps Home's index under 16 KB gzipped, with every API and Linux task in it and no card listed twice", () => {
     const index = practiceIndex();
     expect(index.fresh.filter((f) => f.pref?.startsWith("api-tasks:")).length).toBe(apiLessons.reduce((n, l) => n + l.tasks.length, 0));
     expect(index.fresh.filter((f) => f.pref?.startsWith("linux-tasks:")).length).toBe(linuxLessons.reduce((n, l) => n + l.tasks.length, 0));
-    expect(Object.keys(index).sort()).toEqual(["cards", "fresh", "walk"]);
-    expect(gzipSync(JSON.stringify(index)).length).toBeLessThan(22_000);
+    expect(Object.keys(index).sort()).toEqual(["fresh", "learn", "walk"]);
+    expect(index.fresh.filter((f) => "place" in f).map((f) => f.card)).toEqual([]);
+    const fresh = new Set(index.fresh.map((f) => f.card));
+    expect(index.learn.filter((c) => fresh.has(c))).toEqual([]);
+    expect(gzipSync(JSON.stringify(index)).length).toBeLessThan(16_000);
+  });
+
+  it("counts a due prediction card on Home, and ignores a due card whose content is gone", async () => {
+    const store = openStore(new IDBFactory());
+    for (const questionId of ["learn:sql-null/not-mumbai", "q:no-such-question"])
+      await store.putCard(schedule(null, { questionId, lessonId: "sql-null", subject: "SQL", topic: "NULL", level: 1 }, false, new Date(2026, 11, 20, 10)));
+    expect(await countDue(store, practiceIndex(), now)).toBe(1);
   });
 });
 
