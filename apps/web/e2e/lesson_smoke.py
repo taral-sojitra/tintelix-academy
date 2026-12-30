@@ -2697,6 +2697,54 @@ async def dsa_pattern_drill_flow(page):
     return f"Spot the pattern: four pattern cards reached unlock 2 statements; the drill shows each under DSA · Spot the pattern; a right pick shows the signal and links to {seen[0]}'s pattern card, a wrong one names the right topic"
 
 
+async def _dsa_prediction_card(page, phone):
+    """Answers hashing's buckets prediction wrongly in the lesson, which makes its card, then reviews it early."""
+    if phone:
+        await page.set_viewport_size({"width": 390, "height": 844})
+    await page.goto(BASE + "/practice", wait_until="load")
+    await expect(page.get_by_role("heading", name="No cards yet")).to_be_visible(timeout=10000)
+    await page.goto(BASE + "/dsa/hashing#buckets", wait_until="load")
+    await expect(page.locator(".dsa-predict.ask")).to_be_visible(timeout=20000)
+    await page.locator(".dsa-predict").get_by_role("button", name="Bucket 2", exact=True).click()
+    await expect(page.locator(".dsa-predict .verdict")).to_contain_text("Not quite")
+    # A missed answer comes back tomorrow, as every card does, so the card is reviewed early.
+    await page.goto(BASE + "/practice", wait_until="load")
+    await expect(page.get_by_role("heading", name="Nothing due today")).to_be_visible(timeout=10000)
+    await page.get_by_role("button", name="Practise anyway").click()
+    card = page.locator(".px-dsa")
+    await expect(card).to_be_visible(timeout=15000)
+    await expect(card.locator(".eyebrow").first).to_have_text("DSA · Hashing")
+    await expect(card.locator(".dsa-scene")).to_have_attribute("data-site", re.compile(r".+"))
+    await expect(card.locator(".dsa-scene .ts-main")).to_be_visible()
+    frame = await card.locator(".dsa-scene").get_attribute("data-frame")
+    note = await card.locator(".dsa-note").inner_text()
+    await expect(card.get_by_text("Answer first: the code can give it away.")).to_be_visible()
+    await expect(card.get_by_text("Next comes 1. Which bucket does it land in?")).to_be_visible()
+    widths = [await page.evaluate("document.documentElement.scrollWidth")]
+    await card.get_by_role("button", name="Bucket 1, with 8", exact=True).click()
+    await expect(card.locator(".px-verdict")).to_contain_text("Right: Bucket 1, with 8.")
+    await expect(card.locator(".dsa-scene")).to_have_attribute("data-frame", str(int(frame) + 1))
+    await expect(card.locator(".dsa-note")).not_to_have_text(note)
+    await expect(card.locator(".dsa-code.covered")).to_have_count(0)
+    await expect(card.locator(".dsa-code li.lit").first).to_be_visible()
+    widths.append(await page.evaluate("document.documentElement.scrollWidth"))
+    await expect(page.get_by_role("link", name="Go to the lesson step")).to_have_attribute("href", "/dsa/hashing#buckets")
+    return widths
+
+
+async def dsa_prediction_cards_flow(page):
+    """A DSA prediction answered in its lesson comes back as a card on its paused frame, the code covered until answered."""
+    await _dsa_prediction_card(page, phone=False)
+    return "DSA prediction cards: hashing's buckets prediction, missed in the lesson, makes a card; the card draws its paused frame with the code covered; the right pick plays the next move and shows the code; its link opens the step"
+
+
+async def dsa_prediction_cards_phone(page):
+    """The same card on a phone: the stage, the code and the options never scroll the page sideways."""
+    widths = await _dsa_prediction_card(page, phone=True)
+    assert widths == [390, 390], widths
+    return f"DSA prediction card on a phone: the page stays 390 px wide before and after the answer ({widths})"
+
+
 async def sql_timeout(page):
     await page.goto(BASE + "/sql/select", wait_until="load")
     await sql_ready(page)
@@ -4559,7 +4607,7 @@ async def main() -> None:
     failed = 0
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
-        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_task_cards_flow, api_task_cards_flow, api_task_cards_phone, linux_task_cards_flow, linux_task_cards_phone, sql_task_cards_phone, dsa_pattern_drill_flow, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, ms_module2, ms_module3, ms_module4, ms_module5, ms_module6, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_questions_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow, practice_flow, practice_phone_options, walk_reached_waits, api_practice_flow, linux_practice_flow, sql_practice_flow]:
+        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_task_cards_flow, api_task_cards_flow, api_task_cards_phone, linux_task_cards_flow, linux_task_cards_phone, sql_task_cards_phone, dsa_pattern_drill_flow, dsa_prediction_cards_flow, dsa_prediction_cards_phone, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, ms_module2, ms_module3, ms_module4, ms_module5, ms_module6, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_questions_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow, practice_flow, practice_phone_options, walk_reached_waits, api_practice_flow, linux_practice_flow, sql_practice_flow]:
             ctx = await browser.new_context(viewport={"width": 1440, "height": 900})
             page = await ctx.new_page()
             errors: list[str] = []
