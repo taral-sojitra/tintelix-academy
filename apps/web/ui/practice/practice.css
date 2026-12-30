@@ -99,3 +99,23 @@
 .px-dsa-q { display: grid; gap: 8px; }
 .px-dsa-q .px-q { margin: 0; }
 .px-loading { color: var(--muted); }
+
+/* Find the bug: the code as a column of buttons, one per line; long lines scroll inside the box, never the page. */
+.px-bug-pick ol { margin: 0; padding: 8px 0; list-style: none; overflow-x: auto; }
+.px-bug-pick li { display: flex; min-width: max-content; border-left: 3px solid transparent; }
+.px-bug-pick li::before { content: attr(data-n); flex: 0 0 34px; text-align: right; padding-right: 12px; color: var(--faint); font: 400 12px/32px var(--mono); }
+.px-line { flex: 1; min-height: 32px; padding: 0 14px 0 4px; border: 0; border-radius: 6px; background: transparent; text-align: left; cursor: pointer; }
+.px-line code { white-space: pre; font: 400 13px/32px var(--mono); color: var(--ink); }
+.px-line:hover, .px-line:focus-visible { background: var(--primary-soft); }
+.px-bug-fix { display: grid; gap: 2px; margin: 8px 0; overflow-x: auto; font: 400 13px/1.6 var(--mono); }
+.px-bug-fix del, .px-bug-fix ins { white-space: pre; padding: 2px 8px; border-radius: 6px; text-decoration: none; }
+.px-bug-fix del { color: var(--red-ink); background: color-mix(in srgb, var(--red) 10%, transparent); }
+.px-bug-fix del::before { content: "− "; }
+.px-bug-fix ins { color: var(--green-ink); background: color-mix(in srgb, var(--green) 10%, transparent); }
+.px-bug-fix ins::before { content: "+ "; }
+.px-verdict p { margin: 6px 0 0; }
+.px-bug-run { display: grid; gap: 10px; }
+.px-bug-run > * { min-width: 0; }
+.px-bug-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.px-bug-at { color: var(--muted); font-size: 12px; }
+.px-bug-end { margin: 0; font-weight: 600; }

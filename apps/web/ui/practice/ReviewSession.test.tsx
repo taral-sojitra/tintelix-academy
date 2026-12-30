@@ -234,3 +234,13 @@ describe("a review session with a DSA prediction card", () => {
     await waitFor(async () => expect((await store.allAttempts()).map((a) => [a.questionId, a.correct])).toEqual([["learn:dsa-two-pointers/inward", true]]));
   });
 });
+
+describe("a review session with a Find the bug card", () => {
+  it("loads the bug card, and keeps the tapped line as the attempt", async () => {
+    const store = openStore(new IDBFactory());
+    render(<ReviewSession cards={[toSessionCard("q:bug-two-pointers")!]} store={store} now={() => now} onExit={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Line 4: while (lo <= hi) {" }, { timeout: 10000 }));
+    await waitFor(async () => expect((await store.allAttempts()).map((a) => [a.questionId, a.answer, a.correct])).toEqual([["q:bug-two-pointers", "ts:4", true]]));
+    expect(await screen.findByText("Right: line 4.")).toBeTruthy();
+  });
+});
