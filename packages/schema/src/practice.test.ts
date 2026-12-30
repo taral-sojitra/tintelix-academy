@@ -37,4 +37,21 @@ describe("checkQuestions", () => {
       "question infinite: the answer must be a finite number other than 0",
     ]);
   });
+
+  describe("a pattern question", () => {
+    const pattern: Question = { id: "spot-01", lesson: "caching", step: "fix", level: 2, prompt: "A statement.", type: "pattern", options: ["caching", "cdn", "sharding", "indexing"], answer: 0, signal: "The signal." };
+
+    it("accepts a pattern question with four lesson options and a signal", () => {
+      expect(checkQuestions([pattern], steps)).toEqual([]);
+    });
+
+    it("rejects a pattern question with three options or no signal", () => {
+      expect(checkQuestions([{ ...pattern, options: ["caching", "cdn", "sharding"] } as Question], steps)).toEqual(["question spot-01: invalid (options)"]);
+      expect(checkQuestions([{ ...pattern, signal: "" } as Question], steps)).toEqual(["question spot-01: invalid (signal)"]);
+    });
+
+    it("flags a pattern answer that isn't one of its options", () => {
+      expect(checkQuestions([{ ...pattern, answer: 4 }], steps)).toEqual(["question spot-01: answer 4 is not one of its 4 options"]);
+    });
+  });
 });

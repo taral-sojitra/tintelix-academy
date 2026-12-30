@@ -67,7 +67,7 @@ function rightAnswer(card: SessionCard): string {
   if (c.kind === "prediction") return c.prediction.options[c.prediction.answer]!;
   if (c.kind === "task") return c.task.task.solution;
   const q = c.question;
-  if (q.type === "choice") return q.options[q.answer]!;
+  if (q.type === "choice" || q.type === "pattern") return q.options[q.answer]!;
   if (q.type === "tradeoff") return q.options[q.answer]!.text;
   if (q.type === "number") return `${q.answer.toLocaleString("en-US")}${q.unit ? `${q.unit === "%" ? "" : " "}${q.unit}` : ""}`;
   return q.items.join(" → ");
@@ -81,14 +81,14 @@ export function QuestionCard({ card, day, result, onAnswer }: { card: SessionCar
   const [notNumber, setNotNumber] = useState(false);
   const [order, setOrder] = useState<string[]>(() => (q?.type === "order" ? startOrder(q.items, q.id) : []));
   const answered = result !== null;
-  const options = c.kind === "prediction" ? c.prediction.options : q?.type === "choice" ? q.options : q?.type === "tradeoff" ? q.options.map((o) => o.text) : null;
+  const options = c.kind === "prediction" ? c.prediction.options : q?.type === "choice" || q?.type === "pattern" ? q.options : q?.type === "tradeoff" ? q.options.map((o) => o.text) : null;
   // Bank questions show their options shuffled (the same way all day for one question); a lesson prediction keeps
   // its lesson's order. Answers are still given as the option's index in the question.
   // Seeded by the question and the day, so it changes between reviews; held for the card's life, so it never moves
   // under a learner, even at midnight.
   const [shown] = useState(() => (options ? (q ? optionOrder(options.length, `${q.id}:${day}`) : options.map((_, i) => i)) : []));
   /** A trade-off explains every option below the verdict instead. */
-  const why = c.kind === "prediction" ? c.prediction.why : q && q.type !== "tradeoff" ? q.why : "";
+  const why = c.kind === "prediction" ? c.prediction.why : q?.type === "pattern" ? q.signal : q && q.type !== "tradeoff" ? q.why : "";
   const move = (i: number, by: number) => setOrder((o) => {
     const next = [...o];
     [next[i], next[i + by]] = [next[i + by]!, next[i]!];

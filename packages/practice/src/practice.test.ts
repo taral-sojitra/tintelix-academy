@@ -26,6 +26,11 @@ const card = (questionId: string, due: Date, topic = "Caching", level = 1): Card
 const attempt = (questionId: string, correct: boolean, when: Date, source: Attempt["source"] = "practice"): Attempt => ({ questionId, source, answer: 0, correct, ms: 1000, at: when.toISOString(), synced: false });
 
 describe("marking", () => {
+  it("marks a pattern answer right only at its index", () => {
+    const q: Question = { id: "spot-01", lesson: "l", step: "s", level: 2, prompt: "?", type: "pattern", options: ["a", "b", "c", "d"], answer: 2, signal: "s" };
+    expect([0, 1, 2, 3].map((i) => mark(q, i))).toEqual([false, false, true, false]);
+  });
+
   it("marks each type", () => {
     expect([mark(choice, 1), mark(choice, 0), mark(tradeoff, 0), mark(tradeoff, 1)]).toEqual([true, false, true, false]);
     expect(["300", "500", "400", "299", "501", "", "abc"].map((a) => mark(num, a))).toEqual([true, true, true, false, false, false, false]);

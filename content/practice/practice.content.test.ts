@@ -243,7 +243,7 @@ describe("the Practice question bank", () => {
   });
 
   /** Every piece of text a question shows. */
-  const textOf = (q: Question) => [q.prompt, ...(q.type === "choice" ? [...q.options, q.why] : q.type === "tradeoff" ? q.options.flatMap((o) => [o.text, o.why]) : q.type === "order" ? [...q.items, q.why] : [q.why])].join(" \n ");
+  const textOf = (q: Question) => [q.prompt, ...(q.type === "choice" ? [...q.options, q.why] : q.type === "tradeoff" ? q.options.flatMap((o) => [o.text, o.why]) : q.type === "order" ? [...q.items, q.why] : q.type === "pattern" ? [q.signal] : [q.why])].join(" \n ");
 
   it("keeps DSA questions readable in TypeScript and Python alike", () => {
     // Lessons switch between the two, so a question uses words, or code that reads the same in both.

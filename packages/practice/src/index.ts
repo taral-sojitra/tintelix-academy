@@ -36,6 +36,7 @@ export function mark(q: Question, answer: Answer): boolean {
   switch (q.type) {
     case "choice":
     case "tradeoff":
+    case "pattern":
       return answer === q.answer;
     case "number": {
       const given = typeof answer === "number" ? answer : typeof answer === "string" ? parseNumber(answer, q.unit) : null;
