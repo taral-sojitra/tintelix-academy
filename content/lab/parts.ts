@@ -1,4 +1,9 @@
 import type { LabDesign, LabPartKind } from "@tintelix/schema";
+import appServer from "../components/app-server.json";
+import cache from "../components/cache.json";
+import database from "../components/database.json";
+import loadBalancer from "../components/load-balancer.json";
+import users from "../components/users.json";
 
 export interface PartInfo {
   /** The part's name, as on its button. */
@@ -7,8 +12,9 @@ export interface PartInfo {
   plural: string;
   /** With an article, for sentences: "a cache", "app servers". */
   noun: string;
-  /** Its card on the Components page. */
+  /** Its card on the Components page, and that card's one line. */
   component: string;
+  oneLine: string;
   /** Requests one machine works on at once (cores, connections). */
   workers: number;
   /** Average work per request, in ms. */
@@ -25,11 +31,11 @@ const part = (p: Omit<PartInfo, "capacity">): PartInfo => ({ ...p, capacity: p.w
 
 /** Every part a design can use, with the spec's numbers. */
 export const PARTS: Record<LabPartKind, PartInfo> = {
-  users: part({ name: "Users", plural: "users", noun: "users", component: "users", workers: 0, workMs: 0, maxMachines: 0, sendsTo: ["lb", "app"], source: "The challenge's traffic." }),
-  lb: part({ name: "Load balancer", plural: "load balancers", noun: "a load balancer", component: "load-balancer", workers: 16, workMs: 0.32, maxMachines: 4, sendsTo: ["app"], source: "Components: under 1 ms added. The 50,000 a second is assumed for the Lab." }),
-  app: part({ name: "App server", plural: "app servers", noun: "app servers", component: "app-server", workers: 8, workMs: 5, maxMachines: 20, sendsTo: ["cache", "db"], source: "Scaling lesson: 200 requests a second per core, on 8-core machines." }),
-  cache: part({ name: "Cache", plural: "cache machines", noun: "a cache", component: "cache", workers: 50, workMs: 0.5, maxMachines: 8, sendsTo: ["db"], source: "Components: about 0.5 ms to read from memory. The 100,000 a second is assumed for the Lab." }),
-  db: part({ name: "Database", plural: "database machines", noun: "a database", component: "database", workers: 10, workMs: 2, maxMachines: 6, sendsTo: [], source: "Replication lesson: 5,000 a second per machine. Components: a simple indexed read takes 1–10 ms." }),
+  users: part({ name: "Users", plural: "users", noun: "users", component: "users", oneLine: users.oneLine, workers: 0, workMs: 0, maxMachines: 0, sendsTo: ["lb", "app"], source: "The challenge's traffic." }),
+  lb: part({ name: "Load balancer", plural: "load balancers", noun: "a load balancer", component: "load-balancer", oneLine: loadBalancer.oneLine, workers: 16, workMs: 0.32, maxMachines: 4, sendsTo: ["app"], source: "Components: under 1 ms added. The 50,000 a second is assumed for the Lab." }),
+  app: part({ name: "App server", plural: "app servers", noun: "app servers", component: "app-server", oneLine: appServer.oneLine, workers: 8, workMs: 5, maxMachines: 20, sendsTo: ["cache", "db"], source: "Scaling lesson: 200 requests a second per core, on 8-core machines." }),
+  cache: part({ name: "Cache", plural: "cache machines", noun: "a cache", component: "cache", oneLine: cache.oneLine, workers: 50, workMs: 0.5, maxMachines: 8, sendsTo: ["db"], source: "Components: about 0.5 ms to read from memory. The 100,000 a second is assumed for the Lab." }),
+  db: part({ name: "Database", plural: "database machines", noun: "a database", component: "database", oneLine: database.oneLine, workers: 10, workMs: 2, maxMachines: 6, sendsTo: [], source: "Replication lesson: 5,000 a second per machine. Components: a simple indexed read takes 1–10 ms." }),
 };
 
 /** The canvas, in world units, and the size of a box on it. */

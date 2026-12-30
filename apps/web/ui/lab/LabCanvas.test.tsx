@@ -1,0 +1,176 @@
+// @vitest-environment jsdom
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
+import { evaluate, recipeRush, type PartLoad } from "@tintelix/content/lab";
+import type { LabDesign } from "@tintelix/schema";
+import { addPart, setMachines, toggleLink } from "./design";
+import { LabCanvas } from "./LabCanvas";
+import { Palette } from "./Palette";
+import { PartPanel } from "./PartPanel";
+
+let problems: string[] = [];
+
+function Harness({ initial = recipeRush.start, loads }: { initial?: LabDesign; loads?: Record<string, PartLoad> }) {
+  const [design, setDesign] = useState(initial);
+  const [selected, setSelected] = useState<string | null>(null);
+  const part = design.parts.find((p) => p.id === selected);
+  return (
+    <>
+      <Palette design={design} onAdd={(kind, at) => setDesign((d) => addPart(d, kind, at))} />
+      <LabCanvas design={design} selected={selected} onSelect={setSelected} onChange={setDesign} onProblem={(m) => problems.push(m)} loads={loads} label="Your design" />
+      {part && <PartPanel design={design} part={part} onChange={setDesign} />}
+      <output data-testid="design">{JSON.stringify(design)}</output>
+    </>
+  );
+}
+
+const current = (): LabDesign => JSON.parse(screen.getByTestId("design").textContent!);
+const box = (id: string) => document.querySelector<HTMLElement>(`.lab-box[data-part="${id}"]`)!;
+const links = () => [...document.querySelectorAll(".lab-wire")].map((w) => w.getAttribute("data-link")).sort();
+
+beforeEach(() => {
+  problems = [];
+});
+
+describe("the Design Lab canvas", () => {
+  it("draws a box for every part and a wire for every link", () => {
+    render(<Harness />);
+    expect([...document.querySelectorAll(".lab-box")].map((b) => b.getAttribute("data-part"))).toEqual(["users", "app", "db"]);
+    expect(links()).toEqual(["app>db", "users>app"]);
+    expect(box("app").textContent).toContain("App server");
+  });
+
+  it("adds a part from the palette, and says when it's already on the canvas", () => {
+    render(<Harness />);
+    const cache = screen.getByRole("button", { name: "Cache" });
+    expect(cache.getAttribute("aria-describedby")).toBeTruthy();
+    expect(document.getElementById(cache.getAttribute("aria-describedby")!)!.textContent).toBe("About 100,000 requests a second per machine");
+    fireEvent.click(cache);
+    expect(box("cache")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Cache" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(document.getElementById(screen.getByRole("button", { name: "Cache" }).getAttribute("aria-describedby")!)!.textContent).toBe("On the canvas");
+    expect(screen.getByRole("button", { name: "App server" }).hasAttribute("disabled")).toBe(true);
+    expect(within(screen.getByRole("group", { name: "Add a part" })).queryByRole("button", { name: "Users" })).toBeNull();
+  });
+
+  it("selects a box with a click or Enter, and the panel shows that part", () => {
+    render(<Harness />);
+    fireEvent.click(box("app"));
+    expect(box("app").getAttribute("aria-pressed")).toBe("true");
+    const panel = screen.getByRole("region", { name: "App server" });
+    expect(within(panel).getByText(/Runs your code/).textContent).toContain("About 1,600 requests a second per machine.");
+    expect(within(panel).getByRole("link", { name: "About this part" }).getAttribute("href")).toBe("/components#app-server");
+    // A button's Enter is a click.
+    fireEvent.click(box("db"));
+    expect(screen.getByRole("region", { name: "Database" })).toBeTruthy();
+    expect(box("app").getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("steps machines within the part's limits, with the database's primary and replicas spelled out", () => {
+    render(<Harness />);
+    fireEvent.click(box("app"));
+    const fewer = screen.getByRole("button", { name: "Fewer app servers" }) as HTMLButtonElement;
+    expect(fewer.disabled).toBe(true);
+    for (let i = 0; i < 25; i++) fireEvent.click(screen.getByRole("button", { name: "More app servers" }));
+    expect(current().parts.find((p) => p.id === "app")!.machines).toBe(20);
+    expect((screen.getByRole("button", { name: "More app servers" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(box("app").textContent).toContain("×20");
+    fireEvent.click(box("db"));
+    expect(screen.getByRole("region", { name: "Database" }).textContent).toContain("One machine takes every read and write.");
+    fireEvent.click(screen.getByRole("button", { name: "More database machines" }));
+    expect(screen.getByRole("region", { name: "Database" }).textContent).toContain("1 primary for writes, 1 read replica");
+    fireEvent.click(screen.getByRole("button", { name: "More database machines" }));
+    expect(screen.getByRole("region", { name: "Database" }).textContent).toContain("1 primary for writes, 2 read replicas");
+  });
+
+  it("offers only allowed links to parts on the canvas, and toggles them", () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: "Cache" }));
+    fireEvent.click(box("app"));
+    const sends = screen.getByRole("group", { name: "Sends requests to" });
+    expect(within(sends).getAllByRole("button").map((b) => [b.textContent, b.getAttribute("aria-pressed")])).toEqual([
+      ["Cache", "false"],
+      ["Database", "true"],
+    ]);
+    fireEvent.click(within(sends).getByRole("button", { name: "Cache" }));
+    expect(links()).toEqual(["app>cache", "app>db", "users>app"]);
+    fireEvent.click(within(sends).getByRole("button", { name: "Database" }));
+    expect(links()).toEqual(["app>cache", "users>app"]);
+    fireEvent.click(box("db"));
+    expect(screen.getByRole("region", { name: "Database" }).textContent).toContain("A database is the end of the line.");
+    expect(screen.queryByRole("group", { name: "Sends requests to" })).toBeNull();
+  });
+
+  it("removes a part with its wires, and offers no Remove for Users", () => {
+    render(<Harness />);
+    fireEvent.click(box("users"));
+    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+    fireEvent.click(box("app"));
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(document.querySelector('.lab-box[data-part="app"]')).toBeNull();
+    expect(links()).toEqual([]);
+    expect(screen.queryByRole("region", { name: "App server" })).toBeNull();
+  });
+
+  it("moves the selected box with the arrow keys", () => {
+    render(<Harness />);
+    const before = current().parts.find((p) => p.id === "app")!;
+    fireEvent.keyDown(box("app"), { key: "ArrowRight" });
+    expect(current().parts.find((p) => p.id === "app")!.x).toBe(before.x);
+    fireEvent.click(box("app"));
+    fireEvent.keyDown(box("app"), { key: "ArrowRight" });
+    fireEvent.keyDown(box("app"), { key: "ArrowDown" });
+    expect(current().parts.find((p) => p.id === "app")!).toMatchObject({ x: before.x + 10, y: before.y + 10 });
+  });
+
+  const drag = (from: HTMLElement, to: Element | null) => {
+    // jsdom has no layout, so the element under the pointer is stubbed.
+    document.elementFromPoint ??= () => null;
+    const spy = vi.spyOn(document, "elementFromPoint").mockReturnValue(to);
+    act(() => {
+      fireEvent.pointerDown(from, { pointerId: 1, clientX: 10, clientY: 10, button: 0 });
+      fireEvent.pointerMove(from, { pointerId: 1, clientX: 200, clientY: 40 });
+      fireEvent.pointerUp(from, { pointerId: 1, clientX: 200, clientY: 40 });
+    });
+    spy.mockRestore();
+  };
+  const handle = (id: string) => document.querySelector<HTMLElement>(`.lab-handle[data-handle="${id}"]`)!;
+
+  it("connects by dragging from a handle to another box", () => {
+    render(<Harness initial={addPart(recipeRush.start, "lb")} />);
+    drag(handle("users"), box("lb"));
+    expect(links()).toEqual(["app>db", "users>lb"]);
+    drag(handle("lb"), box("app").querySelector("b"));
+    expect(links()).toEqual(["app>db", "lb>app", "users>lb"]);
+    expect(document.querySelector(".lab-rubber")).toBeNull();
+  });
+
+  it("explains a refused link at the end of a drag", () => {
+    render(<Harness initial={addPart(addPart(recipeRush.start, "lb"), "cache")} />);
+    drag(handle("cache"), box("lb"));
+    expect(problems).toEqual(["A cache can't send to a load balancer."]);
+    expect(links()).toEqual(["app>db", "users>app"]);
+  });
+
+  it("makes no link when a drag ends on the same box, on empty canvas or off the canvas", () => {
+    render(<Harness />);
+    drag(handle("app"), box("app"));
+    drag(handle("app"), document.querySelector(".lab-inner"));
+    drag(handle("app"), null);
+    expect(links()).toEqual(["app>db", "users>app"]);
+    expect(problems).toEqual([]);
+    expect(document.querySelector(".lab-rubber")).toBeNull();
+  });
+
+  it("shows how busy each box is from a result, and which parts are off the path", () => {
+    const d = setMachines(addPart(toggleLink(addPart(recipeRush.start, "cache"), "app", "cache"), "lb"), "app", 4);
+    const r = evaluate(d, recipeRush.traffic);
+    if (!r.ok) throw new Error("expected a run");
+    render(<Harness initial={d} loads={r.parts} />);
+    expect(box("app").querySelector(".lab-busy")!.textContent).toBe("Overloaded: 394% busy · 3 idle");
+    expect(box("app").querySelector(".lab-busy")!.className).toContain("busy-over");
+    expect(box("cache").querySelector(".lab-busy")!.textContent).toBe("2% busy");
+    expect(box("cache").querySelector(".lab-busy")!.className).toContain("busy-ok");
+    expect(box("lb").querySelector(".lab-busy")!.textContent).toBe("Not on the path: it costs machines and does nothing");
+  });
+});
