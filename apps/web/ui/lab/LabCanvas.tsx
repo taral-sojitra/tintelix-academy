@@ -126,13 +126,16 @@ export function LabCanvas({ design, selected = null, onSelect, onChange, onProbl
     const load = loads?.[p.id];
     return (
       <>
-        <span className={`tx-tile sm k-${p.kind}`}>
-          <Icon name={KIND_ICON[p.kind]} />
+        <span className="lab-tilewrap">
+          <span className={`tx-tile sm k-${p.kind}`}>
+            <Icon name={KIND_ICON[p.kind]} />
+          </span>
+          {/* How many machines the box stands for, as a badge on its tile so the name has room. */}
+          {p.kind !== "users" && <span className="lab-count">×{p.machines}</span>}
         </span>
         <span className="lab-box-text">
           <span className="lab-name">
             <b>{info.name}</b>
-            {p.kind !== "users" && <span className="lab-count">×{p.machines}</span>}
           </span>
           {p.kind === "users" && usersNote && <span className="lab-sub">{usersNote}</span>}
           {load && <span className={`lab-busy busy-${load.onPath ? busyLevel(load.busy) : "off"}`}>{busyText(load)}</span>}

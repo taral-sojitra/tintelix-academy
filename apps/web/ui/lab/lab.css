@@ -46,7 +46,11 @@ button.lab-box:active { cursor: grabbing; }
 .lab-box-text { display: grid; gap: 3px; min-width: 0; }
 .lab-name { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .lab-name b { font-weight: 650; font-size: 15px; letter-spacing: -0.01em; }
-.lab-count { font-family: var(--mono); font-size: 12px; color: var(--node-sub); }
+.lab-tilewrap { position: relative; flex: none; }
+.lab-count {
+  position: absolute; top: -7px; right: -9px; min-width: 20px; padding: 1px 5px; border-radius: 999px; text-align: center;
+  font-family: var(--mono); font-size: 10.5px; font-weight: 600; line-height: 1.35; color: var(--node-bg); background: var(--node-ink);
+}
 .lab-sub { font-family: var(--mono); font-size: 11px; color: var(--node-sub); }
 .lab-busy { font-family: var(--mono); font-size: 11px; line-height: 1.25; color: var(--node-sub); }
 .lab-busy.busy-ok { color: var(--green-ink); }
