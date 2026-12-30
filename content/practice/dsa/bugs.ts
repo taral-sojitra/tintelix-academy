@@ -2,14 +2,19 @@ import type { Algo } from "@tintelix/dsa";
 import type { Question } from "@tintelix/schema";
 import * as arrays from "./bug-algos/arrays-big-o";
 import * as backtracking from "./bug-algos/backtracking";
+import * as bfsDfs from "./bug-algos/bfs-dfs";
 import * as binarySearch from "./bug-algos/binary-search";
 import * as binaryTrees from "./bug-algos/binary-trees";
+import * as bst from "./bug-algos/bst";
 import * as hashing from "./bug-algos/hashing";
+import * as heaps from "./bug-algos/heaps";
 import * as linkedLists from "./bug-algos/linked-lists";
 import * as recursion from "./bug-algos/recursion";
 import * as slidingWindow from "./bug-algos/sliding-window";
 import * as stacksQueues from "./bug-algos/stacks-queues";
 import * as strings from "./bug-algos/strings";
+import * as topologicalSort from "./bug-algos/topological-sort";
+import * as tries from "./bug-algos/tries";
 import * as twoPointers from "./bug-algos/two-pointers";
 
 type Bug = Extract<Question, { type: "bug" }>;
@@ -134,6 +139,51 @@ export const bugQuestions: Question[] = [
     { ts: ["const node = queue.shift()!;", "const node = queue.pop()!; // @bad"], py: ["node = queue.popleft()", "node = queue.pop()  # @bad"] },
     "Level order needs first in, first out: a node waiting since the level above must be visited before its children. Taking from the back makes the queue a stack, and the walk dives down one side instead.",
   ),
+  bug(
+    "binary-search-trees",
+    "search",
+    "pattern",
+    { preset: "full" },
+    "Say whether the target is in a binary search tree, where every value on a node's left is smaller and every value on its right is bigger.",
+    { ts: ["node = target < node.val ? node.left : node.right; // @changed", "node = target < node.val ? node.right : node.left; // @bad"], py: ["node = node.left if target < node.val else node.right  # @changed", "node = node.right if target < node.val else node.left  # @bad"] },
+    "A smaller target can only be on the left, where the smaller values are. With the two turns swapped, every step heads away from the target, and the walk ends at a leaf without finding a value that's there.",
+  ),
+  bug(
+    "heaps",
+    "top-k",
+    "pattern",
+    { preset: "example" },
+    "Return the kth largest number, keeping the k biggest numbers seen so far in a heap with the smallest of them on top.",
+    { ts: ["} else if (x <= heap[0]) {", "} else if (x >= heap[0]) { // @bad"], py: ["elif x <= heap[0]:", "elif x >= heap[0]:  # @bad"] },
+    "The top is the smallest of the k biggest, so a number no bigger than it can't join them and is skipped. Turned round, the test throws away the big numbers and lets the small ones in.",
+  ),
+  bug(
+    "tries",
+    "walk",
+    "pattern",
+    { preset: "example" },
+    "Return every word in the list that starts with the prefix, in alphabetical order, using a trie.",
+    { ts: ["if (n.end) out.push(word); // @collect", "if (!n.children.size) out.push(word); // @collect @bad"], py: ["if n.end:", "if not n.children:  # @bad"] },
+    "A word can end partway down a branch: car ends at r, and card and care carry on below it. That's why each node has an end flag. Counting only nodes with nothing below them loses every word that starts a longer one.",
+  ),
+  bug(
+    "bfs-dfs",
+    "steps",
+    "steps",
+    { preset: "snake" },
+    "Return the fewest steps from the top-left cell to the bottom-right one, moving up, down, left or right on land, or −1 if there's no way.",
+    { ts: ["const steps = [[1, 0], [-1, 0], [0, 1], [0, -1]];", "const steps = [[1, 0], [0, 1]]; // @bad"], py: ["steps = [(1, 0), (-1, 0), (0, 1), (0, -1)]", "steps = [(1, 0), (0, 1)]  # @bad"] },
+    "Breadth first search finds the shortest path only among the moves it tries. Heading for the bottom-right doesn't mean every step goes down or right: a winding path has to turn back up or left, and without those moves it is never found.",
+  ),
+  bug(
+    "topological-sort",
+    "kahn",
+    "pattern",
+    { input: { label: "0 → 1 → 2 → 3 → 1", value: { courses: { nodes: 4, edges: [[0, 1], [1, 2], [2, 3], [3, 1]] } } } },
+    "Return an order to take the courses so each comes after its prerequisites, or an empty list if no order exists.",
+    { ts: ["return order.length === n ? order : []; // @done @cycle", "return order; // @done @cycle @bad"], py: ["return order if len(order) == n else []  # @done @cycle", "return order  # @done @cycle @bad"] },
+    "Courses in a cycle never reach zero prerequisites, so they never join the queue. When the queue empties early, the order is missing courses, and the only honest answer is that no order exists: that's what the length check catches.",
+  ),
 ];
 
 /** Each bug's buggy run, by question id: a copy of the lesson's algorithm with the same change, recording a `bad` move on the changed line. */
@@ -149,4 +199,9 @@ export const bugAlgos: Record<string, Algo> = {
   "bug-linked-lists": linkedLists.followsFlipped as Algo,
   "bug-stacks-queues": stacksQueues.ignoresLeftovers as Algo,
   "bug-binary-trees": binaryTrees.takesBack as Algo,
+  "bug-binary-search-trees": bst.wrongWay as Algo,
+  "bug-heaps": heaps.skipsBig as Algo,
+  "bug-tries": tries.leavesOnly as Algo,
+  "bug-bfs-dfs": bfsDfs.twoMoves as Algo,
+  "bug-topological-sort": topologicalSort.noCycleCheck as Algo,
 };
