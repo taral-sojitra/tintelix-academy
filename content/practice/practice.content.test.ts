@@ -2,8 +2,8 @@ import { runCounts } from "@tintelix/dsa";
 import { checkQuestions, NUMBER_TOLERANCE, type Question } from "@tintelix/schema";
 import { apiLessons, dsaCode, dsaLessons, dsaPredictionCard, lessons, linuxLessons, learnCards, lessonSteps, practiceQuestions as allQuestions, predictionCard, sqlLessons, subjects } from "../index";
 
-/** Each lesson's own questions: the rules below are for them. Spot the pattern questions have their own, at the end. */
-const practiceQuestions = allQuestions.filter((q) => q.type !== "pattern");
+/** Each lesson's own questions: the rules below are for them. Spot the pattern and Find the bug questions have their own. */
+const practiceQuestions = allQuestions.filter((q) => q.type !== "pattern" && q.type !== "bug");
 type PatternQuestion = Extract<Question, { type: "pattern" }>;
 
 describe("the Practice question bank", () => {
@@ -252,8 +252,8 @@ describe("the Practice question bank", () => {
   it("keeps DSA questions readable in TypeScript and Python alike", () => {
     // Lessons switch between the two, so a question uses words, or code that reads the same in both.
     const oneLanguage = /===|!==|&&|\|\||\bconst |\blet |\bdef |\belif\b|\bNone\b|\bnull\b|\bTrue\b|\bFalse\b|\/\/|\blen\(|\.length\b|\bself\./;
-    // Spot the pattern statements too, which this file's lesson rules otherwise leave out.
-    expect([...dsaQuestions(), ...allQuestions.filter((q) => q.type === "pattern")].filter((q) => oneLanguage.test(textOf(q))).map((q) => q.id)).toEqual([]);
+    // Spot the pattern statements and Find the bug prompts too, which this file's lesson rules otherwise leave out.
+    expect([...dsaQuestions(), ...allQuestions.filter((q) => q.type === "pattern" || q.type === "bug")].filter((q) => oneLanguage.test(textOf(q))).map((q) => q.id)).toEqual([]);
     expect(allQuestions.filter((q) => q.type === "pattern").length).toBe(42);
   });
 
@@ -464,7 +464,6 @@ describe("Spot the pattern", () => {
   // The pattern lessons: 2 (Arrays and Big O) to 22 (Greedy and intervals). Lesson 1 teaches the method; 23 and 24 use the patterns.
   const patternLessons = dsaLessons.slice(1, 22).map((l) => l.id);
   const topic = (id: string) => dsaLessons.find((l) => l.id === id)!.topic;
-  /** Words that hand over a lesson's pattern without the learner reading the problem's structure. */
   /** Words that hand over a lesson's pattern without the learner reading the problem's structure. A stem ends in *. */
   const GIVEAWAYS: Record<string, string[]> = {
     "dsa-arrays-big-o": ["prefix*", "big o"],
@@ -473,7 +472,7 @@ describe("Spot the pattern", () => {
     "dsa-two-pointers": ["pointer*"],
     "dsa-sliding-window": ["window*"],
     "dsa-binary-search": ["binary search*", "halv*", "bisect*"],
-    "dsa-recursion": ["recursi*"],
+    "dsa-recursion": ["recursi*", "recurse*"],
     "dsa-backtracking": ["backtrack*"],
     "dsa-linked-lists": ["linked", "node*"],
     "dsa-stacks-queues": ["stack*", "queue*"],
@@ -485,8 +484,8 @@ describe("Spot the pattern", () => {
     "dsa-topological-sort": ["topolog*", "prerequisite*", "depend*"],
     "dsa-dijkstra": ["dijkstra*", "shortest path*"],
     "dsa-union-find": ["union*", "disjoint"],
-    "dsa-dp-1d": ["dynamic programming", "memoi*"],
-    "dsa-dp-tables": ["dynamic programming", "memoi*", "table*"],
+    "dsa-dp-1d": ["dynamic programming", "memoi*", "memo", "memos"],
+    "dsa-dp-tables": ["dynamic programming", "memoi*", "memo", "memos", "table*"],
     "dsa-greedy-intervals": ["greedy", "interval*"],
   };
 
@@ -515,6 +514,9 @@ describe("Spot the pattern", () => {
     expect([names("two heaps", "heap*"), names("the cheapest", "heap*"), names("a Trie", "trie*")]).toEqual([true, false, true]);
     // A stem ends in *; anything else is a whole word or phrase, so "memo" stems can't catch "memory".
     expect([names("no extra memory", "memoi*"), names("recurring costs", "recursi*"), names("Big O", "big o"), names("big order", "big o"), names("the top k", "top k")]).toEqual([false, false, true, false, true]);
+    // The bare words the DP and recursion lessons use: a memo, to recurse.
+    const words = (o: string, text: string) => GIVEAWAYS[o]!.some((w) => names(text, w));
+    expect([words("dsa-dp-1d", "keep a memo"), words("dsa-dp-tables", "a memo of answers"), words("dsa-recursion", "recurse on each half"), words("dsa-dp-1d", "spare memory")]).toEqual([true, true, true, false]);
     const leaks = patterns().flatMap((q) =>
       q.options.flatMap((o) => [topic(o), ...GIVEAWAYS[o]!].filter((w) => names(q.prompt, w)).map((w) => `${q.id}: "${w}"`)),
     );

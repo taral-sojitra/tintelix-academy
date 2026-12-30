@@ -126,7 +126,9 @@ import { views } from "./sql/views/lesson";
 import { dropTable } from "./sql/drop-table/lesson";
 import { truncate } from "./sql/truncate/lesson";
 import { subjects } from "./subjects";
-import { dsaLessons as allDsaLessons } from "./dsa";
+import { parseListing, type Algo } from "@tintelix/dsa";
+import { dsaCode as allDsaCode, dsaLessons as allDsaLessons } from "./dsa";
+import { bugAlgos as allBugAlgos, bugQuestions as allBugQuestions } from "./practice";
 import { caching } from "./system-design/caching/lesson";
 import { cdn } from "./system-design/cdn/lesson";
 import { latencyPercentiles } from "./system-design/latency-percentiles/lesson";
@@ -290,7 +292,7 @@ export function lessonSummaries(subjectId: string): LessonSummary[] {
   );
 }
 
-export { learnCards, practiceQuestions } from "./practice";
+export { bugAlgos, bugQuestions, learnCards, practiceQuestions } from "./practice";
 
 /** Every written lesson of every kind, by id: its subject's name, topic, page and step ids in order. */
 export function lessonSteps(): Map<string, { subject: string; topic: string; href: string; steps: string[] }> {
@@ -351,4 +353,69 @@ export function predictionCard(id: string): PredictionCard | null {
   if (!lesson || !step?.predict) return null;
   const { ask, options, answer, why } = step.predict;
   return { lessonId: lesson.id, stepId: step.id, title: step.title, body: step.body, code: step.sql ?? step.request ?? step.commands ?? "", ask, options, answer, why };
+}
+
+/**
+ * A lesson listing with one change made: `from` must be found exactly once and `to` must be one line. The rest of the
+ * listing, site marks included, is kept as it is.
+ */
+export function patchListing(src: string, from: string, to: string): string {
+  const found = src.split(from).length - 1;
+  if (found !== 1) throw new Error(`the change's text is found ${found} times in the listing: ${from}`);
+  if (from.includes("\n") || to.includes("\n")) throw new Error("a change must stay on one line");
+  return src.replace(from, () => to);
+}
+
+/** A Find the bug question as a Practice card: what its card needs to show the changed code and trace the buggy run. */
+export interface DsaBugCard {
+  id: string;
+  lessonId: string;
+  slug: string;
+  stepId: string;
+  /** The lesson run whose code is changed; its algorithm gives the right answer. */
+  run: string;
+  /** What the code should do. */
+  prompt: string;
+  why: string;
+  /** The input it fails on, and its label: a lesson preset's, or the bug's own. */
+  label: string;
+  input: Record<string, unknown>;
+  /** The buggy run, traced by the card for its picture. */
+  algo: Algo;
+  /** The run's listings with the change made, site marks kept. */
+  listings: Record<"ts" | "py", string>;
+  /** Per language: the changed line's number, and that line as changed and as the lesson has it (marks dropped). */
+  lines: Record<"ts" | "py", { bad: number; wrong: string; right: string }>;
+}
+
+/** The card for a Find the bug question, or null when the id names none. Throws when a change can't be made. */
+export function dsaBugCard(id: string): DsaBugCard | null {
+  const q = allBugQuestions.find((x) => x.id === id);
+  const lesson = q && allDsaLessons.find((l) => l.id === q.lesson);
+  if (!q || q.type !== "bug" || !lesson) return null;
+  const run = lesson.runs[q.run]!;
+  const preset = q.preset ? lesson.presets.find((p) => p.id === q.preset)! : null;
+  const listings = { ts: "", py: "" };
+  const lines = {} as DsaBugCard["lines"];
+  for (const lang of ["ts", "py"] as const) {
+    const src = allDsaCode[lesson.slug]!.listings[run.listing]![lang];
+    const [from, to] = q.change[lang];
+    listings[lang] = patchListing(src, from, to);
+    const bad = parseListing(listings[lang], lang).sites.bad?.[0] ?? 0;
+    lines[lang] = { bad, wrong: parseListing(listings[lang], lang).lines[bad - 1]?.trim() ?? "", right: parseListing(src, lang).lines[bad - 1]?.trim() ?? "" };
+  }
+  return {
+    id: q.id,
+    lessonId: lesson.id,
+    slug: lesson.slug,
+    stepId: q.step,
+    run: q.run,
+    prompt: q.prompt,
+    why: q.why,
+    label: preset ? preset.label : q.input!.label,
+    input: preset ? preset.input : q.input!.value,
+    algo: allBugAlgos[q.id]!,
+    listings,
+    lines,
+  };
 }

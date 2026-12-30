@@ -109,7 +109,7 @@ export function backtrack(t: Tracer, { n }: In) {
       t.at("undo", `Nothing works below: take the queen off row ${r}, column ${c}`);
     }
     paintBoard(g, n, cols);
-    t.at("dead", `Row ${r} has no safe square left: go back up`);
+    t.at("dead", `Row ${r} has no safe square left`);
     return false;
   };
   if (go(0)) {
