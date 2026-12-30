@@ -52,7 +52,7 @@ function rightAnswer(card: SessionCard): string {
   if (c.kind === "dsa") return c.dsa.options[c.dsa.answer]!;
   if (c.kind === "task") return c.task.task.solution;
   // A bug card says its line in the shown language, on its own card.
-  if (c.kind === "bug") throw new Error(`A Find the bug card has its own card: ${card.id}`);
+  if (c.kind === "bug" || c.kind === "guided") throw new Error(`A ${c.kind} card has its own card: ${card.id}`);
   const q = c.question;
   if (q.type === "choice" || q.type === "pattern") return q.options[q.answer]!;
   if (q.type === "tradeoff") return q.options[q.answer]!.text;
