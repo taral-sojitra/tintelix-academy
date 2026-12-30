@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+import { argsFor, checkValue, parseListing, trace } from "@tintelix/dsa";
+import { hasPython, loopsOn, otherOrders, runPyListing, runTsListing, type OrderCase } from "@tintelix/dsa/check";
+import { dsaCode, dsaGuidedCard, dsaLessons, getDsaLesson, guidedQuestions, LEETCODE } from "../index";
+
+/**
+ * Guided solve (spec §Build checks; LLD §12): seven checkpoints on a lesson's own problem. Written answers must be one of
+ * their options; the edge and test answers come from the real run; and the code block must go in one order only, in
+ * both languages.
+ */
+const python = hasPython();
+const show = (v: unknown) => JSON.stringify(v ?? null);
+const guided = guidedQuestions.flatMap((q) => (q.type === "guided" ? [q] : []));
+const patternLessons = dsaLessons.slice(1, 22).map((l) => l.id);
+const distinct = (xs: unknown[]) => new Set(xs.map(show)).size === xs.length;
+
+describe("Guided solve", () => {
+  it("resolves the two pointers guided solve, with answers from the real run", () => {
+    const c = dsaGuidedCard("guided-two-pointers")!;
+    expect(c).toMatchObject({ lessonId: "dsa-two-pointers", slug: "two-pointers", stepId: "practice", run: "pattern", problem: { slug: "two-sum-ii-input-array-is-sorted", title: "Two Sum II - Input Array Is Sorted" } });
+    expect(c.pattern.options[0]).toBe("Two pointers");
+    expect(c.edge.options[0]).toBeNull();
+    expect(c.test.options[0]).toEqual([2, 3]);
+    expect(c.code.ts.lines.slice(c.code.ts.from - 1, c.code.ts.to)).toEqual(["    if (sum < target) {", "      lo++;", "    } else {", "      hi--;", "    }"]);
+    expect(dsaGuidedCard("guided-nope")).toBeNull();
+    expect(dsaGuidedCard("bug-two-pointers")).toBeNull();
+  });
+
+  for (const q of guided) {
+    it(`${q.id}: sits on its lesson's practice step, on its own problem`, () => {
+      const lesson = getDsaLesson(q.lesson.replace(/^dsa-/, ""))!;
+      expect(q.id).toBe(`guided-${lesson.slug}`);
+      expect([q.step, q.level]).toEqual(["practice", 3]);
+      expect(lesson.steps.some((s) => s.id === "practice")).toBe(true);
+      expect(lesson.runs[q.run], "run").toBeTruthy();
+      expect(lesson.practice.map((p) => p.slug), "the lesson lists its problem").toContain(q.leetcode);
+      expect(LEETCODE.map((p) => p.slug), "the registry has it").toContain(q.leetcode);
+    });
+
+    it(`${q.id}: every written answer is one of its options`, () => {
+      const lesson = getDsaLesson(q.lesson.replace(/^dsa-/, ""))!;
+      for (const part of [q.restate, q.brute]) {
+        expect(part.answer).toBeLessThan(part.options.length);
+        expect(distinct(part.options)).toBe(true);
+      }
+      expect(distinct(q.clarify.options)).toBe(true);
+      expect(new Set(q.clarify.answer).size).toBe(2);
+      for (const a of q.clarify.answer) expect(a).toBeLessThan(q.clarify.options.length);
+      // The brute force's time is the lesson's own slow run's, where it has one.
+      if (lesson.runs.slow) expect(q.brute.options[q.brute.answer], "the slow run's time").toBe(lesson.runs.slow.time);
+      expect(new Set(q.pattern.misses).size).toBe(3);
+      for (const m of q.pattern.misses) expect(patternLessons.filter((id) => id !== q.lesson), m).toContain(m);
+    });
+
+    it(`${q.id}: its edge case and its test take their answers from the real run`, () => {
+      const lesson = getDsaLesson(q.lesson.replace(/^dsa-/, ""))!;
+      const algo = dsaCode[lesson.slug]!.algos[lesson.runs[q.run]!.algo]!;
+      const preset = lesson.presets.find((p) => p.id === q.edge.preset)!;
+      expect(preset?.edge, "an edge preset").toBeTruthy();
+      const c = dsaGuidedCard(q.id)!;
+      const edge = trace(algo, structuredClone(preset.input));
+      expect(edge.stopped).toBeUndefined();
+      expect(show(c.edge.options[0])).toBe(show(edge.result));
+      expect(distinct(c.edge.options), "the edge's wrong options differ from its answer and each other").toBe(true);
+      expect(checkValue(lesson.input, q.test.input), "the test input is valid").toEqual([]);
+      const test = trace(algo, structuredClone(q.test.input));
+      expect(test.stopped).toBeUndefined();
+      expect(show(c.test.options[0])).toBe(show(test.result));
+      expect(distinct(c.test.options), "the test's wrong options differ from its answer and each other").toBe(true);
+    });
+
+    it(`${q.id}: its code lines go in one order only, in both languages`, () => {
+      const lesson = getDsaLesson(q.lesson.replace(/^dsa-/, ""))!;
+      const run = lesson.runs[q.run]!;
+      const algo = dsaCode[lesson.slug]!.algos[run.algo]!;
+      const inputs = [...lesson.presets.filter((p) => !loopsOn(run, p.id)).map((p) => p.input), q.test.input];
+      const cases: OrderCase[] = inputs.map((input) => ({ args: argsFor(lesson.input, input, run.args), want: trace(algo, structuredClone(input)).result ?? null }));
+      for (const lang of python ? (["ts", "py"] as const) : (["ts"] as const)) {
+        const [from, to] = q.code[lang];
+        const code = parseListing(dsaCode[lesson.slug]!.listings[run.listing]![lang], lang).code;
+        const block = code.split("\n").slice(from - 1, to).map((l) => l.trim());
+        expect(block.length, `${lang}: 4 to 6 lines`).toBeGreaterThanOrEqual(4);
+        expect(block.length, `${lang}: 4 to 6 lines`).toBeLessThanOrEqual(6);
+        expect(block.every(Boolean) && new Set(block).size === block.length, `${lang}: distinct, non-blank lines`).toBe(true);
+        // The order as written returns the test's answer, and no other order returns every answer.
+        const testArgs = argsFor(lesson.input, q.test.input, run.args);
+        expect(show(lang === "ts" ? runTsListing(code, structuredClone(testArgs)) : runPyListing(code, testArgs)), `${lang}: as written`).toBe(show(cases.at(-1)!.want));
+        expect(otherOrders(code, lang, from, to, cases), `${lang}: other orders that work`).toEqual([]);
+      }
+      // Up to 719 orders per language, each time-limited: an order that loops forever costs the whole limit.
+    }, 120_000);
+  }
+});

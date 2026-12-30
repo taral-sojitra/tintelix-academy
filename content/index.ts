@@ -126,9 +126,10 @@ import { views } from "./sql/views/lesson";
 import { dropTable } from "./sql/drop-table/lesson";
 import { truncate } from "./sql/truncate/lesson";
 import { subjects } from "./subjects";
-import { parseListing, type Algo } from "@tintelix/dsa";
+import { parseListing, trace, type Algo } from "@tintelix/dsa";
 import { dsaCode as allDsaCode, dsaLessons as allDsaLessons } from "./dsa";
-import { bugAlgos as allBugAlgos, bugQuestions as allBugQuestions } from "./practice";
+import { bugAlgos as allBugAlgos, bugQuestions as allBugQuestions, guidedQuestions as allGuidedQuestions } from "./practice";
+import { LEETCODE as allLeetCode } from "./dsa/leetcode";
 import { caching } from "./system-design/caching/lesson";
 import { cdn } from "./system-design/cdn/lesson";
 import { latencyPercentiles } from "./system-design/latency-percentiles/lesson";
@@ -292,7 +293,7 @@ export function lessonSummaries(subjectId: string): LessonSummary[] {
   );
 }
 
-export { bugAlgos, bugQuestions, learnCards, practiceQuestions } from "./practice";
+export { bugAlgos, bugQuestions, guidedQuestions, learnCards, practiceQuestions } from "./practice";
 
 /** Every written lesson of every kind, by id: its subject's name, topic, page and step ids in order. */
 export function lessonSteps(): Map<string, { subject: string; topic: string; href: string; steps: string[] }> {
@@ -417,5 +418,67 @@ export function dsaBugCard(id: string): DsaBugCard | null {
     algo: allBugAlgos[q.id]!,
     listings,
     lines,
+  };
+}
+
+/** A guided solve as a Practice card: its seven checkpoints, with the edge and test answers taken from the real run. */
+export interface DsaGuidedCard {
+  id: string;
+  lessonId: string;
+  slug: string;
+  stepId: string;
+  /** The lesson's run: its code is the code checkpoint's, and it plays the test. */
+  run: string;
+  /** The problem, as the lesson states it. */
+  prompt: string;
+  problem: { slug: string; title: string };
+  restate: { options: string[]; answer: number; why: string };
+  clarify: { options: string[]; answer: number[]; why: string };
+  /** Options as values, the right one first (the card shuffles). */
+  edge: { label: string; options: unknown[]; why: string };
+  brute: { options: string[]; answer: number; why: string };
+  /** Lesson topics, the lesson's own first. */
+  pattern: { options: string[]; why: string };
+  /** Per language: the listing's lines (marks dropped) and the block to put in order, 1-based. */
+  code: Record<"ts" | "py", { lines: string[]; from: number; to: number }>;
+  /** The test's input and options as values, the right one first; the run plays on it. */
+  test: { label: string; input: Record<string, unknown>; options: unknown[] };
+  algo: Algo;
+  /** The run's listings with their site marks, to light the line that ran. */
+  listings: Record<"ts" | "py", string>;
+}
+
+/** The card for a guided solve, or null when the id names none. */
+export function dsaGuidedCard(id: string): DsaGuidedCard | null {
+  const q = allGuidedQuestions.find((x) => x.id === id);
+  const lesson = q && allDsaLessons.find((l) => l.id === q.lesson);
+  if (!q || q.type !== "guided" || !lesson) return null;
+  const run = lesson.runs[q.run]!;
+  const code = allDsaCode[lesson.slug]!;
+  const algo = code.algos[run.algo]!;
+  const preset = lesson.presets.find((p) => p.id === q.edge.preset)!;
+  const result = (input: Record<string, unknown>) => trace(algo, structuredClone(input)).result ?? null;
+  const topic = (lessonId: string) => allDsaLessons.find((l) => l.id === lessonId)?.topic ?? lessonId;
+  const listing = run.listing;
+  return {
+    id: q.id,
+    lessonId: lesson.id,
+    slug: lesson.slug,
+    stepId: q.step,
+    run: q.run,
+    prompt: q.prompt,
+    problem: { slug: q.leetcode, title: allLeetCode.find((p) => p.slug === q.leetcode)?.title ?? q.leetcode },
+    restate: q.restate,
+    clarify: q.clarify,
+    edge: { label: q.edge.label, options: [result(preset.input), ...q.edge.wrong], why: q.edge.why },
+    brute: q.brute,
+    pattern: { options: [lesson.topic, ...q.pattern.misses.map(topic)], why: q.pattern.why },
+    code: {
+      ts: { lines: parseListing(code.listings[listing]!.ts, "ts").lines, from: q.code.ts[0], to: q.code.ts[1] },
+      py: { lines: parseListing(code.listings[listing]!.py, "py").lines, from: q.code.py[0], to: q.code.py[1] },
+    },
+    test: { label: q.test.label, input: q.test.input, options: [result(q.test.input), ...q.test.wrong] },
+    algo,
+    listings: code.listings[listing]!,
   };
 }

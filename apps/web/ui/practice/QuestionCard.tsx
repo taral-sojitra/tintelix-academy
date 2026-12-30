@@ -58,8 +58,8 @@ function rightAnswer(card: SessionCard): string {
   if (q.type === "tradeoff") return q.options[q.answer]!.text;
   if (q.type === "number") return `${q.answer.toLocaleString("en-US")}${q.unit ? `${q.unit === "%" ? "" : " "}${q.unit}` : ""}`;
   if (q.type === "order") return q.items.join(" → ");
-  // A Find the bug question has its own card, which says its line in the shown language.
-  throw new Error(`A Find the bug question has its own card: ${q.id}`);
+  // Find the bug and guided solve questions have their own cards.
+  throw new Error(`A ${q.type} question has its own card: ${q.id}`);
 }
 
 /** One card: its question and answer controls, then, once answered, the verdict and why. */
@@ -77,7 +77,8 @@ export function QuestionCard({ card, day, result, onAnswer }: { card: SessionCar
   // under a learner, even at midnight.
   const [shown] = useState(() => (options ? (q ? optionOrder(options.length, `${q.id}:${day}`) : options.map((_, i) => i)) : []));
   /** A trade-off explains every option below the verdict instead. */
-  const why = c.kind === "prediction" ? c.prediction.why : q?.type === "pattern" ? `**The signal:** ${q.signal}` : q && q.type !== "tradeoff" ? q.why : "";
+  // A guided solve never reaches this card: it has its own.
+  const why = c.kind === "prediction" ? c.prediction.why : q?.type === "pattern" ? `**The signal:** ${q.signal}` : q && q.type !== "tradeoff" && q.type !== "guided" ? q.why : "";
   const move = (i: number, by: number) => setOrder((o) => {
     const next = [...o];
     [next[i], next[i + by]] = [next[i + by]!, next[i]!];

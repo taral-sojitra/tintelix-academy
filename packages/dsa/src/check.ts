@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import { quotedOutputs, type DsaLesson, type DsaRun } from "@tintelix/schema";
 import { argsFor, checkValue, expectedFor } from "./input";
@@ -56,6 +57,85 @@ export function runPyListing(code: string, args: unknown[]): unknown {
   const r = spawnSync("python3", ["-I", "-c", HARNESS], { input: JSON.stringify({ code, args }), encoding: "utf8", timeout: 10_000 });
   if (r.status !== 0) throw new Error(r.stderr || r.error?.message || "python3 failed");
   return JSON.parse(r.stdout);
+}
+
+/** One call of a listing's function, and what it must return. */
+export type OrderCase = { args: unknown[]; want: unknown };
+/** How long one order of a listing may run, in milliseconds: an order that loops forever is cut off and fails. */
+const ORDER_LIMIT_MS = 50;
+
+/** Every order of 0..n-1, the given one first. */
+function* orders(n: number): Generator<number[]> {
+  if (n <= 1) {
+    yield Array.from({ length: n }, (_, i) => i);
+    return;
+  }
+  for (const rest of orders(n - 1)) for (let at = rest.length; at >= 0; at--) yield [...rest.slice(0, at), n - 1, ...rest.slice(at)];
+}
+
+/** Whether a TypeScript listing returns every case's answer, in a sandbox that stops it after ORDER_LIMIT_MS. */
+function tsReturns(code: string, cases: OrderCase[]): boolean {
+  try {
+    const js = ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+    const sandbox: Record<string, unknown> = { exports: {} };
+    runInNewContext(js, sandbox, { timeout: ORDER_LIMIT_MS });
+    const fns = Object.values(sandbox.exports as object).filter((v) => typeof v === "function");
+    if (fns.length !== 1) return false;
+    sandbox.fn = fns[0];
+    for (const c of cases) {
+      sandbox.args = structuredClone(c.args);
+      if (runInNewContext("JSON.stringify(fn(...args) ?? null)", sandbox, { timeout: ORDER_LIMIT_MS }) !== JSON.stringify(c.want ?? null)) return false;
+    }
+    return true;
+  } catch {
+    // A parse error, a throw, a stack overflow or the time limit: this order doesn't work.
+    return false;
+  }
+}
+
+const ORDERS_HARNESS = `
+import json, sys, types, signal
+req = json.loads(sys.stdin.read())
+def stop(signum, frame):
+    raise TimeoutError()
+signal.signal(signal.SIGALRM, stop)
+def same(a, b):
+    return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
+out = []
+for code in req["codes"]:
+    ok = True
+    try:
+        signal.setitimer(signal.ITIMER_REAL, req["limit"])
+        ns = {}
+        exec(code, ns)
+        fns = [v for k, v in ns.items() if isinstance(v, types.FunctionType) and not k.startswith("_")]
+        ok = len(fns) == 1 and all(same(fns[0](*json.loads(json.dumps(c["args"]))), c["want"]) for c in req["cases"])
+    except BaseException:
+        ok = False
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+    out.append(ok)
+print(json.dumps(out))
+`;
+
+/**
+ * The orders of a listing's lines `from` to `to` (1-based, inclusive), other than the given one, under which the listing
+ * still returns every case's answer, as indices into the block. A guided solve's code checkpoint needs none. Each order
+ * runs time-limited, so one that loops forever fails; Python runs every order in one python3 process.
+ */
+export function otherOrders(code: string, lang: "ts" | "py", from: number, to: number, cases: OrderCase[]): number[][] {
+  const lines = code.split("\n");
+  const block = lines.slice(from - 1, to);
+  const all = [...orders(block.length)].slice(1);
+  const codes = all.map((o) => [...lines.slice(0, from - 1), ...o.map((i) => block[i]!), ...lines.slice(to)].join("\n"));
+  let works: boolean[];
+  if (lang === "ts") works = codes.map((c) => tsReturns(c, cases));
+  else {
+    const r = spawnSync("python3", ["-I", "-c", ORDERS_HARNESS], { input: JSON.stringify({ codes, cases, limit: ORDER_LIMIT_MS / 1000 }), encoding: "utf8", timeout: 300_000 });
+    if (r.status !== 0) throw new Error(r.stderr || r.error?.message || "python3 failed");
+    works = JSON.parse(r.stdout) as boolean[];
+  }
+  return all.filter((_, i) => works[i]);
 }
 
 /** Whether a run is meant to loop forever on this preset. */

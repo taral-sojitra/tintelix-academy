@@ -13,7 +13,7 @@ const base = {
   model: z.object({ inputs: z.record(z.string(), z.number()), output: z.string() }).optional(),
 };
 
-/** One Practice question (spec §Content): the four version 1 types, and DSA's Spot the pattern and Find the bug. */
+/** One Practice question (spec §Content): the four version 1 types, and DSA's Spot the pattern, Find the bug and Guided solve. */
 /** A number answer is right within this share of the right one (napkin maths). */
 export const NUMBER_TOLERANCE = 0.25;
 
@@ -37,6 +37,22 @@ export const Question = z.discriminatedUnion("type", [
     input: z.object({ label: z.string().min(1), value: z.record(z.string(), z.unknown()) }).optional(),
     change: z.object({ ts: z.tuple([z.string().min(1), z.string().min(1)]), py: z.tuple([z.string().min(1), z.string().min(1)]) }),
     why: z.string().min(1),
+  }),
+  // Guided solve (DSA): the prompt is the lesson's problem, taken through lesson 1's six steps as seven checkpoints. The
+  // edge and test answers come from the run (`edge.preset`, `test.input`); `wrong` holds the other options. `code` gives
+  // the block of the run's listing to put back in order, per language: first and last line, 1-based.
+  z.object({
+    ...base,
+    type: z.literal("guided"),
+    run: z.string().min(1),
+    leetcode: z.string().regex(/^[a-z0-9-]+$/),
+    restate: z.object({ options: z.array(z.string().min(1)).length(3), answer: z.number().int().min(0), why: z.string().min(1) }),
+    clarify: z.object({ options: z.array(z.string().min(1)).length(4), answer: z.array(z.number().int().min(0)).length(2), why: z.string().min(1) }),
+    edge: z.object({ preset: z.string().min(1), label: z.string().min(1), wrong: z.array(z.unknown()).min(2).max(3), why: z.string().min(1) }),
+    brute: z.object({ options: z.array(z.string().min(1)).length(4), answer: z.number().int().min(0), why: z.string().min(1) }),
+    pattern: z.object({ misses: z.array(z.string().min(1)).length(3), why: z.string().min(1) }),
+    code: z.object({ ts: z.tuple([z.number().int().min(1), z.number().int().min(1)]), py: z.tuple([z.number().int().min(1), z.number().int().min(1)]) }),
+    test: z.object({ label: z.string().min(1), input: z.record(z.string(), z.unknown()), wrong: z.array(z.unknown()).min(2).max(3) }),
   }),
 ]);
 export type Question = z.infer<typeof Question>;

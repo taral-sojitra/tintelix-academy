@@ -2,8 +2,8 @@ import { runCounts } from "@tintelix/dsa";
 import { checkQuestions, NUMBER_TOLERANCE, type Question } from "@tintelix/schema";
 import { apiLessons, dsaCode, dsaLessons, dsaPredictionCard, lessons, linuxLessons, learnCards, lessonSteps, practiceQuestions as allQuestions, predictionCard, sqlLessons, subjects } from "../index";
 
-/** Each lesson's own questions: the rules below are for them. Spot the pattern and Find the bug questions have their own. */
-const practiceQuestions = allQuestions.filter((q) => q.type !== "pattern" && q.type !== "bug");
+/** Each lesson's own questions: the rules below are for them. Spot the pattern, Find the bug and guided solves have their own. */
+const practiceQuestions = allQuestions.filter((q) => q.type !== "pattern" && q.type !== "bug" && q.type !== "guided");
 type PatternQuestion = Extract<Question, { type: "pattern" }>;
 
 describe("the Practice question bank", () => {
@@ -247,13 +247,17 @@ describe("the Practice question bank", () => {
   });
 
   /** Every piece of text a question shows. */
-  const textOf = (q: Question) => [q.prompt, ...(q.type === "choice" ? [...q.options, q.why] : q.type === "tradeoff" ? q.options.flatMap((o) => [o.text, o.why]) : q.type === "order" ? [...q.items, q.why] : q.type === "pattern" ? [q.signal] : [q.why])].join(" \n ");
+  const textOf = (q: Question) =>
+    [
+      q.prompt,
+      ...(q.type === "choice" ? [...q.options, q.why] : q.type === "tradeoff" ? q.options.flatMap((o) => [o.text, o.why]) : q.type === "order" ? [...q.items, q.why] : q.type === "pattern" ? [q.signal] : q.type === "guided" ? [q.restate, q.clarify, q.brute].flatMap((p) => [...p.options, p.why]).concat(q.edge.label, q.edge.why, q.pattern.why, q.test.label) : [q.why]),
+    ].join(" \n ");
 
   it("keeps DSA questions readable in TypeScript and Python alike", () => {
     // Lessons switch between the two, so a question uses words, or code that reads the same in both.
     const oneLanguage = /===|!==|&&|\|\||\bconst |\blet |\bdef |\belif\b|\bNone\b|\bnull\b|\bTrue\b|\bFalse\b|\/\/|\blen\(|\.length\b|\bself\./;
-    // Spot the pattern statements and Find the bug prompts too, which this file's lesson rules otherwise leave out.
-    expect([...dsaQuestions(), ...allQuestions.filter((q) => q.type === "pattern" || q.type === "bug")].filter((q) => oneLanguage.test(textOf(q))).map((q) => q.id)).toEqual([]);
+    // Spot the pattern statements, Find the bug prompts and guided solves too, which this file's lesson rules otherwise leave out.
+    expect([...dsaQuestions(), ...allQuestions.filter((q) => q.type === "pattern" || q.type === "bug" || q.type === "guided")].filter((q) => oneLanguage.test(textOf(q))).map((q) => q.id)).toEqual([]);
     expect(allQuestions.filter((q) => q.type === "pattern").length).toBe(42);
   });
 
