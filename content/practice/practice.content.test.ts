@@ -1,12 +1,16 @@
 import { runCounts } from "@tintelix/dsa";
 import { checkQuestions, NUMBER_TOLERANCE, type Question } from "@tintelix/schema";
-import { apiLessons, dsaCode, dsaLessons, lessons, linuxLessons, learnCards, lessonSteps, practiceQuestions, predictionCard, sqlLessons, subjects } from "../index";
+import { apiLessons, dsaCode, dsaLessons, lessons, linuxLessons, learnCards, lessonSteps, practiceQuestions as allQuestions, predictionCard, sqlLessons, subjects } from "../index";
+
+/** Each lesson's own questions: the rules below are for them. Spot the pattern questions have their own, at the end. */
+const practiceQuestions = allQuestions.filter((q) => q.type !== "pattern");
+type PatternQuestion = Extract<Question, { type: "pattern" }>;
 
 describe("the Practice question bank", () => {
   const steps = new Map([...lessonSteps()].map(([id, l]) => [id, l.steps]));
 
   it("passes every question check", () => {
-    expect(checkQuestions(practiceQuestions, steps)).toEqual([]);
+    expect(checkQuestions(allQuestions, steps)).toEqual([]);
   });
 
   /** Per subject, the modules whose lessons have their questions. */
@@ -421,5 +425,69 @@ describe("prediction cards", () => {
     const email = JSON.stringify(practiceQuestions.filter((q) => q.lesson === "email-service"));
     expect(email).not.toContain("3,000 PB");
     expect(email).toContain("4,600 PB");
+  });
+});
+
+describe("Spot the pattern", () => {
+  const patterns = () => allQuestions.filter((q): q is PatternQuestion => q.type === "pattern");
+  // The pattern lessons: 2 (Arrays and Big O) to 22 (Greedy and intervals). Lesson 1 teaches the method; 23 and 24 use the patterns.
+  const patternLessons = dsaLessons.slice(1, 22).map((l) => l.id);
+  const topic = (id: string) => dsaLessons.find((l) => l.id === id)!.topic;
+  /** Words that hand over a lesson's pattern without the learner reading the problem's structure. */
+  const GIVEAWAYS: Record<string, string[]> = {
+    "dsa-arrays-big-o": ["prefix", "big o"],
+    "dsa-strings": ["string", "palindrome", "anagram"],
+    "dsa-hashing": ["hash"],
+    "dsa-two-pointers": ["pointer"],
+    "dsa-sliding-window": ["window"],
+    "dsa-binary-search": ["binary search", "halve", "halving", "bisect"],
+    "dsa-recursion": ["recurs"],
+    "dsa-backtracking": ["backtrack"],
+    "dsa-linked-lists": ["linked", "node"],
+    "dsa-stacks-queues": ["stack", "queue"],
+    "dsa-binary-trees": ["binary tree", "traversal", "level order"],
+    "dsa-binary-search-trees": ["binary search tree", "bst"],
+    "dsa-heaps": ["heap", "priority"],
+    "dsa-tries": ["trie", "prefix tree"],
+    "dsa-bfs-dfs": ["bfs", "dfs", "breadth", "depth first", "depth-first", "flood"],
+    "dsa-topological-sort": ["topolog"],
+    "dsa-dijkstra": ["dijkstra", "shortest path"],
+    "dsa-union-find": ["union", "disjoint"],
+    "dsa-dp-1d": ["dynamic programming", "memo"],
+    "dsa-dp-tables": ["dynamic programming", "memo", "table"],
+    "dsa-greedy-intervals": ["greedy", "interval"],
+  };
+
+  it("has 42 pattern questions, two for each of lessons 2–22, numbered spot-01 to spot-42", () => {
+    expect(patterns().map((q) => q.id)).toEqual(Array.from({ length: 42 }, (_, i) => `spot-${String(i + 1).padStart(2, "0")}`));
+    for (const id of patternLessons) expect(patterns().filter((q) => q.lesson === id).length, id).toBe(2);
+  });
+
+  it("offers four different lessons from 2–22, the right one the question's own, on its spot step at level 2", () => {
+    for (const q of patterns()) {
+      expect(new Set(q.options).size, q.id).toBe(4);
+      expect(q.options.every((o) => patternLessons.includes(o)), q.id).toBe(true);
+      expect(q.options[q.answer], q.id).toBe(q.lesson);
+      expect([q.step, q.level], q.id).toEqual(["spot", 2]);
+    }
+  });
+
+  it("never names an option's topic or a word that gives an option away", () => {
+    // At the start of a word, so "heap" catches "heaps" but not "cheapest".
+    const names = (text: string, w: string) => new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i").test(text);
+    expect([names("two heaps", "heap"), names("the cheapest", "heap"), names("a Trie", "trie")]).toEqual([true, false, true]);
+    const leaks = patterns().flatMap((q) =>
+      q.options.flatMap((o) => [topic(o), ...GIVEAWAYS[o]!].filter((w) => names(q.prompt, w)).map((w) => `${q.id}: "${w}"`)),
+    );
+    expect(leaks).toEqual([]);
+  });
+
+  it("never puts two questions with the same answer next to each other", () => {
+    const ps = patterns();
+    expect(ps.slice(1).filter((q, i) => q.lesson === ps[i]!.lesson).map((q) => q.id)).toEqual([]);
+  });
+
+  it("gives each a signal of one sentence", () => {
+    expect(patterns().filter((q) => !q.signal.endsWith(".") || /[.!?] [A-Z]/.test(q.signal)).map((q) => q.id)).toEqual([]);
   });
 });
