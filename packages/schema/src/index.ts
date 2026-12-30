@@ -10,3 +10,4 @@ export { Anchor, DsaLesson, DsaPractice, DsaPredict, DsaPreset, DsaRun, DsaStep,
 export { ApiLesson, ApiStep, ApiStepTag, ApiTask, JsonCheck } from "./api";
 export { checkQuestions, NUMBER_TOLERANCE, Question, type Answer } from "./practice";
 export { ShellLesson, ShellStep, ShellStepTag, ShellTask } from "./shell";
+export { LabChallenge, LabDesign, LabLink, LabPart, LabPartKind, LabTraffic } from "./lab";
