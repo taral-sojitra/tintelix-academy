@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { argsFor, checkValue, parseListing, trace } from "@tintelix/dsa";
 import { hasPython, runPyListing, runTsListing } from "@tintelix/dsa/check";
-import { bugAlgos, bugQuestions, dsaBugCard, dsaCode, getDsaLesson, patchListing } from "../index";
+import { bugAlgos, bugQuestions, dsaBugCard, dsaCode, dsaLessons, getDsaLesson, patchListing } from "../index";
 
 /**
  * Find the bug (spec §Build checks; LLD §12): every bug is its lesson's own code with one line changed in each language,
@@ -27,6 +27,11 @@ describe("Find the bug", () => {
     expect(c.lines.py).toEqual({ bad: 3, wrong: "while lo <= hi:", right: "while lo < hi:" });
     expect(dsaBugCard("bug-nope")).toBeNull();
     expect(dsaBugCard("spot-01")).toBeNull();
+  });
+
+  it("has one bug for each pattern lesson, 2 (Arrays and Big O) to 22 (Greedy and intervals), in lesson order", () => {
+    // Lesson 1 teaches the method, 23 spots patterns, and 24 is a bug hunt already.
+    expect(bugs.map((q) => q.id)).toEqual(dsaLessons.slice(1, 22).map((l) => `bug-${l.slug}`));
   });
 
   it("gives every bug a buggy algorithm, and every buggy algorithm a bug", () => {
