@@ -34,6 +34,26 @@ describe("Find the bug", () => {
     expect(bugs.map((q) => q.id)).toEqual(dsaLessons.slice(1, 22).map((l) => `bug-${l.slug}`));
   });
 
+  it("labels the input for the shown code alone: a run that takes only some of the lesson's inputs gets the bug's own label", () => {
+    // A lesson preset's label names every input (coins and an amount beside bookings), and the card's code takes one.
+    const lessonWide = bugs.filter((q) => getDsaLesson(q.lesson.replace(/^dsa-/, ""))!.runs[q.run]!.args && !q.input).map((q) => q.id);
+    expect(lessonWide).toEqual([]);
+  });
+
+  it("drops BFS's visited check, as approved: with no way to the bottom-right, the start island re-queues itself forever", () => {
+    const c = dsaBugCard("bug-bfs-dfs")!;
+    expect([c.lines.ts.wrong, c.lines.py.wrong]).toEqual(['if (grid[ny]?.[nx] === "1") {', "if land(ny, nx):"]);
+    expect(trace(c.algo, structuredClone(c.input)).stopped).toBe("limit");
+  });
+
+  it("says nothing in the hashing why that its own example contradicts", () => {
+    const q = bugs.find((x) => x.id === "bug-hashing")!;
+    const { nums, target } = dsaBugCard("bug-hashing")!.input as { nums: number[]; target: number };
+    // Some stored needs (target − x) are numbers in the list, so the why can't say they never were.
+    expect(nums.some((x) => nums.includes(target - x))).toBe(true);
+    expect(q.why).not.toMatch(/never in the list/);
+  });
+
   it("gives every bug a buggy algorithm, and every buggy algorithm a bug", () => {
     expect(Object.keys(bugAlgos).sort()).toEqual(bugs.map((q) => q.id).sort());
   });

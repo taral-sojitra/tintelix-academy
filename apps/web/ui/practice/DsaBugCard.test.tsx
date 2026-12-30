@@ -57,7 +57,7 @@ describe("a Find the bug card", () => {
     card("bug-two-pointers", { correct: false, answer: "ts:2" });
     const verdict = document.querySelector(".px-verdict")!;
     expect(verdict.querySelector("b")!.textContent).toBe("Not quite: it's line 4.");
-    expect(verdict.textContent).toContain("You picked let lo = 0;");
+    expect(verdict.textContent).toContain("You picked line 2: let lo = 0;");
     expect(verdict.querySelector("del")!.textContent).toBe("while (lo <= hi) {");
     expect(verdict.querySelector("ins")!.textContent).toBe("while (lo < hi) {");
     expect(verdict.textContent).toContain(c.why);
@@ -74,16 +74,16 @@ describe("a Find the bug card", () => {
       expect(scene().dataset.frame, id).toBe(String(firstBad));
       expect(document.querySelector(".px-bug-run .dsa-note")!.textContent, id).toBe(buggy.frames[firstBad]!.note);
       expect([...document.querySelectorAll(".dsa-code li.lit")].map((l) => (l as HTMLElement).dataset.n), id).toEqual([String(c.lines.ts.bad)]);
-      fireEvent.click(screen.getByRole("button", { name: "Back" }));
+      fireEvent.click(screen.getByRole("button", { name: "Back a move" }));
       expect(scene().dataset.frame, id).toBe(String(Math.max(0, firstBad - 1)));
-      fireEvent.click(screen.getByRole("button", { name: "Next" }));
-      fireEvent.click(screen.getByRole("button", { name: "Next" }));
+      fireEvent.click(screen.getByRole("button", { name: "Next move" }));
+      fireEvent.click(screen.getByRole("button", { name: "Next move" }));
       expect(scene().dataset.frame, id).toBe(String(Math.min(firstBad + 1, buggy.frames.length - 1)));
       // The end says what came of it only on the last move.
       if (firstBad + 1 < buggy.frames.length - 1) expect(document.querySelector(".px-bug-end"), id).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "To the end" }));
       expect(scene().dataset.frame, id).toBe(String(buggy.frames.length - 1));
-      expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled, id).toBe(true);
+      expect((screen.getByRole("button", { name: "Next move" }) as HTMLButtonElement).disabled, id).toBe(true);
       expect(document.querySelector(".px-bug-end")!.textContent, id).toBe(
         buggy.stopped ? "Stopped after 400 moves: this would never finish." : `It returns ${literal(buggy.result, "ts")}; the right answer is ${literal(expected, "ts")}.`,
       );
@@ -118,5 +118,15 @@ describe("a Find the bug card", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Line 3: while lo <= hi:" }));
     expect(onAnswer).toHaveBeenCalledWith("py:3");
+  });
+
+  it("numbers the picked line, since two lines can read the same, and names its language once switched", async () => {
+    // Strings' changed code has two identical lines: 5 counts up, as it should, and 8 is the bug.
+    card("bug-strings", { correct: false, answer: "ts:5" });
+    expect(document.querySelector(".px-verdict")!.textContent).toContain("You picked line 5: counts.set(ch, (counts.get(ch) ?? 0) + 1);");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Python" }));
+    });
+    expect(document.querySelector(".px-verdict")!.textContent).toContain("You picked line 5 in TypeScript: counts.set(ch, (counts.get(ch) ?? 0) + 1);");
   });
 });

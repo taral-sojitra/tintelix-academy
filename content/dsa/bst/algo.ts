@@ -41,7 +41,7 @@ export function bstSearch(t: Tracer, { tree: values, target }: In) {
     tree.mark(n.id, "active");
     if (target === n.val) {
       tree.mark(n.id, "found");
-      t.at("step", `${came}${n.val}: found it`);
+      t.at("step", came ? `${came}found it` : `${n.val}: found it`);
       return t.result(true);
     }
     const left = target < n.val;

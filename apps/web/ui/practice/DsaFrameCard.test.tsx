@@ -124,4 +124,9 @@ describe("a DSA prediction card", () => {
     expect(lessonPause("dsa-binary-search-trees/search").frames[lessonPause("dsa-binary-search-trees/search").at]!.note).not.toMatch(/\b(right|left)\b/);
     expect(lessonPause("dsa-backtracking/backtrack").frames[lessonPause("dsa-backtracking/backtrack").at]!.note).not.toMatch(/\bback\b|\bup\b/);
   });
+
+  it("tells BST search's moves on arrival without repeating the node", () => {
+    const { frames } = lessonPause("dsa-binary-search-trees/search");
+    expect(frames.filter((f) => f.site === "step").map((f) => f.note)).toEqual(["13 is bigger than 8", "Right to 12: 13 is bigger than 12", "Right to 14: 13 is smaller than 14", "Left to 13: found it"]);
+  });
 });

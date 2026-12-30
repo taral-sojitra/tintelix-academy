@@ -1,8 +1,7 @@
 import type { TGrid, Tracer } from "@tintelix/dsa";
 
 type In = { grid: string[] };
-/** The changed list of moves: down and right only. */
-const STEPS: [number, number][] = [[1, 0], [0, 1]];
+const STEPS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const where = (r: number, c: number) => `row ${r}, col ${c}`;
 function draw(t: Tracer, grid: string[]): { g: TGrid; R: number; C: number; land: (r: number, c: number) => boolean } {
   const R = grid.length;
@@ -17,8 +16,8 @@ function draw(t: Tracer, grid: string[]): { g: TGrid; R: number; C: number; land
   return { g, R, C, land };
 }
 
-/** Shortest steps whose list of moves holds only down and right: a path that turns up or left is never found. */
-export function twoMoves(t: Tracer, { grid }: In) {
+/** Shortest steps with no visited check: reached cells are claimed again and requeued, and with no way to the goal the queue never empties. */
+export function noVisitedCheck(t: Tracer, { grid }: In) {
   const { g, R, C, land } = draw(t, grid);
   const q = t.queue("queue");
   if (!land(0, 0)) {
@@ -39,26 +38,27 @@ export function twoMoves(t: Tracer, { grid }: In) {
     q.shift();
     if (y === R - 1 && x === C - 1) {
       g.mark(y, x, "found");
-      t.at("reach", `The bottom-right is ${dist[y]![x]} steps away`);
+      t.at("reach", `It reaches the bottom-right with a count of ${dist[y]![x]}`);
       return t.result(dist[y]![x]!);
     }
     for (const [dy, dx] of STEPS) {
       const ny = y + dy;
       const nx = x + dx;
-      if (!land(ny, nx) || dist[ny]![nx]! >= 0) continue;
+      if (!land(ny, nx)) continue;
+      const before = dist[ny]![nx]!;
       dist[ny]![nx] = dist[y]![x]! + 1;
       work.push([ny, nx]);
       q.push(where(ny, nx));
       g.put(ny, nx, dist[ny]![nx]!);
-      g.mark(ny, nx, "done");
-      t.at("claim", `${where(ny, nx)} is ${dist[ny]![nx]} steps from the start`);
-    }
-    const missed = ([[-1, 0, "up"], [0, -1, "left"]] as const).filter(([dy, dx]) => land(y + dy, x + dx) && dist[y + dy]![x + dx]! < 0);
-    if (missed.length) {
-      for (const [dy, dx] of missed) g.mark(y + dy, x + dx, "bad");
-      t.at("bad", `From ${where(y, x)}, land lies ${missed.map((m) => m[2]).join(" and ")}, but only down and right are tried`);
+      if (before >= 0) {
+        g.mark(ny, nx, "bad");
+        t.at("bad", `${where(ny, nx)} was reached in ${before} step${before === 1 ? "" : "s"} already, yet it's claimed again with ${dist[ny]![nx]} and goes back in the queue`);
+      } else {
+        g.mark(ny, nx, "done");
+        t.at("claim", `${where(ny, nx)} is ${dist[ny]![nx]} steps from the start`);
+      }
     }
   }
-  t.at("none", "The flood ran out before reaching the bottom-right: it says there's no path");
+  t.at("none", "The flood ran out before reaching the bottom-right: no path");
   t.result(-1);
 }

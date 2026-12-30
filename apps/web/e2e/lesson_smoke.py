@@ -2759,7 +2759,7 @@ async def _dsa_bug_card(page, phone):
     await card.get_by_role("button", name="Line 2: let lo = 0;").click()
     verdict = card.locator(".px-verdict")
     await expect(verdict.locator("b")).to_have_text("Not quite: it's line 4.")
-    await expect(verdict).to_contain_text("You picked let lo = 0;")
+    await expect(verdict).to_contain_text("You picked line 2: let lo = 0;")
     await expect(verdict.locator("del")).to_have_text("while (lo <= hi) {")
     await expect(verdict.locator("ins")).to_have_text("while (lo < hi) {")
     # The run starts on its first move on the changed line.
@@ -2770,7 +2770,7 @@ async def _dsa_bug_card(page, phone):
     await card.get_by_role("button", name="To the end").click()
     await expect(card.locator(".px-bug-end")).to_have_text("It returns [2, 2]; the right answer is null.")
     last = int(await card.locator(".dsa-scene").get_attribute("data-frame"))
-    await card.get_by_role("button", name="Back").click()
+    await card.get_by_role("button", name="Back a move").click()
     await expect(card.locator(".dsa-scene")).to_have_attribute("data-frame", str(last - 1))
     await expect(card.locator(".px-bug-end")).to_have_count(0)
     widths.append(await page.evaluate("document.documentElement.scrollWidth"))

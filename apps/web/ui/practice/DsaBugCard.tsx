@@ -143,7 +143,9 @@ export default function DsaBugCard({
             {!result.correct && picked && (
               <>
                 {" "}
-                You picked <code>{picked}</code>.
+                {/* Numbered, since two lines can read the same; the number is the tapped language's, so it's named once switched. */}
+                You picked line {pickedLine}
+                {pickedLang === lang ? "" : ` in ${LANGS.find((l) => l.id === pickedLang)!.label}`}: <code>{picked}</code>.
               </>
             )}
             <div className="px-bug-fix" aria-label="The fix">
@@ -161,13 +163,14 @@ export default function DsaBugCard({
               {frame.note}
             </p>
             <div className="px-bug-steps">
-              <button type="button" className="btn sm" disabled={at === 0} onClick={() => setAt(at - 1)}>
+              {/* Named apart from the session's Next, which moves to the next card. */}
+              <button type="button" className="btn sm" aria-label="Back a move" disabled={at === 0} onClick={() => setAt(at - 1)}>
                 Back
               </button>
               <span className="px-bug-at">
                 Move {at + 1} of {last + 1}
               </span>
-              <button type="button" className="btn sm" disabled={at === last} onClick={() => setAt(at + 1)}>
+              <button type="button" className="btn sm" aria-label="Next move" disabled={at === last} onClick={() => setAt(at + 1)}>
                 Next
               </button>
               <button type="button" className="btn sm" disabled={at === last} onClick={() => setAt(last)}>

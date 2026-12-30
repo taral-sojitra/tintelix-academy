@@ -243,4 +243,12 @@ describe("a review session with a Find the bug card", () => {
     await waitFor(async () => expect((await store.allAttempts()).map((a) => [a.questionId, a.answer, a.correct])).toEqual([["q:bug-two-pointers", "ts:4", true]]));
     expect(await screen.findByText("Right: line 4.")).toBeTruthy();
   });
+
+  it("names the run's steps apart from the session's Next", async () => {
+    render(<ReviewSession cards={[toSessionCard("q:bug-two-pointers")!, toSessionCard("q:latency-which-number")!]} store={openStore(new IDBFactory())} now={() => now} onExit={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Line 2: let lo = 0;" }, { timeout: 10000 }));
+    expect(screen.getAllByRole("button", { name: "Next" })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Next move" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back a move" })).toBeTruthy();
+  });
 });
