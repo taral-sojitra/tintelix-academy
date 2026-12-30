@@ -1,5 +1,5 @@
 import type { ShopOptions } from "@tintelix/api";
-import { apiLessons, dsaPredictionCard, learnCards, lessonSteps, linuxLessons, practiceQuestions, predictionCard, sqlLessons, subjects, type DsaPredictionCard, type PredictionCard } from "@tintelix/content";
+import { apiLessons, dsaBugCard, dsaPredictionCard, learnCards, lessonSteps, linuxLessons, practiceQuestions, predictionCard, sqlLessons, subjects, type DsaBugCard, type DsaPredictionCard, type PredictionCard } from "@tintelix/content";
 import { dueToday, mark, mastery, nextDue, schedule, weakest, type SubjectMastery, type TopicMastery } from "@tintelix/practice";
 import type { Answer, ApiTask, Question, ShellLesson, ShellTask, SqlTask } from "@tintelix/schema";
 import type { Store } from "@tintelix/store";
@@ -48,6 +48,7 @@ export type CardContent =
   | { kind: "question"; question: Question }
   | { kind: "prediction"; prediction: PredictionCard }
   | { kind: "dsa"; dsa: DsaPredictionCard }
+  | { kind: "bug"; bug: DsaBugCard }
   | { kind: "task"; task: TaskCardContent };
 
 /** Task cards are applied skill, so they weigh as level 2 in mastery. */
@@ -167,9 +168,12 @@ export function toSessionCard(id: string): SessionCard | null {
     const q = questions.get(id.slice(2));
     const lesson = q && lessonsIndex().get(q.lesson);
     if (!q || !lesson) return null;
+    const where = { id, subject: lesson.subject, topic: lesson.topic, lessonId: q.lesson, stepId: q.step, level: q.level, href: stepLink(q.lesson, q.step) };
+    // A Find the bug card shows its lesson's code changed, so it carries the resolved listings.
+    if (q.type === "bug") return { ...where, content: { kind: "bug", bug: dsaBugCard(q.id)! } };
     // A pattern card's options are lesson ids; it shows their topics.
     const question = q.type === "pattern" ? { ...q, options: q.options.map((o) => lessonsIndex().get(o)?.topic ?? o) } : q;
-    return { id, subject: lesson.subject, topic: lesson.topic, lessonId: q.lesson, stepId: q.step, level: q.level, href: stepLink(q.lesson, q.step), content: { kind: "question", question } };
+    return { ...where, content: { kind: "question", question } };
   }
   if (id.startsWith("learn:")) {
     const p = predictionCard(id.slice(6));
@@ -237,6 +241,11 @@ export function nextCardText(next: Date, now: Date): string {
 export function isRight(card: SessionCard, answer: Answer): boolean {
   if (card.content.kind === "task") throw new Error("A task card is marked by its engine: pass correct to answerCard.");
   const c = card.content;
+  // A bug card's answer is the line tapped, as "<lang>:<line>": right when it's the changed line in that language.
+  if (c.kind === "bug") {
+    const [lang, line] = typeof answer === "string" ? answer.split(":") : [];
+    return (lang === "ts" || lang === "py") && Number(line) === c.bug.lines[lang].bad;
+  }
   return c.kind === "question" ? mark(c.question, answer) : answer === (c.kind === "dsa" ? c.dsa.answer : c.prediction.answer);
 }
 

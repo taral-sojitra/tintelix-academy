@@ -327,3 +327,35 @@ describe("DSA prediction cards", () => {
     expect([isRight(c, 0), isRight(c, 1)]).toEqual([true, false]);
   });
 });
+
+describe("Find the bug cards in Practice", () => {
+  const lessonOf = (id: string) => dsaLessons.find((l) => l.id === id)!;
+  const stepAt = (lesson: string, step: string) => lessonOf(lesson).steps.findIndex((s) => s.id === step);
+
+  it("makes a bug card on the step that shows its code, counted towards its topic", () => {
+    const c = toSessionCard("q:bug-two-pointers")!;
+    expect(c).toMatchObject({ subject: "DSA", topic: "Two pointers", lessonId: "dsa-two-pointers", stepId: "inward", level: 2, href: "/dsa/two-pointers#inward" });
+    expect(c.content.kind === "bug" && c.content.bug).toMatchObject({ run: "pattern", label: "1, 3, 4, 6 → 8", lines: { ts: { bad: 4 }, py: { bad: 3 } } });
+  });
+
+  it("marks the bad line right in either language, and anything else wrong", () => {
+    const c = toSessionCard("q:bug-two-pointers")!;
+    expect([isRight(c, "ts:4"), isRight(c, "py:3"), isRight(c, "ts:3"), isRight(c, "py:4"), isRight(c, "ts:5"), isRight(c, 4), isRight(c, "rust:4")]).toEqual([true, true, false, false, false, false, false]);
+  });
+
+  it("offers a bug card once its step is reached, and in its topic's session", async () => {
+    const index = practiceIndex();
+    expect(index.fresh.find((f) => f.card === "q:bug-two-pointers")).toEqual({ card: "q:bug-two-pointers", lesson: "dsa-two-pointers", at: stepAt("dsa-two-pointers", "inward") });
+    const store = openStore(new IDBFactory());
+    expect((await loadPractice(store, now)).topicCards("dsa-two-pointers").map((c) => c.id)).not.toContain("q:bug-two-pointers");
+    const lesson = lessonOf("dsa-two-pointers");
+    await store.saveStep(lesson.id, stepAt(lesson.id, "inward"), lesson.steps.length);
+    expect((await loadPractice(store, now)).topicCards(lesson.id).map((c) => c.id)).toContain("q:bug-two-pointers");
+  });
+
+  it("makes a card for each of the 21 bugs", () => {
+    const bugs = practiceQuestions.filter((q) => q.type === "bug");
+    expect(bugs).toHaveLength(21);
+    for (const q of bugs) expect(toSessionCard(`q:${q.id}`)?.content.kind, q.id).toBe("bug");
+  });
+});
