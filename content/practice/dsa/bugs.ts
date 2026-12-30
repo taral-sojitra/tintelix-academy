@@ -1,9 +1,14 @@
 import type { Algo } from "@tintelix/dsa";
 import type { Question } from "@tintelix/schema";
 import * as arrays from "./bug-algos/arrays-big-o";
+import * as backtracking from "./bug-algos/backtracking";
 import * as binarySearch from "./bug-algos/binary-search";
+import * as binaryTrees from "./bug-algos/binary-trees";
 import * as hashing from "./bug-algos/hashing";
+import * as linkedLists from "./bug-algos/linked-lists";
+import * as recursion from "./bug-algos/recursion";
 import * as slidingWindow from "./bug-algos/sliding-window";
+import * as stacksQueues from "./bug-algos/stacks-queues";
 import * as strings from "./bug-algos/strings";
 import * as twoPointers from "./bug-algos/two-pointers";
 
@@ -84,6 +89,51 @@ export const bugQuestions: Question[] = [
     { ts: ["lo = mid + 1; // @lo", "lo = mid; // @bad"], py: ["lo = mid + 1  # @lo", "lo = mid  # @bad"] },
     "The middle was just checked and is too small, so the range must move past it. With lo = mid, once lo and mid are the same cell nothing changes, and the loop runs forever.",
   ),
+  bug(
+    "recursion",
+    "memo",
+    "pattern",
+    { preset: "example" },
+    "Return the nth Fibonacci number, where the sequence starts 0, 1, 1, 2, 3, remembering each answer so no call is repeated.",
+    { ts: ["if (k <= 1) return k; // @base", "if (k <= 1) return 1; // @base @bad"], py: ["return k  # @base", "return 1  # @base @bad"] },
+    "The base cases are fib(0) = 0 and fib(1) = 1, so returning k gives both. Returning 1 makes fib(0) wrong, and every answer built on it comes out one step too big.",
+  ),
+  bug(
+    "backtracking",
+    "backtrack",
+    "pattern",
+    { preset: "example" },
+    "Place n queens on an n × n board so that no two share a row, a column or a diagonal; return each row's column, or nothing if they can't fit.",
+    { ts: ["cols.every((qc, qr) => qc !== c && Math.abs(qc - c) !== r - qr);", "cols.every((qc, qr) => qc !== c && qc - c !== r - qr); // @bad"], py: ["return all(qc != c and abs(qc - c) != r - qr for qr, qc in enumerate(cols))", "return all(qc != c and qc - c != r - qr for qr, qc in enumerate(cols))  # @bad"] },
+    "Two queens share a diagonal when their column gap equals their row gap, whichever way the gap goes. Without the absolute value, the check only catches an earlier queen up and to the right, so queens on the other diagonal get placed.",
+  ),
+  bug(
+    "linked-lists",
+    "reverse",
+    "reverse",
+    { preset: "example" },
+    "Reverse a linked list in place by flipping each arrow, and return its numbers from the new head.",
+    { ts: ["curr = next; // @step", "curr = curr.next; // @bad"], py: ["curr = nxt  # @step", "curr = curr.next  # @bad"] },
+    "By the time curr steps on, its arrow already points back at prev, so curr.next leads backwards. That's why the next node is saved before the flip: curr must step to the saved node.",
+  ),
+  bug(
+    "stacks-queues",
+    "stack",
+    "pattern",
+    { preset: "open" },
+    "Say whether every opening bracket is closed by the right kind, in the right order.",
+    { ts: ["return stack.length === 0; // @done", "return true; // @bad"], py: ["return not stack  # @done", "return True  # @bad"] },
+    "Reaching the end without a mismatch isn't enough: an opening bracket still on the stack was never closed. The answer is yes only when the stack ends empty.",
+  ),
+  bug(
+    "binary-trees",
+    "level",
+    "level",
+    { preset: "example" },
+    "Return the tree's values level by level, top to bottom and left to right within each level.",
+    { ts: ["const node = queue.shift()!;", "const node = queue.pop()!; // @bad"], py: ["node = queue.popleft()", "node = queue.pop()  # @bad"] },
+    "Level order needs first in, first out: a node waiting since the level above must be visited before its children. Taking from the back makes the queue a stack, and the walk dives down one side instead.",
+  ),
 ];
 
 /** Each bug's buggy run, by question id: a copy of the lesson's algorithm with the same change, recording a `bad` move on the changed line. */
@@ -94,4 +144,9 @@ export const bugAlgos: Record<string, Algo> = {
   "bug-two-pointers": twoPointers.overlap as Algo,
   "bug-sliding-window": slidingWindow.shrinksOnce as Algo,
   "bug-binary-search": binarySearch.stuck as Algo,
+  "bug-recursion": recursion.baseOne as Algo,
+  "bug-backtracking": backtracking.oneDiagonal as Algo,
+  "bug-linked-lists": linkedLists.followsFlipped as Algo,
+  "bug-stacks-queues": stacksQueues.ignoresLeftovers as Algo,
+  "bug-binary-trees": binaryTrees.takesBack as Algo,
 };
