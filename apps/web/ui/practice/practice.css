@@ -107,7 +107,9 @@
 .px-bug-pick li::before { content: attr(data-n); flex: 0 0 34px; text-align: right; padding-right: 12px; color: var(--faint); font: 400 12px/32px var(--mono); }
 .px-line { flex: 1; min-height: 32px; padding: 0 14px 0 4px; border: 0; border-radius: 6px; background: transparent; text-align: left; cursor: pointer; }
 .px-line code { white-space: pre; font: 400 13px/32px var(--mono); color: var(--ink); }
-.px-line:hover, .px-line:focus-visible { background: var(--primary-soft); }
+/* Hover only where there's a pointer: a phone keeps :hover on the last line tapped, which would look like a hint. */
+.px-line:focus-visible { background: var(--primary-soft); }
+@media (hover: hover) { .px-line:hover { background: var(--primary-soft); } }
 .px-bug-fix { display: grid; gap: 2px; margin: 8px 0; overflow-x: auto; font: 400 13px/1.6 var(--mono); }
 .px-bug-fix del, .px-bug-fix ins { white-space: pre; padding: 2px 8px; border-radius: 6px; text-decoration: none; }
 .px-bug-fix del { color: var(--red-ink); background: color-mix(in srgb, var(--red) 10%, transparent); }
