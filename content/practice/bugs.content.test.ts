@@ -54,6 +54,29 @@ describe("Find the bug", () => {
     expect(q.why).not.toMatch(/never in the list/);
   });
 
+  it("shows the failing input's values in its label, not a description of them", () => {
+    // Every number, word or grid row the shown code takes must be in the label ("15 nodes · 13" names none of them).
+    const parts = (v: unknown): string[] =>
+      v === null || v === undefined || v === "" ? [] : Array.isArray(v) ? v.flatMap(parts) : typeof v === "object" ? parts((v as { edges?: unknown }).edges ?? []) : [String(v)];
+    const hidden = bugs.flatMap((q) => {
+      const lesson = getDsaLesson(q.lesson.replace(/^dsa-/, ""))!;
+      const c = dsaBugCard(q.id)!;
+      const fields = lesson.runs[q.run]!.args ?? Object.keys(lesson.input);
+      const missing = fields.flatMap((f) => parts(c.input[f])).filter((p) => !new RegExp(`(^|[^0-9a-z.#])${p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^0-9a-z.#])`).test(c.label));
+      return missing.length ? [`${q.id}: ${c.label} (missing ${missing.slice(0, 3).join(", ")})`] : [];
+    });
+    expect(hidden).toEqual([]);
+  });
+
+  it("never says 1 ways, and starts two pointers' run on a picture marking the cell where it goes wrong", () => {
+    for (const q of bugs) for (const f of trace(dsaBugCard(q.id)!.algo, structuredClone(dsaBugCard(q.id)!.input)).frames) expect(f.note, q.id).not.toMatch(/\b1 ways\b/);
+    const c = dsaBugCard("bug-two-pointers")!;
+    const frames = trace(c.algo, structuredClone(c.input)).frames;
+    const bad = frames.find((f) => f.site === "bad")!;
+    const nums = bad.structs.nums as { marks: (string | null)[] };
+    expect(nums.marks).toEqual([null, null, "bad", null]);
+  });
+
   it("gives every bug a buggy algorithm, and every buggy algorithm a bug", () => {
     expect(Object.keys(bugAlgos).sort()).toEqual(bugs.map((q) => q.id).sort());
   });
@@ -76,8 +99,12 @@ describe("Find the bug", () => {
         expect(after.sites.bad, `${lang}: only the changed line is marked bad`).toEqual([c.lines[lang].bad]);
         expect(c.lines[lang].wrong.trim()).not.toBe(c.lines[lang].right.trim());
       }
-      // The prompt says what the code should do; quoting the changed code would point at the line.
-      for (const lang of ["ts", "py"] as const) for (const text of [c.lines[lang].wrong, c.lines[lang].right]) expect(q.prompt).not.toContain(text.trim());
+      // The prompt says what the code should do; quoting the changed code would point at the line. The why comes after,
+      // but quoting a whole line there reads as a copy of the fix rather than a reason.
+      for (const lang of ["ts", "py"] as const) for (const text of [c.lines[lang].wrong, c.lines[lang].right]) {
+        expect(q.prompt).not.toContain(text.trim());
+        expect(q.why).not.toContain(text.trim());
+      }
     });
 
     it(`${q.id}: fails on its input: reaches the bad line, then returns a wrong answer or never finishes`, () => {

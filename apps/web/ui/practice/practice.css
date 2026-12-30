@@ -111,7 +111,8 @@
 .px-line:focus-visible { background: var(--primary-soft); }
 @media (hover: hover) { .px-line:hover { background: var(--primary-soft); } }
 .px-bug-fix { display: grid; gap: 2px; margin: 8px 0; overflow-x: auto; font: 400 13px/1.6 var(--mono); }
-.px-bug-fix del, .px-bug-fix ins { white-space: pre; padding: 2px 8px; border-radius: 6px; text-decoration: none; }
+/* Wrapped, so on a phone the changed part of a long line is never off to the right. */
+.px-bug-fix del, .px-bug-fix ins { white-space: pre-wrap; overflow-wrap: anywhere; padding: 2px 8px; border-radius: 6px; text-decoration: none; }
 .px-bug-fix del { color: var(--red-ink); background: color-mix(in srgb, var(--red) 10%, transparent); }
 .px-bug-fix del::before { content: "− "; }
 .px-bug-fix ins { color: var(--green-ink); background: color-mix(in srgb, var(--green) 10%, transparent); }
@@ -122,3 +123,33 @@
 .px-bug-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .px-bug-at { color: var(--muted); font-size: 12px; }
 .px-bug-end { margin: 0; font-weight: 600; }
+
+/* Guided solve: one checkpoint at a time; the code block's lines move up and down, inside a box that scrolls sideways. */
+.px-guided-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.px-guided-step { margin: 0; font: 600 12px/1.4 var(--sans); letter-spacing: .04em; text-transform: uppercase; color: var(--primary-ink); }
+.px-guided-step:focus:not(:focus-visible) { outline: none; }
+.px-guided-ask { margin: 0; font-weight: 600; }
+.px-guided .px-opts .btn.on { border-color: var(--primary); background: var(--primary-soft); }
+.px-guided-code { overflow-x: auto; }
+.px-guided-code ol { margin: 0; padding: 0; list-style: none; }
+.px-guided-code li { display: flex; align-items: center; min-width: max-content; }
+.px-guided-code li::before { content: attr(data-n); flex: 0 0 34px; text-align: right; padding-right: 12px; color: var(--faint); font: 400 12px/1.6 var(--mono); }
+.px-guided-code li code { white-space: pre; font: 400 13px/1.6 var(--mono); color: var(--ink); }
+.px-guided-fixed li code { color: var(--muted); }
+.px-guided-block { padding: 4px 0; border-block: 1px dashed var(--border); background: var(--primary-soft); }
+.px-guided-block li { min-height: 36px; }
+.px-guided-block li code { flex: 1; padding-right: 8px; }
+/* Opaque, so a long line scrolling under the buttons never shows through them on a phone. */
+.px-guided-moves { display: inline-flex; gap: 4px; padding: 0 8px 0 6px; position: sticky; right: 0; background: var(--surface); }
+.px-up, .px-down { width: 32px; height: 32px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--ink); cursor: pointer; }
+.px-up:disabled, .px-down:disabled { color: var(--faint); border-color: transparent; cursor: default; }
+.px-guided-right { margin: 8px 0 0; padding: 8px 10px; overflow-x: auto; border-radius: 8px; background: var(--surface); font: 400 13px/1.6 var(--mono); }
+.px-guided-run { display: grid; gap: 10px; }
+.px-guided-run > * { min-width: 0; }
+.px-run-end { margin: 0; font-weight: 600; }
+.px-guided-end { display: grid; gap: 4px; padding: 12px 14px; border-radius: var(--radius); background: var(--primary-soft); }
+.px-guided-end p { margin: 0; }
+/* Each checkpoint's verdict in its own colour: the card's colour says how all seven went. */
+.px-guided .px-verdict.is-right b { color: var(--green-ink); }
+.px-guided .px-verdict.is-wrong b { color: var(--red-ink); }
+.px-guided-approach { margin: 0; color: var(--muted); }

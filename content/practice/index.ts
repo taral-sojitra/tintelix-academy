@@ -208,10 +208,12 @@ import { greedyIntervalsQuestions } from "./dsa/greedy-intervals";
 import { spottingPatternsQuestions } from "./dsa/spotting-patterns";
 import { wordLadderQuestions } from "./dsa/word-ladder";
 import { bugQuestions } from "./dsa/bugs";
+import { guidedQuestions } from "./dsa/guided";
 import { patternQuestions } from "./dsa/patterns";
 
 export { learnCards } from "./learn";
 export { bugAlgos, bugQuestions } from "./dsa/bugs";
+export { guidedQuestions } from "./dsa/guided";
 
 /** Every Practice question, in lesson order. */
 export const practiceQuestions: Question[] = [
@@ -480,4 +482,6 @@ export const practiceQuestions: Question[] = [
   ...patternQuestions,
   // DSA, Find the bug: a lesson's own code with one line changed, for lessons 2–22
   ...bugQuestions,
+  // DSA, Guided solve: each lesson's own problem through the six steps, for lessons 2–22
+  ...guidedQuestions,
 ];

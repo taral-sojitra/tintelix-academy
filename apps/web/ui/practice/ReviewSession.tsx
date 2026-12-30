@@ -34,6 +34,16 @@ const DsaBugCard = dynamic(() => import("./DsaBugCard").catch(() => ({ default: 
   ),
 });
 
+/** A guided solve brings the tracer, the structure scene and its checkpoints, loaded only when one comes up. */
+const DsaGuidedCard = dynamic(() => import("./DsaGuidedCard").catch(() => ({ default: DsaCardFailed })), {
+  ssr: false,
+  loading: () => (
+    <p className="px-card px-loading" role="status">
+      Loading the guided solve…
+    </p>
+  ),
+});
+
 /** In place of a DSA card whose code didn't load (offline, or a deploy replaced it): skipping marks nothing. */
 function DsaCardFailed({ onSkip }: { onSkip?: () => void }) {
   return (
@@ -131,6 +141,8 @@ export function ReviewSession({
         <DsaFrameCard key={card.id} card={card} store={store} day={dayKey(now())} result={result} onAnswer={answer} onSkip={next} />
       ) : card.content.kind === "bug" ? (
         <DsaBugCard key={card.id} card={card} store={store} result={result} onAnswer={answer} onSkip={next} />
+      ) : card.content.kind === "guided" ? (
+        <DsaGuidedCard key={card.id} card={card} store={store} day={dayKey(now())} result={result} onDone={(correct, answers) => answer(answers, correct)} onSkip={next} />
       ) : task?.subject === "sql" ? (
         <SqlTaskCard key={card.id} content={task} engines={engines} result={result} onResult={(correct, sql) => answer(sql, correct)} />
       ) : task?.subject === "api" ? (

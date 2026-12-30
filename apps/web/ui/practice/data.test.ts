@@ -359,3 +359,32 @@ describe("Find the bug cards in Practice", () => {
     for (const q of bugs) expect(toSessionCard(`q:${q.id}`)?.content.kind, q.id).toBe("bug");
   });
 });
+
+describe("guided solve cards in Practice", () => {
+  const stepAt = (lesson: string, step: string) => dsaLessons.find((l) => l.id === lesson)!.steps.findIndex((s) => s.id === step);
+
+  it("makes a guided solve card on its lesson's practice step, at level 3, counted towards its topic", () => {
+    const c = toSessionCard("q:guided-two-pointers")!;
+    expect(c).toMatchObject({ subject: "DSA", topic: "Two pointers", lessonId: "dsa-two-pointers", stepId: "practice", level: 3, href: "/dsa/two-pointers#practice" });
+    expect(c.content.kind === "guided" && c.content.guided).toMatchObject({ run: "pattern", problem: { slug: "two-sum-ii-input-array-is-sorted" } });
+  });
+
+  it("leaves the marking to the card, and keeps the seven answers it passes", async () => {
+    const c = toSessionCard("q:guided-two-pointers")!;
+    expect(() => isRight(c, [])).toThrow("marked by its card");
+    const store = openStore(new IDBFactory());
+    const answers = ["0", "0,1", "0", "2", "0", "ts:0,1,2,3,4", "0"];
+    await answerCard(store, c, answers, 120_000, now, false, true);
+    expect((await store.allAttempts()).map((a) => [a.questionId, a.answer, a.correct])).toEqual([["q:guided-two-pointers", answers, true]]);
+  });
+
+  it("offers a guided solve once its practice step is reached", () => {
+    expect(practiceIndex().fresh.find((f) => f.card === "q:guided-two-pointers")).toEqual({ card: "q:guided-two-pointers", lesson: "dsa-two-pointers", at: stepAt("dsa-two-pointers", "practice") });
+  });
+
+  it("makes a card for each of the 21 guided solves", () => {
+    const guided = practiceQuestions.filter((q) => q.type === "guided");
+    expect(guided).toHaveLength(21);
+    for (const q of guided) expect(toSessionCard(`q:${q.id}`)?.content.kind, q.id).toBe("guided");
+  });
+});

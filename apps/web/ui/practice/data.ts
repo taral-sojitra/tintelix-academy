@@ -1,5 +1,5 @@
 import type { ShopOptions } from "@tintelix/api";
-import { apiLessons, dsaBugCard, dsaPredictionCard, learnCards, lessonSteps, linuxLessons, practiceQuestions, predictionCard, sqlLessons, subjects, type DsaBugCard, type DsaPredictionCard, type PredictionCard } from "@tintelix/content";
+import { apiLessons, dsaBugCard, dsaGuidedCard, dsaPredictionCard, learnCards, lessonSteps, linuxLessons, practiceQuestions, predictionCard, sqlLessons, subjects, type DsaBugCard, type DsaGuidedCard, type DsaPredictionCard, type PredictionCard } from "@tintelix/content";
 import { dueToday, mark, mastery, nextDue, schedule, weakest, type SubjectMastery, type TopicMastery } from "@tintelix/practice";
 import type { Answer, ApiTask, Question, ShellLesson, ShellTask, SqlTask } from "@tintelix/schema";
 import type { Store } from "@tintelix/store";
@@ -49,6 +49,7 @@ export type CardContent =
   | { kind: "prediction"; prediction: PredictionCard }
   | { kind: "dsa"; dsa: DsaPredictionCard }
   | { kind: "bug"; bug: DsaBugCard }
+  | { kind: "guided"; guided: DsaGuidedCard }
   | { kind: "task"; task: TaskCardContent };
 
 /** Task cards are applied skill, so they weigh as level 2 in mastery. */
@@ -171,6 +172,8 @@ export function toSessionCard(id: string): SessionCard | null {
     const where = { id, subject: lesson.subject, topic: lesson.topic, lessonId: q.lesson, stepId: q.step, level: q.level, href: stepLink(q.lesson, q.step) };
     // A Find the bug card shows its lesson's code changed, so it carries the resolved listings.
     if (q.type === "bug") return { ...where, content: { kind: "bug", bug: dsaBugCard(q.id)! } };
+    // A guided solve's card carries its checkpoints, with the answers that come from the run.
+    if (q.type === "guided") return { ...where, content: { kind: "guided", guided: dsaGuidedCard(q.id)! } };
     // A pattern card's options are lesson ids; it shows their topics.
     const question = q.type === "pattern" ? { ...q, options: q.options.map((o) => lessonsIndex().get(o)?.topic ?? o) } : q;
     return { ...where, content: { kind: "question", question } };
@@ -240,6 +243,7 @@ export function nextCardText(next: Date, now: Date): string {
 /** Whether an answer to a card is right. A task card marks itself, by running the answer in its engine. */
 export function isRight(card: SessionCard, answer: Answer): boolean {
   if (card.content.kind === "task") throw new Error("A task card is marked by its engine: pass correct to answerCard.");
+  if (card.content.kind === "guided") throw new Error("A guided solve is marked by its card, checkpoint by checkpoint: pass correct to answerCard.");
   const c = card.content;
   // A bug card's answer is the line tapped, as "<lang>:<line>": right when it's the changed line in that language.
   if (c.kind === "bug") {

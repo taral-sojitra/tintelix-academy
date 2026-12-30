@@ -13,7 +13,7 @@ const base = {
   model: z.object({ inputs: z.record(z.string(), z.number()), output: z.string() }).optional(),
 };
 
-/** One Practice question (spec §Content): the four version 1 types, and DSA's Spot the pattern and Find the bug. */
+/** One Practice question (spec §Content): the four version 1 types, and DSA's Spot the pattern, Find the bug and Guided solve. */
 /** A number answer is right within this share of the right one (napkin maths). */
 export const NUMBER_TOLERANCE = 0.25;
 
@@ -37,6 +37,34 @@ export const Question = z.discriminatedUnion("type", [
     input: z.object({ label: z.string().min(1), value: z.record(z.string(), z.unknown()) }).optional(),
     change: z.object({ ts: z.tuple([z.string().min(1), z.string().min(1)]), py: z.tuple([z.string().min(1), z.string().min(1)]) }),
     why: z.string().min(1),
+  }),
+  // Guided solve (DSA): the prompt is the lesson's problem, taken through lesson 1's six steps as seven checkpoints. The
+  // edge and test answers come from the run (`edge.preset`, `test.input`); `wrong` holds the other options. `code` gives
+  // the block of the run's listing to put back in order, per language: first and last line, 1-based.
+  z.object({
+    ...base,
+    type: z.literal("guided"),
+    run: z.string().min(1),
+    leetcode: z.string().regex(/^[a-z0-9-]+$/),
+    // The LeetCode problem is a related one, not the lesson's own: the card says "try a related problem".
+    related: z.literal(true).optional(),
+    restate: z.object({ options: z.array(z.string().min(1)).length(3), answer: z.number().int().min(0), why: z.string().min(1) }),
+    clarify: z.object({ options: z.array(z.string().min(1)).length(4), answer: z.array(z.number().int().min(0)).length(2), why: z.string().min(1) }),
+    edge: z.object({ preset: z.string().min(1), label: z.string().min(1), wrong: z.array(z.unknown()).min(1).max(3), why: z.string().min(1) }),
+    // `run`: the lesson run whose time the right option must be (its slow run, when that's this problem's brute force).
+    // `approach`: the brute force in words, where no lesson run is it (otherwise the run's label names it).
+    brute: z.object({ options: z.array(z.string().min(1)).length(4), answer: z.number().int().min(0), why: z.string().min(1), run: z.string().min(1).optional(), approach: z.string().min(1).optional() }),
+    pattern: z.object({ misses: z.array(z.string().min(1)).length(3), why: z.string().min(1) }),
+    // `also`: other orders of the block that work just as well (independent lines), as indices into it; the build checks
+    // that exactly these work, and the card accepts them.
+    code: z.object({
+      ts: z.tuple([z.number().int().min(1), z.number().int().min(1)]),
+      py: z.tuple([z.number().int().min(1), z.number().int().min(1)]),
+      also: z.object({ ts: z.array(z.array(z.number().int().min(0))), py: z.array(z.array(z.number().int().min(0))) }).optional(),
+      // More inputs for the order check alone, never shown: an order can return the right answers, only far too slowly.
+      cases: z.array(z.record(z.string(), z.unknown())).optional(),
+    }),
+    test: z.object({ label: z.string().min(1), input: z.record(z.string(), z.unknown()), wrong: z.array(z.unknown()).min(1).max(3) }),
   }),
 ]);
 export type Question = z.infer<typeof Question>;

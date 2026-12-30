@@ -47,6 +47,9 @@ export function mark(q: Question, answer: Answer): boolean {
     case "bug":
       // Its answer is a line of a changed listing, which only the resolved card knows (Practice's isRight).
       throw new Error(`A Find the bug card is marked against its listing, not by mark(): ${q.id}`);
+    case "guided":
+      // Seven checkpoints, marked by the card as the learner goes.
+      throw new Error(`A guided solve is marked by its card, not by mark(): ${q.id}`);
   }
 }
 
