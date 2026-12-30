@@ -2,6 +2,7 @@
 import "fake-indexeddb/auto";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { DsaLessonView } from "./DsaLessonView";
+import { getStore } from "../store";
 
 const scene = (c: HTMLElement) => c.querySelector<HTMLElement>(".dsa-scene")!;
 const track = (c: HTMLElement, i: number) => c.querySelectorAll<HTMLButtonElement>(".track .st")[i]!;
@@ -49,5 +50,17 @@ describe("DsaLessonView prediction", () => {
     await pressed;
     // Back at move 1 and playing again, not left paused there.
     await waitFor(() => expect(Number(scene(container).dataset.frame)).toBeGreaterThanOrEqual(3), { timeout: 15000 });
+  }, 30000);
+
+  it("keeps a picked prediction as a Practice attempt and makes its card", async () => {
+    // Two pointers' "inward" step (the third) asks which pointer moves; nothing else in this file answers it.
+    const { container } = render(<DsaLessonView slug="two-pointers" />);
+    await waitFor(() => expect(scene(container).dataset.ready).toBe("true"));
+    fireEvent.click(track(container, 2));
+    const option = await screen.findByRole("button", { name: "hi, left to 8" }, { timeout: 15000 });
+    await waitFor(() => expect((option as HTMLButtonElement).disabled).toBe(false), { timeout: 15000 });
+    fireEvent.click(option);
+    await waitFor(async () => expect(await getStore().getCard("learn:dsa-two-pointers/inward")).toMatchObject({ lessonId: "dsa-two-pointers", level: 1 }));
+    expect((await getStore().allAttempts()).filter((a) => a.questionId === "learn:dsa-two-pointers/inward").map((a) => [a.source, a.answer, a.correct])).toEqual([["predict", 0, true]]);
   }, 30000);
 });

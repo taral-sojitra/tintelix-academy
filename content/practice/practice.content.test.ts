@@ -1,6 +1,6 @@
 import { runCounts } from "@tintelix/dsa";
 import { checkQuestions, NUMBER_TOLERANCE, type Question } from "@tintelix/schema";
-import { apiLessons, dsaCode, dsaLessons, lessons, linuxLessons, learnCards, lessonSteps, practiceQuestions as allQuestions, predictionCard, sqlLessons, subjects } from "../index";
+import { apiLessons, dsaCode, dsaLessons, dsaPredictionCard, lessons, linuxLessons, learnCards, lessonSteps, practiceQuestions as allQuestions, predictionCard, sqlLessons, subjects } from "../index";
 
 /** Each lesson's own questions: the rules below are for them. Spot the pattern questions have their own, at the end. */
 const practiceQuestions = allQuestions.filter((q) => q.type !== "pattern");
@@ -388,15 +388,42 @@ describe("the Practice question bank", () => {
 });
 
 describe("prediction cards", () => {
-  it("names only real SQL, API and Linux predict steps, each with code to show", () => {
+  it("names only real predict steps: SQL, API and Linux ones with code to show, and DSA ones", () => {
     expect(learnCards.length).toBeGreaterThan(30);
-    for (const id of learnCards) {
+    for (const id of learnCards.filter((id) => !id.startsWith("dsa-"))) {
       const card = predictionCard(id);
       expect(card, id).not.toBeNull();
       expect(card!.code.length, id).toBeGreaterThan(0);
       expect(id).toMatch(/^(sql|api|linux)-/);
     }
+    for (const id of learnCards.filter((id) => id.startsWith("dsa-"))) expect(dsaPredictionCard(id), id).not.toBeNull();
     expect(new Set(learnCards).size).toBe(learnCards.length);
+  });
+
+  it("lists every DSA prediction as a Practice card, since the card draws its paused frame", () => {
+    const predicted = dsaLessons.flatMap((l) => l.steps.filter((s) => s.predict).map((s) => `${l.id}/${s.id}`));
+    expect(predicted.length).toBe(41);
+    expect(learnCards.filter((id) => id.startsWith("dsa-"))).toEqual(predicted);
+  });
+
+  it("describes each DSA prediction card with the run, preset and anchor its lesson step plays", () => {
+    for (const l of dsaLessons)
+      for (const s of l.steps.filter((s) => s.predict)) {
+        expect(dsaPredictionCard(`${l.id}/${s.id}`), `${l.id}/${s.id}`).toEqual({
+          lessonId: l.id,
+          slug: l.slug,
+          stepId: s.id,
+          title: s.title,
+          run: s.run ?? Object.keys(l.runs)[0],
+          preset: s.preset ?? l.presets[0]!.id,
+          at: s.predict!.at,
+          ask: s.predict!.ask,
+          options: s.predict!.options,
+          answer: s.predict!.answer,
+        });
+      }
+    expect(dsaPredictionCard("dsa-hashing/no-such-step")).toBeNull();
+    expect(dsaPredictionCard("sql-null/not-mumbai")).toBeNull();
   });
 
   it("builds a card from a step", () => {

@@ -3,6 +3,7 @@ import { apiLessons, learnCards, lessonSteps, linuxLessons, practiceQuestions, p
 import { dueToday, mark, mastery, nextDue, schedule, weakest, type SubjectMastery, type TopicMastery } from "@tintelix/practice";
 import type { Answer, ApiTask, Question, ShellLesson, ShellTask, SqlTask } from "@tintelix/schema";
 import type { Store } from "@tintelix/store";
+import { backfillDsaPredictions } from "./record";
 import { dayKey, freshCards, furthestByLesson, NEW_PREF, readSolved, unlocked, type FreshEntry, type PracticeIndex } from "./due";
 
 /** A SQL lesson task as a card, with what its database needs to run it the way its lesson does. */
@@ -182,6 +183,8 @@ const present = (c: SessionCard | null): c is SessionCard => c !== null;
 
 /** Everything the Practice page and Home's card show, read from this device. */
 export async function loadPractice(store: Store, now: Date): Promise<PracticeData> {
+  // DSA predictions answered before they were cards get theirs first, so they count below.
+  await backfillDsaPredictions(store, now);
   const [available, cards, attempts, progress, newPref] = await Promise.all([store.available(), store.allCards(), store.allAttempts(), store.allProgress(), store.getPref(NEW_PREF, { day: "", count: 0 })]);
   const furthest = furthestByLesson(progress, new Set(practiceIndex().walk));
   const solved = await readSolved(store, practiceIndex());

@@ -1,4 +1,4 @@
-import type { ApiLesson, DsaLesson, Lesson, ShellLesson, SqlLesson, Subject } from "@tintelix/schema";
+import type { Anchor, ApiLesson, DsaLesson, Lesson, ShellLesson, SqlLesson, Subject } from "@tintelix/schema";
 import { apiKeysLesson } from "./apis/api-keys/lesson";
 import { corsLesson } from "./apis/cors/lesson";
 import { endpointsLesson } from "./apis/endpoints/lesson";
@@ -315,6 +315,32 @@ export interface PredictionCard {
   options: string[];
   answer: number;
   why: string;
+}
+
+/** A DSA prediction as a Practice card: what its card needs to trace the run and pause where the lesson does. */
+export interface DsaPredictionCard {
+  lessonId: string;
+  slug: string;
+  stepId: string;
+  title: string;
+  /** The step's run, or the lesson's first, as the lesson page plays it. */
+  run: string;
+  /** The step's preset, or the lesson's first. */
+  preset: string;
+  at: Anchor;
+  ask: string;
+  options: string[];
+  answer: number;
+}
+
+/** The card for a DSA prediction, or null when the id names no DSA predict step. */
+export function dsaPredictionCard(id: string): DsaPredictionCard | null {
+  const [lessonId, stepId] = id.split("/");
+  const lesson = allDsaLessons.find((l) => l.id === lessonId);
+  const step = lesson?.steps.find((s) => s.id === stepId);
+  if (!lesson || !step?.predict) return null;
+  const { at, ask, options, answer } = step.predict;
+  return { lessonId: lesson.id, slug: lesson.slug, stepId: step.id, title: step.title, run: step.run ?? Object.keys(lesson.runs)[0]!, preset: step.preset ?? lesson.presets[0]!.id, at, ask, options, answer };
 }
 
 /** The card for a SQL, API or Linux prediction, or null when the id names no predict step. */

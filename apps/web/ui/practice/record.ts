@@ -1,4 +1,4 @@
-import { learnCards, lessonSteps } from "@tintelix/content";
+import { dsaLessons, learnCards, lessonSteps } from "@tintelix/content";
 import { schedule } from "@tintelix/practice";
 import type { Store } from "@tintelix/store";
 
@@ -16,4 +16,23 @@ export async function recordPrediction(store: Store, lessonId: string, stepId: s
   const info = (lessons ??= lessonSteps()).get(lessonId);
   if (!info) return;
   await store.putCard(schedule(null, { questionId, lessonId, subject: info.subject, topic: info.topic, level: 1 }, correct, now));
+}
+
+/**
+ * DSA predictions became Practice cards after learners had answered some: the lesson kept each first answer in its
+ * pref (`dsa.predict.<lesson>`), with no attempt or card. Each such prediction without a card gets one now, from that
+ * answer, with its attempt; a card already there, made in the lesson, is left alone. Safe to run on every load.
+ */
+export async function backfillDsaPredictions(store: Store, now = new Date()): Promise<void> {
+  const answered = await store.getPrefs<Record<string, number>>(
+    dsaLessons.map((l) => `dsa.predict.${l.id}`),
+    {},
+  );
+  for (const [i, lesson] of dsaLessons.entries()) {
+    for (const [stepId, chosen] of Object.entries(answered[i] ?? {})) {
+      const step = lesson.steps.find((s) => s.id === stepId);
+      if (!step?.predict || typeof chosen !== "number" || (await store.getCard(`learn:${lesson.id}/${stepId}`))) continue;
+      await recordPrediction(store, lesson.id, stepId, chosen, chosen === step.predict.answer, now);
+    }
+  }
 }
