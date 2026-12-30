@@ -150,7 +150,7 @@ Each machine is a queue with workers, as in the Queueing lesson (M/M/c: random a
 - **Reference design** (the Caching lesson's diagram): Users → Load balancer ×1 → App server ×5 → Cache ×1 and Database ×1, with App server → Database for misses and writes. About 26 ms p99 on 8 machines; app servers 79% busy.
 - **Lessons:** Load balancing, Scaling, Caching, Replication, Queueing.
 - **What other designs get** (checked by tests):
-  - the starting design: overloaded (app server 394%, database 126%);
+  - the starting design: overloaded (app server 394%; the database sees only the 1,600 a second the app server gets through);
   - balancer and 4 app servers, no cache: database overloaded (126%);
   - balancer, 4 app servers and a cache: everything served, but app servers 98% busy and p99 far over 50 ms;
   - balancer, 5 app servers, no cache, 3 database machines: passes on speed, but 9 machines;
