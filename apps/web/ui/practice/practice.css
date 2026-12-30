@@ -148,3 +148,6 @@
 .px-run-end { margin: 0; font-weight: 600; }
 .px-guided-end { display: grid; gap: 4px; padding: 12px 14px; border-radius: var(--radius); background: var(--primary-soft); }
 .px-guided-end p { margin: 0; }
+/* Each checkpoint's verdict in its own colour: the card's colour says how all seven went. */
+.px-guided .px-verdict.is-right b { color: var(--green-ink); }
+.px-guided .px-verdict.is-wrong b { color: var(--red-ink); }

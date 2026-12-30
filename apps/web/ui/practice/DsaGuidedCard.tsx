@@ -252,7 +252,7 @@ export default function DsaGuidedCard({
       {step === 6 && choice(6, <>Trace it: what does it return for {c.test.label}?</>, values(c.test.options), shuffled.test, 0)}
 
       {answered && (
-        <div ref={verdict} tabIndex={-1} className="px-verdict">
+        <div ref={verdict} tabIndex={-1} className={`px-verdict ${rights[step] ? "is-right" : "is-wrong"}`}>
           <b>{bold}</b> {why}
           {step === 5 && why && (
             <pre className="px-guided-right">

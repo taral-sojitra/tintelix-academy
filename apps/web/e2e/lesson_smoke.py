@@ -2791,6 +2791,86 @@ async def dsa_bug_card_phone(page):
     return f"Find the bug on a phone: the page stays 390 px wide before and after the answer ({widths})"
 
 
+async def _dsa_guided_card(page, phone):
+    """Reaches two pointers' Your turn step, which unlocks its guided solve, then takes it through all seven checkpoints."""
+    if phone:
+        await page.set_viewport_size({"width": 390, "height": 844})
+    await page.goto(BASE + "/practice", wait_until="load")
+    await expect(page.get_by_role("heading", name="No cards yet")).to_be_visible(timeout=10000)
+    await page.goto(BASE + "/dsa/two-pointers#practice", wait_until="load")
+    await expect(page.get_by_text("Your turn").first).to_be_visible(timeout=20000)
+    await page.wait_for_timeout(300)
+    # Reaching Your turn unlocks the lesson's three questions, its bug card and, last, its guided solve.
+    await page.goto(BASE + "/practice", wait_until="load")
+    await page.get_by_role("button", name="Start review").click()
+    for _ in range(4):
+        # The bug card's code loads on demand: wait until a card's buttons are there before choosing.
+        await page.locator(".px-bug button.px-line, .px-card .px-opts button").first.wait_for(timeout=15000)
+        if await page.locator(".px-bug").count():
+            await page.locator(".px-bug button.px-line").first.click()
+        else:
+            await page.locator(".px-card .px-opts button").first.click()
+        await page.get_by_role("button", name="Next", exact=True).click()
+    await expect(page.get_by_text("Card 5 of 5")).to_be_visible()
+    g = page.locator(".px-guided")
+    await expect(g).to_be_visible(timeout=15000)
+    await expect(g.get_by_role("heading", name="Guided solve: Two Sum II - Input Array Is Sorted")).to_be_visible()
+    step = g.locator(".px-guided-step")
+    await expect(step).to_have_text("Step 1 of 7: Restate")
+    widths = [await page.evaluate("document.documentElement.scrollWidth")]
+    await g.get_by_role("button", name="Return two different positions whose numbers add up to the target, or nothing if no pair does.").click()
+    await expect(g.locator(".px-verdict b")).to_have_text("Right.")
+    await g.get_by_role("button", name="Next step").click()
+    await expect(step).to_have_text("Step 2 of 7: Clarify")
+    await g.get_by_role("button", name="Is the list sorted?").click()
+    await g.get_by_role("button", name="Can one position be used twice?").click()
+    await g.get_by_role("button", name="Check").click()
+    await g.get_by_role("button", name="Next step").click()
+    # A wrong edge case on purpose: the verdict names the right value.
+    await expect(step).to_have_text("Step 3 of 7: Examples")
+    await g.get_by_role("button", name="-1", exact=True).click()
+    await expect(g.locator(".px-verdict b")).to_have_text("Not quite: it's null.")
+    await g.get_by_role("button", name="Next step").click()
+    await g.get_by_role("button", name="O(n²)", exact=True).click()
+    await g.get_by_role("button", name="Next step").click()
+    await g.get_by_role("button", name="Two pointers", exact=True).click()
+    await g.get_by_role("button", name="Next step").click()
+    await expect(step).to_have_text("Step 6 of 7: Code")
+    block = g.locator(".px-guided-block li")
+    await expect(block).to_have_count(5)
+    for _ in range(5):
+        for k in range(1, 5):
+            order = await block.evaluate_all("els => els.map((e) => Number(e.dataset.i))")
+            if order[k] < order[k - 1]:
+                await block.nth(k).locator("button.px-up").click()
+    widths.append(await page.evaluate("document.documentElement.scrollWidth"))
+    await g.get_by_role("button", name="Check").click()
+    await expect(g.locator(".px-verdict b")).to_have_text("Right.")
+    await g.get_by_role("button", name="Next step").click()
+    await g.get_by_role("button", name="[2, 3]", exact=True).click()
+    await expect(g.locator(".px-guided-end")).to_contain_text("6 of 7 right: you missed Examples.")
+    await expect(g.get_by_role("link", name="Two Sum II - Input Array Is Sorted")).to_have_attribute("href", re.compile(r"two-sum-ii-input-array-is-sorted"))
+    await expect(g.locator(".px-guided-run .dsa-scene .ts-main")).to_be_visible()
+    await g.get_by_role("button", name="To the end").click()
+    await expect(g.locator(".px-run-end")).to_have_text("It returns [2, 3].")
+    widths.append(await page.evaluate("document.documentElement.scrollWidth"))
+    await expect(page.get_by_role("link", name="Go to the lesson step")).to_have_attribute("href", "/dsa/two-pointers#practice")
+    return widths
+
+
+async def dsa_guided_card_flow(page):
+    """Guided solve: reaching two pointers' Your turn step unlocks its guided solve; seven checkpoints, a miss named at the end."""
+    await _dsa_guided_card(page, phone=False)
+    return "Guided solve: two pointers' Your turn step unlocks it; restate, clarify, a missed edge case, brute force, pattern, the code put back in order and the test; 6 of 7 right names Examples, links Two Sum II and plays the run to [2, 3]"
+
+
+async def dsa_guided_card_phone(page):
+    """The same guided solve on a phone: the page never scrolls sideways, the code block included."""
+    widths = await _dsa_guided_card(page, phone=True)
+    assert widths == [390, 390, 390], widths
+    return f"Guided solve on a phone: the page stays 390 px wide through the checkpoints, the code and the run ({widths})"
+
+
 async def dsa_prediction_cards_flow(page):
     """A DSA prediction answered in its lesson comes back as a card on its paused frame, the code covered until answered."""
     await _dsa_prediction_card(page, phone=False)
@@ -4666,7 +4746,7 @@ async def main() -> None:
     failed = 0
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
-        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_task_cards_flow, api_task_cards_flow, api_task_cards_phone, linux_task_cards_flow, linux_task_cards_phone, sql_task_cards_phone, dsa_pattern_drill_flow, dsa_prediction_cards_flow, dsa_prediction_cards_phone, dsa_bug_card_flow, dsa_bug_card_phone, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, ms_module2, ms_module3, ms_module4, ms_module5, ms_module6, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_questions_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow, practice_flow, practice_phone_options, walk_reached_waits, api_practice_flow, linux_practice_flow, sql_practice_flow]:
+        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_task_cards_flow, api_task_cards_flow, api_task_cards_phone, linux_task_cards_flow, linux_task_cards_phone, sql_task_cards_phone, dsa_pattern_drill_flow, dsa_prediction_cards_flow, dsa_prediction_cards_phone, dsa_bug_card_flow, dsa_bug_card_phone, dsa_guided_card_flow, dsa_guided_card_phone, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, ms_module2, ms_module3, ms_module4, ms_module5, ms_module6, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_questions_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow, practice_flow, practice_phone_options, walk_reached_waits, api_practice_flow, linux_practice_flow, sql_practice_flow]:
             ctx = await browser.new_context(viewport={"width": 1440, "height": 900})
             page = await ctx.new_page()
             errors: list[str] = []

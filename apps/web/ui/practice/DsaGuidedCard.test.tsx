@@ -136,4 +136,15 @@ describe("a guided solve card", () => {
     expect(onDone.mock.calls[0]![1][5]).toBe("py:0,1,2,3");
     expect(onDone.mock.calls[0]![0]).toBe(true);
   });
+
+  it("colours each verdict by its own checkpoint, not by how the whole card went", () => {
+    const c = dsaGuidedCard("guided-two-pointers")!;
+    card("guided-two-pointers");
+    click(c.restate.options[1]!);
+    expect(document.querySelector(".px-verdict")!.classList.contains("is-wrong")).toBe(true);
+    click("Next step");
+    for (const a of c.clarify.answer) click(c.clarify.options[a]!);
+    click("Check");
+    expect(document.querySelector(".px-verdict")!.classList.contains("is-right")).toBe(true);
+  });
 });
