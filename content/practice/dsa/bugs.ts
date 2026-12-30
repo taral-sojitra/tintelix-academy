@@ -6,6 +6,10 @@ import * as bfsDfs from "./bug-algos/bfs-dfs";
 import * as binarySearch from "./bug-algos/binary-search";
 import * as binaryTrees from "./bug-algos/binary-trees";
 import * as bst from "./bug-algos/bst";
+import * as dijkstra from "./bug-algos/dijkstra";
+import * as dp1d from "./bug-algos/dp-1d";
+import * as dpTables from "./bug-algos/dp-tables";
+import * as greedy from "./bug-algos/greedy-intervals";
 import * as hashing from "./bug-algos/hashing";
 import * as heaps from "./bug-algos/heaps";
 import * as linkedLists from "./bug-algos/linked-lists";
@@ -15,6 +19,7 @@ import * as stacksQueues from "./bug-algos/stacks-queues";
 import * as strings from "./bug-algos/strings";
 import * as topologicalSort from "./bug-algos/topological-sort";
 import * as tries from "./bug-algos/tries";
+import * as unionFind from "./bug-algos/union-find";
 import * as twoPointers from "./bug-algos/two-pointers";
 
 type Bug = Extract<Question, { type: "bug" }>;
@@ -184,6 +189,51 @@ export const bugQuestions: Question[] = [
     { ts: ["return order.length === n ? order : []; // @done @cycle", "return order; // @done @cycle @bad"], py: ["return order if len(order) == n else []  # @done @cycle", "return order  # @done @cycle @bad"] },
     "Courses in a cycle never reach zero prerequisites, so they never join the queue. When the queue empties early, the order is missing courses, and the only honest answer is that no order exists: that's what the length check catches.",
   ),
+  bug(
+    "dijkstra",
+    "dijkstra",
+    "pattern",
+    { input: { label: "0→1 takes 4, 0→2 takes 3, 2→1 takes 2", value: { roads: { nodes: 3, edges: [[0, 1, 4], [0, 2, 3], [2, 1, 2]] } } } },
+    "Return the quickest time from place 0 to every place along one-way roads, or −1 where a place can't be reached.",
+    { ts: ["if (!settled[q] && d + w < best[q]) { // @keep", "if (!settled[q] && w < best[q]) { // @keep @bad"], py: ["if not settled[q] and d + w < best[q]:  # @keep", "if not settled[q] and w < best[q]:  # @keep @bad"] },
+    "A route through p takes the time to reach p plus the last road. Comparing the road alone with the best time lets a short last road win even when the whole route is slower, and the quicker time is overwritten.",
+  ),
+  bug(
+    "union-find",
+    "union-find",
+    "pattern",
+    { preset: "example" },
+    "Count the groups of computers joined by cables, and list each cable that closes a loop.",
+    { ts: ["parent[rb] = ra; // @join", "parent[b] = ra; // @join @bad"], py: ["parent[rb] = ra  # @join", "parent[b] = ra  # @join @bad"] },
+    "Two groups join when one root goes under the other. Linking the cable's end b instead leaves b's old root a root, with the rest of its group still under it, so the groups never fully join and too many are counted.",
+  ),
+  bug(
+    "dp-1d",
+    "row",
+    "pattern",
+    { preset: "example" },
+    "Return the most money you can take from a row of houses without taking from two that stand next to each other.",
+    { ts: ["const take = (i >= 2 ? best[i - 2] : 0) + money[i];", "const take = (i >= 1 ? best[i - 1] : 0) + money[i]; // @bad"], py: ["take = (best[i - 2] if i >= 2 else 0) + money[i]", "take = (best[i - 1] if i >= 1 else 0) + money[i]  # @bad"] },
+    "Taking house i means skipping house i − 1, so the best to add it to is best[i − 2]. best[i − 1] may already include the house next door, and the total grows to every house added up.",
+  ),
+  bug(
+    "dp-tables",
+    "pattern",
+    "pattern",
+    { preset: "example" },
+    "Count the ways from the top-left cell to the bottom-right one, moving only right or down and never onto a rock.",
+    { ts: ["else paths[r][c] = (r > 0 ? paths[r - 1][c] : 0) + (c > 0 ? paths[r][c - 1] : 0); // @fill @changed", "else paths[r][c] = Math.max(r > 0 ? paths[r - 1][c] : 0, c > 0 ? paths[r][c - 1] : 0); // @fill @bad"], py: ["paths[r][c] = (paths[r - 1][c] if r else 0) + (paths[r][c - 1] if c else 0)  # @fill @changed", "paths[r][c] = max(paths[r - 1][c] if r else 0, paths[r][c - 1] if c else 0)  # @fill @bad"] },
+    "Every way into a cell comes from above or from the left, and those are different ways, so they add up. Keeping the bigger count answers a different question, the best single choice, and every cell stays at 1.",
+  ),
+  bug(
+    "greedy-intervals",
+    "pattern",
+    "pattern",
+    { preset: "example" },
+    "Merge overlapping bookings into blocks, sorted by start, and return each block's start and end.",
+    { ts: ["if (last && start <= last[1]) last[1] = Math.max(last[1], end); // @extend", "if (last && start <= last[1]) last[1] = end; // @extend @bad"], py: ["blocks[-1][1] = max(blocks[-1][1], end)  # @extend", "blocks[-1][1] = end  # @extend @bad"] },
+    "Sorting by start says nothing about where bookings end: a booking that starts inside the block can end before it does. The block must keep whichever end is later, or a short booking cuts it short.",
+  ),
 ];
 
 /** Each bug's buggy run, by question id: a copy of the lesson's algorithm with the same change, recording a `bad` move on the changed line. */
@@ -204,4 +254,9 @@ export const bugAlgos: Record<string, Algo> = {
   "bug-tries": tries.leavesOnly as Algo,
   "bug-bfs-dfs": bfsDfs.twoMoves as Algo,
   "bug-topological-sort": topologicalSort.noCycleCheck as Algo,
+  "bug-dijkstra": dijkstra.roadAlone as Algo,
+  "bug-union-find": unionFind.linksNode as Algo,
+  "bug-dp-1d": dp1d.nextDoor as Algo,
+  "bug-dp-tables": dpTables.keepsMax as Algo,
+  "bug-greedy-intervals": greedy.setsEnd as Algo,
 };
