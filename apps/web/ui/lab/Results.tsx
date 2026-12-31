@@ -15,9 +15,10 @@ type Ok = Extract<LabResult, { ok: true }>;
 
 /** "Serves 2,200 of 2,200 a second": only normal requests with a flood; with a partner, some checkouts may be answered with the fallback. */
 function servedLine(result: Ok, t: LabTraffic): string {
-  if (t.flood) return `Serves ${num(result.served)} of ${num(result.offered)} normal requests a second`;
-  if (t.partner) return `Answers ${num(result.served)} of ${num(result.offered)} a second${result.fallback > 0 ? ` (${num(result.fallback)} with the fallback)` : ""}`;
-  return `Serves ${num(result.served)} of ${num(result.offered)} a second`;
+  const of = `${num(result.served)} of ${num(result.offered)}${t.flood ? " normal requests" : ""} a second`;
+  // With both on (free build), the fallback still has to be counted.
+  if (t.partner) return `Answers ${of}${result.fallback > 0 ? ` (${num(result.fallback)} with the fallback)` : ""}`;
+  return `Serves ${of}`;
 }
 
 const p99Text = (result: Ok) => (result.p99 === null ? "climbs without end" : `${result.p99} ms`);

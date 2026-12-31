@@ -7,7 +7,13 @@ import { evaluate, orderEmails, apiFlood } from "@tintelix/content/lab";
 import { openStore, type Store } from "@tintelix/store";
 import { FREE_START, FREE_TRAFFIC, loadFree, writeFree } from "./free";
 import { FreeView, type FreeLocation } from "./FreeView";
+import { HowNumbers } from "./HowNumbers";
 import { encodeShare } from "./share";
+
+vi.mock("./HowNumbers", async (importOriginal) => {
+  const m = await importOriginal<typeof import("./HowNumbers")>();
+  return { HowNumbers: vi.fn(m.HowNumbers) };
+});
 
 vi.mock("@tintelix/content/lab", async (importOriginal) => {
   const m = await importOriginal<typeof import("@tintelix/content/lab")>();
@@ -219,5 +225,59 @@ describe("free build", () => {
     await loaded();
     balance();
     await waitFor(() => expect(document.querySelector(".sr-only[role=status]")!.textContent).toMatch(/^Serves 2,200 of 2,200 a second, p99 \d+ ms, 4 machines$/), { timeout: 2000 });
+  });
+
+  const refuseClipboard = () => Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => Promise.reject(new Error("no")) }, configurable: true });
+
+  it("selects the hand-copy link once, even while the dots run, and keeps it up to date", async () => {
+    refuseClipboard();
+    render(<FreeView store={store} reducedMotion={false} location={fakeLocation()} />);
+    await loaded();
+    const select = vi.spyOn(HTMLInputElement.prototype, "select");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Copy link" })));
+    await new Promise((r) => setTimeout(r, 400));
+    expect(select).toHaveBeenCalledTimes(1);
+    fireEvent.change(slider("Reads a second"), { target: { value: "0" } });
+    const field = screen.getByRole("textbox", { name: "Copy this link" }) as HTMLInputElement;
+    expect(field.value).toBe(`https://tintelix.test/lab/build#${encodeShare({ design: FREE_START, traffic: { ...FREE_TRAFFIC, reads: 100 } })}`);
+  });
+
+  it("redraws only the canvas as the dots move", async () => {
+    render(<FreeView store={store} reducedMotion={false} location={fakeLocation()} />);
+    await loaded();
+    await act(() => new Promise((r) => setTimeout(r, 100)));
+    expect(document.querySelectorAll(".lab-dot").length).toBeGreaterThan(0);
+    const before = vi.mocked(HowNumbers).mock.calls.length;
+    // Outside act, so each animation frame commits on its own, as in a browser.
+    await new Promise((r) => setTimeout(r, 500));
+    expect(vi.mocked(HowNumbers).mock.calls.length - before).toBeLessThanOrEqual(1);
+  });
+
+  it("leaves other fragments alone, like the skip link's", async () => {
+    const loc = fakeLocation("#main");
+    view(loc);
+    await loaded();
+    loc.set("#main");
+    act(() => void window.dispatchEvent(new HashChangeEvent("hashchange")));
+    expect(screen.queryByText(/couldn't be read/)).toBeNull();
+    expect(loc.cleared).toBe(0);
+    // A malformed share code still says so.
+    loc.set("#v2~r1w1h0~u.0.0~");
+    act(() => void window.dispatchEvent(new HashChangeEvent("hashchange")));
+    expect(screen.getByText("This link's design couldn't be read, so here's your own.")).toBeTruthy();
+  });
+
+  it("reads the question out with its buttons, moves focus on after it, and keeps notices in live regions", async () => {
+    await writeFree(store, { design: apiFlood.reference, traffic: apiFlood.traffic });
+    expect(document.querySelector(".lab-notices[role=status]")).toBeNull();
+    view(fakeLocation(`#${shared}`));
+    expect(document.querySelector(".lab-notices[role=status]")).toBeTruthy();
+    expect(document.querySelector(".lab-copied[role=status]")!.textContent).toBe("");
+    await loaded();
+    const ask = screen.getByRole("group", { name: "Shared design" });
+    const open = within(ask).getByRole("button", { name: "Open it" });
+    expect(document.getElementById(open.getAttribute("aria-describedby")!)!.textContent).toBe("Open the shared design? It replaces the one on your canvas.");
+    fireEvent.click(within(ask).getByRole("button", { name: "Keep mine" }));
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Free build" }));
   });
 });

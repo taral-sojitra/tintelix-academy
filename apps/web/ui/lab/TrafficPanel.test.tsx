@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import { evaluate } from "@tintelix/content/lab";
+import { evaluate, partnerBreaker } from "@tintelix/content/lab";
 import { addPart, setMachines, toggleLink } from "./design";
 import { FREE_START, FREE_TRAFFIC, READS, type FreeState } from "./free";
 import { Results, summaryLine } from "./Results";
@@ -98,5 +98,13 @@ describe("free results", () => {
     expect(summaryLine(evaluate(FREE_START, FREE_TRAFFIC), FREE_TRAFFIC)).toMatch(/^Serves [\d,]+ of 2,200 a second, p99 climbs without end, 2 machines$/);
     const broken = evaluate({ ...FREE_START, links: [] }, FREE_TRAFFIC);
     expect(summaryLine(broken, FREE_TRAFFIC)).toBe("Users need a way in: connect them to a load balancer or an app server.");
+  });
+
+  it("counts the fallback when the flood and the partner are both on", () => {
+    const t = { ...partnerBreaker.traffic, flood: 1000 };
+    const r = evaluate(partnerBreaker.reference, t);
+    render(<Results traffic={t} design={partnerBreaker.reference} result={r} />);
+    expect(document.querySelector(".lab-goal-results li")!.textContent).toBe("Answers 3,000 of 3,000 normal requests a second (500 with the fallback)");
+    expect(summaryLine(r, t).startsWith("Answers 3,000 of 3,000 normal requests a second (500 with the fallback), p99")).toBe(true);
   });
 });

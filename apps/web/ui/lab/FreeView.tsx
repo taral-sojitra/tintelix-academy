@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { evaluate, PARTS } from "@tintelix/content/lab";
+import { evaluate, PARTS, type LabResult } from "@tintelix/content/lab";
 import type { LabDesign } from "@tintelix/schema";
 import type { Store } from "@tintelix/store";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -46,7 +46,24 @@ interface Props {
   location?: FreeLocation;
 }
 
-type Copy = { kind: "idle" } | { kind: "copied" } | { kind: "manual"; url: string };
+type Copy = "idle" | "copied" | "manual";
+
+/** Only an address fragment that looks like a share code is one; others (the skip link's `#main`) are left alone. */
+const SHARE_CODE = /^#?v\d+~/;
+
+/**
+ * The canvas with its dots. The dots move every frame, so they live here: only the canvas redraws,
+ * not the whole page.
+ */
+function LiveCanvas({ motion, result, ...canvas }: { motion: boolean; result: LabResult } & Omit<React.ComponentProps<typeof LabCanvas>, "dots">) {
+  const dots = useDots(canvas.design, result, 0, motion && result.ok, Infinity);
+  return (
+    <>
+      <LabCanvas {...canvas} dots={dots} />
+      {motion && result.ok && <p className="lab-caption">Dots show where requests go; the numbers come from the model.</p>}
+    </>
+  );
+}
 
 /** Free build: every part, the learner's own traffic, numbers that change as they build, and share links. */
 export function FreeView({ store: given, reducedMotion, location }: Props) {
@@ -60,7 +77,7 @@ export function FreeView({ store: given, reducedMotion, location }: Props) {
   const [confirm, setConfirm] = useState(false);
   const [asking, setAsking] = useState<FreeState | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [copy, setCopy] = useState<Copy>({ kind: "idle" });
+  const [copy, setCopy] = useState<Copy>("idle");
   const [announce, setAnnounce] = useState("");
   const [motion, setMotion] = useState(false);
   const edited = useRef(false);
@@ -70,6 +87,8 @@ export function FreeView({ store: given, reducedMotion, location }: Props) {
   current.current = state;
   const root = useRef<HTMLElement>(null);
   const openButton = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const manualField = useRef<HTMLInputElement>(null);
   const focusNext = useRef<string | null>(null);
 
   useEffect(() => {
@@ -124,7 +143,7 @@ export function FreeView({ store: given, reducedMotion, location }: Props) {
   /** A shared link in the address: open it, ask first, or say it can't be read; then take it off the address. */
   const openLink = useCallback(() => {
     const hash = loc.hash();
-    if (!hash || hash === "#") return;
+    if (!SHARE_CODE.test(hash)) return;
     loc.clear();
     const shared = decodeShare(hash);
     setAsking(null);
@@ -200,17 +219,27 @@ export function FreeView({ store: given, reducedMotion, location }: Props) {
     return () => clearTimeout(t);
   }, [result, state.traffic]);
 
-  const dots = useDots(state.design, result, 0, motion && result.ok, Infinity);
-
+  /** The link to the design as it is now; the hand-copy box follows later changes. */
+  const link = `${loc.base()}#${encodeShare(state)}`;
   const copyLink = async () => {
-    const url = `${loc.base()}#${encodeShare(state)}`;
     try {
-      await navigator.clipboard.writeText(url);
-      setCopy({ kind: "copied" });
-      setTimeout(() => setCopy((c) => (c.kind === "copied" ? { kind: "idle" } : c)), 3000);
+      await navigator.clipboard.writeText(link);
+      setCopy("copied");
+      setTimeout(() => setCopy((c) => (c === "copied" ? "idle" : c)), 3000);
     } catch {
-      setCopy({ kind: "manual", url });
+      setCopy("manual");
     }
+  };
+  // Select the hand-copy link once, when its box appears; selecting again would pull focus back to it.
+  useEffect(() => {
+    if (copy === "manual") manualField.current?.select();
+  }, [copy]);
+
+  /** After the question is answered, focus goes to the page's heading rather than being lost. */
+  const answer = (open: boolean) => {
+    if (open && asking) replace(asking);
+    setAsking(null);
+    heading.current?.focus();
   };
 
   const startOver = () => {
@@ -230,25 +259,22 @@ export function FreeView({ store: given, reducedMotion, location }: Props) {
           <Link href="/lab">Design Lab</Link>
           <Icon name="arrowRight" />
         </div>
-        <h1>Free build</h1>
+        <h1 ref={heading} tabIndex={-1}>
+          Free build
+        </h1>
         <p className="lead">Every part, your own traffic, and numbers that change as you build. Copy a link to share what you made.</p>
         {!kept && <p className="lab-note">Your design won&apos;t be kept in this browser.</p>}
-        {notice && <p className="lab-note">{notice}</p>}
+        {/* Always in the page, so a notice is announced when it appears. */}
+        <div className="lab-notices" role="status">
+          {notice && <p className="lab-note">{notice}</p>}
+        </div>
         {asking && (
-          <div className="lab-ask" role="group" aria-label="Shared design">
-            <p>Open the shared design? It replaces the one on your canvas.</p>
-            <button
-              ref={openButton}
-              type="button"
-              className="btn sm primary"
-              onClick={() => {
-                replace(asking);
-                setAsking(null);
-              }}
-            >
+          <div className="lab-ask" role="group" aria-label="Shared design" aria-describedby="lab-ask-text">
+            <p id="lab-ask-text">Open the shared design? It replaces the one on your canvas.</p>
+            <button ref={openButton} type="button" className="btn sm primary" aria-describedby="lab-ask-text" onClick={() => answer(true)}>
               Open it
             </button>
-            <button type="button" className="btn sm ghost" onClick={() => setAsking(null)}>
+            <button type="button" className="btn sm ghost" aria-describedby="lab-ask-text" onClick={() => answer(false)}>
               Keep mine
             </button>
           </div>
@@ -260,7 +286,9 @@ export function FreeView({ store: given, reducedMotion, location }: Props) {
       <div className="lab-work">
         <Palette design={state.design} onAdd={(kind, at) => update(addPart(state.design, kind, at))} parts={FREE_PARTS} traffic={t} />
         <div className="lab-main">
-          <LabCanvas
+          <LiveCanvas
+            motion={motion}
+            result={result}
             design={state.design}
             selected={selected}
             onSelect={setSelected}
@@ -268,12 +296,10 @@ export function FreeView({ store: given, reducedMotion, location }: Props) {
             onDragEnd={flush}
             onProblem={setProblem}
             loads={result.ok ? result.parts : null}
-            dots={dots}
             usersNote={`${num(t.reads + t.writes)} a second`}
             traffic={t}
             label="Your design"
           />
-          {dots.length > 0 && <p className="lab-caption">Dots show where requests go; the numbers come from the model.</p>}
           {problem && <p className="lab-problem">{problem}</p>}
           <div className="lab-actions">
             <button type="button" className="btn primary" onClick={() => void copyLink()}>
@@ -294,16 +320,15 @@ export function FreeView({ store: given, reducedMotion, location }: Props) {
                 Start over
               </button>
             )}
-            {copy.kind === "copied" && (
-              <span className="lab-copied" role="status">
-                Link copied
-              </span>
-            )}
+            {/* Always in the page, empty until a copy, so "Link copied" is announced. */}
+            <span className="lab-copied" role="status">
+              {copy === "copied" ? "Link copied" : ""}
+            </span>
           </div>
-          {copy.kind === "manual" && (
+          {copy === "manual" && (
             <label className="lab-copy-manual">
               Copy this link
-              <input readOnly value={copy.url} ref={(el) => el?.select()} onFocus={(e) => e.currentTarget.select()} />
+              <input readOnly value={link} ref={manualField} onFocus={(e) => e.currentTarget.select()} />
             </label>
           )}
           {part && (
