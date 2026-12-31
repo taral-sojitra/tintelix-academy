@@ -12,7 +12,8 @@ function partName(design: LabDesign, id: string, which?: "primary" | "replicas")
 /** The goals with ✓ or ✗, then the busiest or overloaded part, or why the design can't run. */
 export function Results({ challenge, design, result }: { challenge: LabChallenge; design: LabDesign; result: LabResult }) {
   if (!result.ok) return <p className="lab-cant">{result.problem}</p>;
-  const [served, p99, machines] = checkGoals(result, challenge.goals);
+  const checks = checkGoals(design, challenge.traffic, result, challenge.goals);
+  const [served, p99, machines] = (["served", "p99", "machines"] as const).map((id) => checks.find((g) => g.id === id));
   const mark = (met: boolean | undefined) => (met ? "✓" : "✗");
   const over = result.overloaded[0];
   const load = over ? result.parts[over]! : null;

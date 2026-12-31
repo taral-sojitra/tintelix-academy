@@ -99,7 +99,7 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
 
   const run = () => {
     const r = evaluate(save.design, challenge.traffic);
-    const passed = save.passed || (r.ok && checkGoals(r, challenge.goals).every((g) => g.met));
+    const passed = save.passed || (r.ok && checkGoals(save.design, challenge.traffic, r, challenge.goals).every((g) => g.met));
     const next = { ...save, passed, touched: true };
     edited.current = true;
     setSave(next);

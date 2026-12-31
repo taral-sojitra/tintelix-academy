@@ -1,4 +1,4 @@
-import type { LabChallenge, LabDesign, LabPart, LabPartKind, LabTraffic } from "@tintelix/schema";
+import type { LabDesign, LabPart, LabPartKind, LabTraffic } from "@tintelix/schema";
 import { PARTS } from "./parts";
 
 /**
@@ -56,11 +56,6 @@ export type LabResult =
       overloaded: string[];
       classes: FlowClass[];
     };
-
-export interface GoalCheck {
-  id: "served" | "p99" | "machines";
-  met: boolean;
-}
 
 /** Erlang C: the chance an arriving request waits, for `c` workers and an offered load of `a` busy workers. */
 export function erlangC(c: number, a: number): number {
@@ -240,14 +235,4 @@ export function evaluate(design: LabDesign, traffic: LabTraffic, opts: { samples
     p99 = Math.round(xs[Math.floor(0.99 * n)]!);
   }
   return { ok: true, offered, served, p99, machines, parts, busiest, overloaded, classes };
-}
-
-/** Which goals a run meets; none when the design can't run. */
-export function checkGoals(result: LabResult, goals: LabChallenge["goals"]): GoalCheck[] {
-  if (!result.ok) return [];
-  return [
-    { id: "served", met: result.served >= result.offered - 1e-9 },
-    { id: "p99", met: result.p99 !== null && result.p99 < goals.p99Ms },
-    { id: "machines", met: result.machines <= goals.machines },
-  ];
 }

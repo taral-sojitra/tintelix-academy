@@ -68,7 +68,7 @@ When a challenge has this goal, the Lab runs the design again once for each part
 Results show "✓ Works with any one machine down", or the first part (in request order) that breaks it:
 
 - "✗ With the only load balancer down: users can't get in."
-- "✗ With one app server down: App server 112% busy."
+- "✗ With one app server down: App server 113% busy."
 - "✗ With one app server down: p99 41 ms."
 - "✗ With an app server down: nothing moves users off it without a load balancer."
 - "✗ With the only cache machine down: requests have no way to the database."
@@ -102,7 +102,7 @@ All four start as Users → App server ×1 → Database ×1, and their goal is p
 - **Traffic:** 3,000 reads, 600 writes, hit rate 0%. **Goals:** serve all, p99 under 35 ms, works with any one machine down, at most 8 machines.
 - **Lesson's design:** 2 balancers, 4 app servers, database ×2. With any one down it still holds (worst: app servers 75% busy).
 - **Lessons:** Load balancing, Health checks, Replication, Availability.
-- **Other designs:** one balancer, 3 app servers, one database: fast, but the only load balancer is a single point of failure. 2 balancers, 3 app servers, database ×2: with one app server down they're 112% busy. 2 balancers, 4 app servers, one database: with it down, no machine is left.
+- **Other designs:** one balancer, 3 app servers, one database: fast, but the only load balancer is a single point of failure. 2 balancers, 3 app servers, database ×2: with one app server down they're 113% busy. 2 balancers, 4 app servers, one database: with it down, no machine is left.
 
 ### Data storage: "Delivery tracking" (`delivery-tracking`)
 

@@ -27,8 +27,8 @@ describe("Design Lab challenges", () => {
 
   it("every challenge's starting design fails and its reference passes every goal", () => {
     for (const c of labChallenges) {
-      expect(checkGoals(evaluate(c.start, c.traffic), c.goals).every((g) => g.met), c.id).toBe(false);
-      expect(checkGoals(evaluate(c.reference, c.traffic), c.goals).map((g) => g.met), c.id).toEqual([true, true, true]);
+      expect(checkGoals(c.start, c.traffic, evaluate(c.start, c.traffic), c.goals).every((g) => g.met), c.id).toBe(false);
+      expect(checkGoals(c.reference, c.traffic, evaluate(c.reference, c.traffic), c.goals).every((g) => g.met), c.id).toBe(true);
     }
   });
 
@@ -42,7 +42,7 @@ describe("Design Lab challenges", () => {
 
   it("the recipe challenge's other designs get what the spec says", () => {
     const t = recipeRush.traffic;
-    const goals = (x: LabDesign) => checkGoals(evaluate(x, t), recipeRush.goals).map((g) => g.met);
+    const goals = (x: LabDesign) => checkGoals(x, t, evaluate(x, t), recipeRush.goals).map((g) => g.met);
     const start = ok(evaluate(recipeRush.start, t));
     expect(start.overloaded).toEqual(["app"]);
     expect(start.parts.app!.busy).toBeCloseTo(3.9375, 6);

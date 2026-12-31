@@ -1,5 +1,5 @@
 import type { LabDesign, LabPartKind } from "@tintelix/schema";
-import { checkGoals, evaluate, sampleMs, type LabResult } from "./model";
+import { evaluate, sampleMs, type LabResult } from "./model";
 import { linkProblem, PARTS, SLOTS } from "./parts";
 
 const traffic = { reads: 6000, writes: 300, hitRate: 0.9 };
@@ -118,20 +118,6 @@ describe("the load model", () => {
     expect(r.parts.cache!.onPath).toBe(false);
     expect(r.parts.cache!.busy).toBe(0);
     expect(r.parts.users).toBeUndefined();
-  });
-
-  it("marks the goals", () => {
-    const goals = { p99Ms: 50, machines: 8 };
-    const r = evaluate(REFERENCE, traffic);
-    expect(checkGoals(r, goals)).toEqual([
-      { id: "served", met: true },
-      { id: "p99", met: true },
-      { id: "machines", met: true },
-    ]);
-    const p99 = ok(r).p99!;
-    expect(checkGoals(r, { p99Ms: p99, machines: 8 }).find((g) => g.id === "p99")!.met).toBe(false);
-    expect(checkGoals(evaluate(d({ app: 1, db: 1 }, ["users>app", "app>db"]), traffic), goals).map((g) => g.met)).toEqual([false, false, true]);
-    expect(checkGoals(evaluate(d({ app: 1, db: 1 }, ["app>db"]), traffic), goals)).toEqual([]);
   });
 
   it("gives only the database a primary and replicas", () => {
