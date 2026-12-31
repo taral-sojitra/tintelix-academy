@@ -1,4 +1,4 @@
-import { apiFlood, evaluate, orderEmails, recipeRush } from "@tintelix/content/lab";
+import { apiFlood, evaluate, orderEmails, partnerBreaker, recipeRush } from "@tintelix/content/lab";
 import { dotRoutes } from "./dots";
 
 describe("Design Lab dots", () => {
@@ -51,4 +51,20 @@ describe("Design Lab dots", () => {
     expect(fail.links).toEqual(write.links);
     expect(fail.stopAt).toBe("db");
   });
+
+  it("draws emails the workers can't keep up with as a backlog at the queue", () => {
+    const two = { ...orderEmails.reference, parts: orderEmails.reference.parts.map((p) => (p.kind === "workers" ? { ...p, machines: 2 } : p)) };
+    const routes = dotRoutes(evaluate(two, orderEmails.traffic));
+    expect(routes.some((r) => r.kind === "fail")).toBe(false);
+    const backlog = routes.find((r) => r.kind === "backlog")!;
+    expect(backlog).toMatchObject({ links: ["app>queue"], stopAt: "queue" });
+    expect(backlog.weight).toBeCloseTo((500 - 500 / 1.25) / 3500, 9);
+  });
+
+  it("draws the partner calls from the app servers to the partner", () => {
+    const off = { ...partnerBreaker.reference, parts: partnerBreaker.reference.parts.map((p) => (p.kind === "app" ? { ...p, breaker: false } : p)) };
+    const routes = dotRoutes(evaluate(off, partnerBreaker.traffic));
+    expect(routes.find((r) => r.kind === "call")).toMatchObject({ links: ["app>partner"], stopAt: null });
+  });
 });
+

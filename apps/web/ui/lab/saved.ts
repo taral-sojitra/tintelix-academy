@@ -27,6 +27,15 @@ export function stashSave(id: string, save: LabSave): void {
   }
 }
 
+/** Forgets the kept copy: the store has caught up, or the page is alive again after the back-forward cache. */
+export function dropStash(id: string): void {
+  try {
+    localStorage.removeItem(stashKey(id));
+  } catch {
+    // Storage blocked: there's no copy to drop.
+  }
+}
+
 function takeStash(id: string): unknown {
   try {
     const raw = localStorage.getItem(stashKey(id));

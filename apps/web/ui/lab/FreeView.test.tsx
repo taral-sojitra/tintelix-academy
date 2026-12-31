@@ -281,4 +281,121 @@ describe("free build", () => {
     fireEvent.click(within(ask).getByRole("button", { name: "Keep mine" }));
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Free build" }));
   });
+
+  it("asks when only the boxes have moved", async () => {
+    const moved = { ...orderEmails.reference, parts: orderEmails.reference.parts.map((p) => (p.kind === "workers" ? { ...p, x: 500, y: 20 } : p)) };
+    await writeFree(store, { design: moved, traffic: orderEmails.traffic });
+    view(fakeLocation(`#${shared}`));
+    await loaded();
+    expect(screen.getByRole("group", { name: "Shared design" })).toBeTruthy();
+  });
+
+  it("doesn't ask when the extras were switched on in another order", async () => {
+    const loc = fakeLocation();
+    view(loc);
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: "One client floods it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Every write sends an email" }));
+    loc.set(`#${encodeShare({ design: FREE_START, traffic: { ...FREE_TRAFFIC, job: { ms: 40, noun: "email" }, flood: 20000 } })}`);
+    act(() => void window.dispatchEvent(new HashChangeEvent("hashchange")));
+    expect(screen.queryByRole("group", { name: "Shared design" })).toBeNull();
+    expect(loc.cleared).toBe(1);
+  });
+
+  it("treats a #v1%7E… address as a share link", async () => {
+    const loc = fakeLocation(`#${shared.replace(/~/g, "%7E")}`);
+    view(loc);
+    await loaded();
+    expect(kinds()).toEqual(["app", "db", "lb", "queue", "users", "workers"]);
+    expect(loc.cleared).toBe(1);
+  });
+
+  it("ignores edits until the save has loaded", async () => {
+    await writeFree(store, { design: FREE_START, traffic: { ...FREE_TRAFFIC, reads: 5000 } });
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const slow = { ...store, getPref: <T,>(k: string, d: T) => gate.then(() => store.getPref<T>(k, d)) } as Store;
+    view(fakeLocation(), slow);
+    expect(document.querySelector(".lab-free-edit")!.hasAttribute("inert")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Every write sends an email" }));
+    release();
+    await loaded();
+    expect(document.querySelector(".lab-free-edit")!.hasAttribute("inert")).toBe(false);
+    expect(slider("Reads a second").getAttribute("aria-valuetext")).toBe("5,000 a second");
+    expect(screen.getByRole("button", { name: "Every write sends an email" }).getAttribute("aria-pressed")).toBe("false");
+    expect((await loadFree(store))?.traffic.job).toBeUndefined();
+    fireEvent.click(screen.getByRole("button", { name: "Every write sends an email" }));
+    expect(screen.getByRole("button", { name: "Every write sends an email" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("drops the leftover copy when the page comes back from the back-forward cache", async () => {
+    localStorage.clear();
+    localStorage.setItem("lab-stash:free", JSON.stringify({ design: FREE_START, traffic: FREE_TRAFFIC }));
+    // Opening the page uses the copy and removes it; a copy left by a later pagehide goes on a restore with nothing waiting.
+    view();
+    await loaded();
+    localStorage.setItem("lab-stash:free", JSON.stringify({ design: FREE_START, traffic: { ...FREE_TRAFFIC, reads: 100 } }));
+    window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+    expect(localStorage.getItem("lab-stash:free")).toBeNull();
+  });
+
+  it("saves once when a dragged box is let go", async () => {
+    let writes = 0;
+    const counted = { ...store, setPref: <T,>(k: string, v: T) => (writes++, store.setPref(k, v)) } as Store;
+    view(fakeLocation(), counted);
+    await loaded();
+    const app = box("app")!;
+    const before = writes;
+    act(() => {
+      fireEvent.pointerDown(app, { pointerId: 1, clientX: 100, clientY: 100, button: 0 });
+      fireEvent.pointerMove(app, { pointerId: 1, clientX: 140, clientY: 120 });
+      fireEvent.pointerMove(app, { pointerId: 1, clientX: 180, clientY: 140 });
+      fireEvent.pointerMove(app, { pointerId: 1, clientX: 220, clientY: 160 });
+    });
+    expect(writes).toBe(before);
+    expect(box("app")!.style.left).not.toBe(`${FREE_START.parts.find((p) => p.id === "app")!.x}px`);
+    act(() => void fireEvent.pointerUp(app, { pointerId: 1, clientX: 220, clientY: 160 }));
+    expect(writes).toBe(before + 1);
+  });
+
+  it("stops the Link copied timer when the page is left", async () => {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => {} }, configurable: true });
+    const page = view();
+    await loaded();
+    await new Promise((r) => setTimeout(r, 600));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "Copy link" })));
+      expect(screen.getByText("Link copied")).toBeTruthy();
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
+      page.unmount();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the leftover copy on a back-forward restore while a save is still on its way", async () => {
+    localStorage.clear();
+    let finish!: () => void;
+    const held = { ...store, setPref: <T,>(k: string, v: T) => new Promise<void>((r) => (finish = () => void store.setPref(k, v).then(r))) } as Store;
+    view(fakeLocation(), held);
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: "Every write sends an email" }));
+    window.dispatchEvent(new Event("pagehide"));
+    expect(localStorage.getItem("lab-stash:free")).not.toBeNull();
+    window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+    expect(localStorage.getItem("lab-stash:free")).not.toBeNull();
+    await act(async () => finish());
+    await waitFor(() => expect(localStorage.getItem("lab-stash:free")).toBeNull());
+  });
+
+  it("takes edits once loaded even when nothing can be kept", async () => {
+    view(fakeLocation(), { ...store, available: async () => false } as Store);
+    await loaded();
+    expect(screen.getByText("Your design won't be kept in this browser.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Every write sends an email" }));
+    expect(screen.getByRole("button", { name: "Every write sends an email" }).getAttribute("aria-pressed")).toBe("true");
+  });
 });
+

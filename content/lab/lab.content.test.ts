@@ -9,8 +9,7 @@ function d(machines: Partial<Record<Exclude<LabPartKind, "db">, number>> & { db?
     if (!n && kind !== "partner") continue;
     if (kind === "gateway" && set.limit) parts.push({ id: kind, kind, machines: n as number, limit: true, ...SLOTS[kind] });
     else if (kind === "app" && set.breaker) parts.push({ id: kind, kind, machines: n as number, breaker: true, ...SLOTS[kind] });
-    else
-    if (Array.isArray(n)) parts.push({ id: kind, kind, machines: n[1], shards: n[0], ...SLOTS[kind] });
+    else if (Array.isArray(n)) parts.push({ id: kind, kind, machines: n[1], shards: n[0], ...SLOTS[kind] });
     else parts.push({ id: kind, kind, machines: n, ...SLOTS[kind] });
   }
   return { parts, links: links.map((l) => ({ from: l.split(">")[0]!, to: l.split(">")[1]! })) };

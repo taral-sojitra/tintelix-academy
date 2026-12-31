@@ -68,6 +68,15 @@ export function stashFree(s: FreeState): void {
   }
 }
 
+/** Forgets the kept copy: the store has caught up, or the page is alive again after the back-forward cache. */
+export function dropFreeStash(): void {
+  try {
+    localStorage.removeItem(stashKey);
+  } catch {
+    // Storage blocked: there's no copy to drop.
+  }
+}
+
 function takeStash(): unknown {
   try {
     const raw = localStorage.getItem(stashKey);

@@ -20,18 +20,36 @@ export function encodeShare({ design, traffic }: FreeState): string {
     `${CODE[p.kind]}${NO_MACHINES.has(p.kind) ? "" : p.machines}${(p.shards ?? 1) > 1 ? `s${p.shards}` : ""}${p.limit ? "L" : ""}${p.breaker ? "B" : ""}.${Math.round(p.x)}.${Math.round(p.y)}`;
   const kindOf = (id: string) => design.parts.find((p) => p.id === id)?.kind;
   const links = design.links.map((l) => `${CODE[kindOf(l.from)!]}${CODE[kindOf(l.to)!]}`);
-  return `v1~${traf}~${design.parts.map(part).join("_")}~${links.join(".")}`;
+  // A design with no links ends in "-", not a bare "~": link finders keep a "-" but often drop a trailing "~".
+  return `v1~${traf}~${design.parts.map(part).join("_")}~${links.join(".") || "-"}`;
 }
 
 const TRAFFIC = /^r(\d{1,7})w(\d{1,7})h(\d{1,3})(?:e(\d{1,6}))?(?:f(\d{1,7}))?(?:p(\d{1,6}))?$/;
 const PART = /^([ulgacdqwp])(\d{1,2})?(?:s(\d))?(L)?(B)?\.(\d{1,4})\.(\d{1,4})$/;
 const LINK = /^[ulgacdqwp]{2}$/;
 
+/**
+ * A link as a chat app may have left it: `%7E` for `~`, and punctuation stuck on the end. A full stop
+ * isn't stripped: links use "." themselves, and stripping one would read a link cut off after a link's
+ * full stop as a whole (smaller) design.
+ */
+function unmangle(hash: string): string | null {
+  let text = hash.startsWith("#") ? hash.slice(1) : hash;
+  try {
+    text = decodeURIComponent(text);
+  } catch {
+    return null;
+  }
+  return text.replace(/[,;:!?)\]]+$/, "");
+}
+
 /** The design and traffic a link holds, repaired to free build's rules, or null when it can't be read. */
 export function decodeShare(hash: string): FreeState | null {
-  const text = hash.startsWith("#") ? hash.slice(1) : hash;
-  if (text.length > MAX_LENGTH) return null;
-  const m = /^v1~([^~]*)~([^~]*)~([^~]*)$/.exec(text);
+  if (hash.length > MAX_LENGTH * 3) return null;
+  const text = unmangle(hash);
+  if (text === null || text.length > MAX_LENGTH) return null;
+  // All three "~" are needed, so a link cut off inside its parts can't be read as a smaller design.
+  const m = /^v1~([^~]*)~([^~]+)~([^~]*)$/.exec(text);
   if (!m) return null;
   const t = TRAFFIC.exec(m[1]!);
   if (!t) return null;
@@ -52,7 +70,8 @@ export function decodeShare(hash: string): FreeState | null {
       id: kind,
       kind,
       machines: NO_MACHINES.has(kind) ? 0 : (n(p[2]) ?? 1),
-      ...(p[3] !== undefined ? { shards: n(p[3])! } : {}),
+      // Shard counts are clamped like every other number (1 to 8).
+      ...(p[3] !== undefined && n(p[3])! > 1 ? { shards: Math.min(8, n(p[3])!) } : {}),
       ...(p[4] ? { limit: true } : {}),
       ...(p[5] ? { breaker: true } : {}),
       x: n(p[6])!,
@@ -60,7 +79,8 @@ export function decodeShare(hash: string): FreeState | null {
     });
   }
   const links: LabDesign["links"] = [];
-  if (m[3]) {
+  // "-" (or nothing, as the first free-build links wrote it) means no links.
+  if (m[3] && m[3] !== "-") {
     for (const token of m[3].split(".")) {
       if (!LINK.test(token)) return null;
       links.push({ from: KIND[token[0]!]!, to: KIND[token[1]!]! });

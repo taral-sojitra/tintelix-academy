@@ -7,9 +7,9 @@ import type { Store } from "@tintelix/store";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../Icon";
 import { getStore } from "../store";
-import { addPart, sameDesign, sameLayout } from "./design";
+import { addPart, sameLayout } from "./design";
 import { useDots } from "./dots";
-import { FREE_PARTS, FREE_START, FREE_TRAFFIC, loadFree, stashFree, writeFree, type FreeState } from "./free";
+import { clampTraffic, dropFreeStash, FREE_PARTS, FREE_START, FREE_TRAFFIC, loadFree, stashFree, writeFree, type FreeState } from "./free";
 import { HowNumbers } from "./HowNumbers";
 import { LabCanvas } from "./LabCanvas";
 import { Palette } from "./Palette";
@@ -34,8 +34,10 @@ const browserLocation: FreeLocation = {
 };
 
 const START: FreeState = { design: FREE_START, traffic: FREE_TRAFFIC };
-const sameTraffic = (a: FreeState, b: FreeState) => JSON.stringify(a.traffic) === JSON.stringify(b.traffic);
-const sameState = (a: FreeState, b: FreeState) => sameDesign(a.design, b.design) && sameTraffic(a, b);
+/** Traffic compared by value, whatever order the extras were switched on in. */
+const sameTraffic = (a: FreeState, b: FreeState) => JSON.stringify(clampTraffic(a.traffic)) === JSON.stringify(clampTraffic(b.traffic));
+/** The same design with every box in the same place, and the same traffic: a layout counts as part of a design. */
+const sameState = (a: FreeState, b: FreeState) => sameLayout(a.design, b.design) && sameTraffic(a, b);
 
 /** The design with every box at 0,0: the model ignores positions, so moving a box doesn't re-run it. */
 const runKey = (d: LabDesign) => JSON.stringify({ parts: d.parts.map((p) => ({ ...p, x: 0, y: 0 })), links: d.links });
@@ -49,7 +51,7 @@ interface Props {
 type Copy = "idle" | "copied" | "manual";
 
 /** Only an address fragment that looks like a share code is one; others (the skip link's `#main`) are left alone. */
-const SHARE_CODE = /^#?v\d+~/;
+const SHARE_CODE = /^#?v\d+(~|%7E)/i;
 
 /**
  * The canvas with its dots. The dots move every frame, so they live here: only the canvas redraws,
@@ -81,6 +83,9 @@ export function FreeView({ store: given, reducedMotion, location }: Props) {
   const [announce, setAnnounce] = useState("");
   const [motion, setMotion] = useState(false);
   const edited = useRef(false);
+  /** Nothing can be changed until the save has loaded, so a tap while the page starts can't overwrite it. */
+  const loadedRef = useRef(false);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** A free save exists, or the learner has changed something here. */
   const hasOwn = useRef(false);
   const current = useRef(state);
@@ -104,6 +109,10 @@ export function FreeView({ store: given, reducedMotion, location }: Props) {
     if (!s) return;
     inflight.current = s;
     void writeFree(store, s)
+      // The store has the latest save: a copy kept as the page was left is no longer needed.
+      .then(() => {
+        if (!pending.current && inflight.current === s) dropFreeStash();
+      })
       .catch(() => {})
       .finally(() => {
         if (inflight.current === s) inflight.current = null;
@@ -122,12 +131,25 @@ export function FreeView({ store: given, reducedMotion, location }: Props) {
       if (s) stashFree(s);
       flush();
     };
+    // Back from the back-forward cache, the page is alive again: its kept copy goes, unless a save is still on its way.
+    const back = (e: Event) => {
+      if ((e as PageTransitionEvent).persisted && !pending.current && !inflight.current) dropFreeStash();
+    };
     window.addEventListener("pagehide", leave);
+    window.addEventListener("pageshow", back);
     return () => {
       window.removeEventListener("pagehide", leave);
+      window.removeEventListener("pageshow", back);
       flush();
     };
   }, [flush]);
+
+  useEffect(
+    () => () => {
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+    },
+    [],
+  );
 
   const replace = useCallback(
     (s: FreeState) => {
@@ -166,6 +188,7 @@ export function FreeView({ store: given, reducedMotion, location }: Props) {
         setState(saved);
         current.current = saved;
       }
+      loadedRef.current = true;
       setReady(true);
       // Only now, with the learner's own design known, can a link be weighed against it.
       openLink();
@@ -186,6 +209,7 @@ export function FreeView({ store: given, reducedMotion, location }: Props) {
   }, [asking]);
 
   const change = (next: FreeState, dragging = false) => {
+    if (!loadedRef.current) return;
     edited.current = true;
     hasOwn.current = true;
     const gone = selected ? state.design.parts.find((p) => p.id === selected && !next.design.parts.some((q) => q.id === p.id)) : undefined;
@@ -200,7 +224,7 @@ export function FreeView({ store: given, reducedMotion, location }: Props) {
     setProblem(null);
   };
   const update = (design: LabDesign, dragging = false) => {
-    if (design !== state.design) change({ ...state, design }, dragging);
+    if (design !== state.design && loadedRef.current) change({ ...state, design }, dragging);
   };
 
   useEffect(() => {
@@ -228,7 +252,8 @@ export function FreeView({ store: given, reducedMotion, location }: Props) {
     try {
       await navigator.clipboard.writeText(linkNow());
       setCopy("copied");
-      setTimeout(() => setCopy((c) => (c === "copied" ? "idle" : c)), 3000);
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopy((c) => (c === "copied" ? "idle" : c)), 3000);
     } catch {
       setCopy("manual");
     }
@@ -246,6 +271,7 @@ export function FreeView({ store: given, reducedMotion, location }: Props) {
   };
 
   const startOver = () => {
+    if (!loadedRef.current) return;
     edited.current = true;
     replace(START);
     setConfirm(false);
@@ -284,6 +310,7 @@ export function FreeView({ store: given, reducedMotion, location }: Props) {
         )}
       </header>
 
+      <div className="lab-free-edit" inert={!ready}>
       <TrafficPanel state={state} onChange={(s) => change(s)} />
 
       <div className="lab-work">
@@ -354,6 +381,7 @@ export function FreeView({ store: given, reducedMotion, location }: Props) {
           </p>
           <HowNumbers kinds={FREE_PARTS} traffic={t} />
         </div>
+      </div>
       </div>
     </main>
   );

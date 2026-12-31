@@ -194,4 +194,15 @@ describe("editing a Design Lab design", () => {
     expect("breaker" in part(off, "app")!).toBe(false);
     expect(setPartner(start, false)).toBe(start);
   });
+
+  it("puts a missing partner back linked from the app servers", () => {
+    const back = normalise(start, start, { parts: ["lb", "app", "db"], partner: true });
+    expect(part(back, "partner")).toEqual({ id: "partner", kind: "partner", machines: 0, ...SLOTS.partner });
+    expect(linkIds(back)).toContain("app>partner");
+    const noApp = normalise(removePart(start, "app"), start, { parts: ["lb", "app", "db"], partner: true });
+    expect(noApp.links.some((l) => l.to === "partner")).toBe(false);
+    // A partner that was there keeps the links it had, even with its link turned off.
+    const off = toggleLink(partnerBreaker.start, "app", "partner");
+    expect(linkIds(normalise(off, start, { parts: ["lb", "app", "db"], partner: true }))).not.toContain("app>partner");
+  });
 });
