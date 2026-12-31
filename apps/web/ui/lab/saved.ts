@@ -1,3 +1,4 @@
+import { offeredParts } from "@tintelix/content/lab";
 import type { LabChallenge, LabDesign } from "@tintelix/schema";
 import type { Store } from "@tintelix/store";
 import { normalise } from "./design";
@@ -45,7 +46,8 @@ export async function loadSave(store: Store, challenge: LabChallenge): Promise<L
   const stash = takeStash(challenge.id);
   const raw = stash ?? (await store.getPref<unknown>(labKey(challenge.id), null));
   const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  const save = { design: normalise(o.design, challenge.start, { shards: challenge.shards === true }), passed: o.passed === true, touched: o.touched === true };
+  const design = normalise(o.design, challenge.start, { shards: challenge.shards === true, parts: offeredParts(challenge), partner: !!challenge.traffic.partner });
+  const save = { design, passed: o.passed === true, touched: o.touched === true };
   if (stash) await writeSave(store, challenge.id, save).catch(() => {});
   return save;
 }
