@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { pageMeta } from "../site";
-import { PracticeView } from "../../ui/practice/PracticeView";
+import { PracticeLoader } from "../../ui/practice/PracticeLoader";
 import "../../ui/practice/practice.css";
 // Task cards use the SQL lessons' editor, feedback and result table, the API lessons' reply, and the Linux terminal.
 import "../../ui/sql/sql.css";
@@ -13,5 +13,5 @@ export const metadata: Metadata = pageMeta({ title: "Practice", description: "Qu
 
 /** Practice: spaced review of lesson predictions and the question bank, kept on this device. */
 export default function PracticePage() {
-  return <PracticeView />;
+  return <PracticeLoader />;
 }
