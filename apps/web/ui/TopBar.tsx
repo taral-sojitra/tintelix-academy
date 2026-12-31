@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import type { IconName } from "@tintelix/stage";
 import { Icon } from "./Icon";
 import { PRACTICE_HOME } from "./practice/events";
+import { SearchButton } from "./search/SearchButton";
 import { ThemeToggle } from "./ThemeToggle";
 
 type Tab = { label: string; icon: IconName; href?: string; match?: (p: string) => boolean };
@@ -69,6 +70,7 @@ export function TopBar() {
         )}
       </nav>
       <div className="top-right">
+        <SearchButton />
         <ThemeToggle />
       </div>
     </header>

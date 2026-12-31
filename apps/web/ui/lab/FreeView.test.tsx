@@ -50,7 +50,11 @@ const view = (loc: FreeLocation = fakeLocation(), s: Store = store) => render(<F
 const mine = () => screen.getByRole("group", { name: "Your design" });
 const box = (id: string) => mine().querySelector<HTMLElement>(`.lab-box[data-part="${id}"]`);
 const kinds = () => [...mine().querySelectorAll(".lab-box")].map((b) => b.getAttribute("data-part")).sort();
-const loaded = () => waitFor(() => expect(document.querySelector(".lab-ready")).toBeTruthy());
+// Ready shows on the page a beat before React runs the effects that listen for link changes; the timer lets them run.
+const loaded = async () => {
+  await waitFor(() => expect(document.querySelector(".lab-ready")).toBeTruthy());
+  await act(() => new Promise<void>((r) => setTimeout(r, 0)));
+};
 const results = () => screen.getByRole("region", { name: "Results" }).textContent ?? "";
 const add = (name: string) => fireEvent.click(within(screen.getByRole("group", { name: "Add a part" })).getByRole("button", { name }));
 const pick = (id: string) => fireEvent.click(box(id)!);

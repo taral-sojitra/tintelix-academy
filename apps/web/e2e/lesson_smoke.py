@@ -3121,6 +3121,74 @@ async def lab_final_flow(page):
     return "Design Lab, the last three: eight cards; Order confirmations fails p99 without a queue, falls behind on 2 workers and passes on 3; Public API lets the flood through until the gateway's limit is on, then passes; Checkout is 4,229% busy until the breaker answers 500 with the fallback"
 
 
+async def site_search_flow(page):
+    """Site search: Ctrl+K and / open it, Enter opens a result, Esc closes it, and / in the SQL editor stays a slash."""
+    await page.goto(BASE + "/", wait_until="load")
+    button = page.get_by_role("banner").get_by_role("button", name="Search")
+    await expect(button).to_be_visible()
+    await page.locator("body").click(position={"x": 5, "y": 400})
+    await page.keyboard.press("Control+k")
+    dialog = page.get_by_role("dialog", name="Search")
+    await expect(dialog).to_be_visible()
+    box = dialog.get_by_role("combobox", name="Search lessons, cheatsheets and challenges")
+    await expect(box).to_be_focused()
+    await expect(dialog.get_by_role("group", name="Try").get_by_role("button")).to_have_text(["p99", "LEFT JOIN", "Kafka", "binary search", "chmod"])
+    await box.fill("p99")
+    first = dialog.get_by_role("option").first
+    await expect(first).to_have_attribute("aria-selected", "true")
+    await expect(first.locator(".search-name")).to_contain_text("percentile", ignore_case=True)
+    await expect(dialog.get_by_role("status")).to_contain_text("result")
+    await page.keyboard.press("Enter")
+    await page.wait_for_url(BASE + "/system-design/latency-percentiles")
+    await expect(dialog).to_have_count(0)
+
+    # On a lesson, / opens it and Esc closes it, handing focus back to the button.
+    await page.locator("body").click(position={"x": 5, "y": 400})
+    await page.keyboard.press("/")
+    await expect(dialog).to_be_visible()
+    await page.keyboard.press("Escape")
+    await expect(dialog).to_have_count(0)
+    await expect(button).to_be_focused()
+
+    # In the SQL editor / is a character, not the shortcut.
+    await page.goto(BASE + "/sql/select", wait_until="load")
+    await sql_ready(page)
+    await type_sql(page, "SELECT 4 / 2")
+    await expect(dialog).to_have_count(0)
+    await expect(page.locator(".cm-content")).to_contain_text("SELECT 4 / 2")
+
+    # A click on the button, a word typed, a click on the result.
+    await button.click()
+    await box.fill("chmod")
+    await dialog.get_by_role("option").first.get_by_role("link").click()
+    await page.wait_for_url(BASE + "/linux/chmod")
+    await expect(page.get_by_role("heading", level=1)).to_be_visible()
+    return "Site search: Ctrl+K opens it with examples, p99 + Enter opens the latency lesson, / opens and Esc closes it, / in the SQL editor stays a slash, and chmod opens the chmod lesson"
+
+
+async def site_search_phone(page):
+    """Site search on a phone: the button shows its icon, the window fills the screen, and the page doesn't scroll sideways."""
+    await page.set_viewport_size({"width": 390, "height": 844})
+    await page.goto(BASE + "/", wait_until="load")
+    button = page.get_by_role("banner").get_by_role("button", name="Search")
+    await expect(button).to_be_visible()
+    await expect(button.locator("span")).to_be_hidden()
+    await button.click()
+    dialog = page.get_by_role("dialog", name="Search")
+    await expect(dialog).to_be_visible()
+    await dialog.get_by_role("combobox").fill("load balanc")
+    await expect(dialog.get_by_role("option").first).to_be_visible()
+    box = await dialog.bounding_box()
+    assert box and box["x"] == 0 and box["width"] == 390 and box["height"] == 844, box
+    wide = await page.evaluate("document.documentElement.scrollWidth")
+    assert wide == 390, f"with search open the page is {wide} px wide"
+    await dialog.get_by_role("button", name="Close").click()
+    await expect(dialog).to_have_count(0)
+    wide = await page.evaluate("document.documentElement.scrollWidth")
+    assert wide == 390, f"after search closes the page is {wide} px wide"
+    return f"Site search on a phone: the button is an icon, the window fills the 390 x 844 screen, and the page stays 390 px wide"
+
+
 async def lab_free_flow(page):
     """Design Lab's free build: numbers react, a copied link opens the same design elsewhere, a different design is asked about, and a passed challenge carries over."""
     await page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=BASE)
@@ -5076,7 +5144,7 @@ async def main() -> None:
     failed = 0
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
-        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_task_cards_flow, api_task_cards_flow, api_task_cards_phone, linux_task_cards_flow, linux_task_cards_phone, sql_task_cards_phone, dsa_pattern_drill_flow, dsa_prediction_cards_flow, dsa_prediction_cards_phone, dsa_bug_card_flow, dsa_bug_card_phone, dsa_guided_card_flow, dsa_guided_card_phone, lab_flow, lab_phone, lab_more_flow, lab_final_flow, lab_free_flow, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, ms_module2, ms_module3, ms_module4, ms_module5, ms_module6, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_questions_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow, practice_flow, practice_phone_options, walk_reached_waits, api_practice_flow, linux_practice_flow, sql_practice_flow]:
+        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_task_cards_flow, api_task_cards_flow, api_task_cards_phone, linux_task_cards_flow, linux_task_cards_phone, sql_task_cards_phone, dsa_pattern_drill_flow, dsa_prediction_cards_flow, dsa_prediction_cards_phone, dsa_bug_card_flow, dsa_bug_card_phone, dsa_guided_card_flow, dsa_guided_card_phone, lab_flow, lab_phone, lab_more_flow, lab_final_flow, lab_free_flow, site_search_flow, site_search_phone, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, ms_module2, ms_module3, ms_module4, ms_module5, ms_module6, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_questions_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow, practice_flow, practice_phone_options, walk_reached_waits, api_practice_flow, linux_practice_flow, sql_practice_flow]:
             ctx = await browser.new_context(viewport={"width": 1440, "height": 900})
             page = await ctx.new_page()
             errors: list[str] = []
