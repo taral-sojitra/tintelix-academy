@@ -11,7 +11,12 @@ import * as Lab from "./lab/page";
 import * as FreeBuild from "./lab/build/page";
 import * as Layout from "./layout";
 import * as Practice from "./practice/page";
-import { fullTitle, SITE_LINE, siteUrl } from "./site";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import manifest from "./manifest";
+import robots from "./robots";
+import { fullTitle, SITE_LINE, SITE_URL, siteUrl } from "./site";
+import sitemap from "./sitemap";
 
 type Page = { path: string; meta: Metadata };
 type Module<P> = { generateStaticParams: () => P[]; generateMetadata: (a: { params: Promise<P> }) => Promise<Metadata> };
@@ -87,5 +92,36 @@ describe("what Google and chat apps see", () => {
     expect(await Sheet.generateMetadata({ params: Promise.resolve({ subject: "sql", slug: "nope" }) })).toMatchObject({ title: "Page not found" });
     expect(await Subject.generateMetadata({ params: Promise.resolve({ subject: "nope" }) })).toMatchObject({ title: "Page not found" });
     expect(await LabChallenge.generateMetadata({ params: Promise.resolve({ id: "nope" }) })).toMatchObject({ title: "Page not found" });
+  });
+
+  it("lists every built page in the sitemap once, with absolute addresses", async () => {
+    const urls = sitemap().map((e) => e.url);
+    const want = (await allPages()).map((p) => new URL(p.path, SITE_URL).href);
+    expect(new Set(urls).size).toBe(urls.length);
+    expect([...urls].sort()).toEqual([...want].sort());
+    expect(urls.length).toBe(440);
+  });
+
+  it("lets crawlers in, except the API sandbox, and points them at the sitemap", () => {
+    const r = robots();
+    const rule = Array.isArray(r.rules) ? r.rules[0]! : r.rules;
+    expect(rule).toMatchObject({ userAgent: "*", allow: "/", disallow: "/sandbox/" });
+    expect(r.sitemap).toBe(new URL("/sitemap.xml", SITE_URL).href);
+  });
+
+  it("describes the app for 'Add to home screen'", () => {
+    const m = manifest();
+    expect(m).toMatchObject({ name: "Tintelix", short_name: "Tintelix", description: SITE_LINE, start_url: "/", display: "standalone", theme_color: "#e0602f", background_color: "#f6efe3" });
+    expect(m.icons!.map((i) => i.sizes)).toEqual(["192x192", "512x512"]);
+    for (const i of m.icons!) expect(existsSync(join(__dirname, "../public", i.src))).toBe(true);
+  });
+
+  it("has an iPhone icon and a classic favicon", () => {
+    const png = readFileSync(join(__dirname, "apple-icon.png"));
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([180, 180]);
+    const ico = readFileSync(join(__dirname, "favicon.ico"));
+    const count = ico.readUInt16LE(4);
+    const sizes = Array.from({ length: count }, (_, k) => ico[6 + k * 16] || 256).sort((a, b) => a - b);
+    expect(sizes).toEqual([16, 32, 48]);
   });
 });
