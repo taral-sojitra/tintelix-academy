@@ -130,12 +130,13 @@ describe("a Design Lab challenge", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame", "performance"] });
     try {
       view(store, { reducedMotion: false });
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(50);
-      });
-      await act(async () => {
-        await vi.runAllTicks();
-      });
+      // Runs wait for the save to load, so let it load first.
+      for (let i = 0; i < 100 && !document.querySelector(".lab-ready"); i++) {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(10);
+        });
+      }
+      expect(document.querySelector(".lab-ready")).toBeTruthy();
       run();
       await act(async () => {
         await vi.advanceTimersByTimeAsync(900);
@@ -221,8 +222,9 @@ describe("a Design Lab challenge", () => {
     expect(box("app").querySelector(".lab-busy")!.textContent).toBe("Overloaded: 394% busy");
   });
 
-  it("keeps a saved pass when the design is run before the save has loaded", async () => {
-    await store.setPref(labKey("recipe-rush"), { design: recipeRush.start, passed: true, touched: true });
+  it("ignores edits and runs until the save has loaded, then takes them", async () => {
+    const saved = addPart(recipeRush.start, "lb");
+    await store.setPref(labKey("recipe-rush"), { design: saved, passed: true, touched: true });
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     // The read starts at once, as the page's does, but its answer arrives late.
@@ -234,12 +236,46 @@ describe("a Design Lab challenge", () => {
       },
     };
     view(slow);
+    expect(document.querySelector(".lab-work")!.hasAttribute("inert")).toBe(true);
+    add("Cache");
     run();
+    expect(box("cache")).toBeNull();
     release();
     await loaded();
-    await waitFor(async () => expect(((await store.getPref<{ passed: boolean } | null>(labKey("recipe-rush"), null)) ?? { passed: false }).passed).toBe(true));
+    expect(document.querySelector(".lab-work")!.hasAttribute("inert")).toBe(false);
+    expect(boxes().sort()).toEqual(["app", "db", "lb", "users"]);
+    expect(status()).toBe("");
     expect(screen.getByRole("region", { name: "Passed ✓" })).toBeTruthy();
-    expect(status()).toContain("Overloaded");
+    expect((await store.getPref<{ design: unknown } | null>(labKey("recipe-rush"), null))!.design).toEqual(saved);
+    add("Cache");
+    expect(box("cache")).toBeTruthy();
+  });
+
+  it("takes edits once loaded even when nothing can be kept", async () => {
+    const closed: Store = { ...store, available: async () => false };
+    view(closed);
+    await loaded();
+    expect(screen.getByText("Your design won't be kept in this browser.")).toBeTruthy();
+    add("Cache");
+    expect(box("cache")).toBeTruthy();
+  });
+
+  it("drops the leftover copy when the page comes back from the back-forward cache, but keeps a save still waiting", async () => {
+    localStorage.clear();
+    let finish!: () => void;
+    const held: Store = { ...store, setPref: (k, v) => new Promise<void>((r) => (finish = () => void store.setPref(k, v).then(r))) };
+    view(held);
+    await loaded();
+    pick("app");
+    fireEvent.keyDown(box("app"), { key: "ArrowDown" });
+    window.dispatchEvent(new Event("pagehide"));
+    expect(localStorage.getItem("lab-stash:recipe-rush")).not.toBeNull();
+    const back = Object.assign(new Event("pageshow"), { persisted: true });
+    window.dispatchEvent(back);
+    // The write is still on its way: the copy stays until it lands.
+    expect(localStorage.getItem("lab-stash:recipe-rush")).not.toBeNull();
+    await act(async () => finish());
+    await waitFor(() => expect(localStorage.getItem("lab-stash:recipe-rush")).toBeNull());
   });
 
   it("keeps the results region in place before the first run, so the first results are announced", async () => {

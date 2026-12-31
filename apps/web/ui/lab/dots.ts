@@ -55,8 +55,7 @@ interface Live {
   linger: number;
 }
 
-/** Dots along the wires for five seconds after a run; none when `active` is false. */
-/** Dots for a run, sent for `forMs` (a few seconds after a challenge run; without end in free build). */
+/** Dots along the wires for a run, sent for `forMs` (five seconds after a challenge run; without end in free build); none when `active` is false. */
 export function useDots(design: LabDesign, result: LabResult | null, runId: number, active: boolean, forMs = RUN_MS): Dot[] {
   const [dots, setDots] = useState<Dot[]>([]);
   useEffect(() => {

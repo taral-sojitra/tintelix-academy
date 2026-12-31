@@ -14,7 +14,7 @@ import { Palette } from "./Palette";
 import { PartPanel } from "./PartPanel";
 import { HowNumbers } from "./HowNumbers";
 import { Results } from "./Results";
-import { loadSave, stashSave, writeSave, type LabSave } from "./saved";
+import { dropStash, loadSave, stashSave, writeSave, type LabSave } from "./saved";
 import { encodeShare } from "./share";
 import { num } from "./wires";
 
@@ -46,7 +46,8 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
   const [problem, setProblem] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [runId, setRunId] = useState(0);
-  const edited = useRef(false);
+  /** Nothing can be changed until the save has loaded, so a tap while the page starts can't overwrite it. */
+  const loadedRef = useRef(false);
   const root = useRef<HTMLElement>(null);
   /** What gets keyboard focus after the next change: a part just added, or the palette button of one just removed. */
   const focusNext = useRef<string | null>(null);
@@ -61,15 +62,8 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
     void Promise.all([store.available(), loadSave(store, challenge)]).then(([ok, s]) => {
       if (!live) return;
       setKept(ok);
-      if (!edited.current) setSave(s);
-      else
-        // Edits made while the save was loading win over its design, but never lose its pass.
-        setSave((cur) => {
-          const merged = { ...cur, passed: cur.passed || s.passed, touched: cur.touched || s.touched };
-          pending.current = merged;
-          setTimeout(flush, 0);
-          return merged;
-        });
+      setSave(s);
+      loadedRef.current = true;
       setReady(true);
     });
     return () => {
@@ -88,6 +82,10 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
     if (!s) return;
     inflight.current = s;
     void writeSave(store, challenge.id, s)
+      // The store has the latest save: a copy kept as the page was left is no longer needed.
+      .then(() => {
+        if (!pending.current && inflight.current === s) dropStash(challenge.id);
+      })
       .catch(() => {})
       .finally(() => {
         if (inflight.current === s) inflight.current = null;
@@ -107,16 +105,21 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
       if (s) stashSave(challenge.id, s);
       flush();
     };
+    // Back from the back-forward cache, the page is alive again: its kept copy goes, unless a save is still on its way.
+    const back = (e: Event) => {
+      if ((e as PageTransitionEvent).persisted && !pending.current && !inflight.current) dropStash(challenge.id);
+    };
     window.addEventListener("pagehide", leave);
+    window.addEventListener("pageshow", back);
     return () => {
       window.removeEventListener("pagehide", leave);
+      window.removeEventListener("pageshow", back);
       flush();
     };
   }, [flush, challenge.id]);
 
   const update = (design: LabDesign, dragging = false) => {
-    if (design === save.design) return;
-    edited.current = true;
+    if (design === save.design || !loadedRef.current) return;
     const next = { ...save, design, touched: true };
     setSave(next);
     persist(next, dragging);
@@ -142,11 +145,11 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
   }, [save.design]);
 
   const run = () => {
+    if (!loadedRef.current) return;
     const r = evaluate(save.design, challenge.traffic);
     const met = checkGoals(save.design, challenge.traffic, r, challenge.goals);
     const passed = save.passed || (r.ok && met.every((g) => g.met));
     const next = { ...save, passed, touched: true };
-    edited.current = true;
     setSave(next);
     persist(next);
     setResult(r);
@@ -157,7 +160,6 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
   };
 
   const startOver = () => {
-    edited.current = true;
     const next = { design: challenge.start, passed: save.passed, touched: false };
     setSave(next);
     persist(next);
@@ -206,7 +208,7 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
         {!kept && <p className="lab-note">Your design won&apos;t be kept in this browser.</p>}
       </header>
 
-      <div className="lab-work">
+      <div className="lab-work" inert={!ready}>
         <Palette design={save.design} onAdd={(kind, at) => update(addPart(save.design, kind, at))} parts={kinds} traffic={t} />
         <div className="lab-main">
           <LabCanvas
