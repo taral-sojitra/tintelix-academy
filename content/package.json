@@ -6,6 +6,7 @@
   "exports": {
     ".": "./index.ts",
     "./lab": "./lab/index.ts",
+    "./lessons": "./lessons.ts",
     "./light": "./light.ts",
     "./search": "./search.ts"
   },
