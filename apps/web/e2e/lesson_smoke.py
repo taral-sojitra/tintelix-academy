@@ -5380,7 +5380,8 @@ async def dsa_guides_flow(page):
     await no.click()
     await expect(page.locator(".which-a h2")).to_have_text("Dijkstra's shortest path")
     await page.locator(".which-a a").click()
-    await expect(page).to_have_url(BASE + "/dsa/dijkstra#spot")
+    # The lesson opens that step, then drops the #step from the address so a reload resumes as usual.
+    await expect(page).to_have_url(re.compile(r"/dsa/dijkstra(#spot)?$"))
     await page.wait_for_selector(DSA_READY, timeout=10000)
     await expect(page.get_by_role("heading", name="When to reach for Dijkstra", exact=True)).to_be_visible()
     await page.goto(BASE + "/dsa/tintelix-50", wait_until="load")
@@ -5391,7 +5392,7 @@ async def dsa_guides_flow(page):
     two = page.locator("table.fifty tbody tr", has_text="Two Sum")
     await expect(two.get_by_role("link", name="Two Sum")).to_have_attribute("href", "https://leetcode.com/problems/two-sum/")
     await two.get_by_role("link", name="4. Hashing").click()
-    await expect(page).to_have_url(re.compile(r"/dsa/hashing#"))
+    await expect(page).to_have_url(re.compile(r"/dsa/hashing(#[a-z-]+)?$"))
     await page.wait_for_selector(DSA_READY, timeout=10000)
     await expect(page.locator(".track .st").nth(2)).to_have_attribute("aria-current", "step")
     await page.goto(BASE + "/dsa/patterns", wait_until="load")
