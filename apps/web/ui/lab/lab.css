@@ -35,6 +35,8 @@
 .lab-dot.d-miss, .lab-dot.d-read { fill: var(--amber); }
 .lab-dot.d-write, .lab-dot.d-job { fill: var(--violet); }
 .lab-dot.d-flood { fill: color-mix(in srgb, var(--red) 45%, var(--amber)); }
+.lab-dot.d-backlog { fill: var(--amber); }
+.lab-dot.d-call { fill: color-mix(in srgb, var(--node-sub) 70%, var(--node-ink)); }
 .lab-dot.d-fail { fill: var(--red); }
 
 .lab-box {

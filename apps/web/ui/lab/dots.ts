@@ -9,7 +9,8 @@ import { wireOf } from "./wires";
 
 /** One kind of dot: where it travels and how often, as a share of all requests. */
 export interface DotRoute {
-  kind: ClassKind | "fail";
+  /** A class that got through; "fail" for what a part turned away; "backlog" for jobs waiting at the queue. */
+  kind: ClassKind | "fail" | "backlog";
   weight: number;
   links: string[];
   /** A failing dot stops at the part that turns it away. */
@@ -26,7 +27,11 @@ export function dotRoutes(result: LabResult): DotRoute[] {
   const total = result.classes.reduce((s, c) => s + c.perSec, 0);
   for (const c of result.classes) {
     if (c.servedPerSec > 0) out.push({ kind: c.kind, weight: c.servedPerSec / total, links: c.links, stopAt: null });
-    if (c.failedAt && c.perSec - c.servedPerSec > 0) {
+    if (c.failedAt && c.perSec - c.servedPerSec > 0 && c.kind === "job") {
+      // Workers that fall behind turn nothing away: the jobs wait at the queue.
+      const toQueue = c.links[0]!;
+      out.push({ kind: "backlog", weight: (c.perSec - c.servedPerSec) / total, links: [toQueue], stopAt: toQueue.split(">")[1]! });
+    } else if (c.failedAt && c.perSec - c.servedPerSec > 0) {
       const end = c.links.findIndex((l) => l.split(">")[1] === c.failedAt);
       // A part the dot's wires don't reach (a write's queue, say): the dot stops at the end of its wires.
       const links = end < 0 ? c.links : c.links.slice(0, end + 1);

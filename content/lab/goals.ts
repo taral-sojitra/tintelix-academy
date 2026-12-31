@@ -22,7 +22,8 @@ const MACHINE: Record<Exclude<LabPartKind, "users" | "partner">, string> = {
   workers: "worker machine",
 };
 
-const pct = (busy: number) => `${Math.round(busy * 100)}%`;
+/** Busy as a percentage, with a thousands comma as on the boxes ("1,250%"). */
+const pct = (busy: number) => `${Math.round(busy * 100).toLocaleString("en-US")}%`;
 
 /** "App server", or "Database (primary)" when a database's primary or replicas are meant. */
 function nameOf(design: LabDesign, result: Extract<LabResult, { ok: true }>, id: string): string {

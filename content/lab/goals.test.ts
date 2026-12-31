@@ -162,4 +162,12 @@ describe("Design Lab goals for the new parts", () => {
     const emails = { reads: 2500, writes: 500, hitRate: 0, job: { ms: 40, noun: "email" } };
     expect(checkGoals(x, emails, evaluate(x, emails), { p99Ms: 35, machines: 9 }).find((g) => g.id === "jobs")).toEqual({ id: "jobs", met: false });
   });
+
+  it("writes goal details with a thousands comma", () => {
+    const x = d({ lb: 1, app: 8, db: 2, queue: 1, workers: 1 }, ["users>lb", "lb>app", "app>db", "app>queue", "queue>workers"]);
+    const t = { reads: 2500, writes: 500, hitRate: 0, job: { ms: 200, noun: "email" } };
+    // 500 emails × 200 ms on 8 workers = 12.5 times what one machine can do.
+    expect(checkGoals(x, t, evaluate(x, t), { p99Ms: 35, machines: 20 }).find((g) => g.id === "jobs")).toEqual({ id: "jobs", met: false, detail: "Workers fall behind: 1,250% busy, so the queue grows without end" });
+  });
 });
+

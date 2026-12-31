@@ -307,4 +307,24 @@ describe("the new parts in the model", () => {
     expect(on.flood!.refused).toBeCloseTo(20000 - 100 / 1.12, 6);
     expect(ok(evaluate(gateways(true), flood)).flood).toEqual({ offered: 20000, passed: 100, refused: 19900 });
   });
+
+  it("draws checkouts to the database and the partner calls as their own class, adding no load", () => {
+    const off = ok(evaluate(shop(false), checkout));
+    expect(off.classes.find((c) => c.kind === "write")!.links).toEqual(["users>lb", "lb>app", "app>db"]);
+    const call = off.classes.find((c) => c.kind === "call")!;
+    expect(call).toMatchObject({ links: ["app>partner"], route: [], normal: false });
+    expect(call.servedPerSec).toBeCloseTo(off.classes.find((c) => c.kind === "write")!.servedPerSec, 9);
+    // The numbers before the call class: unchanged.
+    expect(off.served).toBeCloseTo(70.935960591133, 9);
+    expect(off.parts.app!.busy).toBeCloseTo(42.29166666666667, 9);
+    const fast = ok(evaluate(set(d({ lb: 1, app: 8, db: 1, partner: 0 }, ["users>lb", "lb>app", "app>db", "app>partner"]), "app", {}), { ...checkout, partner: { slowMs: 50 } }));
+    expect(fast.p99).toBe(161);
+    expect(fast.served).toBe(3000);
+    expect(ok(evaluate(shop(true), checkout)).classes.some((c) => c.kind === "call")).toBe(false);
+  });
+
+  it("has no jobs when there are no writes", () => {
+    expect(ok(evaluate(queued(3), { ...emails, writes: 0 })).jobs).toBeNull();
+  });
 });
+

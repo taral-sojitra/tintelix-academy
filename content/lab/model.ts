@@ -16,9 +16,10 @@ import { PARTS, RATE_LIMIT } from "./parts";
 
 /**
  * A cache hit, a cache miss, a read with no cache, or a write; the flooding client's reads that get
- * past the front door, and those an API gateway turns away; and a job for the workers.
+ * past the front door, and those an API gateway turns away; a job for the workers; and a checkout's
+ * call to the payment partner (drawn, never loaded: its time is the app server's).
  */
-export type ClassKind = "hit" | "miss" | "read" | "write" | "flood" | "refused" | "job";
+export type ClassKind = "hit" | "miss" | "read" | "write" | "flood" | "refused" | "job" | "call";
 
 export interface PartLoad {
   id: string;
@@ -177,8 +178,6 @@ export function evaluate(design: LabDesign, traffic: LabTraffic, opts: { samples
   const writeMs = PARTS.app.workMs + (traffic.job && !queued ? traffic.job.ms : 0) + (traffic.partner && !breaker ? traffic.partner.slowMs : 0);
   const write = {
     work: writeMs === PARTS.app.workMs ? undefined : { [app.id]: writeMs },
-    // Checkouts that wait on the partner are drawn going to it.
-    dots: traffic.partner && !breaker ? [...entry.links, `${app.id}>${partner!.id}`] : undefined,
     pre: queued ? [queue!.id] : [],
   };
   if (appDb) add("write", traffic.writes, [...write.pre, db!.id], [toDb(app)], write);
@@ -190,6 +189,10 @@ export function evaluate(design: LabDesign, traffic: LabTraffic, opts: { samples
   reads("flood", passed);
   if (floodIn - passed > 0) classes.push({ kind: "refused", perSec: floodIn - passed, route: [front!.id], links: [`${users.id}>${front!.id}`], servedPerSec: floodIn - passed, failedAt: null, normal: false });
   const writeClass = classes.find((c) => c.kind === "write");
+  // Checkouts that wait on the partner call it: drawn from the app servers to the partner, with no route, so no load.
+  const callClass: FlowClass | null =
+    traffic.partner && !breaker && writeClass ? { kind: "call", perSec: traffic.writes, route: [], links: [`${app.id}>${partner!.id}`], servedPerSec: traffic.writes, failedAt: null, normal: false } : null;
+  if (callClass) classes.push(callClass);
   const jobClass: FlowClass | null = queued
     ? { kind: "job", perSec: traffic.writes, route: [workers!.id], links: [`${app.id}>${queue!.id}`, `${queue!.id}>${workers!.id}`], servedPerSec: traffic.writes, failedAt: null, normal: false }
     : null;
@@ -276,6 +279,8 @@ export function evaluate(design: LabDesign, traffic: LabTraffic, opts: { samples
         c.failedAt ??= part.id;
       }
   }
+  // Only the checkouts that were taken call the partner.
+  if (callClass) callClass.perSec = callClass.servedPerSec = writeClass!.servedPerSec;
   // The gateway turned these away on purpose.
   for (const c of classes)
     if (c.kind === "refused") {
@@ -328,7 +333,8 @@ export function evaluate(design: LabDesign, traffic: LabTraffic, opts: { samples
   const got = frontBusy >= 1 ? passed / frontBusy : passed;
   const flood = traffic.flood ? { offered: floodIn, passed: got, refused: floodIn - got } : null;
   let jobs: Extract<LabResult, { ok: true }>["jobs"] = null;
-  if (traffic.job) {
+  // No writes, no orders, so no emails.
+  if (traffic.job && traffic.writes > 0) {
     const workersBusy = queued ? parts[workers!.id]!.busy : null;
     // Every job is done only if every order is taken and, with a queue, the workers keep up.
     jobs = { perSec: traffic.writes, noun: traffic.job.noun, done: served >= offered - 1e-9 && (workersBusy === null || workersBusy < 1), workersBusy };
