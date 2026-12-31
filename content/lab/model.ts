@@ -323,11 +323,15 @@ export function evaluate(design: LabDesign, traffic: LabTraffic, opts: { samples
   }
 
   const fallback = breaker ? (writeClass?.servedPerSec ?? 0) : 0;
-  const flood = traffic.flood ? { offered: floodIn, passed, refused: floodIn - passed } : null;
+  // What got past the front door: an overloaded gateway or balancer turns some of the flood away too.
+  const frontBusy = front ? parts[front.id]!.busy : 0;
+  const got = frontBusy >= 1 ? passed / frontBusy : passed;
+  const flood = traffic.flood ? { offered: floodIn, passed: got, refused: floodIn - got } : null;
   let jobs: Extract<LabResult, { ok: true }>["jobs"] = null;
   if (traffic.job) {
     const workersBusy = queued ? parts[workers!.id]!.busy : null;
-    jobs = { perSec: traffic.writes, noun: traffic.job.noun, done: workersBusy === null ? served >= offered - 1e-9 : workersBusy < 1, workersBusy };
+    // Every job is done only if every order is taken and, with a queue, the workers keep up.
+    jobs = { perSec: traffic.writes, noun: traffic.job.noun, done: served >= offered - 1e-9 && (workersBusy === null || workersBusy < 1), workersBusy };
   }
   return { ok: true, offered, served, p99, machines, parts, busiest, overloaded, classes, fallback, flood, jobs };
 }

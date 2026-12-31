@@ -288,4 +288,23 @@ describe("the new parts in the model", () => {
     expect(r.fallback).toBe(0);
     expect(r.classes.every((c) => c.normal)).toBe(true);
   });
+
+  it("marks the jobs not done when orders fail before the queue", () => {
+    const r = ok(evaluate(d({ app: 1, db: 1, queue: 1, workers: 3 }, ["users>app", "app>db", "app>queue", "queue>workers"]), emails));
+    expect(r.served).toBeLessThan(3000);
+    expect(r.jobs!.workersBusy!).toBeLessThan(1);
+    expect(r.jobs!.done).toBe(false);
+  });
+
+  it("counts what an overloaded front door turns away of the flood", () => {
+    const one = (limit: boolean) => set(d({ gateway: 1, app: 2, db: 1 }, ["users>gateway", "gateway>app", "app>db"]), "gateway", { limit });
+    const off = ok(evaluate(one(false), flood));
+    expect(off.parts.gateway!.busy).toBeCloseTo(1.12, 9);
+    expect(off.flood!.passed).toBeCloseTo(20000 / 1.12, 6);
+    expect(off.flood!.refused).toBeCloseTo(20000 - 20000 / 1.12, 6);
+    const on = ok(evaluate(one(true), flood));
+    expect(on.flood!.passed).toBeCloseTo(100 / 1.12, 6);
+    expect(on.flood!.refused).toBeCloseTo(20000 - 100 / 1.12, 6);
+    expect(ok(evaluate(gateways(true), flood)).flood).toEqual({ offered: 20000, passed: 100, refused: 19900 });
+  });
 });

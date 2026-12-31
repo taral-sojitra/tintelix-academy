@@ -156,4 +156,10 @@ describe("Design Lab goals for the new parts", () => {
     const q = d({ lb: 2, app: 4, db: 2, queue: 1, workers: 3 }, ["users>lb", "lb>app", "app>db", "app>queue", "queue>workers"]);
     expect(down(q, emails)).toEqual({ met: true });
   });
+
+  it("fails every job done without a detail when orders fail before the queue", () => {
+    const x = d({ app: 1, db: 1, queue: 1, workers: 3 }, ["users>app", "app>db", "app>queue", "queue>workers"]);
+    const emails = { reads: 2500, writes: 500, hitRate: 0, job: { ms: 40, noun: "email" } };
+    expect(checkGoals(x, emails, evaluate(x, emails), { p99Ms: 35, machines: 9 }).find((g) => g.id === "jobs")).toEqual({ id: "jobs", met: false });
+  });
 });

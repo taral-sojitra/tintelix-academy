@@ -1,6 +1,6 @@
 "use client";
 
-import { PARTS } from "@tintelix/content/lab";
+import { DEFAULT_PARTS, PARTS } from "@tintelix/content/lab";
 import type { LabDesign, LabPart, LabPartKind, LabTraffic } from "@tintelix/schema";
 import { Icon } from "../Icon";
 import { removePart, setBreaker, setLimit, setMachines, setShards, toggleLink } from "./design";
@@ -18,6 +18,8 @@ interface Props {
   traffic?: LabTraffic;
   /** The challenge has a payment partner, so app servers offer a circuit breaker. */
   partner?: boolean;
+  /** The parts the challenge offers: only these are named when there's nothing to connect. */
+  parts?: LabPartKind[];
 }
 
 /** Said for a part that sends nowhere. */
@@ -39,13 +41,14 @@ const MAX_SHARDS = 8;
 const info0 = (p: LabPart) => PARTS[p.kind];
 
 /** The selected part: what it is, how many machines, where it sends requests, and Remove. */
-export function PartPanel({ design, part, onChange, usersNote, shards: offerShards = false, traffic, partner = false }: Props) {
+export function PartPanel({ design, part, onChange, usersNote, shards: offerShards = false, traffic, partner = false, parts = DEFAULT_PARTS }: Props) {
   const perShard = part.kind === "db" && (part.shards ?? 1) > 1;
   const machinesName = perShard ? `${info0(part).plural} per shard` : info0(part).plural;
   const info = PARTS[part.kind];
   const targets = info.sendsTo.flatMap((k) => design.parts.filter((p) => p.kind === k));
   const linked = (to: string) => design.links.some((l) => l.from === part.id && l.to === to);
-  const missing = info.sendsTo.map((k) => PARTS[k].plural);
+  // The partner can't be added, so it's never one to add.
+  const missing = info.sendsTo.filter((k) => k !== "partner" && parts.includes(k)).map((k) => PARTS[k].plural);
   return (
     <section className="lab-panel" aria-label={info.name}>
       <h3 className="lab-panel-head">

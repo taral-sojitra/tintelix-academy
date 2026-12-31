@@ -5,7 +5,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { apiFlood, evaluate, offeredParts, orderEmails, partnerBreaker, recipeRush, type PartLoad } from "@tintelix/content/lab";
 import type { LabChallenge, LabDesign } from "@tintelix/schema";
-import { addPart, setMachines, setShards, toggleLink } from "./design";
+import { addPart, removePart, setMachines, setShards, toggleLink } from "./design";
 import { LabCanvas } from "./LabCanvas";
 import { Palette } from "./Palette";
 import { PartPanel } from "./PartPanel";
@@ -21,7 +21,7 @@ function Harness({ initial = recipeRush.start, loads, challenge }: { initial?: L
     <>
       <Palette design={design} onAdd={(kind, at) => setDesign((d) => addPart(d, kind, at))} parts={challenge && offeredParts(challenge)} traffic={t} />
       <LabCanvas design={design} selected={selected} onSelect={setSelected} onChange={setDesign} onProblem={(m) => problems.push(m)} loads={loads} traffic={t} label="Your design" />
-      {part && <PartPanel design={design} part={part} onChange={setDesign} shards={!challenge} traffic={t} partner={!!t?.partner} />}
+      {part && <PartPanel design={design} part={part} onChange={setDesign} shards={!challenge} traffic={t} partner={!!t?.partner} parts={challenge && offeredParts(challenge)} />}
       <output data-testid="design">{JSON.stringify(design)}</output>
     </>
   );
@@ -339,5 +339,17 @@ describe("the Design Lab canvas", () => {
     render(<Harness initial={shop(false)} challenge={partnerBreaker} loads={off.ok ? off.parts : undefined} />);
     expect(box("partner").querySelector(".lab-busy")!.textContent).toBe("Checkouts call it");
     expect(box("app").querySelector(".lab-busy")!.textContent).toBe("Overloaded: 4,229% busy");
+  });
+
+  it("names only parts the challenge offers when there's nothing to connect", () => {
+    const a = render(<Harness initial={removePart(recipeRush.start, "db")} />);
+    fireEvent.click(box("app"));
+    expect(screen.getByRole("group", { name: "Sends requests to" }).textContent).toContain("Nothing to connect yet. Add cache machines or database machines first.");
+    a.unmount();
+    render(<Harness initial={removePart(orderEmails.start, "db")} challenge={orderEmails} />);
+    fireEvent.click(box("app"));
+    expect(screen.getByRole("group", { name: "Sends requests to" }).textContent).toContain("Nothing to connect yet. Add database machines or message queue machines first.");
+    fireEvent.click(box("users"));
+    expect(screen.getByRole("group", { name: "Sends requests to" }).textContent).not.toContain("API gateways");
   });
 });

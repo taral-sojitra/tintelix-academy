@@ -242,7 +242,7 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
               </button>
             )}
           </div>
-          {part && <PartPanel design={save.design} part={part} onChange={update} usersNote={usersPanel} shards={challenge.shards === true} traffic={t} partner={!!t.partner} />}
+          {part && <PartPanel design={save.design} part={part} onChange={update} usersNote={usersPanel} shards={challenge.shards === true} traffic={t} partner={!!t.partner} parts={kinds} />}
           {/* Always in the page, empty until a run, so the first results are announced. */}
           <div role="status" className="lab-status">
             {result ? (

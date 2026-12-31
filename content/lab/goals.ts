@@ -93,7 +93,7 @@ export function checkGoals(design: LabDesign, traffic: LabTraffic, result: LabRe
   ];
   if (result.jobs) {
     const { done, workersBusy } = result.jobs;
-    out.push(done || workersBusy === null ? { id: "jobs", met: done } : { id: "jobs", met: false, detail: `Workers fall behind: ${pct(workersBusy)} busy, so the queue grows without end` });
+    out.push(done || workersBusy === null || workersBusy < 1 ? { id: "jobs", met: done } : { id: "jobs", met: false, detail: `Workers fall behind: ${pct(workersBusy)} busy, so the queue grows without end` });
   }
   if (goals.oneDown) out.push({ id: "oneDown", ...oneMachineDown(design, traffic, result, goals.p99Ms) });
   if (goals.freshReads) out.push({ id: "fresh", ...freshReads(design, result) });

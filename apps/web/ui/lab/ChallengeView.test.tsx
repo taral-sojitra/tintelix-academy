@@ -573,4 +573,24 @@ describe("a Design Lab challenge", () => {
     expect(how().textContent).not.toContain("Jobs:");
     expect(how().textContent).not.toContain("Circuit breaker:");
   });
+
+  it("says not every email is sent while orders fail, even with the workers keeping up", async () => {
+    const noBalancer: LabDesign = { ...orderEmails.reference, parts: orderEmails.reference.parts.filter((p) => p.kind !== "lb").map((p) => (p.kind === "app" ? { ...p, machines: 1 } : p)), links: [{ from: "users", to: "app" }, ...orderEmails.reference.links.filter((l) => l.from !== "users" && l.from !== "lb")] };
+    await store.setPref(labKey("order-emails"), { design: noBalancer, passed: false, touched: true });
+    viewOf(orderEmails);
+    await waitFor(() => expect(box("workers")).toBeTruthy());
+    run();
+    expect(status()).toContain("✗ Not every email is sent: some orders fail");
+    expect(status()).not.toContain("✓ Every email");
+  });
+
+  it("reports what one overloaded gateway lets through of the flood", async () => {
+    const one: LabDesign = { ...apiFlood.reference, parts: apiFlood.reference.parts.map((p) => (p.kind === "gateway" ? { ...p, machines: 1 } : p)) };
+    await store.setPref(labKey("api-flood"), { design: setLimit(one, "gateway", false), passed: false, touched: true });
+    viewOf(apiFlood);
+    await waitFor(() => expect(box("gateway")).toBeTruthy());
+    run();
+    expect(status()).toContain("The flooding client got 17,857 a second; 2,143 a second were refused.");
+    expect(status()).not.toContain("all reached the app servers");
+  });
 });
