@@ -70,6 +70,12 @@ describe("TopBar Practice tab", () => {
     expect(current()).toEqual(["Practice"]);
   });
 
+  it("marks no tab current on Your progress", () => {
+    path = "/progress";
+    render(<TopBar />);
+    expect(current()).toEqual([]);
+  });
+
   it("leaves Learn current on a diagram lesson", () => {
     path = "/system-design/caching";
     render(<TopBar />);
