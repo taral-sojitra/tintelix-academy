@@ -90,6 +90,65 @@ describe("site search", () => {
     expect(dialog()).toBeNull();
   });
 
+  it("opens with / from a slider, a checkbox or a radio button, but not from a text-like field", async () => {
+    mockFetch();
+    render(
+      <>
+        <input type="range" aria-label="slider" />
+        <input type="checkbox" aria-label="tick" />
+        <input type="radio" aria-label="pick" />
+        <input type="email" aria-label="email" />
+        <input type="search" aria-label="find" />
+        <input type="number" aria-label="count" />
+        <SearchButton />
+      </>,
+    );
+    for (const name of ["email", "find", "count"]) fireEvent.keyDown(screen.getByLabelText(name), { key: "/" });
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(dialog()).toBeNull();
+    for (const name of ["slider", "tick", "pick"]) {
+      fireEvent.keyDown(screen.getByLabelText(name), { key: "/" });
+      expect(await screen.findByRole("dialog", { name: "Search" }), name).toBeTruthy();
+      fireEvent.keyDown(box(), { key: "Escape" });
+    }
+  });
+
+  it("ignores a key event with no key, as autofill sends", async () => {
+    mockFetch();
+    render(<SearchButton />);
+    const errors: unknown[] = [];
+    const onError = (e: ErrorEvent) => errors.push(e.error);
+    window.addEventListener("error", onError);
+    // Autofill's keydown has no key at all.
+    const e = new KeyboardEvent("keydown", { bubbles: true, ctrlKey: true });
+    Object.defineProperty(e, "key", { value: undefined });
+    document.body.dispatchEvent(e);
+    window.removeEventListener("error", onError);
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(errors).toEqual([]);
+    expect(dialog()).toBeNull();
+  });
+
+  it("on a Mac, leaves Ctrl+K to a text field and opens with ⌘K there", async () => {
+    mockFetch();
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    render(
+      <>
+        <input aria-label="field" />
+        <SearchButton />
+      </>,
+    );
+    fireEvent.keyDown(screen.getByLabelText("field"), { key: "k", ctrlKey: true });
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(dialog()).toBeNull();
+    fireEvent.keyDown(screen.getByLabelText("field"), { key: "k", metaKey: true });
+    expect(await screen.findByRole("dialog", { name: "Search" })).toBeTruthy();
+    fireEvent.keyDown(box(), { key: "Escape" });
+    // Outside a text field, Ctrl+K still opens search on a Mac.
+    fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
+    expect(await screen.findByRole("dialog", { name: "Search" })).toBeTruthy();
+  });
+
   it("shows examples when empty, and fills the box with one when chosen", async () => {
     render(<SearchDialog onClose={() => {}} loadIndex={ready} />);
     await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());

@@ -21,11 +21,19 @@ function loadDialog(): Promise<Dialog> {
   return download;
 }
 
+/** Inputs that take no typing: "/" pressed on a slider or a checkbox is meant for the page. */
+const NOT_TYPED = new Set(["range", "checkbox", "radio", "button", "submit", "reset", "color", "file", "image"]);
+
 /** Where the key was pressed: somewhere text is typed, so "/" is a character and not a shortcut. */
 function typingIn(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || !!target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='textbox']");
+  if (target.isContentEditable || target.closest("textarea, select, [contenteditable]:not([contenteditable='false']), [role='textbox']")) return true;
+  const field = target.closest("input");
+  return !!field && !NOT_TYPED.has(field.type);
 }
+
+/** A Mac, where Ctrl+K in a text field deletes to the end of the line (⌘K is the search shortcut there). */
+const onMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
 
 /** An editor that may use Ctrl+K itself: a textarea or an editable area. */
 function inEditor(target: EventTarget | null): boolean {
@@ -51,9 +59,11 @@ export function SearchButton() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.altKey) return;
+      // Autofill sends keydowns with no key at all.
+      if (e.defaultPrevented || e.altKey || typeof e.key !== "string") return;
       const k = e.key.toLowerCase();
-      if (k === "k" && (e.ctrlKey || e.metaKey) && !e.shiftKey && !inEditor(e.target)) {
+      const fieldsOwn = inEditor(e.target) || (e.ctrlKey && !e.metaKey && onMac() && typingIn(e.target));
+      if (k === "k" && (e.ctrlKey || e.metaKey) && !e.shiftKey && !fieldsOwn) {
         e.preventDefault();
         show();
       } else if (e.key === "/" && !e.ctrlKey && !e.metaKey && !typingIn(e.target)) {
