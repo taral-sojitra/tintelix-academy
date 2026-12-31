@@ -4,10 +4,10 @@ import { linkProblem, PARTS, SLOTS } from "./parts";
 
 const traffic = { reads: 6000, writes: 300, hitRate: 0.9 };
 
-/** A design from machine counts (0 leaves a kind out) and links written "from>to". */
+/** A design from machine counts (0 leaves a kind out, but a listed partner is always in) and links written "from>to". */
 function d(machines: Partial<Record<LabPartKind, number>>, links: string[]): LabDesign {
   const parts = [{ id: "users", kind: "users" as const, machines: 0, ...SLOTS.users }];
-  for (const [kind, n] of Object.entries(machines) as [LabPartKind, number][]) if (n) parts.push({ id: kind, kind: kind as never, machines: n, ...SLOTS[kind] });
+  for (const [kind, n] of Object.entries(machines) as [LabPartKind, number][]) if (n || kind === "partner") parts.push({ id: kind, kind: kind as never, machines: n, ...SLOTS[kind] });
   return { parts, links: links.map((l) => ({ from: l.split(">")[0]!, to: l.split(">")[1]! })) };
 }
 const ok = (r: LabResult) => {
@@ -25,9 +25,24 @@ describe("the part table and link rules", () => {
     expect(PARTS.db.capacity).toBe(5000);
   });
 
+  it("gives the new parts the spec's capacity", () => {
+    expect(PARTS.gateway.capacity).toBe(20000);
+    expect(PARTS.queue.capacity).toBe(50000);
+    expect(PARTS.workers.capacity).toBe(200);
+    expect(PARTS.gateway.maxMachines).toBe(4);
+    expect(PARTS.queue.maxMachines).toBe(4);
+    expect(PARTS.workers.maxMachines).toBe(20);
+    expect(PARTS.partner.maxMachines).toBe(0);
+  });
+
   it("allows only the spec's links", () => {
     const all = d({ lb: 1, app: 1, cache: 1, db: 1 }, []);
     for (const l of ["users>lb", "users>app", "lb>app", "app>cache", "app>db", "cache>db"]) expect(linkProblem(all, ...(l.split(">") as [string, string])), l).toBeNull();
+    const more = d({ gateway: 1, app: 1, db: 1, queue: 1, workers: 1, partner: 0 }, []);
+    for (const l of ["users>gateway", "gateway>app", "app>queue", "queue>workers", "app>partner"]) expect(linkProblem(more, ...(l.split(">") as [string, string])), l).toBeNull();
+    expect(linkProblem(more, "workers", "db")).toBe("Workers can't send to a database.");
+    expect(linkProblem(more, "queue", "app")).toBe("A message queue can't send to app servers.");
+    expect(linkProblem(more, "partner", "app")).toBe("The payment partner can't send to app servers.");
     expect(linkProblem(all, "cache", "lb")).toBe("A cache can't send to a load balancer.");
     expect(linkProblem(all, "db", "app")).toBe("A database can't send to app servers.");
     expect(linkProblem(all, "app", "users")).toBe("App servers can't send to users.");

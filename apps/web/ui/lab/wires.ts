@@ -4,7 +4,7 @@ import { makeWire, type Point, type Wire } from "@tintelix/stage/geometry";
 import type { IconName } from "@tintelix/stage/icons";
 
 /** The icon on each kind of part's tile, as in the lessons. */
-export const KIND_ICON: Record<LabPartKind, IconName> = { users: "users", lb: "lb", app: "server", cache: "bolt", db: "db" };
+export const KIND_ICON: Record<LabPartKind, IconName> = { users: "users", lb: "lb", app: "server", cache: "bolt", db: "db", gateway: "shuffle", queue: "list", workers: "wrench", partner: "edge" };
 
 export const num = (n: number) => Math.round(n).toLocaleString("en-US");
 

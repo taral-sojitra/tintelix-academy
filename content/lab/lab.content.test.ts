@@ -74,9 +74,18 @@ describe("Design Lab challenges", () => {
     for (const c of labChallenges) for (const l of c.lessons) expect(getLesson(l.subject, l.slug), `${c.id}: ${l.slug}`).toBeDefined();
   });
 
-  it("uses only parts with a Components page", () => {
+  it("links every part to a page that exists", () => {
     const ids = new Set(components.map((c) => c.id));
-    for (const p of Object.values(PARTS)) expect(ids.has(p.component), p.component).toBe(true);
+    for (const p of Object.values(PARTS)) {
+      const card = /^\/components#([a-z-]+)$/.exec(p.about);
+      const lesson = /^\/([a-z-]+)\/([a-z-]+)$/.exec(p.about);
+      if (card) expect(ids.has(card[1]!), p.about).toBe(true);
+      else expect(lesson && getLesson(lesson[1]!, lesson[2]!), p.about).toBeTruthy();
+    }
+    expect(PARTS.queue.about).toBe("/components#message-broker");
+    expect(PARTS.gateway.about).toBe("/system-design/api-gateway");
+    expect(PARTS.workers.about).toBe("/system-design/message-queues");
+    expect(PARTS.partner.about).toBe("/system-design/retries-and-circuit-breakers");
   });
 
   it("keeps every part on the canvas", () => {

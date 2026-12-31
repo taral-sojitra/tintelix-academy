@@ -12,7 +12,15 @@ export interface GoalCheck {
 }
 
 /** What one machine of each kind is called in "With one … down". */
-const MACHINE: Record<Exclude<LabPartKind, "users">, string> = { lb: "load balancer", app: "app server", cache: "cache machine", db: "database machine" };
+const MACHINE: Record<Exclude<LabPartKind, "users" | "partner">, string> = {
+  lb: "load balancer",
+  app: "app server",
+  cache: "cache machine",
+  db: "database machine",
+  gateway: "API gateway",
+  queue: "message queue machine",
+  workers: "worker machine",
+};
 
 const pct = (busy: number) => `${Math.round(busy * 100)}%`;
 

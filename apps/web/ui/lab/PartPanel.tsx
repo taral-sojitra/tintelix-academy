@@ -45,7 +45,7 @@ export function PartPanel({ design, part, onChange, usersNote, shards: offerShar
       </h3>
       <p className="lab-panel-about">
         {info.oneLine} {part.kind === "users" ? usersNote : `${capacityLine(part.kind)}.`}{" "}
-        <a href={`/components#${info.component}`}>About this part</a>
+        <a href={info.about}>About this part</a>
       </p>
       <div className="lab-panel-row">
         {part.kind !== "users" && (
