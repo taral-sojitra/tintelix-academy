@@ -554,8 +554,10 @@ describe("Spot the pattern", () => {
     expect(q("spot-30").prompt).not.toMatch(/about 30 multiplications/);
     expect(q("spot-20").signal).not.toMatch(/1 plus/);
     expect(q("spot-35").signal).toMatch(/balanced/);
-    // A statement asks its question.
-    expect(q("spot-11").prompt).toMatch(/who goes in/);
+    // A statement asks for something its first sentence doesn't already answer: at scale, find the most urgent.
+    expect(q("spot-11").prompt).not.toMatch(/say who goes in/);
+    expect(q("spot-11").prompt).toMatch(/thousands/);
+    expect(q("spot-11").prompt).toMatch(/find the most urgent patient still waiting\.$/);
     // Close to LeetCode's own wording: reskinned.
     expect(q("spot-28").prompt).not.toMatch(/zero/);
     expect(q("spot-13").prompt).not.toMatch(/robot/);

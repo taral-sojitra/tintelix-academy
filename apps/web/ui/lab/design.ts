@@ -136,8 +136,9 @@ export function normalise(raw: unknown, fallback: LabDesign, opts: { shards?: bo
   };
   // Adding the links one by one keeps only the allowed ones between parts still there, and Users' last link.
   for (const l of parsed.data.links) if (!d.links.some((k) => k.from === l.from && k.to === l.to)) d = toggleLink(d, l.from, l.to);
-  // A partner put back comes linked from the app servers, as the challenge starts, so the design runs.
+  // A partner put back comes linked from the app servers, as the challenge starts, so the design runs:
+  // the link is made sure of, not toggled, since a hand-edited link may have kept it.
   const app = d.parts.find((p) => p.kind === "app");
-  if (restored && app) d = toggleLink(d, app.id, "partner");
+  if (restored && app && !d.links.some((l) => l.from === app.id && l.to === "partner")) d = toggleLink(d, app.id, "partner");
   return d;
 }

@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { apiLessons, components, DSA_PAGES, dsaLessons, lessons, lessonSummaries, linuxLessons, sqlLessons, subjects } from "./index";
+import { cheatsheetCounts } from "@tintelix/dsa";
+import { fillOutputs } from "@tintelix/schema/format";
+import { apiLessons, components, DSA_PAGES, dsaCode, dsaLessons, lessons, lessonSummaries, linuxLessons, sqlLessons, subjects } from "./index";
 import { searchDocs } from "./search";
 import { labChallenges } from "./lab";
 
 const docs = searchDocs();
+/** As the index writes a line: no ** or backticks, spaces collapsed. */
+const plainText = (t: string) => t.replace(/\*\*/g, "").replace(/`/g, "").replace(/\s+/g, " ").trim();
 const byKind = (k: string) => docs.filter((d) => d.kind === k);
 
 describe("the search index", () => {
@@ -24,18 +28,60 @@ describe("the search index", () => {
     expect(latency.subtitle).toBe("The average is lying");
   });
 
-  it("fills cheatsheet numbers and leaves no placeholder, ** or backtick", () => {
+  it("fills cheatsheet numbers and leaves no ** or backtick", () => {
     for (const d of byKind("lesson"))
       for (const s of d.sheet!)
         for (const line of [s.heading, ...s.lines]) {
-          expect(line, d.href).not.toMatch(/\{[A-Za-z][A-Za-z0-9]*(?::[^{}]*)?\}/);
           expect(line, d.href).not.toContain("**");
           expect(line, d.href).not.toContain("`");
         }
-    // A stage lesson's numbers come from its model, as on its cheatsheet page.
+    // A stage lesson's numbers come from its model, as on its cheatsheet page: none of its outputs is left unfilled.
+    for (const l of lessons) {
+      const d = byKind("lesson").find((x) => x.href === `/${l.home}/${l.slug}`);
+      if (!d) continue;
+      const outputs = l.model.run({ ...l.model.defaults, ...l.cheatsheetInputs });
+      for (const line of d.sheet!.flatMap((s) => [s.heading, ...s.lines])) for (const m of line.matchAll(/\{([A-Za-z][A-Za-z0-9]*)/g)) expect(m[1]! in outputs, `${d.href}: ${line}`).toBe(false);
+    }
     const withNumbers = byKind("lesson").filter((d) => lessons.some((l) => `/${l.home}/${l.slug}` === d.href && l.cheatsheet.some((c) => c.text.some((t) => /\{[A-Za-z]/.test(t)))));
     expect(withNumbers.length).toBeGreaterThan(0);
     for (const d of withNumbers) expect(d.sheet!.flatMap((s) => s.lines).join(" "), d.href).toMatch(/\d/);
+  });
+
+  it("keeps the literal braces a cheatsheet page shows, rather than turning them into …", () => {
+    const keys = byKind("lesson").find((d) => d.href === "/apis/api-keys")!;
+    expect(keys.sheet!.flatMap((s) => s.lines).join(" ")).toContain("DELETE /v1/keys/{id}");
+    const ladder = byKind("lesson").find((d) => d.href === "/dsa/word-ladder")!;
+    expect(ladder.sheet!.flatMap((s) => s.lines).join(" ")).toContain("seen = {begin}");
+  });
+
+  it("fills DSA cheatsheet numbers as the cheatsheet page does", () => {
+    for (const l of dsaLessons) {
+      const d = byKind("lesson").find((x) => x.href === `/${l.home}/${l.slug}`)!;
+      const counts = cheatsheetCounts(l, dsaCode[l.slug]!.algos);
+      const lines = d.sheet!.flatMap((s) => s.lines);
+      for (const c of l.cheatsheet) for (const t of c.text) expect(lines, d.href).toContain(plainText(fillOutputs(t, counts)));
+      for (const line of lines) for (const m of line.matchAll(/\{([A-Za-z][A-Za-z0-9]*)/g)) expect(m[1]! in counts, `${d.href}: ${line}`).toBe(false);
+    }
+  });
+
+  it("indexes a DSA lesson's pattern card, time and space, and questions to ask, as its cheatsheet page shows them", () => {
+    const l = dsaLessons.find((x) => x.slug === "two-pointers")!;
+    const d = byKind("lesson").find((x) => x.href === "/dsa/two-pointers")!;
+    const headings = d.sheet!.map((s) => s.heading);
+    expect(headings.slice(0, 3)).toEqual(["When to reach for it", "Time and space", "Questions to ask"]);
+    const card = d.sheet![0]!.lines;
+    expect(card[0]).toBe(`Signal: ${l.card!.signal}`);
+    expect(card.map((x) => x.split(":")[0])).toEqual(["Signal", "Reach for", "Ask yourself", "Why it works", "Trap"]);
+    expect(d.sheet![1]!.lines).toContain("Two pointers: O(n) time, O(1) extra space");
+    expect(d.sheet![2]!.lines).toEqual(l.ask);
+  });
+
+  it("indexes a task lesson's syntax card and Watch out, as its cheatsheet page shows them", () => {
+    for (const l of [...sqlLessons, ...apiLessons, ...linuxLessons]) {
+      const d = byKind("lesson").find((x) => x.href === `/${l.home}/${l.slug}`)!;
+      expect(d.sheet![0], d.href).toEqual({ heading: "Syntax", lines: [plainText(l.syntax.code)] });
+      expect(d.sheet!.at(-1), d.href).toEqual({ heading: "Watch out", lines: [plainText(l.mistake)] });
+    }
   });
 
   it("lists the eight challenges and free build, every component card, the DSA guides, the subjects and the main pages", () => {

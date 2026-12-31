@@ -71,6 +71,20 @@ describe("site search matching", () => {
     expect(search(small, "free")[0]!.snippet.text).toBe("Every part, your own traffic.");
   });
 
+  it("shows a long summary whole, with its matches marked", () => {
+    const summary = `Pick a shard key that spreads writes evenly. ${"Hot keys pile onto one machine while the rest sit idle, so the busiest shard sets the pace. ".repeat(2)}`.trim();
+    const index = prepareIndex([doc({ id: "sharding", name: "Sharding", summary })]);
+    const [hit] = search(index, "idle");
+    expect(summary.length).toBeGreaterThan(130);
+    expect(hit!.snippet.text).toBe(summary);
+    expect(hit!.snippet.marks.map(([a, b]) => hit!.snippet.text.slice(a, b))).toEqual(["idle"]);
+  });
+
+  it("reads a word typed or pasted with decomposed accents as one word", () => {
+    expect(hrefs("Re\u0301sume\u0301")).toEqual(["/system-design/cafe"]);
+    expect(hrefs("cafe\u0301")).toEqual(["/system-design/cafe"]);
+  });
+
   it("never chokes on empty, punctuation-only, regex-like, very long or non-ASCII queries", () => {
     for (const q of ["", "   ", "...", "(*)", "\\", "[a-", ".*", "?".repeat(5), "x".repeat(5000), "नमस्ते", "🙂"]) expect(() => search(small, q), q).not.toThrow();
     expect(search(small, "")).toEqual([]);

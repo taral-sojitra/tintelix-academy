@@ -29,7 +29,7 @@ export const queueing: Lesson = {
       min: 1,
       max: 4,
       step: 1,
-      readout: "With **{workers}** {workers:worker|workers} on one line, each is **{utilPct}** busy and a request takes **{responseMs}**.",
+      readout: "With **{workers}** {workers:worker|workers} on one line, {workers:it is|each is} **{utilPct}** busy and a request takes **{responseMs}**.",
     },
   },
   steps: queueSteps,

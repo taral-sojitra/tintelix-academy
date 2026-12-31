@@ -51,10 +51,10 @@ const LABEL: Record<SearchDoc["kind"], string> = { lesson: "Lesson", challenge: 
 /** Lower case, with accents taken off ("Résumé" → "resume"). */
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
 
-/** The words of a text, folded, with where each sits in the original. */
+/** The words of a text, folded, with where each sits in the original. A word keeps its accent marks, typed apart or not ("re\u0301sume\u0301"). */
 function wordsOf(text: string): Word[] {
   const out: Word[] = [];
-  for (const m of text.matchAll(/[\p{L}\p{N}]+/gu)) out.push({ w: fold(m[0]), start: m.index!, end: m.index! + m[0].length });
+  for (const m of text.matchAll(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu)) out.push({ w: fold(m[0]), start: m.index!, end: m.index! + m[0].length });
   return out;
 }
 
@@ -202,7 +202,9 @@ function run(index: Prepared, terms: Term[], typos: boolean, folded: string): (H
     const text = shown ? shown[0].text : p.doc.summary;
     const words = shown ? shown[1] : (perField.get(p.fields.find((f) => f.kind === "summary")!) ?? []);
     const marks = [...new Map(words.map((w) => [w.start, [w.start, w.end] as [number, number]])).values()].sort((a, b) => a[0] - b[0]);
-    hits.push({ doc: p.doc, href: toSheet ? p.doc.sheetHref! : p.doc.href, label: toSheet ? "Cheatsheet" : LABEL[p.doc.kind], snippet: cut(text, marks), score });
+    // A summary is shown whole; only a cheatsheet line or an extra is cut around its first match.
+    const whole = !shown || shown[0].kind === "summary";
+    hits.push({ doc: p.doc, href: toSheet ? p.doc.sheetHref! : p.doc.href, label: toSheet ? "Cheatsheet" : LABEL[p.doc.kind], snippet: whole ? { text, marks } : cut(text, marks), score });
   }
   return hits;
 }

@@ -37,7 +37,7 @@ export const subnetSteps: Step[] = [
     title: "Every borrowed bit doubles the subnets",
     short: "Other sizes",
     text: [
-      "A **/{subPrefix}** borrows **{borrowed}** {borrowed:bit|bits}, so **{subnets}** {subnets:subnet|subnets} of **{subnetSize}** addresses, {usable} for devices each. One more bit doubles the count and halves the size.",
+      "A **/{subPrefix}** borrows **{borrowed}** {borrowed:bit|bits}, so **{subnets}** {subnets:subnet|subnets} of **{subnetSize}** addresses, {usable} for devices {subnets:in it|in each}. One more bit doubles the count and halves the size.",
       "A /30 leaves just 4 addresses, 2 usable: exactly enough for the link between two routers, which is what it's used for.",
     ],
     note: { kind: "turn", text: "Drag the prefix and watch the bar split and the two hosts land in the same subnet or different ones." },

@@ -8,7 +8,20 @@ import { SearchButton } from "./SearchButton";
 import { SearchDialog } from "./SearchDialog";
 
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push }) }));
+const nav = vi.hoisted(() => ({ pathname: "/" }));
+vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname, useRouter: () => ({ push }) }));
+// The real link, with the props each result gives it kept for a look.
+const linkProps = vi.hoisted(() => [] as Record<string, unknown>[]);
+vi.mock("next/link", async (importOriginal) => {
+  const { createElement } = await import("react");
+  const real = ((await importOriginal()) as { default: React.ComponentType<Record<string, unknown>> }).default;
+  return {
+    default: (props: Record<string, unknown>) => {
+      linkProps.push(props);
+      return createElement(real, props);
+    },
+  };
+});
 
 const DOCS: SearchDoc[] = [
   { id: "lesson:caching", kind: "lesson", name: "Caching", subtitle: "Survive the flash sale", where: "System Design › Speed", href: "/system-design/caching", summary: "Keep hot data close so the database rests.", sheetHref: "/system-design/caching/cheatsheet", sheet: [{ heading: "Hit rate", lines: ["A 90% hit rate sends one read in ten to the database."] }] },
@@ -20,6 +33,8 @@ const ready = () => Promise.resolve(prepareIndex(DOCS));
 beforeEach(() => {
   push.mockReset();
   forgetIndex();
+  nav.pathname = "/";
+  linkProps.length = 0;
 });
 afterEach(() => {
   cleanup();
@@ -75,6 +90,65 @@ describe("site search", () => {
     expect(dialog()).toBeNull();
   });
 
+  it("opens with / from a slider, a checkbox or a radio button, but not from a text-like field", async () => {
+    mockFetch();
+    render(
+      <>
+        <input type="range" aria-label="slider" />
+        <input type="checkbox" aria-label="tick" />
+        <input type="radio" aria-label="pick" />
+        <input type="email" aria-label="email" />
+        <input type="search" aria-label="find" />
+        <input type="number" aria-label="count" />
+        <SearchButton />
+      </>,
+    );
+    for (const name of ["email", "find", "count"]) fireEvent.keyDown(screen.getByLabelText(name), { key: "/" });
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(dialog()).toBeNull();
+    for (const name of ["slider", "tick", "pick"]) {
+      fireEvent.keyDown(screen.getByLabelText(name), { key: "/" });
+      expect(await screen.findByRole("dialog", { name: "Search" }), name).toBeTruthy();
+      fireEvent.keyDown(box(), { key: "Escape" });
+    }
+  });
+
+  it("ignores a key event with no key, as autofill sends", async () => {
+    mockFetch();
+    render(<SearchButton />);
+    const errors: unknown[] = [];
+    const onError = (e: ErrorEvent) => errors.push(e.error);
+    window.addEventListener("error", onError);
+    // Autofill's keydown has no key at all.
+    const e = new KeyboardEvent("keydown", { bubbles: true, ctrlKey: true });
+    Object.defineProperty(e, "key", { value: undefined });
+    document.body.dispatchEvent(e);
+    window.removeEventListener("error", onError);
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(errors).toEqual([]);
+    expect(dialog()).toBeNull();
+  });
+
+  it("on a Mac, leaves Ctrl+K to a text field and opens with ⌘K there", async () => {
+    mockFetch();
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    render(
+      <>
+        <input aria-label="field" />
+        <SearchButton />
+      </>,
+    );
+    fireEvent.keyDown(screen.getByLabelText("field"), { key: "k", ctrlKey: true });
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(dialog()).toBeNull();
+    fireEvent.keyDown(screen.getByLabelText("field"), { key: "k", metaKey: true });
+    expect(await screen.findByRole("dialog", { name: "Search" })).toBeTruthy();
+    fireEvent.keyDown(box(), { key: "Escape" });
+    // Outside a text field, Ctrl+K still opens search on a Mac.
+    fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
+    expect(await screen.findByRole("dialog", { name: "Search" })).toBeTruthy();
+  });
+
   it("shows examples when empty, and fills the box with one when chosen", async () => {
     render(<SearchDialog onClose={() => {}} loadIndex={ready} />);
     await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
@@ -105,6 +179,126 @@ describe("site search", () => {
     expect(push).toHaveBeenCalledWith("/system-design/cdn");
     expect(onClose).toHaveBeenCalledWith("open");
     expect(options()[0]!.getAttribute("href")).toBe("/system-design/caching");
+  });
+
+  it("leaves the window open when a result is opened in a new tab or window", async () => {
+    const onClose = vi.fn();
+    render(<SearchDialog onClose={onClose} loadIndex={ready} />);
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+    type("cach");
+    for (const mod of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }]) fireEvent.click(options()[1]!, mod);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(dialog()).toBeTruthy();
+    fireEvent.click(options()[1]!);
+    expect(onClose).toHaveBeenCalledWith("open");
+  });
+
+  it("keeps the keyboard in the box after a result is opened in a new tab, even though the click focused the link", async () => {
+    render(<SearchDialog onClose={() => {}} loadIndex={ready} />);
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+    type("cach");
+    // A browser moves focus to a link as it's pressed; a modified or middle click then leaves the page as it is.
+    options()[1]!.focus();
+    fireEvent.click(options()[1]!, { ctrlKey: true });
+    expect(document.activeElement).toBe(box());
+    options()[1]!.focus();
+    fireEvent(options()[1]!, new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 }));
+    expect(document.activeElement).toBe(box());
+  });
+
+  it("goes to a place on this page even when the address already ends in it", async () => {
+    nav.pathname = "/system-design/caching";
+    window.history.replaceState(null, "", "/system-design/caching#hit-rate");
+    const onClose = vi.fn();
+    const docs: SearchDoc[] = [{ id: "component:cache", kind: "component", name: "Cache", where: "Components", href: "/system-design/caching#hit-rate", summary: "Keeps hot data close." }];
+    render(<SearchDialog onClose={onClose} loadIndex={() => Promise.resolve(prepareIndex(docs))} />);
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+    const place = document.createElement("section");
+    place.id = "hit-rate";
+    place.scrollIntoView = vi.fn();
+    document.body.append(place);
+    type("cache");
+    fireEvent.keyDown(box(), { key: "Enter" });
+    // The address wouldn't change, so the router wouldn't move: the page scrolls to the place.
+    expect(place.scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledWith("open");
+    expect(fireEvent.click(options()[0]!)).toBe(false);
+    expect(place.scrollIntoView).toHaveBeenCalledTimes(2);
+    expect(push).not.toHaveBeenCalled();
+    // Another place on the page goes through the router as usual.
+    window.history.replaceState(null, "", "/system-design/caching#edges");
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(push).toHaveBeenCalledWith("/system-design/caching#hit-rate");
+    place.remove();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("lets Escape cancel an input method's word without closing the window", async () => {
+    const onClose = vi.fn();
+    render(<SearchDialog onClose={onClose} loadIndex={ready} />);
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+    type("cach");
+    fireEvent.keyDown(box(), { key: "Escape", isComposing: true });
+    fireEvent.keyDown(box(), { key: "Escape", keyCode: 229 });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(box(), { key: "Escape" });
+    expect(onClose).toHaveBeenCalledWith("dismiss");
+  });
+
+  it("closes as if dismissed when a result is the page you're on, so focus goes back to the Search button", async () => {
+    nav.pathname = "/system-design/caching";
+    const onClose = vi.fn();
+    render(<SearchDialog onClose={onClose} loadIndex={ready} />);
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+    type("cach");
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(onClose).toHaveBeenCalledWith("dismiss");
+    expect(push).not.toHaveBeenCalled();
+    onClose.mockReset();
+    expect(fireEvent.click(options()[0]!)).toBe(false);
+    expect(onClose).toHaveBeenCalledWith("dismiss");
+    // Another page still opens as usual.
+    fireEvent.click(options()[1]!);
+    expect(onClose).toHaveBeenLastCalledWith("open");
+  });
+
+  it("doesn't open a result on Enter while an input method is composing", async () => {
+    const onClose = vi.fn();
+    render(<SearchDialog onClose={onClose} loadIndex={ready} />);
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+    type("cach");
+    fireEvent.keyDown(box(), { key: "Enter", isComposing: true });
+    fireEvent.keyDown(box(), { key: "Enter", keyCode: 229 });
+    expect(push).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("doesn't prefetch result pages while you type", async () => {
+    render(<SearchDialog onClose={() => {}} loadIndex={ready} />);
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+    type("cach");
+    expect(linkProps.length).toBeGreaterThan(0);
+    for (const p of linkProps) expect(p.prefetch).toBe(false);
+  });
+
+  it("cuts a very long query in what's announced", async () => {
+    render(<SearchDialog onClose={() => {}} loadIndex={ready} />);
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+    type("z".repeat(300));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe(`No results for “${"z".repeat(60)}…”`));
+  });
+
+  it("pads the page by the scrollbar's width while open, and puts the padding back on close", async () => {
+    const root = document.documentElement;
+    vi.spyOn(root, "clientWidth", "get").mockReturnValue(985);
+    vi.spyOn(window, "innerWidth", "get").mockReturnValue(1000);
+    document.body.style.paddingRight = "4px";
+    const { unmount } = render(<SearchDialog onClose={() => {}} loadIndex={ready} />);
+    expect(document.body.style.overflow).toBe("hidden");
+    expect(document.body.style.paddingRight).toBe("19px");
+    unmount();
+    expect(document.body.style.paddingRight).toBe("4px");
+    document.body.style.paddingRight = "";
   });
 
   it("makes each result one link that is itself the option", async () => {

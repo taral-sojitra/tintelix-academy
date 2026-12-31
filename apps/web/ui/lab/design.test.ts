@@ -166,6 +166,16 @@ describe("editing a Design Lab design", () => {
     expect(part(fit(gw, recipeRush), "gateway")).toBeUndefined();
   });
 
+  it("keeps a put-back partner linked from the app servers when the save already had that link", () => {
+    const fit = (raw: unknown) => normalise(raw, partnerBreaker.start, { parts: partnerBreaker.parts ?? ["lb", "app", "cache", "db"], partner: true });
+    const parts = [{ id: "users", kind: "users", machines: 0, ...SLOTS.users }, { id: "app", kind: "app", machines: 3, x: 436, y: 174 }, { id: "db", kind: "db", machines: 1, ...SLOTS.db }];
+    // A hand-edited link or a damaged save: the partner's box is gone, its link is still there.
+    const linked = fit({ parts, links: [{ from: "users", to: "app" }, { from: "app", to: "db" }, { from: "app", to: "partner" }] });
+    expect(linkIds(linked)).toContain("app>partner");
+    const unlinked = fit({ parts, links: [{ from: "users", to: "app" }, { from: "app", to: "db" }] });
+    expect(linkIds(unlinked)).toContain("app>partner");
+  });
+
   it("counts the switches as a difference", () => {
     const g = addPart(start, "gateway");
     expect(sameDesign(g, setLimit(g, "gateway", true))).toBe(false);

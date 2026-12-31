@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push: vi.fn() }) }));
@@ -30,7 +30,8 @@ describe("the Search button when the window's code can't download", () => {
     let retry = await screen.findByRole("button", { name: "Try again" });
     expect(screen.getByRole("alert").textContent).toBe("Search couldn't load. Check your connection and try again.");
     expect(screen.getByRole("heading", { name: "The lesson you were on" })).toBeTruthy();
-    expect(document.activeElement).toBe(retry);
+    // The message takes focus in an effect, which can run just after the button first appears.
+    await waitFor(() => expect(document.activeElement).toBe(retry));
     fireEvent.keyDown(retry, { key: "Tab" });
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close" }));
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
