@@ -3107,7 +3107,7 @@ async def lab_final_flow(page):
     # Checkout: the partner is already there; the breaker answers checkouts with the fallback.
     await page.goto(BASE + "/lab/partner-breaker", wait_until="load")
     await page.wait_for_selector(".lab-ready")
-    await expect(box("partner")).to_contain_text("Takes 2,000 ms today")
+    await expect(box("partner")).to_contain_text("Takes 2,000 ms")
     await way_in("Load balancer")
     await box("app").click()
     await more("app servers", 2)
@@ -3117,7 +3117,7 @@ async def lab_final_flow(page):
     await page.get_by_role("button", name="Run load").click()
     await expect(status).to_contain_text("✓ Answers 3,000 of 3,000 a second (500 with the fallback)")
     await expect(passed).to_be_visible()
-    await expect(box("partner")).to_contain_text("Breaker on: not called")
+    await expect(box("partner")).to_contain_text("Not called")
     return "Design Lab, the last three: eight cards; Order confirmations fails p99 without a queue, falls behind on 2 workers and passes on 3; Public API lets the flood through until the gateway's limit is on, then passes; Checkout is 4,229% busy until the breaker answers 500 with the fallback"
 
 

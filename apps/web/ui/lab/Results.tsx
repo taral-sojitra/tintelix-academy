@@ -35,11 +35,6 @@ export function Results({ challenge, design, result, checks }: { challenge: LabC
         <li className={served?.met ? "met" : "unmet"}>
           {mark(served?.met)} {servedLine}
         </li>
-        {flood && (
-          <li className="lab-note-line">
-            {flood.refused > 0 ? `The flooding client got ${num(flood.passed)} a second; ${num(flood.refused)} a second were refused.` : `The flooding client's ${num(flood.offered)} a second all reached the app servers.`}
-          </li>
-        )}
         <li className={p99?.met ? "met" : "unmet"}>
           {mark(p99?.met)} p99: {result.p99 === null ? "climbs without end" : `${result.p99} ms`}
         </li>
@@ -54,6 +49,11 @@ export function Results({ challenge, design, result, checks }: { challenge: LabC
           {mark(machines?.met)} {result.machines} {result.machines === 1 ? "machine" : "machines"}
         </li>
       </ul>
+      {flood && (
+        <p className="lab-verdict">
+          {flood.refused > 0 ? `The flooding client got ${num(flood.passed)} a second; ${num(flood.refused)} a second were refused.` : `The flooding client's ${num(flood.offered)} a second all reached the app servers.`}
+        </p>
+      )}
       {load?.kind === "workers" ? (
         <p className="lab-verdict">
           Overloaded: {partName(design, load.id)}, {pct(load.busy)} busy. {cap(noun)}s pile up in the queue faster than workers can send them.

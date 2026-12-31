@@ -316,9 +316,9 @@ describe("the Design Lab canvas", () => {
 
   it("shows the partner fixed, with its time, and no Remove", () => {
     render(<Harness initial={partnerBreaker.start} challenge={partnerBreaker} />);
-    expect(box("partner").textContent).toContain("Takes 2,000 ms today");
+    expect(box("partner").textContent).toContain("Takes 2,000 ms");
     expect(box("partner").querySelector(".lab-count")).toBeNull();
-    expect(box("partner").getAttribute("aria-label")).toBe("Payment partner, takes 2,000 ms today");
+    expect(box("partner").getAttribute("aria-label")).toBe("Payment partner, takes 2,000 ms");
     expect(links()).toEqual(["app>db", "app>partner", "users>app"]);
     fireEvent.click(box("partner"));
     const panel = screen.getByRole("region", { name: "Payment partner" });
@@ -332,12 +332,12 @@ describe("the Design Lab canvas", () => {
     const shop = (breaker: boolean): LabDesign => ({ ...partnerBreaker.reference, parts: partnerBreaker.reference.parts.map((p) => (p.kind === "app" ? { ...p, breaker } : p)) });
     const on = evaluate(shop(true), partnerBreaker.traffic);
     const a = render(<Harness initial={shop(true)} challenge={partnerBreaker} loads={on.ok ? on.parts : undefined} />);
-    expect(box("partner").querySelector(".lab-busy")!.textContent).toBe("Breaker on: not called");
+    expect(box("partner").querySelector(".lab-busy")!.textContent).toBe("Not called");
     expect(box("partner").querySelector(".lab-busy")!.className).toContain("busy-off");
     a.unmount();
     const off = evaluate(shop(false), partnerBreaker.traffic);
     render(<Harness initial={shop(false)} challenge={partnerBreaker} loads={off.ok ? off.parts : undefined} />);
-    expect(box("partner").querySelector(".lab-busy")!.textContent).toBe("Called by every checkout");
+    expect(box("partner").querySelector(".lab-busy")!.textContent).toBe("Checkouts call it");
     expect(box("app").querySelector(".lab-busy")!.textContent).toBe("Overloaded: 4,229% busy");
   });
 });

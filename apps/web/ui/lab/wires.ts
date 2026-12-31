@@ -29,7 +29,7 @@ export function boxSubs(p: LabPart, traffic?: LabTraffic): string[] {
   if (p.kind === "db" && (p.shards ?? 1) > 1) out.push(`${p.shards} shards`);
   if (p.kind === "gateway" && p.limit) out.push("Limit on");
   if (p.kind === "app" && p.breaker) out.push("Breaker on");
-  if (p.kind === "partner" && traffic?.partner) out.push(`Takes ${num(traffic.partner.slowMs)} ms today`);
+  if (p.kind === "partner" && traffic?.partner) out.push(`Takes ${num(traffic.partner.slowMs)} ms`);
   return out;
 }
 
@@ -60,7 +60,7 @@ const pct = busyPct;
 /** What a box says about its load after a run. */
 export function busyText(l: PartLoad): string {
   // The partner isn't yours: it has no busy figure, only whether checkouts call it.
-  if (l.kind === "partner") return l.onPath ? "Called by every checkout" : "Breaker on: not called";
+  if (l.kind === "partner") return l.onPath ? "Checkouts call it" : "Not called";
   if (!l.onPath) return "Not on the path: it costs machines and does nothing";
   const core = l.primary !== undefined ? `primary ${pct(l.primary)} · replicas ${pct(l.replicas ?? 0)} busy` : `${pct(l.busy)} busy`;
   const text = l.busy >= 1 ? `Overloaded: ${core}` : core[0]!.toUpperCase() + core.slice(1);
