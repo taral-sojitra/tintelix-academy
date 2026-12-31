@@ -1,5 +1,6 @@
 import { SLOTS } from "@tintelix/content/lab";
-import type { LabDesign, LabPartKind, LabTraffic } from "@tintelix/schema";
+import { LabTraffic as TrafficSchema, type LabDesign, type LabPartKind, type LabTraffic } from "@tintelix/schema";
+import type { Store } from "@tintelix/store";
 import { normalise } from "./design";
 
 /** Free build offers every part (the partner comes with the partner extra). */
@@ -45,3 +46,53 @@ export function clampTraffic(t: LabTraffic): LabTraffic {
 
 /** A design repaired to free build's rules: every part and shards allowed, the partner exactly when the traffic has one. */
 export const fitFree = (raw: unknown, traffic: LabTraffic): LabDesign => normalise(raw, FREE_START, { shards: true, parts: FREE_PARTS, partner: !!traffic.partner });
+
+/** Where the one free design is kept. */
+export const freeKey = "lab-free";
+const stashKey = "lab-stash:free";
+
+/** Keeps a save that may not have reached the store, in localStorage, as the page is left. */
+export function stashFree(s: FreeState): void {
+  try {
+    localStorage.setItem(stashKey, JSON.stringify(s));
+  } catch {
+    // Storage blocked or full: the store's own write is all there is.
+  }
+}
+
+function takeStash(): unknown {
+  try {
+    const raw = localStorage.getItem(stashKey);
+    if (raw === null) return null;
+    localStorage.removeItem(stashKey);
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+/** A saved free design and traffic, repaired to free build's rules; null when none was saved or it can't be used. */
+function fit(raw: unknown): FreeState | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  const t = TrafficSchema.safeParse(o.traffic);
+  if (!t.success) return null;
+  const traffic = clampTraffic(t.data);
+  const design = fitFree(o.design, traffic);
+  // The repair hands back the starting design itself only when the saved one can't be used at all.
+  return design === FREE_START ? null : { design, traffic };
+}
+
+/** The free save; a copy kept as the page was last left wins over the store's, and goes into the store. */
+export async function loadFree(store: Store): Promise<FreeState | null> {
+  const stash = fit(takeStash());
+  if (stash) {
+    await writeFree(store, stash).catch(() => {});
+    return stash;
+  }
+  return fit(await store.getPref<unknown>(freeKey, null));
+}
+
+export function writeFree(store: Store, s: FreeState): Promise<void> {
+  return store.setPref(freeKey, s);
+}
