@@ -321,10 +321,10 @@ describe("wording with a slider at 1", () => {
   const stepWith = (l: NonNullable<ReturnType<typeof getLesson>>, bit: string) => l.steps.flatMap((s) => s.text).find((t) => t.includes(bit))!;
 
   it("says 'it is' for one worker in queueing, not 'each is'", () => {
-    const text = filled("system-design", "queueing", { workers: 1 }, (l) => l.controls.workers!.readout);
+    const text = filled("system-design", "queueing", { workers: 1 }, (l) => l.controls.workers!.readout!);
     expect(text).not.toMatch(/each is/);
     expect(text).toMatch(/1\*\* worker on one line, it is/);
-    expect(filled("system-design", "queueing", { workers: 2 }, (l) => l.controls.workers!.readout)).toMatch(/workers on one line, each is/);
+    expect(filled("system-design", "queueing", { workers: 2 }, (l) => l.controls.workers!.readout!)).toMatch(/workers on one line, each is/);
   });
 
   it("doesn't say one server does 'only 1×' the work of one in scaling", () => {
