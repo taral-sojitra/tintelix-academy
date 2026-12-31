@@ -1,8 +1,10 @@
-import { fillOutputs, PLACEHOLDER } from "@tintelix/schema/format";
+import { cheatsheetCounts } from "@tintelix/dsa";
+import type { DsaLesson } from "@tintelix/schema";
+import { fillOutputs } from "@tintelix/schema/format";
 import { components } from "./components";
 import { DSA_PAGES } from "./dsa/pages";
 import { labChallenges } from "./lab";
-import { apiLessons, dsaLessons, lessons, lessonSummaries, linuxLessons, sqlLessons } from "./index";
+import { apiLessons, dsaCode, dsaLessons, lessons, lessonSummaries, linuxLessons, sqlLessons } from "./index";
 import { subjects } from "./subjects";
 
 /** One thing search can find: a lesson (with its cheatsheet), a Lab challenge, a component card, a DSA guide, a subject or a main page. */
@@ -25,11 +27,13 @@ export interface SearchDoc {
   sheet?: { heading: string; lines: string[] }[];
 }
 
-/** Cheatsheet text as plain words: numbers filled in where the lesson has a model, anything left as "…", no ** or backticks. */
+/**
+ * Cheatsheet text as plain words, as its page shows it: numbers filled in where the lesson has them,
+ * literal braces (`/keys/{id}`) left alone, no ** or backticks.
+ */
 function plain(text: string, outputs?: Record<string, number>): string {
   const filled = outputs ? fillOutputs(text, outputs) : text;
   return filled
-    .replace(PLACEHOLDER, "…")
     .replace(/\*\*/g, "")
     .replace(/`/g, "")
     .replace(/\s+/g, " ")
@@ -37,19 +41,44 @@ function plain(text: string, outputs?: Record<string, number>): string {
 }
 
 type AnyLesson = { id: string; promise: string; cheatsheet: { heading: string; text: string[] }[] };
+type Section = { heading: string; lines: string[] };
+
+/** The cards a DSA cheatsheet page shows before its notes: the pattern card, time and space, the questions to ask. */
+function dsaCards(l: DsaLesson): Section[] {
+  const card: [keyof NonNullable<DsaLesson["card"]>, string][] = [
+    ["signal", "Signal"],
+    ["reachFor", "Reach for"],
+    ["askYourself", "Ask yourself"],
+    ["whyItWorks", "Why it works"],
+    ["trap", "Trap"],
+  ];
+  return [
+    ...(l.card ? [{ heading: "When to reach for it", lines: card.map(([k, label]) => plain(`${label}: ${l.card![k]}`)) }] : []),
+    { heading: "Time and space", lines: Object.values(l.runs).map((r) => plain(`${r.label}: ${r.time} time, ${r.space} extra space`)) },
+    ...(l.ask.length ? [{ heading: "Questions to ask", lines: l.ask.map((q) => plain(q)) }] : []),
+  ];
+}
 
 /** Everything search can find, built from the content when the site is built. */
 export function searchDocs(): SearchDoc[] {
   const docs: SearchDoc[] = [];
   const written = new Map<string, AnyLesson>([...sqlLessons, ...apiLessons, ...linuxLessons, ...dsaLessons].map((l) => [l.id, l as AnyLesson]));
   const stage = new Map(lessons.map((l) => [l.id, l]));
+  const task = new Map([...sqlLessons, ...apiLessons, ...linuxLessons].map((l) => [l.id, l]));
+  const dsa = new Map(dsaLessons.map((l) => [l.id, l]));
   for (const s of subjects) {
     for (const l of lessonSummaries(s.id)) {
       // A lesson shared between subjects is listed once, under its home.
       if (!l.available || l.home !== s.id) continue;
       const st = stage.get(l.id);
-      const outputs = st ? st.model.run({ ...st.model.defaults, ...st.cheatsheetInputs }) : undefined;
+      const tl = task.get(l.id);
+      const dl = dsa.get(l.id);
+      // Numbers as the cheatsheet page fills them: a stage lesson's from its model, a DSA lesson's from its runs.
+      const outputs = st ? st.model.run({ ...st.model.defaults, ...st.cheatsheetInputs }) : dl ? cheatsheetCounts(dl, dsaCode[dl.slug]!.algos) : undefined;
       const lesson = (st as AnyLesson | undefined) ?? written.get(l.id);
+      const notes: Section[] = (lesson?.cheatsheet ?? []).map((c) => ({ heading: plain(c.heading, outputs), lines: c.text.map((t) => plain(t, outputs)) }));
+      // The cards around the notes, in the page's order.
+      const sheet = tl ? [{ heading: "Syntax", lines: [plain(tl.syntax.code)] }, ...notes, { heading: "Watch out", lines: [plain(tl.mistake)] }] : dl ? [...dsaCards(dl), ...notes] : notes;
       docs.push({
         id: `lesson:${l.id}`,
         kind: "lesson",
@@ -60,7 +89,7 @@ export function searchDocs(): SearchDoc[] {
         summary: l.summary,
         ...(lesson?.promise ? { extra: lesson.promise } : {}),
         sheetHref: `${l.href}/cheatsheet`,
-        sheet: (lesson?.cheatsheet ?? []).map((c) => ({ heading: plain(c.heading, outputs), lines: c.text.map((t) => plain(t, outputs)) })),
+        sheet,
       });
     }
   }
