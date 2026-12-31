@@ -1,6 +1,6 @@
 import { recipeRush, SLOTS, WORLD, BOX } from "@tintelix/content/lab";
 import type { LabDesign } from "@tintelix/schema";
-import { addPart, hasKind, movePart, normalise, removePart, sameDesign, setMachines, toggleLink } from "./design";
+import { addPart, hasKind, movePart, normalise, removePart, sameDesign, sameLayout, setMachines, setShards, toggleLink } from "./design";
 
 const start = recipeRush.start;
 const linkIds = (d: LabDesign) => d.links.map((l) => `${l.from}>${l.to}`).sort();
@@ -76,5 +76,37 @@ describe("editing a Design Lab design", () => {
     expect(linkIds(n)).toEqual(["app>db", "users>lb"]);
     for (const bad of [null, "x", { parts: "no" }, { parts: [{ id: "q", kind: "queue", machines: 1, x: 0, y: 0 }], links: [] }, { parts: [{ id: "app", kind: "app", machines: 1, x: 0, y: 0 }], links: [] }, { parts: [...start.parts, { ...start.parts[1]!, id: "app2" }], links: [] }])
       expect(normalise(bad, start), JSON.stringify(bad)).toBe(start);
+  });
+
+  it("sets a database's shards within 1..8, and no other part's", () => {
+    const sh = (d: LabDesign) => d.parts.find((p) => p.id === "db")!.shards;
+    expect(sh(setShards(start, "db", 3))).toBe(3);
+    expect(sh(setShards(start, "db", 0)) ?? 1).toBe(1);
+    expect(sh(setShards(start, "db", 12))).toBe(8);
+    expect(setShards(start, "app", 3)).toBe(start);
+    expect(setShards(setShards(start, "db", 2), "db", 2).parts.find((p) => p.id === "db")!.shards).toBe(2);
+  });
+
+  it("normalises shards: keeps a database's, drops another part's, and reads a PR 1 save as one shard", () => {
+    const saved = { parts: start.parts.map((p) => (p.kind === "db" ? { ...p, shards: 3 } : p.kind === "app" ? { ...p, shards: 2 } : p)), links: start.links };
+    const n = normalise(saved, recipeRush.reference);
+    expect(n.parts.find((p) => p.id === "db")!.shards).toBe(3);
+    expect("shards" in n.parts.find((p) => p.id === "app")!).toBe(false);
+    const old = normalise(JSON.parse(JSON.stringify(start)), recipeRush.reference);
+    expect(old.parts.find((p) => p.id === "db")!.shards ?? 1).toBe(1);
+    expect(normalise({ ...saved, parts: saved.parts.map((p) => (p.kind === "db" ? { ...p, shards: 9 } : p)) }, recipeRush.reference)).toBe(recipeRush.reference);
+  });
+
+  it("falls back when a part's id isn't its kind", () => {
+    const bad = { parts: start.parts.map((p) => (p.kind === "db" ? { ...p, id: "cache" } : p)), links: [{ from: "users", to: "app" }, { from: "app", to: "cache" }] };
+    expect(normalise(bad, recipeRush.reference)).toBe(recipeRush.reference);
+  });
+
+  it("counts shards as a difference, and positions only in sameLayout", () => {
+    expect(sameDesign(start, setShards(start, "db", 2))).toBe(false);
+    const moved = movePart(start, "app", 10, 10);
+    expect(sameDesign(start, moved)).toBe(true);
+    expect(sameLayout(start, moved)).toBe(false);
+    expect(sameLayout(start, JSON.parse(JSON.stringify(start)))).toBe(true);
   });
 });
