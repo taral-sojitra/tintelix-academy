@@ -148,7 +148,7 @@ export function DsaLessonView({ slug }: { slug: string }) {
     setAnswers(next);
     void getStore().setPref(`dsa.predict.${lesson.id}`, next);
     // The answer is a Practice attempt too, and a first answer makes the prediction's review card.
-    void recordPrediction(getStore(), lesson.id, step.id, i, i === step.predict!.answer);
+    void recordPrediction(getStore(), lesson, step.id, i, i === step.predict!.answer);
     setFrameIndex((f) => Math.min(f + 1, slice.end));
     setPlaying(true);
   };

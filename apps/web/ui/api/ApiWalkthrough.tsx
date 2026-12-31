@@ -201,7 +201,7 @@ export function ApiWalkthrough({ lesson, send, onStep }: { lesson: ApiLesson; se
         )}
         {step.predict && <StepPredict key={step.id} predict={step.predict} chosen={answers[step.id]} onPick={(i) => {
               setAnswers((a) => ({ ...a, [step.id]: i }));
-              void recordPrediction(getStore(), lesson.id, step.id, i, i === step.predict!.answer);
+              void recordPrediction(getStore(), lesson, step.id, i, i === step.predict!.answer);
             }} />}
       </div>
       {run?.kind === "error" && (
