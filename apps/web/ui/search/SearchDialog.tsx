@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "../Icon";
 import { EXAMPLES, search, type Hit, type Prepared } from "./match";
 import "./search.css";
@@ -109,7 +110,8 @@ export function SearchDialog({ onClose, loadIndex }: Props) {
     }
   };
 
-  return (
+  // Drawn at the end of <body>: the top bar's blur makes it a containing block, so a window inside it would be trapped in the bar.
+  return createPortal(
     <div className="search-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose("dismiss")}>
       <div ref={panel} className="search-dialog" role="dialog" aria-modal="true" aria-label="Search" onKeyDown={trap}>
         <div className="search-field">
@@ -187,6 +189,7 @@ export function SearchDialog({ onClose, loadIndex }: Props) {
           {announce}
         </p>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

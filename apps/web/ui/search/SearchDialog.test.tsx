@@ -118,6 +118,19 @@ describe("site search", () => {
     expect(screen.getByText("No results for “zzzz”", { selector: ".search-note" })).toBeTruthy();
   });
 
+  it("opens over the whole page, not inside the top bar", async () => {
+    mockFetch();
+    render(
+      <header>
+        <SearchButton />
+      </header>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    const d = await screen.findByRole("dialog", { name: "Search" });
+    expect(d.closest("header")).toBeNull();
+    expect(d.parentElement!.parentElement).toBe(document.body);
+  });
+
   it("closes on Esc and puts focus back on the Search button", async () => {
     mockFetch();
     render(<SearchButton />);
