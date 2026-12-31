@@ -68,7 +68,7 @@ export function searchDocs(): SearchDoc[] {
     docs.push({ id: `challenge:${c.id}`, kind: "challenge", name: c.title, where: "Design Lab", href: `/lab/${c.id}`, summary: c.oneLine, extra: c.brief.join(" ") });
   docs.push({ id: "challenge:free-build", kind: "challenge", name: "Free build", where: "Design Lab", href: "/lab/build", summary: "Every part, your own traffic, numbers that change as you build." });
   for (const c of components)
-    docs.push({ id: `component:${c.id}`, kind: "component", name: c.name, where: "Components", href: `/components#${c.id}`, summary: c.oneLine, extra: [...c.useWhen, ...c.tools].join(" ") });
+    docs.push({ id: `component:${c.id}`, kind: "component", name: c.name, where: "Components", href: `/components#${c.id}`, summary: c.oneLine, extra: [...c.useWhen, c.tools.length ? `Tools: ${c.tools.join(", ")}.` : ""].filter(Boolean).join(" ") });
   for (const p of DSA_PAGES) docs.push({ id: `guide:${p.slug}`, kind: "guide", name: p.title, where: "DSA", href: `/dsa/${p.slug}`, summary: p.blurb });
   for (const s of subjects) docs.push({ id: `subject:${s.id}`, kind: "subject", name: s.title, where: "Learn", href: `/${s.id}`, summary: s.blurb });
   docs.push(

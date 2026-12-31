@@ -63,3 +63,11 @@ describe("the search index", () => {
     expect(new Set(docs.map((d) => d.id)).size).toBe(docs.length);
   });
 });
+
+describe("component entries", () => {
+  it("reads a component's tools as a list", () => {
+    const broker = searchDocs().find((d) => d.id === "component:broker" || d.name === "Message broker")!;
+    expect(broker.extra).toMatch(/Tools: Apache Kafka, RabbitMQ, /);
+    expect(broker.extra).toMatch(/\.$/);
+  });
+});
