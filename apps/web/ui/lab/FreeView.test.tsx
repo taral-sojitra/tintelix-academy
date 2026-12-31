@@ -277,6 +277,7 @@ describe("free build", () => {
     const ask = screen.getByRole("group", { name: "Shared design" });
     const open = within(ask).getByRole("button", { name: "Open it" });
     expect(document.getElementById(open.getAttribute("aria-describedby")!)!.textContent).toBe("Open the shared design? It replaces the one on your canvas.");
+    await waitFor(() => expect(document.activeElement).toBe(open));
     fireEvent.click(within(ask).getByRole("button", { name: "Keep mine" }));
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Free build" }));
   });

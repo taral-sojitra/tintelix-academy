@@ -219,11 +219,14 @@ export function FreeView({ store: given, reducedMotion, location }: Props) {
     return () => clearTimeout(t);
   }, [result, state.traffic]);
 
-  /** The link to the design as it is now; the hand-copy box follows later changes. */
-  const link = `${loc.base()}#${encodeShare(state)}`;
+  /**
+   * The link to the design as it is now; the hand-copy box follows later changes. Worked out only once
+   * there's a page address (never while the page is prerendered).
+   */
+  const linkNow = () => `${loc.base()}#${encodeShare(state)}`;
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(link);
+      await navigator.clipboard.writeText(linkNow());
       setCopy("copied");
       setTimeout(() => setCopy((c) => (c === "copied" ? "idle" : c)), 3000);
     } catch {
@@ -328,7 +331,7 @@ export function FreeView({ store: given, reducedMotion, location }: Props) {
           {copy === "manual" && (
             <label className="lab-copy-manual">
               Copy this link
-              <input readOnly value={link} ref={manualField} onFocus={(e) => e.currentTarget.select()} />
+              <input readOnly value={linkNow()} ref={manualField} onFocus={(e) => e.currentTarget.select()} />
             </label>
           )}
           {part && (
