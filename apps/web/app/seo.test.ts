@@ -1,0 +1,91 @@
+// @vitest-environment node
+import type { Metadata } from "next";
+import { describe, expect, it } from "vitest";
+import * as Subject from "./[subject]/page";
+import * as Lesson from "./[subject]/[slug]/page";
+import * as Sheet from "./[subject]/[slug]/cheatsheet/page";
+import * as Cheatsheets from "./cheatsheets/page";
+import * as Components from "./components/page";
+import * as LabChallenge from "./lab/[id]/page";
+import * as Lab from "./lab/page";
+import * as FreeBuild from "./lab/build/page";
+import * as Layout from "./layout";
+import * as Practice from "./practice/page";
+import { fullTitle, SITE_LINE, siteUrl } from "./site";
+
+type Page = { path: string; meta: Metadata };
+type Module<P> = { generateStaticParams: () => P[]; generateMetadata: (a: { params: Promise<P> }) => Promise<Metadata> };
+
+async function dynamic<P extends Record<string, string>>(mod: Module<P>, path: (p: P) => string): Promise<Page[]> {
+  return Promise.all(mod.generateStaticParams().map(async (p) => ({ path: path(p), meta: await mod.generateMetadata({ params: Promise.resolve(p) }) })));
+}
+
+/** Every page the site builds, with its metadata: static pages plus every param each dynamic route builds. */
+export async function allPages(): Promise<Page[]> {
+  return [
+    { path: "/", meta: Layout.metadata },
+    { path: "/practice", meta: Practice.metadata },
+    { path: "/lab", meta: Lab.metadata },
+    { path: "/lab/build", meta: FreeBuild.metadata },
+    { path: "/components", meta: Components.metadata },
+    { path: "/cheatsheets", meta: Cheatsheets.metadata },
+    ...(await dynamic(Subject as unknown as Module<{ subject: string }>, (p) => `/${p.subject}`)),
+    ...(await dynamic(Lesson as unknown as Module<{ subject: string; slug: string }>, (p) => `/${p.subject}/${p.slug}`)),
+    ...(await dynamic(Sheet as unknown as Module<{ subject: string; slug: string }>, (p) => `/${p.subject}/${p.slug}/cheatsheet`)),
+    ...(await dynamic(LabChallenge as unknown as Module<{ id: string }>, (p) => `/lab/${p.id}`)),
+  ];
+}
+
+const titleOf = (m: Metadata) => (typeof m.title === "string" ? fullTitle(m.title) : fullTitle());
+
+describe("what Google and chat apps see", () => {
+  it("gives every page a unique full title", async () => {
+    const pages = await allPages();
+    const titles = pages.map((p) => titleOf(p.meta));
+    const dupes = titles.filter((t, i) => titles.indexOf(t) !== i);
+    expect(dupes).toEqual([]);
+    expect(titleOf(pages[0]!.meta)).toBe("Tintelix: system design, DSA, SQL and more, animated");
+    expect(pages.length).toBe(440);
+  });
+
+  it("gives every page its own description", async () => {
+    const pages = await allPages();
+    const missing = pages.filter((p) => !p.meta.description).map((p) => p.path);
+    const generic = pages.filter((p) => p.path !== "/" && p.meta.description === SITE_LINE).map((p) => p.path);
+    expect(missing).toEqual([]);
+    expect(generic).toEqual([]);
+  });
+
+  it("names each page's own address as canonical, and the preview's", async () => {
+    const bad: string[] = [];
+    for (const { path, meta } of await allPages()) {
+      const og = meta.openGraph as { title?: string; url?: string; siteName?: string } | undefined;
+      const tw = meta.twitter as { card?: string } | undefined;
+      if (meta.alternates?.canonical !== path) bad.push(`${path}: canonical ${String(meta.alternates?.canonical)}`);
+      if (og?.url !== path) bad.push(`${path}: og:url ${og?.url}`);
+      if (og?.title !== titleOf(meta)) bad.push(`${path}: og:title ${og?.title}`);
+      if (og?.siteName !== "Tintelix") bad.push(`${path}: og:site_name ${og?.siteName}`);
+      if (tw?.card !== "summary_large_image") bad.push(`${path}: twitter:card ${tw?.card}`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("titles cheatsheets with their subject", async () => {
+    const pages = await allPages();
+    const of = (path: string) => titleOf(pages.find((p) => p.path === path)!.meta);
+    expect(of("/apis/idempotency/cheatsheet")).toBe("Idempotency cheatsheet · APIs · Tintelix");
+    expect(of("/system-design/idempotency/cheatsheet")).toBe("Idempotency cheatsheet · System Design · Tintelix");
+  });
+
+  it("takes the site address from Vercel's production address, or the vercel.app one", () => {
+    expect(siteUrl({ VERCEL_PROJECT_PRODUCTION_URL: "tintelix.dev" }).href).toBe("https://tintelix.dev/");
+    expect(siteUrl({}).href).toBe("https://tintelix-academy.vercel.app/");
+  });
+
+  it("titles a page that isn't there 'Page not found'", async () => {
+    expect(await Lesson.generateMetadata({ params: Promise.resolve({ subject: "system-design", slug: "no-such-lesson" }) })).toMatchObject({ title: "Page not found" });
+    expect(await Sheet.generateMetadata({ params: Promise.resolve({ subject: "sql", slug: "nope" }) })).toMatchObject({ title: "Page not found" });
+    expect(await Subject.generateMetadata({ params: Promise.resolve({ subject: "nope" }) })).toMatchObject({ title: "Page not found" });
+    expect(await LabChallenge.generateMetadata({ params: Promise.resolve({ id: "nope" }) })).toMatchObject({ title: "Page not found" });
+  });
+});

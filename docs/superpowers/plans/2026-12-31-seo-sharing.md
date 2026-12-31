@@ -20,7 +20,7 @@
 - Home title: "Tintelix: system design, DSA, SQL and more, animated". Template: "%s · Tintelix".
 - Cheatsheet title: "{topic} cheatsheet · {subject}". 404 title: "Page not found". 404 text: "The address may be mistyped, or the page may have moved."
 - Preview images are 1200×630 PNG. `twitter:card` is `summary_large_image`.
-- Sitemap: every built page once (442 today), absolute addresses. Robots disallows `/sandbox/`.
+- Sitemap: every built page once (440 today), absolute addresses. Robots disallows `/sandbox/`.
 - Commits are unsigned. Never commit `apps/web/next-env.d.ts`, `apps/web/AGENTS.md` or `apps/web/e2e/__pycache__`. Don't run prettier.
 
 ## Review Focus
@@ -97,7 +97,7 @@
 - Consumes: `SITE_URL`, `SITE_NAME`, `SITE_LINE`, and Task 1's `allPages()` test helper.
 
 - [ ] **Step 1: Write the failing tests.**
-  - `it("lists every built page in the sitemap once, with absolute addresses")`: `sitemap().map(e => e.url)` equals `allPages().map(p => new URL(p.path, SITE_URL).href)` as sets, with no duplicates, and its length is 442.
+  - `it("lists every built page in the sitemap once, with absolute addresses")`: `sitemap().map(e => e.url)` equals `allPages().map(p => new URL(p.path, SITE_URL).href)` as sets, with no duplicates, and its length is 440.
   - `it("lets crawlers in, except the API sandbox, and points them at the sitemap")`.
   - `it("describes the app for 'Add to home screen'")`: name, short_name, description `SITE_LINE`, `start_url "/"`, `display "standalone"`, `theme_color` and `background_color` from Warm, and 192 and 512 icons whose files exist.
   - `it("has an iPhone icon and a classic favicon")`: the files exist; the PNG header is 180×180; the ICO lists 16, 32 and 48.
@@ -147,7 +147,7 @@
 
 - [ ] **Step 1: Add `seo_flow`.** On the production build:
   - `/robots.txt` has `Disallow: /sandbox/` and the sitemap line.
-  - `/sitemap.xml` has 442 `<loc>` entries.
+  - `/sitemap.xml` has 440 `<loc>` entries.
   - For `/system-design/caching`, `/sql/select/cheatsheet`, `/lab/recipe-rush` and `/practice`: `og:title`, `og:description`, `og:image`, `og:site_name`, `twitter:card` and `link rel=canonical` are set. The canonical uses the site address. `og:image` returns 200, `image/png`, 1200×630.
   - `/no-such-page` and `/system-design/no-such-lesson` are titled "Page not found · Tintelix" and show the new text.
   - `/apple-icon.png`, `/favicon.ico` and `/manifest.webmanifest` return 200.
@@ -159,5 +159,5 @@
 
 - `timeout 590 pnpm vitest run`, `pnpm -w run lint` and `pnpm typecheck` all pass.
 - `(cd apps/web && timeout 590 pnpm build)` builds every preview image statically; `light.py` is clean.
-- The phone crawl (`/tmp/audit/crawl.py phone`) finds no errors, and no duplicate titles across the 442 pages.
+- The phone crawl (`/tmp/audit/crawl.py phone`) finds no errors, and no duplicate titles across the 440 pages.
 - Smoke on production passes: `seo_flow lesson_flow home_start_here practice_flow lab_flow sql_cheatsheet site_search_flow components_fit`.

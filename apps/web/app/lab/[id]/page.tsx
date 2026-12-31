@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { NOT_FOUND, pageMeta } from "../../site";
 import { notFound } from "next/navigation";
 import { getLesson } from "@tintelix/content";
 import { getLabChallenge, labChallenges } from "@tintelix/content/lab";
@@ -12,7 +13,8 @@ export function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  return { title: getLabChallenge((await params).id)?.title ?? "Design Lab" };
+  const c = getLabChallenge((await params).id);
+  return c ? pageMeta({ title: c.title, description: c.oneLine, path: `/lab/${c.id}` }) : NOT_FOUND;
 }
 
 /** One Design Lab challenge. The lessons it uses are looked up here, so the page's own code stays small. */

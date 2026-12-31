@@ -10,7 +10,7 @@ People find Tintelix on Google, and a lesson shared on WhatsApp or LinkedIn show
 
 1. **The site's own address.** `metadataBase` comes from Vercel's production address (`VERCEL_PROJECT_PRODUCTION_URL`), falling back to `tintelix-academy.vercel.app`, so a future custom domain is picked up without a code change.
 2. **Sitemap and robots, generated at build.**
-   - `/sitemap.xml` lists every page (442 today: Home, Practice, Lab, free build, 8 challenges, Components, Cheatsheets, 7 subjects, every lesson and DSA guide, every cheatsheet). It is built from the same content as the pages, so new lessons join on their own, and lists no address twice.
+   - `/sitemap.xml` lists every page (440 today: Home, Practice, Lab, free build, 8 challenges, Components, Cheatsheets, 7 subjects, every lesson and DSA guide, every cheatsheet). It is built from the same content as the pages, so new lessons join on their own, and lists no address twice.
    - `/robots.txt` allows everything except the API practice sandbox (`/sandbox/`) and points to the sitemap.
 3. **A preview card for every page.**
    - Lessons, cheatsheets, subjects and Lab challenges each get their own 1200×630 image, made at build with Next's built-in image generator and the site's own fonts. The image shows the logo with "Tintelix · {subject}", the hook title, the topic, and "Watch it move →", on Warm's colours.
@@ -53,7 +53,7 @@ People find Tintelix on Google, and a lesson shared on WhatsApp or LinkedIn show
   - the sitemap matches the set of built pages exactly, once each, with absolute addresses;
   - robots and the manifest are as above;
   - every page has a unique full title, its own description and a canonical address.
-- A smoke flow on the production build checks `/robots.txt`, `/sitemap.xml` (442 entries), a lesson's tags, its preview image (200, `image/png`, 1200×630), the 404 title, the iPhone icon, the favicon and the manifest.
+- A smoke flow on the production build checks `/robots.txt`, `/sitemap.xml` (440 entries), a lesson's tags, its preview image (200, `image/png`, 1200×630), the 404 title, the iPhone icon, the favicon and the manifest.
 - Preview images are checked by eye for a lesson, a cheatsheet, a subject, a challenge and the site card.
 
 ## Left to the builder

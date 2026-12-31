@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { NOT_FOUND, pageMeta } from "../../site";
 import { notFound } from "next/navigation";
 import { apiLessons, DSA_PAGES, dsaLessons, getApiLesson, getDsaLesson, getLesson, getLinuxLesson, getSqlLesson, getSubject, isDsaPage, lessonFacts, lessonSummaries, lessons, linuxLessons, sqlLessons } from "@tintelix/content";
 import { Icon } from "../../../ui/Icon";
@@ -28,9 +29,10 @@ type Params = Promise<{ subject: string; slug: string }>;
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { subject, slug } = await params;
   const page = subject === "dsa" ? DSA_PAGES.find((p) => p.slug === slug) : undefined;
-  if (page) return { title: `${page.title} (DSA)`, description: page.blurb };
+  const path = `/${subject}/${slug}`;
+  if (page) return pageMeta({ title: `${page.title} (DSA)`, description: page.blurb, path });
   const lesson = lessonFacts(subject, slug);
-  return lesson ? { title: `${lesson.title} (${lesson.topic})`, description: lesson.promise } : {};
+  return lesson ? pageMeta({ title: `${lesson.title} (${lesson.topic})`, description: lesson.promise, path }) : NOT_FOUND;
 }
 
 export default async function LessonPage({ params }: { params: Params }) {

@@ -14,11 +14,14 @@ import "@tintelix/theme/theme.css";
 import "@tintelix/stage/stage.css";
 import "./globals.css";
 import { TopBar } from "../ui/TopBar";
+import { HOME_TITLE, pageMeta, SITE_LINE, SITE_URL } from "./site";
 import { THEME_SCRIPT } from "../ui/theme";
 
 export const metadata: Metadata = {
-  title: { default: "Tintelix: learn system design by watching it move", template: "%s · Tintelix" },
-  description: "Interactive, animated lessons in system design, networks, APIs, Linux, microservices, SQL and DSA.",
+  ...pageMeta({ description: SITE_LINE, path: "/" }),
+  metadataBase: SITE_URL,
+  title: { default: HOME_TITLE, template: "%s · Tintelix" },
+  applicationName: "Tintelix",
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };

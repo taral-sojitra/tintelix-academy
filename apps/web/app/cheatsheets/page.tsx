@@ -1,9 +1,10 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { pageMeta } from "../site";
 import { DSA_PAGES, lessonSummaries, subjects } from "@tintelix/content";
 import { Icon } from "../../ui/Icon";
 
-export const metadata: Metadata = { title: "Cheatsheets" };
+export const metadata: Metadata = pageMeta({ title: "Cheatsheets", description: "One page per lesson: the idea, the numbers and the trap, to keep and come back to before an interview.", path: "/cheatsheets" });
 
 const patterns = DSA_PAGES.find((p) => p.slug === "patterns")!;
 
