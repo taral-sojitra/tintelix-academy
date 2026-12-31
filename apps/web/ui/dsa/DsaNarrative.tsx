@@ -70,7 +70,7 @@ export function DsaTrack({ steps, current, onGo }: { steps: DsaStep[]; current: 
       <ol style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
         {steps.map((s, i) => (
           <li key={s.id}>
-            <button type="button" className={`st${i < current ? " done" : ""}${i === current ? " cur" : ""}`} aria-current={i === current ? "step" : undefined} aria-label={`Step ${i + 1}: ${s.title}`} onClick={() => onGo(i)}>
+            <button type="button" className={`st${i < current ? " done" : ""}${i === current ? " cur" : ""}`} aria-current={i === current ? "step" : undefined} aria-label={`Step ${i + 1}: ${s.short}`} title={s.title} onClick={() => onGo(i)}>
               <b>
                 <Icon name={i < current ? "check" : PART[s.part].icon} />
               </b>

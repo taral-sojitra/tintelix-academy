@@ -280,16 +280,25 @@ describe("the Design Lab canvas", () => {
 
   it("offers only the challenge's parts in the palette, with workers' capacity from the job", () => {
     const a = render(<Harness initial={orderEmails.start} challenge={orderEmails} />);
-    expect(palette().map((b) => b.getAttribute("aria-label"))).toEqual(["Load balancer", "App server", "Database", "Message queue", "Workers"]);
+    expect(palette().map((b) => b.querySelector("b")!.textContent)).toEqual(["Load balancer", "App server", "Database", "Message queue", "Workers"]);
+    // Named by what it shows (WCAG 2.5.3): the part's name; its note is the description, not part of the name.
+    for (const b of palette()) {
+      const name = b.querySelector("b")!.textContent!;
+      expect(b.hasAttribute("aria-label")).toBe(false);
+      expect(b.dataset.kind).toBeTruthy();
+      expect(screen.getByRole("button", { name })).toBe(b);
+      const note = document.getElementById(b.getAttribute("aria-describedby")!)!;
+      expect(note.classList.contains("lab-add-note") && note.textContent!.length > 0).toBe(true);
+    }
     expect(note("Workers")).toBe("About 200 emails a second per machine");
     expect(note("Message queue")).toBe("About 50,000 messages a second per machine");
     a.unmount();
     const b = render(<Harness initial={apiFlood.start} challenge={apiFlood} />);
-    expect(palette().map((x) => x.getAttribute("aria-label"))).toEqual(["Load balancer", "API gateway", "App server", "Database"]);
+    expect(palette().map((x) => x.querySelector("b")!.textContent)).toEqual(["Load balancer", "API gateway", "App server", "Database"]);
     expect(note("API gateway")).toBe("About 20,000 requests a second per machine");
     b.unmount();
     render(<Harness initial={partnerBreaker.start} challenge={partnerBreaker} />);
-    expect(palette().map((x) => x.getAttribute("aria-label"))).toEqual(["Load balancer", "App server", "Database"]);
+    expect(palette().map((x) => x.querySelector("b")!.textContent)).toEqual(["Load balancer", "App server", "Database"]);
   });
 
   it('switches the gateway\'s rate limit and the app servers\' breaker in the panel, and shows "Limit on" and "Breaker on" on the boxes', () => {

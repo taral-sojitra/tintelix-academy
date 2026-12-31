@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { evaluate, PARTS, type LabResult } from "@tintelix/content/lab";
+import { evaluate, type LabResult } from "@tintelix/content/lab";
 import type { LabDesign } from "@tintelix/schema";
 import type { Store } from "@tintelix/store";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -215,7 +215,7 @@ export function FreeView({ store: given, reducedMotion, location }: Props) {
     const gone = selected ? state.design.parts.find((p) => p.id === selected && !next.design.parts.some((q) => q.id === p.id)) : undefined;
     if (gone) {
       setSelected(null);
-      focusNext.current = `.lab-palette button[aria-label="${PARTS[gone.kind].name}"]`;
+      focusNext.current = `.lab-palette button[data-kind="${gone.kind}"]`;
     }
     const added = next.design.parts.find((p) => !state.design.parts.some((q) => q.id === p.id));
     if (added && added.kind !== "partner") focusNext.current = `.lab-inner[data-editable] .lab-box[data-part="${added.id}"]`;

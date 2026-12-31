@@ -131,7 +131,7 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
     const gone = selected ? save.design.parts.find((p) => p.id === selected && !design.parts.some((q) => q.id === p.id)) : undefined;
     if (gone) {
       setSelected(null);
-      focusNext.current = `.lab-palette button[aria-label="${PARTS[gone.kind].name}"]`;
+      focusNext.current = `.lab-palette button[data-kind="${gone.kind}"]`;
     }
     const added = design.parts.find((p) => !save.design.parts.some((q) => q.id === p.id));
     if (added) focusNext.current = `.lab-inner[data-editable] .lab-box[data-part="${added.id}"]`;
