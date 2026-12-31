@@ -21,7 +21,7 @@
 .sql-tasks li.cur > button { border-color: var(--primary); background: var(--primary-soft); color: var(--ink); }
 .tk-no { width: 24px; height: 24px; border-radius: 99px; display: grid; place-items: center; border: 1px solid var(--border-strong); font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--muted); background: var(--surface); }
 .tk-no svg.i { width: 14px; height: 14px; }
-.sql-tasks li.done .tk-no { background: var(--green); border-color: var(--green); color: #fff; }
+.sql-tasks li.done .tk-no { background: var(--green-ink); border-color: var(--green-ink); color: #fff; }
 .tk-help { display: grid; gap: 8px; margin-top: 8px; }
 .tk-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 .tk-hint { font-size: 13.5px; color: var(--ink-2); padding: 8px 10px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--border); }
@@ -40,7 +40,7 @@
 .sql-clauses li + li::before { content: "→"; color: var(--label); font-size: 12px; margin-right: 4px; }
 .sql-clauses button { font-family: var(--mono); font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; }
 .sql-clauses button.past { color: var(--primary-ink); background: var(--primary-soft); border-color: color-mix(in srgb, var(--primary) 30%, var(--border)); }
-.sql-clauses button.cur { color: #fff; background: var(--primary); border-color: var(--primary); }
+.sql-clauses button.cur { color: #fff; background: var(--primary-fill); border-color: var(--primary-fill); }
 .sql-stage-ctrls { display: flex; gap: 6px; }
 .sql-stage-ctrls .ctrl:disabled { opacity: .4; cursor: not-allowed; }
 .sql-note { font-size: 14px; color: var(--hud-ink); min-height: 1.4em; }
@@ -187,12 +187,12 @@
 .req-ends span { padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); }
 .walk-requests ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .walk-requests li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); }
-.req-no { grid-row: span 2; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--primary); color: #fff; font: 700 12px/1 var(--mono); }
+.req-no { grid-row: span 2; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--primary-fill); color: #fff; font: 700 12px/1 var(--mono); }
 .req-sql { font: 500 12.5px/1.4 var(--mono); overflow-wrap: anywhere; }
 .req-back { font-size: 12.5px; color: var(--green-ink); }
 .req-back::before { content: "← "; }
 .req-count { margin: 0; font: 600 13px/1.3 var(--mono); color: var(--hud-ink); }
-.pin { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 5px; padding: 0 4px; border-radius: 9px; background: var(--primary); color: #fff; font: 700 11px/1 var(--mono); vertical-align: middle; }
+.pin { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 5px; padding: 0 4px; border-radius: 9px; background: var(--primary-fill); color: #fff; font: 700 11px/1 var(--mono); vertical-align: middle; }
 td > .pin:first-child { margin: 0 6px 0 0; }
 .walk-callouts { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .walk-callouts li { display: flex; gap: 8px; align-items: baseline; font-size: 14px; color: var(--ink-2); }

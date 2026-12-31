@@ -25,7 +25,7 @@ svg.i { width: 16px; height: 16px; flex: none; }
 .btn:hover { text-decoration: none; border-color: var(--faint); }
 .btn:active { transform: translateY(1px); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
-.btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn.primary { background: var(--primary-fill); border-color: var(--primary-fill); color: #fff; }
 .btn.primary:hover { background: var(--primary-ink); border-color: var(--primary-ink); }
 .btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
 .btn.ghost:hover { background: var(--surface-2); color: var(--ink); }
@@ -95,7 +95,7 @@ svg.i { width: 16px; height: 16px; flex: none; }
 }
 .hero-how li::before {
   content: counter(how); position: absolute; left: 14px; top: 12px; width: 24px; height: 24px; border-radius: 50%;
-  display: grid; place-items: center; font-family: var(--mono); font-size: 12px; font-weight: 600; background: var(--primary); color: #fff;
+  display: grid; place-items: center; font-family: var(--mono); font-size: 12px; font-weight: 600; background: var(--primary-fill); color: #fff;
 }
 .hero-how b { color: var(--node-ink); }
 
@@ -157,11 +157,11 @@ svg.i { width: 16px; height: 16px; flex: none; }
 .comp { display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); scroll-margin-top: 80px; }
 .comp-head { display: flex; gap: 12px; align-items: center; }
 .comp-head h3 { font-size: 19px; }
-.comp-icon { width: 42px; height: 42px; border-radius: 11px; display: grid; place-items: center; color: #fff; background: var(--primary); }
+.comp-icon { width: 42px; height: 42px; border-radius: 11px; display: grid; place-items: center; color: #fff; background: var(--primary-fill); }
 .comp-icon svg.i { width: 22px; height: 22px; }
 .comp-icon.cat-traffic { background: var(--cyan); }
 .comp-icon.cat-storage { background: var(--green); }
-.comp-icon.cat-compute { background: var(--primary); }
+.comp-icon.cat-compute { background: var(--primary-fill); }
 .comp-icon.cat-messaging { background: var(--violet); }
 .comp-icon.cat-reliability { background: var(--amber); }
 .comp-icon.cat-security { background: var(--red); }
