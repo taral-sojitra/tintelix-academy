@@ -5,16 +5,17 @@ import { LabDesign as DesignSchema, type LabDesign, type LabPartKind } from "@ti
 
 const clampX = (x: number) => Math.round(Math.max(0, Math.min(WORLD.w - BOX.w, x)));
 const clampY = (y: number) => Math.round(Math.max(0, Math.min(WORLD.h - BOX.h, y)));
-const clampMachines = (kind: LabPartKind, n: number) => (kind === "users" ? 0 : Math.max(1, Math.min(PARTS[kind].maxMachines, Math.round(n))));
+/** Users and the payment partner stand for things outside the design: they have no machines. */
+const clampMachines = (kind: LabPartKind, n: number) => (kind === "users" || kind === "partner" ? 0 : Math.max(1, Math.min(PARTS[kind].maxMachines, Math.round(n))));
 
 const MAX_SHARDS = 8;
 const clampShards = (n: number) => Math.max(1, Math.min(MAX_SHARDS, Math.round(n)));
 
 export const hasKind = (d: LabDesign, kind: LabPartKind) => d.parts.some((p) => p.kind === kind);
 
-/** Adds a part of `kind` (one per kind, never a second Users) at its slot or where it was dropped. */
+/** Adds a part of `kind` (one per kind, never a second Users, never the partner) at its slot or where it was dropped. */
 export function addPart(d: LabDesign, kind: LabPartKind, at?: { x: number; y: number }): LabDesign {
-  if (kind === "users" || hasKind(d, kind)) return d;
+  if (kind === "users" || kind === "partner" || hasKind(d, kind)) return d;
   const { x, y } = at ?? SLOTS[kind];
   return { ...d, parts: [...d.parts, { id: kind, kind, machines: 1, x: clampX(x), y: clampY(y) }] };
 }
@@ -38,6 +39,26 @@ export function setShards(d: LabDesign, id: string, n: number): LabDesign {
   return { ...d, parts: d.parts.map((q) => (q.id === id ? { ...q, shards: clampShards(n) } : q)) };
 }
 
+/** Turns a part's switch on or off: `kind` is the only kind that has it. */
+function setSwitch(d: LabDesign, id: string, kind: LabPartKind, name: "limit" | "breaker", on: boolean): LabDesign {
+  const p = d.parts.find((q) => q.id === id);
+  if (!p || p.kind !== kind || !!p[name] === on) return d;
+  return {
+    ...d,
+    parts: d.parts.map((q) => {
+      if (q.id !== id) return q;
+      const { [name]: _, ...rest } = q;
+      return on ? { ...rest, [name]: true } : rest;
+    }),
+  };
+}
+
+/** An API gateway's rate limit: each client gets 100 a second. */
+export const setLimit = (d: LabDesign, id: string, on: boolean) => setSwitch(d, id, "gateway", "limit", on);
+
+/** App servers' circuit breaker on calls to the payment partner. */
+export const setBreaker = (d: LabDesign, id: string, on: boolean) => setSwitch(d, id, "app", "breaker", on);
+
 /** Turns a link off when it's there, on when the rules allow it. Users send to one place only. */
 export function toggleLink(d: LabDesign, from: string, to: string): LabDesign {
   if (d.links.some((l) => l.from === from && l.to === to)) return { ...d, links: d.links.filter((l) => !(l.from === from && l.to === to)) };
@@ -48,17 +69,17 @@ export function toggleLink(d: LabDesign, from: string, to: string): LabDesign {
 
 export function removePart(d: LabDesign, id: string): LabDesign {
   const p = d.parts.find((q) => q.id === id);
-  if (!p || p.kind === "users") return d;
+  if (!p || p.kind === "users" || p.kind === "partner") return d;
   return { parts: d.parts.filter((q) => q.id !== id), links: d.links.filter((l) => l.from !== id && l.to !== id) };
 }
 
 const key = (d: LabDesign) =>
   JSON.stringify([
-    d.parts.map((p) => `${p.id}:${p.kind}:${p.machines}:${p.shards ?? 1}`).sort(),
+    d.parts.map((p) => `${p.id}:${p.kind}:${p.machines}:${p.shards ?? 1}:${p.limit ? "limit" : ""}:${p.breaker ? "breaker" : ""}`).sort(),
     d.links.map((l) => `${l.from}>${l.to}`).sort(),
   ]);
 
-/** The same parts, machines, shards and links, wherever the boxes sit. */
+/** The same parts, machines, shards, switches and links, wherever the boxes sit. */
 export const sameDesign = (a: LabDesign, b: LabDesign) => key(a) === key(b);
 
 const place = (d: LabDesign) => JSON.stringify(d.parts.map((p) => `${p.id}@${p.x},${p.y}`).sort());
@@ -66,20 +87,36 @@ const place = (d: LabDesign) => JSON.stringify(d.parts.map((p) => `${p.id}@${p.x
 /** The same design with every box in the same place: Start over has nothing to undo. */
 export const sameLayout = (a: LabDesign, b: LabDesign) => sameDesign(a, b) && place(a) === place(b);
 
-/** A saved design made safe to use: repaired where it can be, otherwise `fallback`. Shards stay only where the challenge offers them. */
-export function normalise(raw: unknown, fallback: LabDesign, opts: { shards?: boolean } = {}): LabDesign {
+/**
+ * A saved design made safe to use: repaired where it can be, otherwise `fallback`. Given the challenge's
+ * `parts`, only those kinds stay (with Users); given `partner`, the payment partner is put back where
+ * the challenge has one and dropped where it hasn't. Shards stay only where the challenge offers them,
+ * the rate limit only on a gateway, and the breaker only on app servers in a challenge with a partner.
+ */
+export function normalise(raw: unknown, fallback: LabDesign, opts: { shards?: boolean; parts?: LabPartKind[]; partner?: boolean } = {}): LabDesign {
   const allowShards = opts.shards ?? true;
+  const allowBreaker = opts.partner ?? true;
   const parsed = DesignSchema.safeParse(raw);
   if (!parsed.success) return fallback;
-  const { parts, links } = parsed.data;
-  const kinds = parts.map((p) => p.kind);
+  const kinds = parsed.data.parts.map((p) => p.kind);
   // One box per kind, named by its kind (as `addPart` names them), and Users always there.
-  if (new Set(kinds).size !== kinds.length || parts.some((p) => p.id !== p.kind) || !kinds.includes("users")) return fallback;
+  if (new Set(kinds).size !== kinds.length || parsed.data.parts.some((p) => p.id !== p.kind) || !kinds.includes("users")) return fallback;
+  const keep = (kind: LabPartKind) => kind === "users" || (kind === "partner" ? (opts.partner ?? !opts.parts) : !opts.parts || opts.parts.includes(kind));
+  const parts = parsed.data.parts.filter((p) => keep(p.kind));
+  if (opts.partner && !parts.some((p) => p.kind === "partner")) parts.push({ id: "partner", kind: "partner", machines: 0, ...SLOTS.partner });
   let d: LabDesign = {
-    parts: parts.map(({ shards, ...p }) => ({ ...p, machines: clampMachines(p.kind, p.machines), x: clampX(p.x), y: clampY(p.y), ...(p.kind === "db" && shards && allowShards ? { shards: clampShards(shards) } : {}) })),
+    parts: parts.map(({ shards, limit, breaker, ...p }) => ({
+      ...p,
+      machines: clampMachines(p.kind, p.machines),
+      x: clampX(p.x),
+      y: clampY(p.y),
+      ...(p.kind === "db" && shards && allowShards ? { shards: clampShards(shards) } : {}),
+      ...(p.kind === "gateway" && limit ? { limit: true } : {}),
+      ...(p.kind === "app" && breaker && allowBreaker ? { breaker: true } : {}),
+    })),
     links: [],
   };
-  // Adding the links one by one keeps only the allowed ones, and Users' last link.
-  for (const l of links) if (!d.links.some((k) => k.from === l.from && k.to === l.to)) d = toggleLink(d, l.from, l.to);
+  // Adding the links one by one keeps only the allowed ones between parts still there, and Users' last link.
+  for (const l of parsed.data.links) if (!d.links.some((k) => k.from === l.from && k.to === l.to)) d = toggleLink(d, l.from, l.to);
   return d;
 }

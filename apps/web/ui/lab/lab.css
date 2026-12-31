@@ -33,7 +33,8 @@
 .lab-dot { stroke: var(--node-bg); stroke-width: 1.5; }
 .lab-dot.d-hit { fill: var(--green); }
 .lab-dot.d-miss, .lab-dot.d-read { fill: var(--amber); }
-.lab-dot.d-write { fill: var(--violet); }
+.lab-dot.d-write, .lab-dot.d-job { fill: var(--violet); }
+.lab-dot.d-flood { fill: color-mix(in srgb, var(--red) 45%, var(--amber)); }
 .lab-dot.d-fail { fill: var(--red); }
 
 .lab-box {
@@ -124,4 +125,8 @@ button.lab-box:active { cursor: grabbing; }
 .lab-card-goals { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .lab-badge { flex: none; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); }
 .lab-card.passed .lab-badge { background: var(--green-soft); border-color: color-mix(in srgb, var(--green) 50%, var(--border)); color: var(--green-ink); }
-.lab-more { margin-top: 18px; color: var(--muted); font-size: 14px; }
+/* The parts PR 3 adds, in colours the first parts don't use. */
+.tx-tile.k-gateway { background: var(--blue); }
+.tx-tile.k-queue { background: color-mix(in srgb, var(--violet) 65%, var(--primary)); }
+.tx-tile.k-workers { background: color-mix(in srgb, var(--primary) 55%, var(--green)); }
+.tx-tile.k-partner { background: color-mix(in srgb, var(--node-sub) 80%, var(--node-ink)); }

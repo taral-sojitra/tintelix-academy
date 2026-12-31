@@ -1,6 +1,7 @@
-import { recipeRush, SLOTS, WORLD, BOX } from "@tintelix/content/lab";
+import { apiFlood, orderEmails, partnerBreaker, recipeRush, SLOTS, WORLD, BOX } from "@tintelix/content/lab";
 import type { LabDesign } from "@tintelix/schema";
-import { addPart, hasKind, movePart, normalise, removePart, sameDesign, sameLayout, setMachines, setShards, toggleLink } from "./design";
+import { loadSave } from "./saved";
+import { addPart, hasKind, movePart, normalise, removePart, sameDesign, sameLayout, setBreaker, setLimit, setMachines, setShards, toggleLink } from "./design";
 
 const start = recipeRush.start;
 const linkIds = (d: LabDesign) => d.links.map((l) => `${l.from}>${l.to}`).sort();
@@ -114,5 +115,68 @@ describe("editing a Design Lab design", () => {
     const saved = { parts: start.parts.map((p) => (p.kind === "db" ? { ...p, shards: 3 } : p)), links: start.links };
     expect("shards" in normalise(saved, recipeRush.reference, { shards: false }).parts.find((p) => p.id === "db")!).toBe(false);
     expect(normalise(saved, recipeRush.reference, { shards: true }).parts.find((p) => p.id === "db")!.shards).toBe(3);
+  });
+
+  const part = (d: LabDesign, id: string) => d.parts.find((p) => p.id === id);
+
+  it("switches a gateway's limit and an app server's breaker, and no other part's", () => {
+    const g = addPart(start, "gateway");
+    const on = setLimit(g, "gateway", true);
+    expect(part(on, "gateway")!.limit).toBe(true);
+    expect(setLimit(on, "gateway", true)).toBe(on);
+    expect("limit" in part(setLimit(on, "gateway", false), "gateway")!).toBe(false);
+    expect(setLimit(g, "app", true)).toBe(g);
+    const b = setBreaker(start, "app", true);
+    expect(part(b, "app")!.breaker).toBe(true);
+    expect("breaker" in part(setBreaker(b, "app", false), "app")!).toBe(false);
+    expect(setBreaker(g, "gateway", true)).toBe(g);
+    expect(setBreaker(start, "db", true)).toBe(start);
+  });
+
+  it("never removes or adds the partner, and keeps it at no machines", () => {
+    const s = partnerBreaker.start;
+    expect(removePart(s, "partner")).toBe(s);
+    expect(addPart(start, "partner")).toBe(start);
+    expect(setMachines(s, "partner", 3)).toBe(s);
+    expect(toggleLink(s, "app", "partner").links).not.toContainEqual({ from: "app", to: "partner" });
+    expect(toggleLink(toggleLink(s, "app", "partner"), "app", "partner").links).toContainEqual({ from: "app", to: "partner" });
+  });
+
+  it("normalises a save to the challenge: drops parts it doesn't offer, puts the partner back, keeps the switches only where they belong", () => {
+    const fit = (raw: unknown, c: typeof recipeRush) => normalise(raw, c.start, { shards: c.shards === true, parts: c.parts ?? ["lb", "app", "cache", "db"], partner: !!c.traffic.partner });
+    const emails = JSON.parse(JSON.stringify(orderEmails.reference)) as LabDesign;
+    const onRecipe = fit(emails, recipeRush);
+    expect(onRecipe.parts.map((p) => p.kind).sort()).toEqual(["app", "db", "lb", "users"]);
+    expect(linkIds(onRecipe)).toEqual(["app>db", "lb>app", "users>lb"]);
+    expect(fit(emails, orderEmails)).toEqual(orderEmails.reference);
+    // A save from before the partner was there, and one with the partner moved and given machines.
+    const noPartner = { parts: [{ id: "users", kind: "users", machines: 0, ...SLOTS.users }, { id: "app", kind: "app", machines: 3, breaker: true, x: 436, y: 174 }, { id: "db", kind: "db", machines: 1, ...SLOTS.db }], links: [{ from: "users", to: "app" }, { from: "app", to: "db" }] };
+    const back = fit(noPartner, partnerBreaker);
+    expect(part(back, "partner")).toEqual({ id: "partner", kind: "partner", machines: 0, ...SLOTS.partner });
+    expect(part(back, "app")!.breaker).toBe(true);
+    const moved = { ...noPartner, parts: [...noPartner.parts, { id: "partner", kind: "partner", machines: 3, x: 700, y: 20 }] };
+    expect(part(fit(moved, partnerBreaker), "partner")).toEqual({ id: "partner", kind: "partner", machines: 0, x: 700, y: 20 });
+    // The partner, the breaker and a misplaced limit go where the challenge has no partner or gateway.
+    const elsewhere = fit({ ...moved, parts: moved.parts.map((p) => (p.kind === "db" ? { ...p, limit: true } : p)) }, apiFlood);
+    expect(part(elsewhere, "partner")).toBeUndefined();
+    expect("breaker" in part(elsewhere, "app")!).toBe(false);
+    expect("limit" in part(elsewhere, "db")!).toBe(false);
+    const gw = JSON.parse(JSON.stringify(apiFlood.reference)) as LabDesign;
+    expect(part(fit(gw, apiFlood), "gateway")!.limit).toBe(true);
+    expect(part(fit(gw, recipeRush), "gateway")).toBeUndefined();
+  });
+
+  it("counts the switches as a difference", () => {
+    const g = addPart(start, "gateway");
+    expect(sameDesign(g, setLimit(g, "gateway", true))).toBe(false);
+    expect(sameDesign(start, setBreaker(start, "app", true))).toBe(false);
+    expect(sameDesign(start, setBreaker(setBreaker(start, "app", true), "app", false))).toBe(true);
+  });
+
+  it("loads a save fitted to its challenge", async () => {
+    const store = { getPref: async () => ({ design: orderEmails.reference, passed: false, touched: true }), setPref: async () => {} } as unknown as Parameters<typeof loadSave>[0];
+    const onPartner = await loadSave(store, partnerBreaker);
+    expect(onPartner.design.parts.map((p) => p.kind).sort()).toEqual(["app", "db", "lb", "partner", "users"]);
+    expect((await loadSave(store, orderEmails)).design).toEqual(orderEmails.reference);
   });
 });

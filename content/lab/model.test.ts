@@ -4,10 +4,10 @@ import { linkProblem, PARTS, SLOTS } from "./parts";
 
 const traffic = { reads: 6000, writes: 300, hitRate: 0.9 };
 
-/** A design from machine counts (0 leaves a kind out) and links written "from>to". */
+/** A design from machine counts (0 leaves a kind out, but a listed partner is always in) and links written "from>to". */
 function d(machines: Partial<Record<LabPartKind, number>>, links: string[]): LabDesign {
   const parts = [{ id: "users", kind: "users" as const, machines: 0, ...SLOTS.users }];
-  for (const [kind, n] of Object.entries(machines) as [LabPartKind, number][]) if (n) parts.push({ id: kind, kind: kind as never, machines: n, ...SLOTS[kind] });
+  for (const [kind, n] of Object.entries(machines) as [LabPartKind, number][]) if (n || kind === "partner") parts.push({ id: kind, kind: kind as never, machines: n, ...SLOTS[kind] });
   return { parts, links: links.map((l) => ({ from: l.split(">")[0]!, to: l.split(">")[1]! })) };
 }
 const ok = (r: LabResult) => {
@@ -25,9 +25,24 @@ describe("the part table and link rules", () => {
     expect(PARTS.db.capacity).toBe(5000);
   });
 
+  it("gives the new parts the spec's capacity", () => {
+    expect(PARTS.gateway.capacity).toBe(20000);
+    expect(PARTS.queue.capacity).toBe(50000);
+    expect(PARTS.workers.capacity).toBe(200);
+    expect(PARTS.gateway.maxMachines).toBe(4);
+    expect(PARTS.queue.maxMachines).toBe(4);
+    expect(PARTS.workers.maxMachines).toBe(20);
+    expect(PARTS.partner.maxMachines).toBe(0);
+  });
+
   it("allows only the spec's links", () => {
     const all = d({ lb: 1, app: 1, cache: 1, db: 1 }, []);
     for (const l of ["users>lb", "users>app", "lb>app", "app>cache", "app>db", "cache>db"]) expect(linkProblem(all, ...(l.split(">") as [string, string])), l).toBeNull();
+    const more = d({ gateway: 1, app: 1, db: 1, queue: 1, workers: 1, partner: 0 }, []);
+    for (const l of ["users>gateway", "gateway>app", "app>queue", "queue>workers", "app>partner"]) expect(linkProblem(more, ...(l.split(">") as [string, string])), l).toBeNull();
+    expect(linkProblem(more, "workers", "db")).toBe("Workers can't send to a database.");
+    expect(linkProblem(more, "queue", "app")).toBe("A message queue can't send to app servers.");
+    expect(linkProblem(more, "partner", "app")).toBe("The payment partner can't send to app servers.");
     expect(linkProblem(all, "cache", "lb")).toBe("A cache can't send to a load balancer.");
     expect(linkProblem(all, "db", "app")).toBe("A database can't send to app servers.");
     expect(linkProblem(all, "app", "users")).toBe("App servers can't send to users.");
@@ -163,5 +178,133 @@ describe("the load model", () => {
     expect(one.parts.db!.busy).toBe(plain.parts.db!.busy);
     expect(one.p99).toBe(plain.p99);
     expect(one.machines).toBe(plain.machines);
+  });
+});
+
+describe("the new parts in the model", () => {
+  const set = (x: LabDesign, id: string, change: Partial<LabDesign["parts"][number]>): LabDesign => ({ ...x, parts: x.parts.map((p) => (p.id === id ? { ...p, ...change } : p)) });
+  const emails = { reads: 2500, writes: 500, hitRate: 0, job: { ms: 40, noun: "email" } };
+  const queued = (workers: number) => d({ lb: 1, app: 3, db: 1, queue: 1, workers }, ["users>lb", "lb>app", "app>db", "app>queue", "queue>workers"]);
+
+  it("counts an inline job in the app servers' work, and a queued one at the workers", () => {
+    const inline = ok(evaluate(d({ lb: 1, app: 5, db: 1 }, ["users>lb", "lb>app", "app>db"]), emails));
+    expect(inline.parts.app!.busy).toBeCloseTo((2500 * 5 + 500 * 45) / (5 * 8000), 9);
+    expect(inline.p99!).toBeGreaterThan(100);
+    expect(inline.jobs).toEqual({ perSec: 500, noun: "email", done: true, workersBusy: null });
+    const q = ok(evaluate(queued(3), emails));
+    expect(q.parts.app!.busy).toBeCloseTo((3000 * 5) / (3 * 8000), 9);
+    expect(q.parts.queue!.busy).toBeCloseTo(500 / 50000, 9);
+    expect(q.parts.workers!.busy).toBeCloseTo((500 * 40) / (3 * 8000), 9);
+    expect(q.p99!).toBeGreaterThan(20);
+    expect(q.p99!).toBeLessThan(32);
+    expect(q.machines).toBe(9);
+    expect(q.jobs).toEqual({ perSec: 500, noun: "email", done: true, workersBusy: q.parts.workers!.busy });
+    expect(q.served).toBe(3000);
+  });
+
+  it("keeps serving requests when the workers fall behind, but the jobs aren't all done", () => {
+    const q = ok(evaluate(queued(2), emails));
+    expect(q.parts.workers!.busy).toBeCloseTo(1.25, 9);
+    expect(q.overloaded).toEqual(["workers"]);
+    expect(q.served).toBeCloseTo(3000, 9);
+    expect(q.p99).not.toBeNull();
+    expect(q.jobs!.done).toBe(false);
+  });
+
+  const flood = { reads: 2000, writes: 400, hitRate: 0, flood: 20000 };
+  const gateways = (limit: boolean) => set(d({ gateway: 2, app: 2, db: 1 }, ["users>gateway", "gateway>app", "app>db"]), "gateway", { limit });
+
+  it("refuses the flood beyond 100 a second at a gateway with the limit on, and counts it nowhere else", () => {
+    const r = ok(evaluate(gateways(true), flood));
+    expect(r.parts.gateway!.busy).toBeCloseTo(22400 / (2 * 20000), 9);
+    expect(r.parts.app!.busy).toBeCloseTo((2400 + 100) * 5 / (2 * 8000), 9);
+    expect(r.parts.db!.busy).toBeCloseTo(2500 / 5000, 9);
+    expect(r.flood).toEqual({ offered: 20000, passed: 100, refused: 19900 });
+    expect(r.offered).toBe(2400);
+    expect(r.served).toBeCloseTo(2400, 9);
+    expect(r.p99!).toBeLessThan(35);
+    expect(r.machines).toBe(5);
+  });
+
+  it("lets the whole flood through a load balancer or a gateway with the limit off", () => {
+    for (const x of [d({ lb: 1, app: 2, db: 1 }, ["users>lb", "lb>app", "app>db"]), gateways(false)]) {
+      const r = ok(evaluate(x, flood));
+      expect(r.parts.app!.busy).toBeCloseTo((22400 * 5) / (2 * 8000), 9);
+      expect(r.flood).toEqual({ offered: 20000, passed: 20000, refused: 0 });
+      expect(r.served).toBeLessThan(2400);
+      expect(r.p99).toBeNull();
+    }
+  });
+
+  it("sends passed flood reads through the cache like other reads", () => {
+    const r = ok(evaluate(d({ lb: 1, app: 3, cache: 1, db: 1 }, ["users>lb", "lb>app", "app>cache", "app>db"]), { reads: 2000, writes: 400, hitRate: 0.5, flood: 1000 }));
+    expect(r.parts.cache!.busy).toBeCloseTo(3000 / 100000, 9);
+    expect(r.parts.db!.busy).toBeCloseTo((1000 + 500 + 400) / 5000, 9);
+    expect(r.served).toBeCloseTo(2400, 9);
+    expect(r.offered).toBe(2400);
+  });
+
+  const checkout = { reads: 2500, writes: 500, hitRate: 0, partner: { slowMs: 2000 } };
+  const shop = (breaker: boolean) => set(d({ lb: 1, app: 3, db: 1, partner: 0 }, ["users>lb", "lb>app", "app>db", "app>partner"]), "app", { breaker });
+
+  it("ties up app servers for the partner's time unless the breaker is on, when checkouts get the fallback", () => {
+    const off = ok(evaluate(shop(false), checkout));
+    expect(off.parts.app!.busy).toBeCloseTo((2500 * 5 + 500 * 2005) / (3 * 8000), 9);
+    expect(off.fallback).toBe(0);
+    expect(off.parts.partner!.onPath).toBe(true);
+    expect(off.machines).toBe(5);
+    const on = ok(evaluate(shop(true), checkout));
+    expect(on.parts.app!.busy).toBeCloseTo((3000 * 5) / (3 * 8000), 9);
+    expect(on.fallback).toBeCloseTo(500, 9);
+    expect(on.served).toBeCloseTo(3000, 9);
+    expect(on.p99!).toBeGreaterThan(20);
+    expect(on.p99!).toBeLessThan(32);
+    expect(on.parts.partner!.onPath).toBe(false);
+  });
+
+  it("says why a design with the new parts can't run", () => {
+    const problem = (x: LabDesign, t: Parameters<typeof evaluate>[1]) => {
+      const r = evaluate(x, t);
+      return r.ok ? null : r.problem;
+    };
+    expect(problem(d({ gateway: 1, app: 1, db: 1 }, ["gateway>app", "app>db"]), flood)).toBe("Users need a way in: connect them to a load balancer, an API gateway or an app server.");
+    expect(problem(d({ gateway: 1, app: 1, db: 1 }, ["users>gateway", "app>db"]), flood)).toBe("The API gateway has nowhere to send requests: connect it to app servers.");
+    expect(problem(d({ lb: 1, app: 1, db: 1, queue: 1, workers: 1 }, ["users>lb", "lb>app", "app>db", "app>queue"]), emails)).toBe("The message queue has no workers: connect it to workers.");
+    expect(problem(d({ lb: 1, app: 1, db: 1, partner: 0 }, ["users>lb", "lb>app", "app>db"]), checkout)).toBe("Checkouts need the payment partner: connect app servers to it.");
+  });
+
+  it("leaves workers with no queue off the path, costing machines", () => {
+    const r = ok(evaluate(d({ lb: 1, app: 5, db: 1, workers: 2 }, ["users>lb", "lb>app", "app>db"]), emails));
+    expect(r.parts.workers!.onPath).toBe(false);
+    expect(r.machines).toBe(9);
+    expect(r.parts.app!.busy).toBeCloseTo((2500 * 5 + 500 * 45) / (5 * 8000), 9);
+    expect(r.jobs!.workersBusy).toBeNull();
+  });
+
+  it("gives no flood, jobs or fallback where the traffic has none", () => {
+    const r = ok(evaluate(REFERENCE, traffic));
+    expect(r.flood).toBeNull();
+    expect(r.jobs).toBeNull();
+    expect(r.fallback).toBe(0);
+    expect(r.classes.every((c) => c.normal)).toBe(true);
+  });
+
+  it("marks the jobs not done when orders fail before the queue", () => {
+    const r = ok(evaluate(d({ app: 1, db: 1, queue: 1, workers: 3 }, ["users>app", "app>db", "app>queue", "queue>workers"]), emails));
+    expect(r.served).toBeLessThan(3000);
+    expect(r.jobs!.workersBusy!).toBeLessThan(1);
+    expect(r.jobs!.done).toBe(false);
+  });
+
+  it("counts what an overloaded front door turns away of the flood", () => {
+    const one = (limit: boolean) => set(d({ gateway: 1, app: 2, db: 1 }, ["users>gateway", "gateway>app", "app>db"]), "gateway", { limit });
+    const off = ok(evaluate(one(false), flood));
+    expect(off.parts.gateway!.busy).toBeCloseTo(1.12, 9);
+    expect(off.flood!.passed).toBeCloseTo(20000 / 1.12, 6);
+    expect(off.flood!.refused).toBeCloseTo(20000 - 20000 / 1.12, 6);
+    const on = ok(evaluate(one(true), flood));
+    expect(on.flood!.passed).toBeCloseTo(100 / 1.12, 6);
+    expect(on.flood!.refused).toBeCloseTo(20000 - 100 / 1.12, 6);
+    expect(ok(evaluate(gateways(true), flood)).flood).toEqual({ offered: 20000, passed: 100, refused: 19900 });
   });
 });

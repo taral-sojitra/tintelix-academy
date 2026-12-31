@@ -26,12 +26,23 @@ describe("the Design Lab page", () => {
     }
   });
 
-  it("lists the five challenges in module order, with the optional goals on each card, and says three more are on the way", async () => {
+  it("lists the eight challenges in module order, with the optional goals on each card, and no \"more on the way\" line", async () => {
     render(<LabIndex store={openStore(new IDBFactory())} />);
     const titles = [...document.querySelectorAll(".lab-card-title")].map((t) => t.textContent);
-    expect(titles).toEqual(["Exam results: 10 am", "Payments: a machine dies", "Recipe site: dinner rush", "Delivery tracking", "Wallet: never show an old balance"]);
+    expect(titles).toEqual([
+      "Exam results: 10 am",
+      "Payments: a machine dies",
+      "Recipe site: dinner rush",
+      "Delivery tracking",
+      "Wallet: never show an old balance",
+      "Order confirmations",
+      "Public API: one client floods it",
+      "Checkout: the partner slows down",
+    ]);
+    expect(screen.getByRole("link", { name: /Order confirmations/ }).textContent).toContain("3,000 requests a second · p99 under 35 ms · every email sent · at most 9 machines");
+    expect(screen.getByRole("link", { name: /Public API/ }).getAttribute("href")).toBe("/lab/api-flood");
     expect(screen.getByRole("link", { name: /Payments: a machine dies/ }).textContent).toContain("3,600 requests a second · p99 under 35 ms · one machine down · at most 8 machines");
     expect(screen.getByRole("link", { name: /Wallet/ }).textContent).toContain("8,000 requests a second · p99 under 35 ms · fresh reads · at most 9 machines");
-    expect(screen.getByText("Three more are on the way: messaging, services and staying up.")).toBeTruthy();
+    expect(screen.queryByText(/on the way/)).toBeNull();
   });
 });

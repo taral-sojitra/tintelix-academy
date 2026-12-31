@@ -16,15 +16,21 @@ export interface DotRoute {
   stopAt: string | null;
 }
 
-/** The dots' routes from a run: each kind of request, split into what got through and what a full part turned away. */
+/**
+ * The dots' routes from a run: each kind of request (the flood and jobs too), split into what got
+ * through and what a full part, or a gateway's limit, turned away. Weights share out every dot.
+ */
 export function dotRoutes(result: LabResult): DotRoute[] {
   if (!result.ok) return [];
   const out: DotRoute[] = [];
+  const total = result.classes.reduce((s, c) => s + c.perSec, 0);
   for (const c of result.classes) {
-    if (c.servedPerSec > 0) out.push({ kind: c.kind, weight: c.servedPerSec / result.offered, links: c.links, stopAt: null });
+    if (c.servedPerSec > 0) out.push({ kind: c.kind, weight: c.servedPerSec / total, links: c.links, stopAt: null });
     if (c.failedAt && c.perSec - c.servedPerSec > 0) {
       const end = c.links.findIndex((l) => l.split(">")[1] === c.failedAt);
-      out.push({ kind: "fail", weight: (c.perSec - c.servedPerSec) / result.offered, links: c.links.slice(0, end + 1), stopAt: c.failedAt });
+      // A part the dot's wires don't reach (a write's queue, say): the dot stops at the end of its wires.
+      const links = end < 0 ? c.links : c.links.slice(0, end + 1);
+      out.push({ kind: "fail", weight: (c.perSec - c.servedPerSec) / total, links, stopAt: end < 0 ? links[links.length - 1]!.split(">")[1]! : c.failedAt });
     }
   }
   return out;

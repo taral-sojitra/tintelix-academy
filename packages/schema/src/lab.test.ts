@@ -15,7 +15,7 @@ const design = {
 describe("Lab schemas", () => {
   it("accepts the recipe design shape and rejects an unknown kind or negative machines", () => {
     expect(LabDesign.safeParse(design).success).toBe(true);
-    expect(LabDesign.safeParse({ ...design, parts: [...design.parts, { id: "q", kind: "queue", machines: 1, x: 0, y: 0 }] }).success).toBe(false);
+    expect(LabDesign.safeParse({ ...design, parts: [...design.parts, { id: "q", kind: "cdn", machines: 1, x: 0, y: 0 }] }).success).toBe(false);
     expect(LabDesign.safeParse({ ...design, parts: [{ ...design.parts[1], machines: -1 }] }).success).toBe(false);
     const challenge = {
       id: "recipe-rush",
@@ -40,5 +40,17 @@ describe("Lab schemas", () => {
     const goals = LabChallenge.shape.goals;
     expect(goals.safeParse({ p99Ms: 35, machines: 8, oneDown: true, freshReads: true }).success).toBe(true);
     expect(goals.safeParse({ p99Ms: 35, machines: 8 }).success).toBe(true);
+  });
+
+  it("accepts the new kinds, switches, traffic fields and parts list", () => {
+    const parts = ["gateway", "queue", "workers", "partner"].map((kind) => ({ id: kind, kind, machines: kind === "partner" ? 0 : 1, x: 0, y: 0 }));
+    expect(LabDesign.safeParse({ parts: [...parts, { id: "g", kind: "gateway", machines: 2, limit: true, x: 0, y: 0 }, { id: "a", kind: "app", machines: 3, breaker: true, x: 0, y: 0 }], links: [] }).success).toBe(true);
+    const traffic = LabChallenge.shape.traffic;
+    expect(traffic.safeParse({ reads: 2500, writes: 500, hitRate: 0, job: { ms: 40, noun: "email" } }).success).toBe(true);
+    expect(traffic.safeParse({ reads: 2000, writes: 400, hitRate: 0, flood: 20000 }).success).toBe(true);
+    expect(traffic.safeParse({ reads: 2500, writes: 500, hitRate: 0, partner: { slowMs: 2000 } }).success).toBe(true);
+    expect(traffic.safeParse({ reads: 2500, writes: 500, hitRate: 0, job: { ms: 0, noun: "email" } }).success).toBe(false);
+    expect(LabChallenge.shape.parts.safeParse(["lb", "gateway", "app", "db"]).success).toBe(true);
+    expect(LabChallenge.shape.parts.safeParse(["lb", "cdn"]).success).toBe(false);
   });
 });

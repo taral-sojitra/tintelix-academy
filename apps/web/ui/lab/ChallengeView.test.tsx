@@ -4,10 +4,10 @@ import { IDBFactory } from "fake-indexeddb";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { deliveryTracking, paymentsFailover, recipeRush, walletFresh } from "@tintelix/content/lab";
-import type { LabChallenge } from "@tintelix/schema";
+import { apiFlood, deliveryTracking, orderEmails, partnerBreaker, paymentsFailover, recipeRush, walletFresh } from "@tintelix/content/lab";
+import type { LabChallenge, LabDesign } from "@tintelix/schema";
 import { openStore, type Store } from "@tintelix/store";
-import { addPart, setMachines } from "./design";
+import { addPart, setLimit, setMachines } from "./design";
 import { ChallengeView } from "./ChallengeView";
 import { labKey } from "./saved";
 
@@ -448,5 +448,149 @@ describe("a Design Lab challenge", () => {
     // The kept copy is used once and then lives in the store like any save.
     await waitFor(async () => expect(((await store.getPref<{ design: { parts: { id: string; y: number }[] } } | null>(labKey("recipe-rush"), null))?.design.parts.find((p) => p.id === "app")?.y)).toBe(recipeRush.start.parts.find((p) => p.id === "app")!.y + 10));
     expect(localStorage.length).toBe(0);
+  });
+
+  const goals = () => [...screen.getByRole("list", { name: "Goals" }).querySelectorAll("li")].map((li) => li.textContent);
+  const more = (name: string, n: number) => {
+    for (let i = 0; i < n; i++) fireEvent.click(screen.getByRole("button", { name: `More ${name}` }));
+  };
+  /** Users → load balancer → app servers, built through the palette and the panel. */
+  const balance = () => {
+    add("Load balancer");
+    pick("users");
+    sendTo("Load balancer");
+    pick("lb");
+    sendTo("App server");
+  };
+
+  it("shows the new goal pills in the spec's order", async () => {
+    const a = viewOf(orderEmails);
+    await loaded();
+    expect(goals()).toEqual(["Serve every request (3,000 a second)", "p99 under 35 ms", "Send every email (500 a second)", "At most 9 machines"]);
+    a.unmount();
+    const b = viewOf(apiFlood);
+    await loaded();
+    expect(goals()).toEqual(["Serve every normal request (2,400 a second)", "p99 under 35 ms", "At most 5 machines"]);
+    b.unmount();
+    viewOf(partnerBreaker);
+    await loaded();
+    expect(goals()).toEqual(["Answer every request (3,000 a second)", "p99 under 35 ms", "At most 5 machines"]);
+  });
+
+  it("reports workers falling behind, word for word", async () => {
+    const two: LabDesign = { ...orderEmails.reference, parts: orderEmails.reference.parts.map((p) => (p.kind === "workers" ? { ...p, machines: 2 } : p)) };
+    await store.setPref(labKey("order-emails"), { design: two, passed: false, touched: true });
+    viewOf(orderEmails);
+    await waitFor(() => expect(box("workers")).toBeTruthy());
+    run();
+    expect(status()).toContain("✓ Serves 3,000 of 3,000 a second");
+    expect(status()).toContain("✗ Workers fall behind: 125% busy, so the queue grows without end");
+    expect(status()).toContain("Overloaded: Workers, 125% busy. Emails pile up in the queue faster than workers can send them.");
+    expect(status()).not.toContain("requests time out");
+    expect(screen.queryByRole("region", { name: "Passed ✓" })).toBeNull();
+  });
+
+  it("reports the flood: normal requests served and what the flooding client got", async () => {
+    await store.setPref(labKey("api-flood"), { design: apiFlood.reference, passed: false, touched: true });
+    const a = viewOf(apiFlood);
+    await waitFor(() => expect(box("gateway")).toBeTruthy());
+    run();
+    expect(status()).toContain("✓ Serves 2,400 of 2,400 normal requests a second");
+    expect(status()).toContain("The flooding client got 100 a second; 19,900 a second were refused.");
+    expect(screen.getByRole("region", { name: "Passed ✓" })).toBeTruthy();
+    a.unmount();
+    await store.setPref(labKey("api-flood"), { design: setLimit(apiFlood.reference, "gateway", false), passed: false, touched: true });
+    viewOf(apiFlood);
+    await waitFor(() => expect(box("gateway")).toBeTruthy());
+    run();
+    expect(status()).toContain("The flooding client's 20,000 a second all reached the app servers.");
+    expect(status()).toMatch(/✗ Serves [\d,]+ of 2,400 normal requests a second/);
+  });
+
+  it("answers checkouts with the fallback once the breaker is on, and passes", async () => {
+    viewOf(partnerBreaker);
+    await loaded();
+    balance();
+    pick("app");
+    more("app servers", 2);
+    run();
+    expect(status()).toMatch(/✗ Answers [\d,]+ of 3,000 a second(?! \()/);
+    expect(status()).not.toContain("with the fallback");
+    fireEvent.click(screen.getByRole("button", { name: "Circuit breaker on calls to the payment partner" }));
+    run();
+    expect(status()).toContain("✓ Answers 3,000 of 3,000 a second (500 with the fallback)");
+    expect(screen.getByRole("region", { name: "Passed ✓" })).toBeTruthy();
+  });
+
+  it("passes Order confirmations with a queue and workers built through the panel", async () => {
+    viewOf(orderEmails);
+    await loaded();
+    balance();
+    pick("app");
+    more("app servers", 2);
+    add("Message queue");
+    pick("app");
+    sendTo("Message queue");
+    add("Workers");
+    pick("queue");
+    sendTo("Workers");
+    pick("workers");
+    more("worker machines", 2);
+    run();
+    expect(status()).toContain("✓ Every email is sent (500 a second)");
+    expect(status()).toContain("✓ 9 machines");
+    const passed = screen.getByRole("region", { name: "Passed ✓" });
+    expect(passed.textContent).toMatch(/The lesson's design: \d+ ms p99 on 9 machines, with worker machines 83% busy\./);
+  });
+
+  it("explains only the parts the challenge offers, with the mixed-work, limit, breaker and job paragraphs where they apply", async () => {
+    const how = () => screen.getByText("How the numbers work").closest("details")!;
+    const items = () => [...how().querySelectorAll("li")].map((li) => li.textContent!.split(":")[0]);
+    const a = viewOf(orderEmails);
+    await loaded();
+    expect(items()).toEqual(["Load balancer", "App server", "Database", "Message queue", "Workers"]);
+    expect(how().textContent).toContain("Workers: about 200 emails a second per machine, working on 8 at once, 40 ms each on average.");
+    expect(how().textContent).toContain("Jobs:");
+    expect(how().textContent).toContain("an approximation");
+    expect(how().textContent).not.toContain("Rate limit:");
+    a.unmount();
+    const b = viewOf(apiFlood);
+    await loaded();
+    expect(items()).toEqual(["Load balancer", "API gateway", "App server", "Database"]);
+    expect(how().textContent).toContain("API gateway: about 20,000 requests a second per machine, working on 16 at once, 0.8 ms each on average.");
+    expect(how().textContent).toContain("Rate limit:");
+    expect(how().textContent).not.toContain("an approximation");
+    b.unmount();
+    const c = viewOf(partnerBreaker);
+    await loaded();
+    expect(items()).toEqual(["Load balancer", "App server", "Database", "Payment partner"]);
+    expect(how().textContent).toContain("Circuit breaker:");
+    expect(how().textContent).toContain("an approximation");
+    c.unmount();
+    viewOf(recipeRush);
+    await loaded();
+    expect(items()).toEqual(["Load balancer", "App server", "Cache", "Database"]);
+    expect(how().textContent).not.toContain("Jobs:");
+    expect(how().textContent).not.toContain("Circuit breaker:");
+  });
+
+  it("says not every email is sent while orders fail, even with the workers keeping up", async () => {
+    const noBalancer: LabDesign = { ...orderEmails.reference, parts: orderEmails.reference.parts.filter((p) => p.kind !== "lb").map((p) => (p.kind === "app" ? { ...p, machines: 1 } : p)), links: [{ from: "users", to: "app" }, ...orderEmails.reference.links.filter((l) => l.from !== "users" && l.from !== "lb")] };
+    await store.setPref(labKey("order-emails"), { design: noBalancer, passed: false, touched: true });
+    viewOf(orderEmails);
+    await waitFor(() => expect(box("workers")).toBeTruthy());
+    run();
+    expect(status()).toContain("✗ Not every email is sent: some orders fail");
+    expect(status()).not.toContain("✓ Every email");
+  });
+
+  it("reports what one overloaded gateway lets through of the flood", async () => {
+    const one: LabDesign = { ...apiFlood.reference, parts: apiFlood.reference.parts.map((p) => (p.kind === "gateway" ? { ...p, machines: 1 } : p)) };
+    await store.setPref(labKey("api-flood"), { design: setLimit(one, "gateway", false), passed: false, touched: true });
+    viewOf(apiFlood);
+    await waitFor(() => expect(box("gateway")).toBeTruthy());
+    run();
+    expect(status()).toContain("The flooding client got 17,857 a second; 2,143 a second were refused.");
+    expect(status()).not.toContain("all reached the app servers");
   });
 });

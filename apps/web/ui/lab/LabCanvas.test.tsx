@@ -3,24 +3,25 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
-import { evaluate, recipeRush, type PartLoad } from "@tintelix/content/lab";
-import type { LabDesign } from "@tintelix/schema";
-import { addPart, setMachines, setShards, toggleLink } from "./design";
+import { apiFlood, evaluate, offeredParts, orderEmails, partnerBreaker, recipeRush, type PartLoad } from "@tintelix/content/lab";
+import type { LabChallenge, LabDesign } from "@tintelix/schema";
+import { addPart, removePart, setMachines, setShards, toggleLink } from "./design";
 import { LabCanvas } from "./LabCanvas";
 import { Palette } from "./Palette";
 import { PartPanel } from "./PartPanel";
 
 let problems: string[] = [];
 
-function Harness({ initial = recipeRush.start, loads }: { initial?: LabDesign; loads?: Record<string, PartLoad> }) {
+function Harness({ initial = recipeRush.start, loads, challenge }: { initial?: LabDesign; loads?: Record<string, PartLoad>; challenge?: LabChallenge }) {
   const [design, setDesign] = useState(initial);
   const [selected, setSelected] = useState<string | null>(null);
   const part = design.parts.find((p) => p.id === selected);
+  const t = challenge?.traffic;
   return (
     <>
-      <Palette design={design} onAdd={(kind, at) => setDesign((d) => addPart(d, kind, at))} />
-      <LabCanvas design={design} selected={selected} onSelect={setSelected} onChange={setDesign} onProblem={(m) => problems.push(m)} loads={loads} label="Your design" />
-      {part && <PartPanel design={design} part={part} onChange={setDesign} shards />}
+      <Palette design={design} onAdd={(kind, at) => setDesign((d) => addPart(d, kind, at))} parts={challenge && offeredParts(challenge)} traffic={t} />
+      <LabCanvas design={design} selected={selected} onSelect={setSelected} onChange={setDesign} onProblem={(m) => problems.push(m)} loads={loads} traffic={t} label="Your design" />
+      {part && <PartPanel design={design} part={part} onChange={setDesign} shards={!challenge} traffic={t} partner={!!t?.partner} parts={challenge && offeredParts(challenge)} />}
       <output data-testid="design">{JSON.stringify(design)}</output>
     </>
   );
@@ -272,5 +273,83 @@ describe("the Design Lab canvas", () => {
     render(<PartPanel design={d} part={d.parts.find((p) => p.id === "db")!} onChange={() => {}} shards />);
     expect(screen.getByRole("button", { name: "More database machines per shard" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Fewer database machines per shard" })).toBeTruthy();
+  });
+
+  const palette = () => [...within(screen.getByRole("group", { name: "Add a part" })).getAllByRole("button")];
+  const note = (name: string) => document.getElementById(within(screen.getByRole("group", { name: "Add a part" })).getByRole("button", { name }).getAttribute("aria-describedby")!)!.textContent;
+
+  it("offers only the challenge's parts in the palette, with workers' capacity from the job", () => {
+    const a = render(<Harness initial={orderEmails.start} challenge={orderEmails} />);
+    expect(palette().map((b) => b.getAttribute("aria-label"))).toEqual(["Load balancer", "App server", "Database", "Message queue", "Workers"]);
+    expect(note("Workers")).toBe("About 200 emails a second per machine");
+    expect(note("Message queue")).toBe("About 50,000 messages a second per machine");
+    a.unmount();
+    const b = render(<Harness initial={apiFlood.start} challenge={apiFlood} />);
+    expect(palette().map((x) => x.getAttribute("aria-label"))).toEqual(["Load balancer", "API gateway", "App server", "Database"]);
+    expect(note("API gateway")).toBe("About 20,000 requests a second per machine");
+    b.unmount();
+    render(<Harness initial={partnerBreaker.start} challenge={partnerBreaker} />);
+    expect(palette().map((x) => x.getAttribute("aria-label"))).toEqual(["Load balancer", "App server", "Database"]);
+  });
+
+  it('switches the gateway\'s rate limit and the app servers\' breaker in the panel, and shows "Limit on" and "Breaker on" on the boxes', () => {
+    const a = render(<Harness initial={addPart(apiFlood.start, "gateway")} challenge={apiFlood} />);
+    fireEvent.click(box("gateway"));
+    const limit = screen.getByRole("button", { name: "Limit each client to 100 a second" });
+    expect(limit.getAttribute("aria-pressed")).toBe("false");
+    expect(box("gateway").textContent).not.toContain("Limit on");
+    fireEvent.click(limit);
+    expect(screen.getByRole("button", { name: "Limit each client to 100 a second" }).getAttribute("aria-pressed")).toBe("true");
+    expect(box("gateway").textContent).toContain("Limit on");
+    expect(box("gateway").getAttribute("aria-label")).toBe("API gateway, 1 machine, limit on");
+    expect(current().parts.find((p) => p.id === "gateway")!.limit).toBe(true);
+    fireEvent.click(box("app"));
+    expect(screen.queryByRole("button", { name: "Circuit breaker on calls to the payment partner" })).toBeNull();
+    a.unmount();
+    render(<Harness initial={partnerBreaker.start} challenge={partnerBreaker} />);
+    fireEvent.click(box("app"));
+    fireEvent.click(screen.getByRole("button", { name: "Circuit breaker on calls to the payment partner" }));
+    expect(screen.getByRole("button", { name: "Circuit breaker on calls to the payment partner" }).getAttribute("aria-pressed")).toBe("true");
+    expect(box("app").textContent).toContain("Breaker on");
+    expect(current().parts.find((p) => p.id === "app")!.breaker).toBe(true);
+  });
+
+  it("shows the partner fixed, with its time, and no Remove", () => {
+    render(<Harness initial={partnerBreaker.start} challenge={partnerBreaker} />);
+    expect(box("partner").textContent).toContain("Takes 2,000 ms");
+    expect(box("partner").querySelector(".lab-count")).toBeNull();
+    expect(box("partner").getAttribute("aria-label")).toBe("Payment partner, takes 2,000 ms");
+    expect(links()).toEqual(["app>db", "app>partner", "users>app"]);
+    fireEvent.click(box("partner"));
+    const panel = screen.getByRole("region", { name: "Payment partner" });
+    expect(panel.textContent).toContain("Today it takes 2,000 ms to answer.");
+    expect(within(panel).queryByRole("button", { name: "Remove" })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: /More/ })).toBeNull();
+    expect(within(panel).getByRole("link", { name: "About this part" }).getAttribute("href")).toBe("/system-design/retries-and-circuit-breakers");
+  });
+
+  it("says what the partner and the workers do after a run, without a busy figure for the partner", () => {
+    const shop = (breaker: boolean): LabDesign => ({ ...partnerBreaker.reference, parts: partnerBreaker.reference.parts.map((p) => (p.kind === "app" ? { ...p, breaker } : p)) });
+    const on = evaluate(shop(true), partnerBreaker.traffic);
+    const a = render(<Harness initial={shop(true)} challenge={partnerBreaker} loads={on.ok ? on.parts : undefined} />);
+    expect(box("partner").querySelector(".lab-busy")!.textContent).toBe("Not called");
+    expect(box("partner").querySelector(".lab-busy")!.className).toContain("busy-off");
+    a.unmount();
+    const off = evaluate(shop(false), partnerBreaker.traffic);
+    render(<Harness initial={shop(false)} challenge={partnerBreaker} loads={off.ok ? off.parts : undefined} />);
+    expect(box("partner").querySelector(".lab-busy")!.textContent).toBe("Checkouts call it");
+    expect(box("app").querySelector(".lab-busy")!.textContent).toBe("Overloaded: 4,229% busy");
+  });
+
+  it("names only parts the challenge offers when there's nothing to connect", () => {
+    const a = render(<Harness initial={removePart(recipeRush.start, "db")} />);
+    fireEvent.click(box("app"));
+    expect(screen.getByRole("group", { name: "Sends requests to" }).textContent).toContain("Nothing to connect yet. Add cache machines or database machines first.");
+    a.unmount();
+    render(<Harness initial={removePart(orderEmails.start, "db")} challenge={orderEmails} />);
+    fireEvent.click(box("app"));
+    expect(screen.getByRole("group", { name: "Sends requests to" }).textContent).toContain("Nothing to connect yet. Add database machines or message queue machines first.");
+    fireEvent.click(box("users"));
+    expect(screen.getByRole("group", { name: "Sends requests to" }).textContent).not.toContain("API gateways");
   });
 });

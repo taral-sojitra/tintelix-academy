@@ -22,8 +22,7 @@ export function LabIndex({ store: given }: { store?: Store } = {}) {
     };
   }, [store]);
   return (
-    <>
-      <ul className="lab-cards">
+    <ul className="lab-cards">
         {labChallenges.map((c) => {
           const s = status[c.id] ?? "Not started";
           return (
@@ -35,14 +34,12 @@ export function LabIndex({ store: given }: { store?: Store } = {}) {
                 </span>
                 <span className="lab-card-line">{c.oneLine}</span>
                 <span className="lab-card-goals">
-                  {[`${num(c.traffic.reads + c.traffic.writes)} requests a second`, `p99 under ${c.goals.p99Ms} ms`, c.goals.oneDown && "one machine down", c.goals.freshReads && "fresh reads", `at most ${c.goals.machines} machines`].filter(Boolean).join(" · ")}
+                  {[`${num(c.traffic.reads + c.traffic.writes)} requests a second`, `p99 under ${c.goals.p99Ms} ms`, c.traffic.job && `every ${c.traffic.job.noun} sent`, c.goals.oneDown && "one machine down", c.goals.freshReads && "fresh reads", `at most ${c.goals.machines} machines`].filter(Boolean).join(" · ")}
                 </span>
               </Link>
             </li>
           );
         })}
-      </ul>
-      <p className="lab-more">Three more are on the way: messaging, services and staying up.</p>
-    </>
+    </ul>
   );
 }

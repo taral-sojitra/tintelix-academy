@@ -9,10 +9,21 @@ function partName(design: LabDesign, id: string, which?: "primary" | "replicas")
   return which ? `${name} (${which === "primary" ? "primary" : "read replicas"})` : name;
 }
 
+const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+
 /** The goals with ✓ or ✗, then the busiest or overloaded part, or why the design can't run. */
-export function Results({ design, result, checks }: { challenge: LabChallenge; design: LabDesign; result: LabResult; checks: GoalCheck[] }) {
+export function Results({ challenge, design, result, checks }: { challenge: LabChallenge; design: LabDesign; result: LabResult; checks: GoalCheck[] }) {
   if (!result.ok) return <p className="lab-cant">{result.problem}</p>;
-  const [served, p99, oneDown, fresh, machines] = (["served", "p99", "oneDown", "fresh", "machines"] as const).map((id) => checks.find((g) => g.id === id));
+  const [served, p99, jobs, oneDown, fresh, machines] = (["served", "p99", "jobs", "oneDown", "fresh", "machines"] as const).map((id) => checks.find((g) => g.id === id));
+  const t = challenge.traffic;
+  // With a flood, only normal requests count; with a partner, some checkouts may be answered with the fallback.
+  const servedLine = t.flood
+    ? `Serves ${num(result.served)} of ${num(result.offered)} normal requests a second`
+    : t.partner
+      ? `Answers ${num(result.served)} of ${num(result.offered)} a second${result.fallback > 0 ? ` (${num(result.fallback)} with the fallback)` : ""}`
+      : `Serves ${num(result.served)} of ${num(result.offered)} a second`;
+  const flood = result.flood;
+  const noun = result.jobs?.noun ?? "job";
   const mark = (met: boolean | undefined) => (met ? "✓" : "✗");
   const over = result.overloaded[0];
   const load = over ? result.parts[over]! : null;
@@ -22,18 +33,32 @@ export function Results({ design, result, checks }: { challenge: LabChallenge; d
     <div className="lab-results">
       <ul className="lab-goal-results">
         <li className={served?.met ? "met" : "unmet"}>
-          {mark(served?.met)} Serves {num(result.served)} of {num(result.offered)} a second
+          {mark(served?.met)} {servedLine}
         </li>
         <li className={p99?.met ? "met" : "unmet"}>
           {mark(p99?.met)} p99: {result.p99 === null ? "climbs without end" : `${result.p99} ms`}
         </li>
+        {jobs && result.jobs && (
+          <li className={jobs.met ? "met" : "unmet"}>
+            {jobs.met ? `✓ Every ${noun} is sent (${num(result.jobs.perSec)} a second)` : jobs.detail ? `✗ ${jobs.detail}` : `✗ Not every ${noun} is sent: some orders fail`}
+          </li>
+        )}
         {oneDown && <li className={oneDown.met ? "met" : "unmet"}>{oneDown.met ? "✓ Works with any one machine down" : `✗ ${oneDown.detail}`}</li>}
         {fresh && <li className={fresh.met ? "met" : "unmet"}>{fresh.met ? "✓ Every read is fresh" : `✗ ${fresh.detail}`}</li>}
         <li className={machines?.met ? "met" : "unmet"}>
           {mark(machines?.met)} {result.machines} {result.machines === 1 ? "machine" : "machines"}
         </li>
       </ul>
-      {load ? (
+      {flood && (
+        <p className="lab-verdict">
+          {flood.refused > 0 ? `The flooding client got ${num(flood.passed)} a second; ${num(flood.refused)} a second were refused.` : `The flooding client's ${num(flood.offered)} a second all reached the app servers.`}
+        </p>
+      )}
+      {load?.kind === "workers" ? (
+        <p className="lab-verdict">
+          Overloaded: {partName(design, load.id)}, {pct(load.busy)} busy. {cap(noun)}s pile up in the queue faster than workers can send them.
+        </p>
+      ) : load ? (
         <p className="lab-verdict">
           Overloaded: {partName(design, load.id, load.primary !== undefined ? ((load.primary ?? 0) >= (load.replicas ?? 0) ? "primary" : "replicas") : undefined)}, {pct(load.busy)} busy. Its line grows without end, so requests time out.
         </p>
