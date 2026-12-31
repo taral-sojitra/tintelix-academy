@@ -3163,7 +3163,7 @@ async def site_search_flow(page):
     # A click on the button, a word typed, a click on the result.
     await button.click()
     await box.fill("chmod")
-    await dialog.get_by_role("option").first.get_by_role("link").click()
+    await dialog.get_by_role("option").first.click()
     await page.wait_for_url(BASE + "/linux/chmod")
     await expect(page.get_by_role("heading", level=1)).to_be_visible()
     return "Site search: Ctrl+K opens it with examples, p99 + Enter opens the latency lesson, / opens and Esc closes it, / in the SQL editor stays a slash, and chmod opens the chmod lesson"

@@ -104,7 +104,23 @@ describe("site search", () => {
     fireEvent.keyDown(box(), { key: "Enter" });
     expect(push).toHaveBeenCalledWith("/system-design/cdn");
     expect(onClose).toHaveBeenCalledWith("open");
-    expect(options()[0]!.querySelector("a")!.getAttribute("href")).toBe("/system-design/caching");
+    expect(options()[0]!.getAttribute("href")).toBe("/system-design/caching");
+  });
+
+  it("makes each result one link that is itself the option", async () => {
+    render(<SearchDialog onClose={() => {}} loadIndex={ready} />);
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+    type("cach");
+    const opts = options();
+    expect(opts.length).toBe(2);
+    for (const o of opts) {
+      expect(o.tagName).toBe("A");
+      expect(o.getAttribute("href")).toMatch(/^\//);
+      expect(o.querySelector("a, button, input")).toBeNull();
+      expect(o.parentElement!.getAttribute("role")).toBe("none");
+    }
+    expect(opts[0]!.getAttribute("aria-selected")).toBe("true");
+    expect(box().getAttribute("aria-activedescendant")).toBe(opts[0]!.id);
   });
 
   it("announces how many results, and says when there are none", async () => {
