@@ -1,0 +1,192 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Icon } from "../Icon";
+import { EXAMPLES, search, type Hit, type Prepared } from "./match";
+import "./search.css";
+
+interface Props {
+  onClose: (why: "dismiss" | "open") => void;
+  loadIndex: () => Promise<Prepared>;
+}
+
+/** A snippet with its matched words in <mark>. */
+function Marked({ snippet }: { snippet: Hit["snippet"] }) {
+  const out: React.ReactNode[] = [];
+  let at = 0;
+  snippet.marks.forEach(([a, b], i) => {
+    if (a > at) out.push(<Fragment key={`t${i}`}>{snippet.text.slice(at, a)}</Fragment>);
+    out.push(<mark key={`m${i}`}>{snippet.text.slice(a, b)}</mark>);
+    at = b;
+  });
+  if (at < snippet.text.length) out.push(<Fragment key="end">{snippet.text.slice(at)}</Fragment>);
+  return <>{out}</>;
+}
+
+const PLACEHOLDER = "Search lessons, cheatsheets and challenges";
+
+/** The search window: a box, examples while it's empty, and results that open with Enter or a click. */
+export function SearchDialog({ onClose, loadIndex }: Props) {
+  const router = useRouter();
+  const [index, setIndex] = useState<Prepared | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [q, setQ] = useState("");
+  const [active, setActive] = useState(0);
+  const [announce, setAnnounce] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+
+  const load = useCallback(() => {
+    setFailed(false);
+    loadIndex().then(setIndex, () => setFailed(true));
+  }, [loadIndex]);
+
+  useEffect(() => {
+    load();
+    input.current?.focus();
+    // The page behind stays still while the window is open.
+    const before = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = before;
+    };
+  }, [load]);
+
+  const query = q.trim();
+  const hits = useMemo(() => (index && query ? search(index, query) : []), [index, query]);
+  useEffect(() => setActive(0), [hits]);
+
+  // The count is said once typing pauses, not on every key.
+  useEffect(() => {
+    if (!index || !query) {
+      setAnnounce("");
+      return;
+    }
+    const t = setTimeout(() => setAnnounce(hits.length ? `${hits.length} ${hits.length === 1 ? "result" : "results"}` : `No results for “${query}”`), 300);
+    return () => clearTimeout(t);
+  }, [hits, index, query]);
+
+  useEffect(() => {
+    document.getElementById(`search-hit-${active}`)?.scrollIntoView?.({ block: "nearest" });
+  }, [active]);
+
+  const open = (h: Hit) => {
+    onClose("open");
+    router.push(h.href);
+  };
+
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      onClose("dismiss");
+    } else if (e.key === "ArrowDown" && hits.length) {
+      e.preventDefault();
+      setActive((a) => (a + 1) % hits.length);
+    } else if (e.key === "ArrowUp" && hits.length) {
+      e.preventDefault();
+      setActive((a) => (a - 1 + hits.length) % hits.length);
+    } else if (e.key === "Enter" && hits[active]) {
+      e.preventDefault();
+      open(hits[active]!);
+    }
+  };
+
+  // Tab and Shift+Tab stay inside the window.
+  const trap = (e: React.KeyboardEvent) => {
+    if (e.key !== "Tab" || !panel.current) return;
+    const items = [...panel.current.querySelectorAll<HTMLElement>("input, button:not([disabled])")];
+    if (!items.length) return;
+    const first = items[0]!;
+    const last = items[items.length - 1]!;
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+
+  return (
+    <div className="search-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose("dismiss")}>
+      <div ref={panel} className="search-dialog" role="dialog" aria-modal="true" aria-label="Search" onKeyDown={trap}>
+        <div className="search-field">
+          <Icon name="search" />
+          <input
+            ref={input}
+            type="search"
+            role="combobox"
+            aria-label={PLACEHOLDER}
+            aria-expanded={hits.length > 0}
+            aria-controls="search-results"
+            aria-autocomplete="list"
+            aria-activedescendant={hits.length ? `search-hit-${active}` : undefined}
+            placeholder={PLACEHOLDER}
+            autoComplete="off"
+            spellCheck={false}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={onKey}
+          />
+          <button type="button" className="btn sm ghost" onClick={() => onClose("dismiss")}>
+            Close
+          </button>
+        </div>
+        {failed ? (
+          <p className="search-note">
+            Search couldn&apos;t load. Check your connection and try again.{" "}
+            <button type="button" className="btn sm" onClick={load}>
+              Try again
+            </button>
+          </p>
+        ) : !index ? (
+          <p className="search-note">Loading…</p>
+        ) : !query ? (
+          <div className="search-examples" role="group" aria-label="Try">
+            <span aria-hidden="true">Try</span>
+            {EXAMPLES.map((x) => (
+              <button
+                key={x}
+                type="button"
+                className="pill"
+                onClick={() => {
+                  setQ(x);
+                  input.current?.focus();
+                }}
+              >
+                {x}
+              </button>
+            ))}
+          </div>
+        ) : hits.length ? null : (
+          <p className="search-note">No results for “{query}”</p>
+        )}
+        <ul id="search-results" className="search-results" role="listbox" aria-label="Results">
+          {hits.map((h, i) => (
+            <li key={`${h.doc.id}:${h.href}`} id={`search-hit-${i}`} role="option" aria-selected={i === active} className={i === active ? "on" : undefined} onMouseMove={() => i !== active && setActive(i)}>
+              <Link href={h.href} tabIndex={-1} onClick={() => onClose("open")}>
+                <span className="search-where">
+                  {h.label} · {h.doc.where}
+                </span>
+                <span className="search-name">
+                  {h.doc.name}
+                  {h.doc.subtitle && <> — {h.doc.subtitle}</>}
+                </span>
+                {h.snippet.text && (
+                  <span className="search-snippet">
+                    <Marked snippet={h.snippet} />
+                  </span>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="sr-only" role="status" aria-live="polite">
+          {announce}
+        </p>
+      </div>
+    </div>
+  );
+}
