@@ -211,7 +211,7 @@ function DsaCheatsheet({ lesson, subject }: { lesson: DsaLesson; subject: { id: 
         ))}
         <section className="sheet-card sheet-wide">
           <h2>{main.label}, in TypeScript</h2>
-          <pre className="sheet-code" aria-label={listing.changed.length ? "Code; highlighted lines are specific to this problem" : "Code"}>
+          <pre className="sheet-code" role="region" tabIndex={0} aria-label={listing.changed.length ? "Code; highlighted lines are specific to this problem" : "Code"}>
             {listing.lines.map((line, i) => (
               <div key={i} className={listing.changed.includes(i + 1) ? "chg" : undefined}>
                 {line || " "}

@@ -64,7 +64,8 @@ export function CodePanel({
         </div>
       </div>
       <div className="dsa-code-wrap">
-        <div className="dsa-code-body" inert={covered || undefined}>
+        {/* Wide code scrolls sideways; as a focusable region a keyboard user can scroll it with the arrow keys. */}
+        <div className="dsa-code-body" inert={covered || undefined} role="region" aria-label="Code listing" tabIndex={covered ? -1 : 0}>
           <ol ref={ref}>
             {listing.lines.map((line, i) => {
               const n = i + 1;

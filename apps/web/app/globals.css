@@ -9,6 +9,8 @@ body {
 h1, h2, h3 { font-family: var(--head); letter-spacing: -0.015em; line-height: 1.2; color: var(--ink); }
 a { color: var(--primary-ink); text-decoration: none; }
 a:hover { text-decoration: underline; }
+/* Links inside running text are underlined, so they don't rely on colour alone (WCAG 1.4.1). */
+.sheet-card a, .sheet-foot a:not(.btn), .comp-used a, .narr-body a { text-decoration: underline; text-underline-offset: 2px; }
 ul, ol { list-style: none; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 6px; }
@@ -231,7 +233,7 @@ svg.i { width: 16px; height: 16px; flex: none; }
 /* SQL cheatsheets: inline code and the syntax card. */
 .sheet-card code { font-family: var(--mono); font-size: .9em; padding: 1px 5px; border-radius: 5px; background: var(--surface-2); border: 1px solid var(--border); color: var(--ink); }
 .sheet-syntax { grid-column: 1 / -1; }
-.sheet-syntax pre { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); overflow-x: auto; font-family: var(--mono); font-size: 13.5px; line-height: 1.55; }
+.sheet-syntax pre { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: 13.5px; line-height: 1.55; }
 .sheet-syntax pre code { padding: 0; border: 0; background: none; }
 
 /* The DSA guides, linked from the subject page. */

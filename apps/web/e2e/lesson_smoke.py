@@ -18,6 +18,9 @@ async def lesson_flow(page):
     await page.goto(BASE + "/system-design/caching", wait_until="load")
     await expect(page.get_by_role("heading", level=1)).to_have_text("Survive the flash sale")
     await page.wait_for_selector(STAGE_READY, timeout=10000)
+    # The diagram is a labelled figure (it holds controls, so it can't be an image).
+    await expect(page.get_by_role("figure", name=re.compile("^Animated diagram:"))).to_have_count(1)
+    assert await page.locator(".stage-host[role=img]").count() == 0
     await page.keyboard.press("ArrowRight")
     await page.keyboard.press("ArrowRight")
     await expect(page.locator(".narr h2")).to_have_text("Cache-aside, in slow motion")

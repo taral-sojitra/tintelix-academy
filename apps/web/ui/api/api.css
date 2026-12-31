@@ -1,7 +1,7 @@
 /* API lessons: the request, the reply and the endpoint list. Layout and walkthrough frame come from sql.css. */
 .walk-panels[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
 .api-reply, .api-request { display: grid; gap: 8px; min-width: 0; }
-.api-msg, .api-body { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); overflow: auto; font: 400 12.5px/1.55 var(--mono); white-space: pre; }
+.api-msg, .api-body { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); overflow: auto; font: 400 12.5px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .api-body { max-height: 320px; }
 .api-status { margin: 0; justify-self: start; padding: 3px 10px; border-radius: 999px; font: 600 13px/1.5 var(--mono); border: 1px solid var(--border); background: var(--surface-2); color: var(--ink); }
 .api-status.st-2 { background: var(--green-soft); color: var(--green-ink); border-color: transparent; }

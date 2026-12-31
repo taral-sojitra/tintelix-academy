@@ -46,7 +46,7 @@ export function ApiFeedbackCard({ feedback, onNext }: { feedback: ApiFeedback | 
       <p>{feedback.message}</p>
       {feedback.diff && feedback.diff.length > 0 && (
         <>
-          <pre className="fb-diff" aria-label="How the body differs">
+          <pre className="fb-diff" role="region" aria-label="How the body differs" tabIndex={0}>
             <code>
               {feedback.diff.map((l, i) => (
                 <span key={i} className={l.op === "-" ? "d-del" : l.op === "+" ? "d-add" : undefined}>

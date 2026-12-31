@@ -14,4 +14,11 @@ describe("a DSA cheatsheet", () => {
     expect(card.textContent).toContain(`${counts.slowSteps} additions`);
     expect(card.textContent).toContain(`${counts.patternSteps} steps`);
   });
+
+  it("lets the keyboard reach and scroll the code listing", async () => {
+    render(await CheatsheetPage({ params: Promise.resolve({ subject: "dsa", slug: "binary-search" }) }));
+    const code = screen.getByRole("region", { name: /^Code/ });
+    expect(code.tagName).toBe("PRE");
+    expect(code.tabIndex).toBe(0);
+  });
 });

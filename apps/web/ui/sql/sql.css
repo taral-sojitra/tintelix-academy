@@ -6,7 +6,7 @@
 .sql-check { grid-area: check; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
 
 .sql-grid code { font-family: var(--mono); font-size: .9em; padding: 1px 5px; border-radius: 5px; background: var(--surface-2); border: 1px solid var(--border); color: var(--ink); }
-.sql-grid pre { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); overflow-x: auto; font-family: var(--mono); font-size: 13px; line-height: 1.55; }
+.sql-grid pre { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: 13px; line-height: 1.55; }
 .sql-grid pre code { padding: 0; border: 0; background: none; font-size: inherit; }
 
 .sql-syntax { display: grid; gap: 8px; padding: 14px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
@@ -155,8 +155,8 @@
 .walk-step h3 { margin: 0; font-size: 21px; line-height: 1.3; }
 .walk-body { margin: 0; color: var(--ink-2); font-size: 15px; line-height: 1.55; }
 .walk-body code, .walk-callouts code, .walk-predict code { font-family: var(--mono); font-size: .9em; padding: 1px 5px; border-radius: 5px; background: var(--surface-2); border: 1px solid var(--border); }
-.walk-sql { margin: 0; padding: 10px 0; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); overflow-x: auto; font: 400 13px/1.6 var(--mono); }
-.walk-sql code span { display: block; padding: 0 14px; white-space: pre; }
+.walk-sql { margin: 0; padding: 10px 0; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); white-space: pre-wrap; overflow-wrap: anywhere; font: 400 13px/1.6 var(--mono); }
+.walk-sql code span { display: block; padding: 0 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .walk-sql code span.hl { background: var(--primary-soft); box-shadow: inset 3px 0 0 var(--primary); font-weight: 600; }
 .walk-predict { display: grid; gap: 10px; padding: 14px 16px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg); }
 .walk-predict.ask { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
