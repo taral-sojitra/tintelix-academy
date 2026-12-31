@@ -17,6 +17,11 @@ import manifest from "./manifest";
 import robots from "./robots";
 import { fullTitle, SITE_LINE, SITE_URL, siteUrl } from "./site";
 import sitemap from "./sitemap";
+import * as SubjectCard from "./[subject]/opengraph-image";
+import * as LessonCard from "./[subject]/[slug]/opengraph-image";
+import * as SheetCard from "./[subject]/[slug]/cheatsheet/opengraph-image";
+import * as ChallengeCard from "./lab/[id]/opengraph-image";
+import * as SiteCard from "./opengraph-image";
 
 type Page = { path: string; meta: Metadata };
 type Module<P> = { generateStaticParams: () => P[]; generateMetadata: (a: { params: Promise<P> }) => Promise<Metadata> };
@@ -123,5 +128,23 @@ describe("what Google and chat apps see", () => {
     const count = ico.readUInt16LE(4);
     const sizes = Array.from({ length: count }, (_, k) => ico[6 + k * 16] || 256).sort((a, b) => a - b);
     expect(sizes).toEqual([16, 32, 48]);
+  });
+
+  it("has a 1200×630 preview card for every lesson, cheatsheet, subject and challenge, and one for the site", () => {
+    const pairs = [
+      [SubjectCard, Subject],
+      [LessonCard, Lesson],
+      [SheetCard, Sheet],
+      [ChallengeCard, LabChallenge],
+    ] as const;
+    for (const [card, page] of pairs) {
+      expect(card.size).toEqual({ width: 1200, height: 630 });
+      expect(card.contentType).toBe("image/png");
+      expect(card.dynamicParams).toBe(false);
+      expect(card.generateStaticParams()).toEqual(page.generateStaticParams());
+      expect(typeof card.default).toBe("function");
+    }
+    expect(SiteCard.size).toEqual({ width: 1200, height: 630 });
+    expect(SiteCard.contentType).toBe("image/png");
   });
 });
