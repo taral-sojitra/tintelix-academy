@@ -13,7 +13,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ subject: string }> }): Promise<Metadata> {
   const s = getSubject((await params).subject);
-  return s ? pageMeta({ title: s.title, description: s.blurb, path: `/${s.id}` }) : NOT_FOUND;
+  return s ? pageMeta({ title: s.title, description: s.blurb, path: `/${s.id}`, ownCard: true }) : NOT_FOUND;
 }
 
 export default async function SubjectPage({ params }: { params: Promise<{ subject: string }> }) {

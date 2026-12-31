@@ -147,4 +147,16 @@ describe("what Google and chat apps see", () => {
     expect(SiteCard.size).toEqual({ width: 1200, height: 630 });
     expect(SiteCard.contentType).toBe("image/png");
   });
+
+  it("names the site card on pages without a card of their own, and no card on pages with one", async () => {
+    // A page's own preview settings replace the inherited ones, so a card-less page must name the site card; a page
+    // with its own card file must name none, or the named card would win over its file.
+    const plain = ["/", "/practice", "/lab", "/lab/build", "/components", "/cheatsheets"];
+    for (const { path, meta } of await allPages()) {
+      const og = meta.openGraph as { images?: unknown } | undefined;
+      const tw = meta.twitter as { images?: unknown } | undefined;
+      const want = plain.includes(path) ? ["/opengraph-image"] : undefined;
+      expect([path, og?.images, tw?.images]).toEqual([path, want, want]);
+    }
+  });
 });

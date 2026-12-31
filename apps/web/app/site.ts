@@ -6,6 +6,8 @@ export const HOME_TITLE = "Tintelix: system design, DSA, SQL and more, animated"
 /** The site's one-line description: Home's, and nobody else's. */
 export const SITE_LINE = "Interactive, animated lessons in system design, networks, APIs, Linux, microservices, SQL and DSA.";
 const TEMPLATE = "%s · Tintelix";
+/** The site-wide preview card (app/opengraph-image.tsx). */
+const SITE_CARD = "/opengraph-image";
 
 /**
  * The site's own address: Vercel's production address when it builds production (a custom domain is picked up
@@ -23,14 +25,17 @@ export function fullTitle(title?: string): string {
 }
 
 /** Everything Google and chat apps read about a page: title, description, canonical address and the preview's text. */
-export function pageMeta({ title, description, path }: { title?: string; description: string; path: string }): Metadata {
+export function pageMeta({ title, description, path, ownCard = false }: { title?: string; description: string; path: string; ownCard?: boolean }): Metadata {
   const full = fullTitle(title);
+  // A page's preview settings replace the inherited ones, so a page without a card of its own names the site card.
+  // A page with its own (an opengraph-image file beside it) names none, or the named one would win over its file.
+  const images = ownCard ? {} : { images: [SITE_CARD] };
   return {
     ...(title ? { title } : {}),
     description,
     alternates: { canonical: path },
-    openGraph: { title: full, description, url: path, siteName: SITE_NAME, type: "website", locale: "en" },
-    twitter: { card: "summary_large_image", title: full, description },
+    openGraph: { title: full, description, url: path, siteName: SITE_NAME, type: "website", locale: "en", ...images },
+    twitter: { card: "summary_large_image", title: full, description, ...images },
   };
 }
 

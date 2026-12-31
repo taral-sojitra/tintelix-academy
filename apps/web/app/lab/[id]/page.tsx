@@ -14,7 +14,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const c = getLabChallenge((await params).id);
-  return c ? pageMeta({ title: c.title, description: c.oneLine, path: `/lab/${c.id}` }) : NOT_FOUND;
+  return c ? pageMeta({ title: c.title, description: c.oneLine, path: `/lab/${c.id}`, ownCard: true }) : NOT_FOUND;
 }
 
 /** One Design Lab challenge. The lessons it uses are looked up here, so the page's own code stays small. */

@@ -30,9 +30,9 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const { subject, slug } = await params;
   const page = subject === "dsa" ? DSA_PAGES.find((p) => p.slug === slug) : undefined;
   const path = `/${subject}/${slug}`;
-  if (page) return pageMeta({ title: `${page.title} (DSA)`, description: page.blurb, path });
+  if (page) return pageMeta({ title: `${page.title} (DSA)`, description: page.blurb, path, ownCard: true });
   const lesson = lessonFacts(subject, slug);
-  return lesson ? pageMeta({ title: `${lesson.title} (${lesson.topic})`, description: lesson.promise, path }) : NOT_FOUND;
+  return lesson ? pageMeta({ title: `${lesson.title} (${lesson.topic})`, description: lesson.promise, path, ownCard: true }) : NOT_FOUND;
 }
 
 export default async function LessonPage({ params }: { params: Params }) {
