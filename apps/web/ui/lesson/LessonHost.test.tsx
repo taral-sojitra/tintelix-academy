@@ -16,6 +16,7 @@ vi.mock("../sql/SqlLessonView", () => ({ SqlLessonView: view("sql") }));
 vi.mock("../api/ApiLessonView", () => ({ ApiLessonView: view("api") }));
 vi.mock("../shell/ShellLessonView", () => ({ ShellLessonView: view("linux") }));
 vi.mock("../dsa/DsaLessonView", () => ({ DsaLessonView: view("dsa") }));
+vi.mock("./LessonWarmer", () => ({ LessonWarmer: (props: { next?: { home: string; slug: string } }) => createElement("i", { "data-warm": props.next ? `${props.next.home}/${props.next.slug}` : "none" }) }));
 
 const file = vi.mocked(lessonFile);
 function ready(value: LoadedLesson): LessonFile {
@@ -56,8 +57,15 @@ describe("LessonHost", () => {
 
   it("shows Loading lesson… while the file loads", () => {
     file.mockReturnValue(Object.assign(new Promise<LoadedLesson>(() => {}), { status: "pending" as const }));
-    render(<LessonHost home="sql" slug="select" components={[]} />);
+    const { container } = render(<LessonHost home="sql" slug="select" components={[]} next={{ home: "sql", slug: "where" }} />);
     expect(screen.getByRole("status").textContent).toBe("Loading lesson…");
+    expect(container.querySelector("[data-warm]"), "nothing is fetched early until this lesson is here").toBeNull();
+  });
+
+  it("fetches the next lesson once this one is here", () => {
+    file.mockReturnValue(ready({ kind: "sql", lesson: getSqlLesson("select")! }));
+    const { container } = render(<LessonHost home="sql" slug="select" components={[]} next={{ home: "sql", slug: "where" }} />);
+    expect(container.querySelector("[data-warm]")!.getAttribute("data-warm")).toBe("sql/where");
   });
 
   it("shows the error state for a load failure, and Try again loads again", async () => {

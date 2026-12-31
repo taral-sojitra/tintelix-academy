@@ -9,6 +9,7 @@ import { ShellLessonView } from "../shell/ShellLessonView";
 import { SqlLessonView } from "../sql/SqlLessonView";
 import { LessonLoadError, lessonFile } from "./lessonFile";
 import { LessonPlayer } from "./LessonPlayer";
+import { LessonWarmer } from "./LessonWarmer";
 
 interface Props {
   home: string;
@@ -24,7 +25,7 @@ interface Props {
  * file and plays it in the view for its kind. Moving between lessons shows "Loading lesson…" only while a file is on
  * its way, and a file that doesn't arrive shows a way to try again.
  */
-export function LessonHost({ home, slug, components }: Props) {
+export function LessonHost({ home, slug, components, next }: Props) {
   return (
     <LoadBoundary>
       <Suspense
@@ -35,6 +36,7 @@ export function LessonHost({ home, slug, components }: Props) {
         }
       >
         <Loaded home={home} slug={slug} components={components} />
+        <LessonWarmer next={next} />
       </Suspense>
     </LoadBoundary>
   );
