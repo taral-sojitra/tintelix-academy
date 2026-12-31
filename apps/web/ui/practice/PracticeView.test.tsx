@@ -34,6 +34,34 @@ describe("the Practice page", () => {
     expect(await screen.findByText(/Answers won't be kept in this browser/)).toBeTruthy();
   });
 
+  it("the blocked-storage note links to what it means", async () => {
+    render(<PracticeView store={openStore(null)} now={now} />);
+    const note = await screen.findByText(/Answers won't be kept in this browser/);
+    expect(note.querySelector("a")!.textContent).toBe("What this means");
+    expect(note.querySelector("a")!.getAttribute("href")).toBe("/progress");
+  });
+
+  it("nudges a backup when there's progress and none in 7 days", async () => {
+    const nudge = "Your progress is only in this browser. Back it up";
+    const store = openStore(new IDBFactory());
+    await store.saveStep("sql-select", 1, 4);
+    const first = render(<PracticeView store={store} now={now} />);
+    const line = await screen.findByText((_, el) => el?.tagName === "P" && el.textContent === nudge);
+    expect(line.querySelector("a")!.getAttribute("href")).toBe("/progress");
+    first.unmount();
+
+    await store.setPref("backup.last", new Date(now.getTime() - 86_400_000).toISOString());
+    const second = render(<PracticeView store={store} now={now} />);
+    await screen.findByRole("heading", { level: 1, name: "Practice" });
+    await screen.findByText("No cards yet").catch(() => null);
+    expect(screen.queryByText((_, el) => el?.tagName === "P" && el.textContent === nudge)).toBeNull();
+    second.unmount();
+
+    render(<PracticeView store={openStore(new IDBFactory())} now={now} />);
+    expect(await screen.findByText("No cards yet")).toBeTruthy();
+    expect(screen.queryByText((_, el) => el?.tagName === "P" && el.textContent === nudge)).toBeNull();
+  });
+
   it("counts due cards and today's new questions on reached steps", async () => {
     const store = openStore(new IDBFactory());
     await withDueCards(store);

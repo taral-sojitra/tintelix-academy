@@ -55,6 +55,9 @@ export default function Home() {
           </article>
         </div>
       </section>
+      <p className="home-progress">
+        Your progress is saved in this browser. <Link href="/progress">Back it up or move it</Link>
+      </p>
     </main>
   );
 }

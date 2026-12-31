@@ -37,7 +37,9 @@ export function LessonList({ subject, title, lessons, current }: { subject: stri
           </ul>
         </section>
       ))}
-      <p className="side-note">Progress is saved in this browser.</p>
+      <p className="side-note">
+        Progress is saved in this browser. <Link href="/progress">Back it up</Link>
+      </p>
     </aside>
   );
 }

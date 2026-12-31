@@ -7,6 +7,7 @@ import { getStore } from "../store";
 import { ANYWAY_LIMIT, loadPractice, nextCardText, type PracticeData, type SessionCard } from "./data";
 import { PRACTICE_HOME } from "./events";
 import { PracticeHeader } from "./PracticeHeader";
+import { needsBackup } from "../progress/backup";
 import { ReviewSession } from "./ReviewSession";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -26,8 +27,11 @@ export function PracticeView({ store: given, now: fixed }: { store?: Store; now?
   const store = given ?? getStore();
   const [data, setData] = useState<PracticeData | null>(null);
   const [session, setSession] = useState<{ cards: SessionCard[]; countNew: boolean } | null>(null);
+  const [nudge, setNudge] = useState(false);
   const reload = useCallback(() => {
-    void loadPractice(store, fixed ?? new Date()).then(setData);
+    const at = fixed ?? new Date();
+    void loadPractice(store, at).then(setData);
+    void store.snapshot().then((s) => setNudge(needsBackup(s, at)));
   }, [store, fixed]);
   useEffect(reload, [reload]);
   // The top bar's Practice tab, clicked here, closes an open session.
@@ -62,7 +66,16 @@ export function PracticeView({ store: given, now: fixed }: { store?: Store; now?
   return (
     <main className="page narrow px-page">
       <PracticeHeader />
-      {data && !data.available && <p className="px-note">Answers won&apos;t be kept in this browser: its storage is blocked or turned off.</p>}
+      {data && !data.available && (
+        <p className="px-note">
+          Answers won&apos;t be kept in this browser: its storage is blocked or turned off. <Link href="/progress">What this means</Link>
+        </p>
+      )}
+      {nudge && (
+        <p className="px-note px-backup">
+          Your progress is only in this browser. <Link href="/progress">Back it up</Link>
+        </p>
+      )}
       {empty && (
         <section className="px-empty">
           <h2>No cards yet</h2>
