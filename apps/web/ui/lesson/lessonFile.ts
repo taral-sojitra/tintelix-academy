@@ -17,8 +17,9 @@ export type LessonFile = Promise<LoadedLesson> & { status?: "pending" | "fulfill
 const files = new Map<string, LessonFile>();
 
 /**
- * The lesson at `/<home>/<slug>`, one promise per lesson for the page's life. A failure is dropped from the cache, so
- * asking again downloads again.
+ * The lesson at `/<home>/<slug>`, one promise per lesson for the page's life. A failure stays, so asking again (React
+ * rendering again once the promise settles) gets the error rather than a fresh download in a loop; `forgetLessonFile`
+ * clears it for Try again.
  */
 export function lessonFile(home: string, slug: string, load: (home: string, slug: string) => Promise<LoadedLesson> = loadLesson): LessonFile {
   const key = `${home}/${slug}`;
@@ -34,7 +35,6 @@ export function lessonFile(home: string, slug: string, load: (home: string, slug
       const reason = new LessonLoadError(key, { cause });
       file.status = "rejected";
       file.reason = reason;
-      if (files.get(key) === file) files.delete(key);
       throw reason;
     },
   );
@@ -43,10 +43,19 @@ export function lessonFile(home: string, slug: string, load: (home: string, slug
   return file;
 }
 
-/** Start downloading a lesson's file early. Paths that are no lesson are ignored; failures surface when it's opened. */
+/** Clears a lesson file that failed, so the next ask downloads it again. A file that loaded, or is loading, stays. */
+export function forgetLessonFile(home: string, slug: string): void {
+  const key = `${home}/${slug}`;
+  if (files.get(key)?.status === "rejected") files.delete(key);
+}
+
+/**
+ * Start downloading a lesson's file early. Paths that are no lesson are ignored. A failed early fetch is cleared, so
+ * opening the lesson tries again (and only that failure is shown).
+ */
 export function warmLesson(home: string, slug: string): void {
   if (!hasLesson(home, slug)) return;
-  lessonFile(home, slug).catch(() => {});
+  lessonFile(home, slug).catch(() => forgetLessonFile(home, slug));
 }
 
 /** Tests only: forget every lesson file. */

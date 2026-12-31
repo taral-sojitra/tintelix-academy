@@ -32,8 +32,7 @@
 .stage-wrap { position: relative; height: clamp(340px, calc(100vh - 455px), 640px); }
 .stage-host { position: absolute; inset: 0; }
 .stage-ctrls { position: absolute; right: 14px; bottom: 12px; z-index: 6; display: flex; gap: 8px; }
-/* While a lesson's file is on its way (moving between lessons), and when it doesn't arrive: sized like the stage. */
-.lesson-loading { min-height: clamp(340px, calc(100vh - 455px), 640px); display: grid; place-items: center; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--muted); font-size: 14px; }
+/* When a lesson's file doesn't arrive. */
 .lesson-failed { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 28px 24px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface); }
 .lesson-failed h2 { margin: 0; font-size: 18px; color: var(--ink); }
 .lesson-failed p { margin: 0; color: var(--muted); }
@@ -113,7 +112,6 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border-radius
 @media (max-width: 640px) {
   .lesson-content { padding: 14px 12px 28px; }
   .stage-wrap { height: 420px; }
-  .lesson-loading { min-height: 420px; }
   .sheet-link { margin-left: 0; }
   .st span { display: none; }
   .st.cur span { display: block; overflow: visible; max-width: none; }

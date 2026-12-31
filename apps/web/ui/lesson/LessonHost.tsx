@@ -1,13 +1,13 @@
 "use client";
 
-import { Component as ReactComponent, Suspense, use, type ReactNode } from "react";
+import { Component as ReactComponent, use, type ReactNode } from "react";
 import type { LoadedLesson } from "@tintelix/content/lessons";
 import type { Component } from "@tintelix/schema";
 import { ApiLessonView } from "../api/ApiLessonView";
 import { DsaLessonView } from "../dsa/DsaLessonView";
 import { ShellLessonView } from "../shell/ShellLessonView";
 import { SqlLessonView } from "../sql/SqlLessonView";
-import { LessonLoadError, lessonFile } from "./lessonFile";
+import { forgetLessonFile, LessonLoadError, lessonFile } from "./lessonFile";
 import { LessonPlayer } from "./LessonPlayer";
 import { LessonWarmer } from "./LessonWarmer";
 
@@ -22,22 +22,19 @@ interface Props {
 
 /**
  * The interactive part of a lesson page. The page's HTML already holds the lesson; this downloads just this lesson's
- * file and plays it in the view for its kind. Moving between lessons shows "Loading lesson…" only while a file is on
- * its way, and a file that doesn't arrive shows a way to try again.
+ * file and plays it in the view for its kind. A file that doesn't arrive shows a way to try again.
+ *
+ * There is deliberately no Suspense boundary here. React sends a large boundary as a placeholder plus a later swap, even
+ * when it's ready, so with one the prerendered page would carry "loading" and hide the lesson until a script ran.
+ * Without one, the server waits for the lesson and writes it into the page; the browser keeps that HTML until the file
+ * arrives; and moving to another lesson keeps the current page on screen until the next is ready (the next lesson, and
+ * any lesson link pointed at, are fetched early so that wait is usually nothing).
  */
 export function LessonHost({ home, slug, components, next }: Props) {
   return (
-    <LoadBoundary>
-      <Suspense
-        fallback={
-          <div className="lesson-loading" role="status">
-            Loading lesson…
-          </div>
-        }
-      >
-        <Loaded home={home} slug={slug} components={components} />
-        <LessonWarmer next={next} />
-      </Suspense>
+    <LoadBoundary onRetry={() => forgetLessonFile(home, slug)}>
+      <Loaded home={home} slug={slug} components={components} />
+      <LessonWarmer next={next} />
     </LoadBoundary>
   );
 }
@@ -78,7 +75,7 @@ export function LessonFailed({ onRetry, onReload }: { onRetry: () => void; onRel
 }
 
 /** Catches a lesson file that didn't load; any other error goes on up, as it would without this. */
-class LoadBoundary extends ReactComponent<{ children: ReactNode }, { failed: boolean; error: unknown }> {
+class LoadBoundary extends ReactComponent<{ children: ReactNode; onRetry: () => void }, { failed: boolean; error: unknown }> {
   override state = { failed: false, error: undefined as unknown };
 
   static getDerivedStateFromError(error: unknown) {
@@ -88,6 +85,10 @@ class LoadBoundary extends ReactComponent<{ children: ReactNode }, { failed: boo
   override render() {
     if (!this.state.failed) return this.props.children;
     if (!(this.state.error instanceof LessonLoadError)) throw this.state.error;
-    return <LessonFailed onRetry={() => this.setState({ failed: false, error: undefined })} onReload={() => window.location.reload()} />;
+    const retry = () => {
+      this.props.onRetry();
+      this.setState({ failed: false, error: undefined });
+    };
+    return <LessonFailed onRetry={retry} onReload={() => window.location.reload()} />;
   }
 }

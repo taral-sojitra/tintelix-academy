@@ -31,7 +31,7 @@ function importedFrom(file: string): string[] {
 async function tableSource(): Promise<string> {
   const paths = [...new Set([...importedFrom("index.ts"), ...importedFrom("dsa/index.ts")])];
   const modules = new Map<string, Record<string, unknown>>();
-  for (const p of paths) modules.set(p, (await import(`./${p}`)) as Record<string, unknown>);
+  for (const p of paths) modules.set(p, (await import(/* @vite-ignore */ `./${p}`)) as Record<string, unknown>);
   const find = (value: unknown): [string, string] => {
     for (const [p, m] of modules) for (const [name, v] of Object.entries(m)) if (v === value) return [p, name];
     throw new Error("no module exports this lesson");

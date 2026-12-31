@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { Component, createElement, type ReactNode } from "react";
+import { Component, createElement, Suspense, type ReactNode } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { components, dsaCode, getApiLesson, getDsaLesson, getLesson, getLinuxLesson, getSqlLesson } from "@tintelix/content";
 import type { LoadedLesson } from "@tintelix/content/lessons";
-import { LessonLoadError, lessonFile, type LessonFile } from "./lessonFile";
+import { forgetLessonFile, LessonLoadError, lessonFile, type LessonFile } from "./lessonFile";
 import { LessonFailed, LessonHost } from "./LessonHost";
 
-vi.mock("./lessonFile", async (real) => ({ ...(await real<typeof import("./lessonFile")>()), lessonFile: vi.fn() }));
+vi.mock("./lessonFile", async (real) => ({ ...(await real<typeof import("./lessonFile")>()), lessonFile: vi.fn(), forgetLessonFile: vi.fn() }));
 const { view } = vi.hoisted(() => ({
   view: (name: string) => (props: { lesson: { id: string }; code?: unknown; components?: unknown[] }) =>
     createElement("div", { "data-view": name, "data-lesson": props.lesson.id, "data-code": props.code ? "yes" : "no", "data-components": props.components?.length ?? "none" }),
@@ -55,10 +55,15 @@ describe("LessonHost", () => {
     }
   });
 
-  it("shows Loading lesson… while the file loads", () => {
+  it("has no placeholder of its own: while the file loads, the page around it waits", () => {
     file.mockReturnValue(Object.assign(new Promise<LoadedLesson>(() => {}), { status: "pending" as const }));
-    const { container } = render(<LessonHost home="sql" slug="select" components={[]} next={{ home: "sql", slug: "where" }} />);
-    expect(screen.getByRole("status").textContent).toBe("Loading lesson…");
+    const { container } = render(
+      <Suspense fallback={<p>outer wait</p>}>
+        <LessonHost home="sql" slug="select" components={[]} next={{ home: "sql", slug: "where" }} />
+      </Suspense>,
+    );
+    expect(screen.getByText("outer wait")).toBeTruthy();
+    expect(screen.queryByRole("status")).toBeNull();
     expect(container.querySelector("[data-warm]"), "nothing is fetched early until this lesson is here").toBeNull();
   });
 
@@ -78,6 +83,7 @@ describe("LessonHost", () => {
     const calls = file.mock.calls.length;
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Try again" })));
     expect(file.mock.calls.length).toBeGreaterThan(calls);
+    expect(vi.mocked(forgetLessonFile)).toHaveBeenCalledWith("dsa", "heaps");
     expect(container.querySelector('[data-view="dsa"]')).not.toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });

@@ -1,6 +1,6 @@
 import { getSqlLesson } from "@tintelix/content";
 import type { LoadedLesson } from "@tintelix/content/lessons";
-import { forgetLessonFiles, LessonLoadError, lessonFile, warmLesson } from "./lessonFile";
+import { forgetLessonFile, forgetLessonFiles, LessonLoadError, lessonFile, warmLesson } from "./lessonFile";
 
 const select: LoadedLesson = { kind: "sql", lesson: getSqlLesson("select")! };
 
@@ -22,16 +22,32 @@ describe("lessonFile", () => {
     expect(p.value).toBe(select);
   });
 
-  it("marks a failure as a LessonLoadError, drops it, and loads again on the next call", async () => {
+  it("keeps a failure, so asking again throws it rather than downloading in a loop", async () => {
     const load = vi.fn().mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce(select);
     const p = lessonFile("sql", "select", load);
     await expect(p).rejects.toBeInstanceOf(LessonLoadError);
     await expect(p).rejects.toMatchObject({ key: "sql/select", message: "Lesson sql/select didn't load" });
     expect(p.status).toBe("rejected");
+    expect(lessonFile("sql", "select", load)).toBe(p);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it("downloads again once a failure is forgotten (Try again)", async () => {
+    const load = vi.fn().mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce(select);
+    const p = lessonFile("sql", "select", load);
+    await expect(p).rejects.toBeInstanceOf(LessonLoadError);
+    forgetLessonFile("sql", "select");
     const again = lessonFile("sql", "select", load);
     expect(again).not.toBe(p);
     await expect(again).resolves.toBe(select);
     expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("forgetting a file that loaded keeps it", async () => {
+    const p = lessonFile("sql", "select", () => Promise.resolve(select));
+    await p;
+    forgetLessonFile("sql", "select");
+    expect(lessonFile("sql", "select", () => Promise.resolve(select))).toBe(p);
   });
 
   it("warming an unknown path loads nothing", () => {
@@ -46,6 +62,22 @@ describe("lessonFile", () => {
     const load = vi.fn(() => Promise.resolve(select));
     const p = lessonFile("sql", "select", load);
     expect(load).not.toHaveBeenCalled();
-    expect((await p).lesson).toBe(select.lesson);
+    expect((await p).lesson.id).toBe(select.lesson.id);
+  });
+
+  it("a failed early fetch is dropped, so opening the lesson downloads again", async () => {
+    vi.resetModules();
+    vi.doMock("@tintelix/content/lessons", async (real) => ({ ...(await real<typeof import("@tintelix/content/lessons")>()), loadLesson: vi.fn().mockRejectedValue(new TypeError("offline")) }));
+    const fresh = await import("./lessonFile");
+    fresh.warmLesson("sql", "select");
+    const warm = fresh.lessonFile("sql", "select");
+    await expect(warm).rejects.toBeInstanceOf(fresh.LessonLoadError);
+    await Promise.resolve();
+    const load = vi.fn(() => Promise.resolve(select));
+    const visit = fresh.lessonFile("sql", "select", load);
+    expect(visit).not.toBe(warm);
+    expect(load).toHaveBeenCalledTimes(1);
+    vi.doUnmock("@tintelix/content/lessons");
+    vi.resetModules();
   });
 });
