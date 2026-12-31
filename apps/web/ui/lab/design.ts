@@ -66,8 +66,9 @@ const place = (d: LabDesign) => JSON.stringify(d.parts.map((p) => `${p.id}@${p.x
 /** The same design with every box in the same place: Start over has nothing to undo. */
 export const sameLayout = (a: LabDesign, b: LabDesign) => sameDesign(a, b) && place(a) === place(b);
 
-/** A saved design made safe to use: repaired where it can be, otherwise `fallback`. */
-export function normalise(raw: unknown, fallback: LabDesign): LabDesign {
+/** A saved design made safe to use: repaired where it can be, otherwise `fallback`. Shards stay only where the challenge offers them. */
+export function normalise(raw: unknown, fallback: LabDesign, opts: { shards?: boolean } = {}): LabDesign {
+  const allowShards = opts.shards ?? true;
   const parsed = DesignSchema.safeParse(raw);
   if (!parsed.success) return fallback;
   const { parts, links } = parsed.data;
@@ -75,7 +76,7 @@ export function normalise(raw: unknown, fallback: LabDesign): LabDesign {
   // One box per kind, named by its kind (as `addPart` names them), and Users always there.
   if (new Set(kinds).size !== kinds.length || parts.some((p) => p.id !== p.kind) || !kinds.includes("users")) return fallback;
   let d: LabDesign = {
-    parts: parts.map(({ shards, ...p }) => ({ ...p, machines: clampMachines(p.kind, p.machines), x: clampX(p.x), y: clampY(p.y), ...(p.kind === "db" && shards ? { shards: clampShards(shards) } : {}) })),
+    parts: parts.map(({ shards, ...p }) => ({ ...p, machines: clampMachines(p.kind, p.machines), x: clampX(p.x), y: clampY(p.y), ...(p.kind === "db" && shards && allowShards ? { shards: clampShards(shards) } : {}) })),
     links: [],
   };
   // Adding the links one by one keeps only the allowed ones, and Users' last link.

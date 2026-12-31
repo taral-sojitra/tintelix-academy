@@ -153,4 +153,35 @@ describe("Design Lab challenges", () => {
     expect(goalsOf(walletFresh, d({ lb: 1, app: 7, db: 3 }, LB))).toEqual({ served: true, p99: true, fresh: false, machines: false });
     expect(ok(evaluate(d({ lb: 1, app: 6, db: 1 }, LB), t)).parts.db!.busy).toBeCloseTo(1.6, 6);
   });
+
+  it("offers shards only on the challenges that teach them", () => {
+    expect(labChallenges.filter((c) => c.shards).map((c) => c.id)).toEqual(["delivery-tracking", "wallet-fresh"]);
+  });
+
+  it("passes no design within a challenge's machine limit that skips the idea it teaches", () => {
+    // Every balancer / app server / cache / database / shard count that fits the limit, wired the usual way.
+    const idea: Record<string, (m: { lb: number; app: number; cache: number; db: number; shards: number }) => boolean> = {
+      "exam-results": (m) => m.app >= 5 && m.db >= 3,
+      "payments-failover": (m) => m.lb >= 2 && m.db >= 2,
+      "recipe-rush": (m) => m.lb >= 1 && m.cache >= 1,
+      "delivery-tracking": (m) => m.shards >= 3,
+      "wallet-fresh": (m) => m.cache === 0 && m.db === 1 && m.shards >= 2,
+    };
+    for (const c of labChallenges) {
+      const passes: string[] = [];
+      const limit = c.goals.machines;
+      for (let lb = 0; lb <= 2; lb++)
+        for (let cache = 0; cache <= 1; cache++)
+          for (let db = 1; db <= 6; db++)
+            for (let shards = 1; shards <= (c.shards ? 8 : 1); shards++)
+              for (let app = 1; lb + app + cache + db * shards <= limit; app++) {
+                const links = [lb ? "users>lb" : "users>app", ...(lb ? ["lb>app"] : []), ...(cache ? ["app>cache"] : []), "app>db"];
+                const x = d({ lb, app, cache, db: shards > 1 ? [shards, db] : db }, links);
+                const r = evaluate(x, c.traffic, { samples: 4000 });
+                if (!r.ok || r.served < r.offered - 1e-9) continue;
+                if (checkGoals(x, c.traffic, evaluate(x, c.traffic), c.goals).every((g) => g.met) && !idea[c.id]!({ lb, app, cache, db, shards })) passes.push(JSON.stringify({ lb, app, cache, db, shards }));
+              }
+      expect(passes, c.id).toEqual([]);
+    }
+  }, 240000);
 });

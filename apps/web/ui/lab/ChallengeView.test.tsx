@@ -383,37 +383,70 @@ describe("a Design Lab challenge", () => {
     return { s, writes };
   };
 
-  it("saves a drag once, after the last move", async () => {
+  it("saves a keyboard move at once", async () => {
     const { s, writes } = counting();
     view(s);
     await loaded();
     pick("app");
-    for (let i = 0; i < 5; i++) fireEvent.keyDown(box("app"), { key: "ArrowDown" });
-    expect(writes).toHaveLength(0);
-    await waitFor(() => expect(writes).toHaveLength(1), { timeout: 2000 });
-    await new Promise((r) => setTimeout(r, 400));
+    fireEvent.keyDown(box("app"), { key: "ArrowDown" });
     expect(writes).toHaveLength(1);
-    expect((writes[0] as { design: { parts: { id: string; y: number }[] } }).design.parts.find((p) => p.id === "app")!.y).toBe(recipeRush.start.parts.find((p) => p.id === "app")!.y + 50);
+    expect((writes[0] as { design: { parts: { id: string; y: number }[] } }).design.parts.find((p) => p.id === "app")!.y).toBe(recipeRush.start.parts.find((p) => p.id === "app")!.y + 10);
   });
 
-  it("saves straight away when the page is left during the delay", async () => {
+  it("saves a drag once, when it ends, and a drag in progress when the page is left", async () => {
     const { s, writes } = counting();
     const page = view(s);
     await loaded();
-    pick("app");
-    fireEvent.keyDown(box("app"), { key: "ArrowDown" });
-    page.unmount();
+    const app = box("app");
+    act(() => {
+      fireEvent.pointerDown(app, { pointerId: 1, clientX: 100, clientY: 100, button: 0 });
+      for (let i = 1; i <= 5; i++) fireEvent.pointerMove(app, { pointerId: 1, clientX: 100, clientY: 100 + i * 10 });
+    });
+    expect(writes).toHaveLength(0);
+    act(() => {
+      fireEvent.pointerUp(app, { pointerId: 1, clientX: 100, clientY: 150 });
+    });
     expect(writes).toHaveLength(1);
-    const again = view(s);
+    act(() => {
+      fireEvent.pointerDown(box("app"), { pointerId: 2, clientX: 100, clientY: 150, button: 0 });
+      fireEvent.pointerMove(box("app"), { pointerId: 2, clientX: 100, clientY: 170 });
+    });
+    expect(writes).toHaveLength(1);
+    page.unmount();
+    expect(writes).toHaveLength(2);
+  });
+
+  it("offers no shards on Recipe rush, and keeps none from an old save", async () => {
+    await store.setPref(labKey("recipe-rush"), { design: { ...recipeRush.start, parts: recipeRush.start.parts.map((p) => (p.kind === "db" ? { ...p, shards: 2 } : p)) }, passed: false, touched: true });
+    view();
     await loaded();
-    expect(box("app").style.top).toBe(`${recipeRush.start.parts.find((p) => p.id === "app")!.y + 10}px`);
-    again.unmount();
-    view(s);
+    pick("db");
+    expect(screen.queryByRole("button", { name: "More shards" })).toBeNull();
+    expect(box("db").querySelector(".lab-sub")).toBeNull();
+  });
+
+  it("names the read replicas, not every database machine, in the lesson's design summary", async () => {
+    await store.setPref(labKey("payments-failover"), { design: paymentsFailover.start, passed: true, touched: true });
+    viewOf(paymentsFailover);
+    await loaded();
+    expect(screen.getByRole("region", { name: "Passed ✓" }).textContent).toMatch(/with (app servers \d+%|read replicas \d+%) busy/);
+    expect(screen.getByRole("region", { name: "Passed ✓" }).textContent).not.toContain("database machines");
+  });
+
+  it("keeps a change whose save hasn't finished when the page is left, through a reload", async () => {
+    // A save that never finishes, as when a reload throws the page away mid-write.
+    const stuck: Store = { ...store, setPref: () => new Promise<void>(() => {}) };
+    localStorage.clear();
+    const page = view(stuck);
     await loaded();
     pick("app");
     fireEvent.keyDown(box("app"), { key: "ArrowDown" });
-    const before = writes.length;
     window.dispatchEvent(new Event("pagehide"));
-    expect(writes.length).toBe(before + 1);
+    page.unmount();
+    view(store);
+    await waitFor(() => expect(box("app").style.top).toBe(`${recipeRush.start.parts.find((p) => p.id === "app")!.y + 10}px`));
+    // The kept copy is used once and then lives in the store like any save.
+    await waitFor(async () => expect(((await store.getPref<{ design: { parts: { id: string; y: number }[] } } | null>(labKey("recipe-rush"), null))?.design.parts.find((p) => p.id === "app")?.y)).toBe(recipeRush.start.parts.find((p) => p.id === "app")!.y + 10));
+    expect(localStorage.length).toBe(0);
   });
 });

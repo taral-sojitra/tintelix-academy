@@ -33,6 +33,8 @@ const withoutPart = (d: LabDesign, id: string): LabDesign => ({ parts: d.parts.f
  */
 export function oneMachineDown(design: LabDesign, traffic: LabTraffic, result: LabResult, p99Ms: number): { met: boolean; detail?: string } {
   if (!result.ok) return { met: false };
+  // A design that fails with every machine up would be blamed on whichever part is taken away first.
+  if (result.served < result.offered - 1e-9 || result.p99 === null || result.p99 >= p99Ms) return { met: false, detail: "It doesn't hold with every machine up yet, so it can't with one down." };
   const on = (kind: LabPartKind) => design.parts.find((p) => p.kind === kind && result.parts[p.id]?.onPath);
   const fail = (detail: string) => ({ met: false, detail });
   for (const kind of ["lb", "app", "cache", "db"] as const) {

@@ -3020,7 +3020,16 @@ async def lab_more_flow(page):
     await sends().get_by_role("button", name="Cache").click()
     await page.get_by_role("button", name="Run load").click()
     await expect(status).to_contain_text("✗ Some reads come from a cache, which can be a moment behind")
-    return "Design Lab, more challenges: five cards in module order; Delivery tracking fails on 14 machines and passes with 3 shards on 13; Payments names the lone balancer; Wallet flags reads from a cache"
+    # A change is saved at once: a box moved with the keyboard keeps its place through an immediate reload.
+    await box("db").focus()
+    await page.keyboard.press("Enter")
+    before = await box("db").evaluate("e => parseFloat(e.style.top)")
+    await page.keyboard.press("ArrowDown")
+    await page.keyboard.press("ArrowDown")
+    await page.reload(wait_until="load")
+    await page.wait_for_selector(".lab-ready")
+    await expect(box("db")).to_have_attribute("style", re.compile(rf"top: ?{int(before) + 20}px"))
+    return "Design Lab, more challenges: five cards in module order; Delivery tracking fails on 14 machines and passes with 3 shards on 13; Payments names the lone balancer; Wallet flags reads from a cache; a keyboard move survives an immediate reload"
 
 
 async def dsa_prediction_cards_flow(page):

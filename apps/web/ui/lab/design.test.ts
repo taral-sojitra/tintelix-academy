@@ -109,4 +109,10 @@ describe("editing a Design Lab design", () => {
     expect(sameLayout(start, moved)).toBe(false);
     expect(sameLayout(start, JSON.parse(JSON.stringify(start)))).toBe(true);
   });
+
+  it("drops shards from a saved design when the challenge doesn't offer them", () => {
+    const saved = { parts: start.parts.map((p) => (p.kind === "db" ? { ...p, shards: 3 } : p)), links: start.links };
+    expect("shards" in normalise(saved, recipeRush.reference, { shards: false }).parts.find((p) => p.id === "db")!).toBe(false);
+    expect(normalise(saved, recipeRush.reference, { shards: true }).parts.find((p) => p.id === "db")!.shards).toBe(3);
+  });
 });

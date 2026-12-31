@@ -105,4 +105,11 @@ describe("Design Lab goals", () => {
     const g = checkGoals(x, payments, r, { p99Ms: 35, machines: 8, oneDown: true });
     expect(g.find((c) => c.id === "oneDown")).toEqual({ id: "oneDown", met: false, detail: "With one database machine down: part of the data has no machine left." });
   });
+
+  it("points back to every machine up when the design already fails there", () => {
+    const x = d({ lb: 2, app: 1, db: 2 }, LB);
+    expect(down(x)).toEqual({ met: false, detail: "It doesn't hold with every machine up yet, so it can't with one down." });
+    const slow = d({ lb: 2, app: 3, db: 2 }, LB);
+    expect(down(slow, { reads: 4300, writes: 300, hitRate: 0 }, 35).detail).toBe("It doesn't hold with every machine up yet, so it can't with one down.");
+  });
 });

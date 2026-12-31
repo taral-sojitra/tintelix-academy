@@ -12,6 +12,8 @@ interface Props {
   onChange: (d: LabDesign) => void;
   /** Shown for Users: the challenge's traffic. */
   usersNote?: string;
+  /** The challenge offers database shards. */
+  shards?: boolean;
 }
 
 const replicas = (n: number) => `${n} read replica${n === 1 ? "" : "s"}`;
@@ -23,9 +25,12 @@ function dbLine(machines: number, shards: number): string {
 }
 
 const MAX_SHARDS = 8;
+const info0 = (p: LabPart) => PARTS[p.kind];
 
 /** The selected part: what it is, how many machines, where it sends requests, and Remove. */
-export function PartPanel({ design, part, onChange, usersNote }: Props) {
+export function PartPanel({ design, part, onChange, usersNote, shards: offerShards = false }: Props) {
+  const perShard = part.kind === "db" && (part.shards ?? 1) > 1;
+  const machinesName = perShard ? `${info0(part).plural} per shard` : info0(part).plural;
   const info = PARTS[part.kind];
   const targets = info.sendsTo.flatMap((k) => design.parts.filter((p) => p.kind === k));
   const linked = (to: string) => design.links.some((l) => l.from === part.id && l.to === to);
@@ -47,18 +52,18 @@ export function PartPanel({ design, part, onChange, usersNote }: Props) {
           <div className="lab-field">
             <span className="lab-field-label">{part.kind === "db" && (part.shards ?? 1) > 1 ? "Machines per shard" : "Machines"}</span>
             <span className="lab-stepper">
-              <button type="button" className="btn sm" aria-label={`Fewer ${info.plural}`} disabled={part.machines <= 1} onClick={() => onChange(setMachines(design, part.id, part.machines - 1))}>
+              <button type="button" className="btn sm" aria-label={`Fewer ${machinesName}`} disabled={part.machines <= 1} onClick={() => onChange(setMachines(design, part.id, part.machines - 1))}>
                 −
               </button>
               <span className="lab-machines">{part.machines}</span>
-              <button type="button" className="btn sm" aria-label={`More ${info.plural}`} disabled={part.machines >= info.maxMachines} onClick={() => onChange(setMachines(design, part.id, part.machines + 1))}>
+              <button type="button" className="btn sm" aria-label={`More ${machinesName}`} disabled={part.machines >= info.maxMachines} onClick={() => onChange(setMachines(design, part.id, part.machines + 1))}>
                 +
               </button>
             </span>
             {part.kind === "db" && <span className="lab-field-note">{dbLine(part.machines, part.shards ?? 1)}</span>}
           </div>
         )}
-        {part.kind === "db" && (
+        {part.kind === "db" && offerShards && (
           <div className="lab-field">
             <span className="lab-field-label">Shards</span>
             <span className="lab-stepper">

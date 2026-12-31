@@ -45,5 +45,7 @@ export const LabChallenge = z.object({
   start: LabDesign,
   reference: LabDesign,
   lessons: z.array(z.object({ subject: z.string(), slug: z.string() })).min(1),
+  /** Offers database shards. Only challenges that teach sharding do: elsewhere shards would skip the lesson's idea. */
+  shards: z.boolean().optional(),
 });
 export type LabChallenge = z.infer<typeof LabChallenge>;

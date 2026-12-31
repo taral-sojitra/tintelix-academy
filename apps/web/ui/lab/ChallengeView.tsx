@@ -13,7 +13,7 @@ import { LabCanvas } from "./LabCanvas";
 import { Palette } from "./Palette";
 import { PartPanel } from "./PartPanel";
 import { Results } from "./Results";
-import { loadSave, writeSave, type LabSave } from "./saved";
+import { loadSave, stashSave, writeSave, type LabSave } from "./saved";
 import { num } from "./wires";
 
 interface Props {
@@ -25,7 +25,11 @@ interface Props {
 }
 
 const KINDS: LabPartKind[] = ["lb", "app", "cache", "db"];
-const SAVE_DELAY_MS = 300;
+/** What the busiest part of the lesson's design is called: "app servers", or a database's "read replicas" or "primaries". */
+function busiestName(design: LabDesign, busiest: { id: string; which?: "primary" | "replicas" }): string {
+  if (busiest.which) return busiest.which === "replicas" ? "read replicas" : "database primaries";
+  return PARTS[design.parts.find((p) => p.id === busiest.id)!.kind].plural;
+}
 
 /** One Design Lab challenge: the brief, the goals, the canvas, Run load, results and the pass. */
 export function ChallengeView({ challenge, lessons, store: given, reducedMotion }: Props) {
@@ -72,39 +76,49 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
     };
   }, [store, challenge]);
 
-  // Saving waits a moment after the last change, so a drag is saved once; leaving the page saves at once.
+  // Every change is saved at once, except the moves of a box being dragged: that's saved once, when it's let go
+  // (or when the page is left mid-drag).
   const pending = useRef<LabSave | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** The save being written, until the store says it's done. */
+  const inflight = useRef<LabSave | null>(null);
   const flush = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
     const s = pending.current;
     pending.current = null;
-    if (s) void writeSave(store, challenge.id, s).catch(() => {});
+    if (!s) return;
+    inflight.current = s;
+    void writeSave(store, challenge.id, s)
+      .catch(() => {})
+      .finally(() => {
+        if (inflight.current === s) inflight.current = null;
+      });
   }, [store, challenge.id]);
   const persist = useCallback(
-    (s: LabSave, now = false) => {
+    (s: LabSave, dragging = false) => {
       pending.current = s;
-      if (now) return flush();
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(flush, SAVE_DELAY_MS);
+      if (!dragging) flush();
     },
     [flush],
   );
   useEffect(() => {
-    window.addEventListener("pagehide", flush);
-    return () => {
-      window.removeEventListener("pagehide", flush);
+    // Leaving the page: a store write may not finish before the page is thrown away, so keep a copy too.
+    const leave = () => {
+      const s = pending.current ?? inflight.current;
+      if (s) stashSave(challenge.id, s);
       flush();
     };
-  }, [flush]);
+    window.addEventListener("pagehide", leave);
+    return () => {
+      window.removeEventListener("pagehide", leave);
+      flush();
+    };
+  }, [flush, challenge.id]);
 
-  const update = (design: LabDesign) => {
+  const update = (design: LabDesign, dragging = false) => {
     if (design === save.design) return;
     edited.current = true;
     const next = { ...save, design, touched: true };
     setSave(next);
-    persist(next);
+    persist(next, dragging);
     if (result) {
       setResult(null);
       setChanged(true);
@@ -133,7 +147,7 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
     const next = { ...save, passed, touched: true };
     edited.current = true;
     setSave(next);
-    persist(next, true);
+    persist(next);
     setResult(r);
     setChecks(met);
     setChanged(false);
@@ -145,7 +159,7 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
     edited.current = true;
     const next = { design: challenge.start, passed: save.passed, touched: false };
     setSave(next);
-    persist(next, true);
+    persist(next);
     setResult(null);
     setChanged(false);
     setConfirm(false);
@@ -191,6 +205,7 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
             selected={selected}
             onSelect={setSelected}
             onChange={update}
+            onDragEnd={flush}
             onProblem={setProblem}
             loads={result?.ok ? result.parts : null}
             dots={dots}
@@ -219,7 +234,7 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
               </button>
             )}
           </div>
-          {part && <PartPanel design={save.design} part={part} onChange={update} usersNote={usersPanel} />}
+          {part && <PartPanel design={save.design} part={part} onChange={update} usersNote={usersPanel} shards={challenge.shards === true} />}
           {/* Always in the page, empty until a run, so the first results are announced. */}
           <div role="status" className="lab-status">
             {result ? (
@@ -235,7 +250,7 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
               <h2>Passed ✓</h2>
               <p>
                 {reference.ok && reference.p99 !== null
-                  ? `The lesson's design: ${reference.p99} ms p99 on ${reference.machines} machines, with ${PARTS[challenge.reference.parts.find((p) => p.id === reference.busiest.id)!.kind].plural} ${Math.round(reference.busiest.busy * 100)}% busy.`
+                  ? `The lesson's design: ${reference.p99} ms p99 on ${reference.machines} machines, with ${busiestName(challenge.reference, reference.busiest)} ${Math.round(reference.busiest.busy * 100)}% busy.`
                   : "The lesson's design:"}
               </p>
               <LabCanvas design={challenge.reference} loads={reference.ok ? reference.parts : null} readOnly usersNote={usersBox} label="The lesson's design" />

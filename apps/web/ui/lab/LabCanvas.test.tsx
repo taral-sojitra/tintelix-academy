@@ -20,7 +20,7 @@ function Harness({ initial = recipeRush.start, loads }: { initial?: LabDesign; l
     <>
       <Palette design={design} onAdd={(kind, at) => setDesign((d) => addPart(d, kind, at))} />
       <LabCanvas design={design} selected={selected} onSelect={setSelected} onChange={setDesign} onProblem={(m) => problems.push(m)} loads={loads} label="Your design" />
-      {part && <PartPanel design={design} part={part} onChange={setDesign} />}
+      {part && <PartPanel design={design} part={part} onChange={setDesign} shards />}
       <output data-testid="design">{JSON.stringify(design)}</output>
     </>
   );
@@ -243,9 +243,9 @@ describe("the Design Lab canvas", () => {
     expect(current().parts.find((p) => p.id === "db")!.shards).toBe(3);
     expect(panel().textContent).toContain("Machines per shard");
     expect(panel().textContent).toContain("3 shards, each one machine taking its share of reads and writes");
-    fireEvent.click(screen.getByRole("button", { name: "More database machines" }));
+    fireEvent.click(screen.getByRole("button", { name: "More database machines per shard" }));
     expect(panel().textContent).toContain("3 shards, each with 1 primary for writes and 1 read replica");
-    fireEvent.click(screen.getByRole("button", { name: "More database machines" }));
+    fireEvent.click(screen.getByRole("button", { name: "More database machines per shard" }));
     expect(panel().textContent).toContain("3 shards, each with 1 primary for writes and 2 read replicas");
     for (let i = 0; i < 9; i++) fireEvent.click(screen.getByRole("button", { name: "More shards" }));
     expect(current().parts.find((p) => p.id === "db")!.shards).toBe(8);
@@ -262,5 +262,15 @@ describe("the Design Lab canvas", () => {
   it("makes the link handle bigger on touch screens", () => {
     const css = readFileSync(join(__dirname, "lab.css"), "utf8");
     expect(css).toMatch(/@media \(pointer: coarse\)\s*\{[^}]*\.lab-handle\s*\{[^}]*width:\s*26px;\s*height:\s*26px/);
+  });
+
+  it("offers no shards on a challenge that doesn't teach them, and names per-shard machines for screen readers", () => {
+    const { unmount } = render(<PartPanel design={recipeRush.start} part={recipeRush.start.parts.find((p) => p.id === "db")!} onChange={() => {}} />);
+    expect(screen.queryByRole("button", { name: "More shards" })).toBeNull();
+    unmount();
+    const d = setShards(recipeRush.start, "db", 3);
+    render(<PartPanel design={d} part={d.parts.find((p) => p.id === "db")!} onChange={() => {}} shards />);
+    expect(screen.getByRole("button", { name: "More database machines per shard" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Fewer database machines per shard" })).toBeTruthy();
   });
 });

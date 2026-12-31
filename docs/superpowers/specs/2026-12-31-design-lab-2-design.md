@@ -45,6 +45,7 @@ Each new challenge fails without the idea its module teaches, and passes with th
 
 ### Shards
 
+- Shards are offered only on the challenges that teach them, Delivery tracking and Wallet: elsewhere, shards of one machine would pass Recipe rush with no cache and Exam results with no replicas. A saved design keeps shards only where they're offered.
 - The database gets a second number, **shards**, from 1 to 8. Its machine count becomes machines **per shard**: each shard has one primary, and the rest are read replicas.
 - Writes split evenly across the shards' primaries. Reads split evenly across shards. Within a shard, the replicas share the reads, or the primary takes them when the shard has only one machine.
 - The database's machines toward the limit = shards × machines per shard.
@@ -65,7 +66,7 @@ When a challenge has this goal, the Lab runs the design again once for each part
 | A cache machine | Its share of cached items goes with it, so the hit rate drops by that share and those reads fall through to the database. If it was the only one, every read goes to the database, through App server → Database if that link is on. If it isn't, the design can't reach the database at all. |
 | A database machine | One shard loses a machine. A replica becomes its primary if there was one. If the shard had only one machine, part of the data has no machine left. |
 
-Results show "✓ Works with any one machine down", or the first part (in request order) that breaks it:
+Results show "✓ Works with any one machine down", or, when the design already fails with every machine up, "✗ It doesn't hold with every machine up yet, so it can't with one down." Otherwise, the first part (in request order) that breaks it:
 
 - "✗ With the only load balancer down: users can't get in."
 - "✗ With one app server down: App server 113% busy."
@@ -126,7 +127,7 @@ All four start as Users → App server ×1 → Database ×1, and their goal is p
 2. A saved design must name each part by its kind (`id` equal to `kind`); anything else falls back to the starting design.
 3. The "Requests need app servers to run your code." message, which could never show, is removed; the other three stay.
 4. Start over is enabled once anything differs from the starting design, positions included, and it clears a "can't connect" message.
-5. Saving waits a moment after the last change, so a drag is saved once, not on every move; leaving the page saves straight away.
+5. Every change is saved at once, except a box being dragged, which is saved once when it's let go. A change whose save is still being written when the page is left (a reload, say) is kept in localStorage and used the next time the challenge opens.
 6. On touch screens the link handle is bigger (26 px).
 
 ## Constraints

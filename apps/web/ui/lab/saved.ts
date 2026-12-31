@@ -12,11 +12,42 @@ export interface LabSave {
 
 export const labKey = (id: string) => `lab:${id}`;
 
-/** The saved state for a challenge; a design that no longer fits gives the starting one, keeping the pass. */
+const stashKey = (id: string) => `lab-stash:${id}`;
+
+/**
+ * Keeps a save that may not have reached the store, in localStorage, which writes at once.
+ * Called as the page is left: a reload throws away a store write still in flight.
+ */
+export function stashSave(id: string, save: LabSave): void {
+  try {
+    localStorage.setItem(stashKey(id), JSON.stringify(save));
+  } catch {
+    // Storage blocked or full: the store's own write is all there is.
+  }
+}
+
+function takeStash(id: string): unknown {
+  try {
+    const raw = localStorage.getItem(stashKey(id));
+    if (raw === null) return null;
+    localStorage.removeItem(stashKey(id));
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The saved state for a challenge; a design that no longer fits gives the starting one, keeping the pass.
+ * A save kept as the page was last left wins over the store's, and goes into the store.
+ */
 export async function loadSave(store: Store, challenge: LabChallenge): Promise<LabSave> {
-  const raw = await store.getPref<unknown>(labKey(challenge.id), null);
+  const stash = takeStash(challenge.id);
+  const raw = stash ?? (await store.getPref<unknown>(labKey(challenge.id), null));
   const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  return { design: normalise(o.design, challenge.start), passed: o.passed === true, touched: o.touched === true };
+  const save = { design: normalise(o.design, challenge.start, { shards: challenge.shards === true }), passed: o.passed === true, touched: o.touched === true };
+  if (stash) await writeSave(store, challenge.id, save).catch(() => {});
+  return save;
 }
 
 export function writeSave(store: Store, id: string, save: LabSave): Promise<void> {
