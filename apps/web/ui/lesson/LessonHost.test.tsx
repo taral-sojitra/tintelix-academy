@@ -88,6 +88,37 @@ describe("LessonHost", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("shows Trying again… while a retry is on its way", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    file.mockReturnValueOnce(failed()).mockReturnValueOnce(failed()).mockReturnValue(Object.assign(new Promise<LoadedLesson>(() => {}), { status: "pending" as const }));
+    render(<LessonHost home="dsa" slug="heaps" components={[]} />);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Try again" })));
+    const busy = screen.getByRole("button", { name: "Trying again…" });
+    expect(busy.hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("alert").getAttribute("aria-busy")).toBe("true");
+  });
+
+  it("keeps keyboard focus on Try again when the retry fails too", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    file.mockReturnValue(failed());
+    render(<LessonHost home="dsa" slug="heaps" components={[]} />);
+    const button = screen.getByRole("button", { name: "Try again" });
+    button.focus();
+    await act(async () => fireEvent.click(button));
+    expect(screen.getByRole("alert").querySelector("h2")!.textContent).toBe("This lesson didn't load");
+    expect(document.activeElement?.textContent).toBe("Try again");
+  });
+
+  it("forgets a failed file when the page leaves, so coming back downloads again", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    file.mockReturnValue(failed());
+    const { unmount } = render(<LessonHost home="dsa" slug="heaps" components={[]} />);
+    expect(screen.getByRole("alert")).toBeTruthy();
+    vi.mocked(forgetLessonFile).mockClear();
+    unmount();
+    expect(vi.mocked(forgetLessonFile)).toHaveBeenCalledWith("dsa", "heaps");
+  });
+
   it("passes other errors up", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     class Outer extends Component<{ children: ReactNode }, { caught: string | null }> {

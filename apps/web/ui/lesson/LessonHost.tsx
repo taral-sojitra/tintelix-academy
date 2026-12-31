@@ -1,6 +1,6 @@
 "use client";
 
-import { Component as ReactComponent, use, type ReactNode } from "react";
+import { Component as ReactComponent, startTransition, use, useEffect, useRef, useState, type ReactNode } from "react";
 import type { LoadedLesson } from "@tintelix/content/lessons";
 import type { Component } from "@tintelix/schema";
 import { ApiLessonView } from "../api/ApiLessonView";
@@ -32,7 +32,7 @@ interface Props {
  */
 export function LessonHost({ home, slug, components, next }: Props) {
   return (
-    <LoadBoundary onRetry={() => forgetLessonFile(home, slug)}>
+    <LoadBoundary forget={() => forgetLessonFile(home, slug)}>
       <Loaded home={home} slug={slug} components={components} />
       <LessonWarmer next={next} />
     </LoadBoundary>
@@ -56,15 +56,32 @@ function Loaded({ home, slug, components }: Omit<Props, "next">) {
   }
 }
 
-/** What a lesson that didn't arrive shows. */
-export function LessonFailed({ onRetry, onReload }: { onRetry: () => void; onReload: () => void }) {
+/**
+ * What a lesson that didn't arrive shows. "Try again" says it's working while the file is on its way; when a retry
+ * fails too (`again`), keyboard focus goes back to the button, which the new error box replaces.
+ */
+export function LessonFailed({ onRetry, onReload, again = false }: { onRetry: () => void; onReload: () => void; again?: boolean }) {
+  const [trying, setTrying] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (again) button.current?.focus();
+  }, [again]);
   return (
-    <div className="lesson-failed" role="alert">
+    <div className="lesson-failed" role="alert" aria-busy={trying || undefined}>
       <h2>This lesson didn&apos;t load</h2>
       <p>Check your connection, then try again.</p>
       <div className="lesson-failed-acts">
-        <button type="button" className="btn primary" onClick={onRetry}>
-          Try again
+        <button
+          ref={button}
+          type="button"
+          className="btn primary"
+          disabled={trying}
+          onClick={() => {
+            setTrying(true);
+            onRetry();
+          }}
+        >
+          {trying ? "Trying again…" : "Try again"}
         </button>
         <button type="button" className="btn ghost" onClick={onReload}>
           Reload the page
@@ -74,21 +91,29 @@ export function LessonFailed({ onRetry, onReload }: { onRetry: () => void; onRel
   );
 }
 
-/** Catches a lesson file that didn't load; any other error goes on up, as it would without this. */
-class LoadBoundary extends ReactComponent<{ children: ReactNode; onRetry: () => void }, { failed: boolean; error: unknown }> {
-  override state = { failed: false, error: undefined as unknown };
+/**
+ * Catches a lesson file that didn't load; any other error goes on up, as it would without this. A failure is
+ * forgotten when the page leaves, so coming back downloads the lesson again.
+ */
+class LoadBoundary extends ReactComponent<{ children: ReactNode; forget: () => void }, { failed: boolean; error: unknown; attempts: number }> {
+  override state = { failed: false, error: undefined as unknown, attempts: 0 };
 
   static getDerivedStateFromError(error: unknown) {
     return { failed: true, error };
   }
 
+  override componentWillUnmount() {
+    if (this.state.failed) this.props.forget();
+  }
+
   override render() {
     if (!this.state.failed) return this.props.children;
     if (!(this.state.error instanceof LessonLoadError)) throw this.state.error;
+    // As a transition, so the box stays up (showing "Trying again…") while the file is on its way.
     const retry = () => {
-      this.props.onRetry();
-      this.setState({ failed: false, error: undefined });
+      this.props.forget();
+      startTransition(() => this.setState((s) => ({ failed: false, error: undefined, attempts: s.attempts + 1 })));
     };
-    return <LessonFailed onRetry={retry} onReload={() => window.location.reload()} />;
+    return <LessonFailed onRetry={retry} onReload={() => window.location.reload()} again={this.state.attempts > 0} />;
   }
 }
