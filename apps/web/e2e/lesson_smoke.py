@@ -5,6 +5,7 @@ Runs every check, prints ok or FAIL for each, and exits non-zero if any failed.
 """
 import asyncio
 import re
+import time
 import sys
 import urllib.request
 
@@ -3283,6 +3284,108 @@ async def dsa_stage_contrast(page):
     return f"DSA diagrams read in both themes: {checked} steps checked, no text under 4.5:1"
 
 
+LESSON_MARKERS = {
+    "system-design": "What the tail taught us",
+    "sql": "Test every row",
+    "apis": "The first digit says who acts",
+    "linux": "grep prints the lines that match",
+    "dsa": "Push: add at the end, bubble up",
+}
+
+
+async def lesson_split_flow(page):
+    """Each lesson page downloads only its own lesson; other pages download none, even through link preloading."""
+    # A lesson page's own scripts carry no other lesson.
+    for path, other in [("/system-design/caching", "system-design"), ("/sql/select", "sql"), ("/dsa/binary-search", "dsa")]:
+        html = urllib.request.urlopen(BASE + path).read().decode()
+        for src in set(re.findall(r'src="(/_next/static/[^"]+\.js)"', html)):
+            body = urllib.request.urlopen(BASE + src).read().decode()
+            assert LESSON_MARKERS[other] not in body, f"{path} loads {src}, which holds another lesson ({LESSON_MARKERS[other]!r})"
+    # Other pages download no lesson at all, counting what they preload behind their links.
+    for path in ["/", "/system-design", "/cheatsheets", "/components"]:
+        got = []
+
+        def keep(r, got=got):
+            got.append(r)
+
+        page.on("response", keep)
+        await page.goto(BASE + path, wait_until="load")
+        await page.wait_for_timeout(3000)
+        page.remove_listener("response", keep)
+        for r in got:
+            if not r.url.split("?")[0].endswith(".js"):
+                continue
+            body = await r.text()
+            hits = [m for m in LESSON_MARKERS.values() if m in body]
+            assert not hits, f"{path} downloaded {r.url.rsplit('/', 1)[-1]}, which holds lesson text {hits}"
+    # The lesson is in the page's HTML, before any script: Google and a slow phone see it at once.
+    html = urllib.request.urlopen(BASE + "/system-design/caching").read().decode()
+    before_data = html.split("self.__next_f", 1)[0]
+    assert "The database is drowning" in before_data, "caching's first step isn't in its HTML"
+    assert 'hidden id="S:' not in html, "caching's lesson is sent as a placeholder and a later swap, not written into the page"
+    # Moving on with the sidebar: the page never goes blank, a lesson pointed at first arrives at once, and going back
+    # finds the last one.
+    await page.goto(BASE + "/sql/select", wait_until="load")
+    await page.wait_for_selector(SQL_READY, timeout=15000)
+    await expect(page.locator(".lesson-head h1")).to_have_text("Pick the columns you need")
+    link = page.locator(".side a[href='/sql/where']")
+    await link.hover()
+    await page.wait_for_timeout(500)
+    await page.evaluate("""() => { window.__blank = false; new MutationObserver(() => { if (!document.querySelector('.lesson-head h1')) window.__blank = true; }).observe(document.body, { subtree: true, childList: true }); }""")
+    started = time.monotonic()
+    await link.click()
+    await expect(page).to_have_url(BASE + "/sql/where")
+    await expect(page.locator(".lesson-head h1")).to_have_text("Only the rows that match")
+    took = time.monotonic() - started
+    await page.wait_for_selector(SQL_READY, timeout=15000)
+    assert not await page.evaluate("window.__blank"), "the page went blank while moving to the next lesson"
+    assert took < 2, f"the next lesson took {took:.1f}s to show though it was fetched early"
+    await page.go_back()
+    await expect(page).to_have_url(BASE + "/sql/select")
+    await expect(page.locator(".lesson-head h1")).to_have_text("Pick the columns you need")
+    await page.wait_for_selector(SQL_READY, timeout=15000)
+    # A step link from another page opens the lesson at that step, even when its file arrives after the move.
+    await page.goto(BASE + "/dsa/which-pattern", wait_until="load")
+    yes = page.locator(".which-q").get_by_role("button", name="Yes", exact=True)
+    for _ in range(3):
+        await yes.click()
+    await expect(page.locator(".which-a h2")).to_have_text("Dijkstra's shortest path")
+    await page.locator(".which-a a").click()
+    # The lesson opens that step, then drops the #step from the address so a reload resumes as usual.
+    await expect(page).to_have_url(re.compile(r"/dsa/dijkstra(#breaks)?$"))
+    await page.wait_for_selector(DSA_READY, timeout=10000)
+    await expect(page.locator(".narr h2")).to_have_text("A road that takes time away")
+    await expect(page).to_have_url(BASE + "/dsa/dijkstra")
+    # A lesson file that doesn't arrive: a way to try again, which works once the network is back.
+    other = await page.context.browser.new_context(viewport={"width": 1440, "height": 900})
+    try:
+        p2 = await other.new_page()
+        blocked = {"on": True}
+
+        async def gate(route):
+            resp = await route.fetch()
+            if blocked["on"] and LESSON_MARKERS["dsa"] in await resp.text():
+                await route.abort()
+            else:
+                await route.fulfill(response=resp)
+
+        await p2.route("**/_next/static/**/*.js", gate)
+        await p2.goto(BASE + "/dsa/binary-search", wait_until="load")
+        await p2.wait_for_selector(DSA_READY, timeout=10000)
+        await p2.locator(".side a[href='/dsa/heaps']").click()
+        await expect(p2).to_have_url(BASE + "/dsa/heaps")
+        alert = p2.locator(".lesson-failed[role='alert']")  # Next's route announcer is an alert too
+        await expect(alert.locator("h2")).to_have_text("This lesson didn't load", timeout=10000)
+        await expect(alert).to_contain_text("Check your connection, then try again.")
+        blocked["on"] = False
+        await alert.get_by_role("button", name="Try again").click()
+        await p2.wait_for_selector(DSA_READY, timeout=10000)
+        await expect(p2.locator(".lesson-head h1")).to_have_text("Always serve the smallest first")
+    finally:
+        await other.close()
+    return "lesson pages load only their own lesson; other pages load none; moving, step links and a failed file all work"
+
+
 async def seo_flow(page):
     """What Google and chat apps see: robots, the sitemap, each page's tags and preview card, the 404 title, icons and manifest."""
     site = "https://tintelix-academy.vercel.app"
@@ -3478,7 +3581,14 @@ async def api_practice_flow(page):
     await expect(page.get_by_role("heading", name="No cards yet")).to_be_visible(timeout=10000)
     await page.goto(BASE + "/apis/what-is-an-api", wait_until="load")
     await expect(walk.locator(".walk-count")).to_have_text("Step 1 of 8", timeout=10000)
-    for _ in range(5):
+    # The server's page shows step 1 before the walkthrough is live; keys pressed before then do nothing, so press
+    # until it answers, then the rest.
+    for _ in range(100):
+        await page.keyboard.press("ArrowRight")
+        if await walk.locator(".walk-count").inner_text() == "Step 2 of 8":
+            break
+        await page.wait_for_timeout(100)
+    for _ in range(4):
         await page.keyboard.press("ArrowRight")
     await expect(walk.locator(".walk-count")).to_have_text("Step 6 of 8")
     await walk_reached(page, "api-what-is-an-api", 5)
@@ -5280,7 +5390,7 @@ async def main() -> None:
     failed = 0
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
-        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_task_cards_flow, api_task_cards_flow, api_task_cards_phone, linux_task_cards_flow, linux_task_cards_phone, sql_task_cards_phone, dsa_pattern_drill_flow, dsa_prediction_cards_flow, dsa_prediction_cards_phone, dsa_bug_card_flow, dsa_bug_card_phone, dsa_guided_card_flow, dsa_guided_card_phone, lab_flow, lab_phone, lab_more_flow, lab_final_flow, lab_free_flow, site_search_flow, site_search_phone, components_fit, linux_walk_phone, dsa_stage_contrast, seo_flow, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, ms_module2, ms_module3, ms_module4, ms_module5, ms_module6, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_questions_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow, practice_flow, practice_phone_options, walk_reached_waits, api_practice_flow, linux_practice_flow, sql_practice_flow]:
+        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_task_cards_flow, api_task_cards_flow, api_task_cards_phone, linux_task_cards_flow, linux_task_cards_phone, sql_task_cards_phone, dsa_pattern_drill_flow, dsa_prediction_cards_flow, dsa_prediction_cards_phone, dsa_bug_card_flow, dsa_bug_card_phone, dsa_guided_card_flow, dsa_guided_card_phone, lab_flow, lab_phone, lab_more_flow, lab_final_flow, lab_free_flow, site_search_flow, site_search_phone, components_fit, linux_walk_phone, dsa_stage_contrast, seo_flow, lesson_split_flow, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, ms_module2, ms_module3, ms_module4, ms_module5, ms_module6, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_questions_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow, practice_flow, practice_phone_options, walk_reached_waits, api_practice_flow, linux_practice_flow, sql_practice_flow]:
             ctx = await browser.new_context(viewport={"width": 1440, "height": 900})
             page = await ctx.new_page()
             errors: list[str] = []
