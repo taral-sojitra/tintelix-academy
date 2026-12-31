@@ -42,12 +42,20 @@ describe("contrast", () => {
         const r = contrast(a, b);
         if (r < 4.5) failures.push(`${theme}: ${fg} (${a}) on ${bg} (${b}) is ${r.toFixed(2)}:1`);
       };
-      for (const fg of ["--ink", "--ink-2", "--muted", "--faint", "--primary-ink", "--green-ink", "--amber-ink", "--red-ink"])
+      for (const fg of ["--ink", "--ink-2", "--muted", "--faint", "--primary-ink", "--green-ink", "--amber-ink", "--red-ink", "--violet-ink"])
         for (const bg of ["--bg", "--surface", "--surface-2", "--primary-soft"]) check(fg, bg);
-      for (const c of ["green", "amber", "red"]) check(`--${c}-ink`, `--${c}-soft`);
+      for (const c of ["green", "amber", "red", "violet"]) check(`--${c}-ink`, `--${c}-soft`);
       for (const bg of ["--primary-fill", "--primary-ink", "--green-ink", "--amber-ink", "--red-ink"]) check("#ffffff", bg);
       for (const fg of ["--label", "--node-sub", "--node-ink", "--node-good", "--node-warn", "--node-bad"]) check(fg, "--node-bg");
-      for (const bg of ["--stage", "--stage-2"]) check("--label", bg);
+      // The diagram has backgrounds of its own: dark in Blueprint, so only these colours go on it.
+      const fills = ["--node-active", "--node-visited", "--node-queued", "--node-done", "--node-bad-soft"];
+      for (const bg of ["--stage", "--stage-2", "--node-bg", ...fills]) check("--label", bg);
+      for (const bg of ["--node-bg", ...fills]) check("--node-ink", bg);
+      for (const fg of ["--node-good", "--node-warn", "--node-bad"]) for (const bg of ["--node-bg", "--stage"]) check(fg, bg);
+      check("--node-good", "--node-done");
+      check("--node-bad", "--node-bad-soft");
+      for (const bg of ["--stage", "--node-bg", "--node-active"]) check("--node-accent", bg);
+      for (const bg of ["--stage", "--node-bg"]) check("--node-accent-2", bg);
     }
     expect(failures).toEqual([]);
   });

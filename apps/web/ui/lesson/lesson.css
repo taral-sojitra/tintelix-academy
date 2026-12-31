@@ -59,7 +59,7 @@
 .tag.t-problem { background: var(--red-soft); color: var(--red-ink); }
 .tag.t-technique { background: var(--primary-soft); color: var(--primary-ink); }
 .tag.t-solution { background: var(--green-soft); color: var(--green-ink); }
-.tag.t-recap { background: var(--violet-soft); color: var(--violet); }
+.tag.t-recap { background: var(--violet-soft); color: var(--violet-ink); }
 .note { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; padding: 11px 13px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface-2); font-size: 14px; color: var(--ink-2); }
 .note svg.i { margin-top: 2px; }
 .note .eyebrow { display: block; margin-bottom: 2px; }

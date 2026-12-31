@@ -11,6 +11,7 @@ import { ApiReference } from "./ApiReference";
 import { ExchangeList, Reply } from "./ExchangeView";
 import { recordPrediction } from "../practice/record";
 import { getStore } from "../store";
+import { inScrollRegion } from "../keys";
 
 const TAGS: Record<ApiStep["tag"], string> = { concept: "Concept", request: "Request", predict: "Predict", "watch-out": "Watch out", pattern: "Pattern" };
 
@@ -92,6 +93,7 @@ export function ApiWalkthrough({ lesson, send, onStep }: { lesson: ApiLesson; se
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
       if (t && t !== document.body && !section.current?.contains(t)) return;
+      if (inScrollRegion(t)) return;
       go(e.key === "ArrowRight" ? at + 1 : at - 1);
       e.preventDefault();
     };

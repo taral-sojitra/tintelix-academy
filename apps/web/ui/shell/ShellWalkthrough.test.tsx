@@ -62,10 +62,20 @@ describe("ShellWalkthrough", () => {
 
   it("lets the keyboard reach each panel, which can scroll on a phone", () => {
     const { container } = render(<ShellWalkthrough lesson={lesson} />);
-    for (const name of ["files", "terminal"]) {
-      const p = panel(container, name);
-      if (p) expect(p.tabIndex).toBe(0);
-    }
-    expect(panel(container, "files")).toBeTruthy();
+    const panels = [...container.querySelectorAll<HTMLElement>(".walk-panel")];
+    expect(panels.length).toBeGreaterThan(0);
+    for (const p of panels) expect(p.tabIndex).toBe(0);
+  });
+
+  it("leaves the arrow keys to a panel that has focus, so it can scroll", () => {
+    const { container } = render(<ShellWalkthrough lesson={lesson} />);
+    const count = () => container.querySelector(".walk-count")!.textContent;
+    const before = count();
+    const files = panel(container, "files")!;
+    files.focus();
+    fireEvent.keyDown(files, { key: "ArrowRight" });
+    expect(count()).toBe(before);
+    fireEvent.keyDown(document.body, { key: "ArrowRight" });
+    expect(count()).not.toBe(before);
   });
 });
