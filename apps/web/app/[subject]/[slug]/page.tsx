@@ -8,6 +8,7 @@ import { LessonList } from "../../../ui/lesson/LessonList";
 import { LessonHost } from "../../../ui/lesson/LessonHost";
 import { FiftyTable, PatternsSheet } from "../../../ui/dsa/DsaGuides";
 import { WhichPattern } from "../../../ui/dsa/WhichPattern";
+import { patternEnds } from "../../../ui/dsa/patternEnds";
 import "../../../ui/lesson/lesson.css";
 import "../../../ui/sql/sql.css";
 import "../../../ui/dsa/dsa.css";
@@ -96,7 +97,7 @@ function DsaGuidePage({ slug }: { slug: (typeof DSA_PAGES)[number]["slug"] }) {
           </div>
           <p className="promise">{page.blurb}</p>
         </header>
-        {slug === "which-pattern" ? <WhichPattern /> : slug === "tintelix-50" ? <FiftyTable /> : <PatternsSheet />}
+        {slug === "which-pattern" ? <WhichPattern ends={patternEnds()} /> : slug === "tintelix-50" ? <FiftyTable /> : <PatternsSheet />}
       </main>
     </div>
   );
