@@ -46,7 +46,7 @@ describe("contrast", () => {
         for (const bg of ["--bg", "--surface", "--surface-2", "--primary-soft"]) check(fg, bg);
       for (const c of ["green", "amber", "red"]) check(`--${c}-ink`, `--${c}-soft`);
       for (const bg of ["--primary-fill", "--primary-ink", "--green-ink", "--amber-ink", "--red-ink"]) check("#ffffff", bg);
-      for (const fg of ["--label", "--node-sub", "--node-ink"]) check(fg, "--node-bg");
+      for (const fg of ["--label", "--node-sub", "--node-ink", "--node-good", "--node-warn", "--node-bad"]) check(fg, "--node-bg");
       for (const bg of ["--stage", "--stage-2"]) check("--label", bg);
     }
     expect(failures).toEqual([]);

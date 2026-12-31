@@ -3066,7 +3066,7 @@ async def lab_final_flow(page):
     # Order confirmations: the email goes on a queue for three worker machines.
     await page.get_by_role("link", name=re.compile("Order confirmations")).click()
     await page.wait_for_selector(".lab-ready")
-    palette = await page.get_by_role("group", name="Add a part").get_by_role("button").evaluate_all("bs => bs.map(b => b.getAttribute('aria-label'))")
+    palette = await page.get_by_role("group", name="Add a part").get_by_role("button").evaluate_all("bs => bs.map(b => b.querySelector('b').textContent)")
     assert palette == ["Load balancer", "App server", "Database", "Message queue", "Workers"], palette
     await way_in("Load balancer")
     await box("app").click()

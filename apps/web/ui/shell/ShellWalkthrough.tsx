@@ -162,7 +162,7 @@ export function ShellWalkthrough({ lesson, onStep }: { lesson: ShellLesson; onSt
           ))}
         </div>
         {panels.map((p) => (
-          <section key={p} id={`sh-panel-${p}`} data-panel={p} className={`walk-panel${p === current ? " on" : ""}`} aria-labelledby={`sh-h-${p}`}>
+          <section key={p} id={`sh-panel-${p}`} data-panel={p} className={`walk-panel${p === current ? " on" : ""}`} aria-labelledby={`sh-h-${p}`} tabIndex={0}>
             <h4 id={`sh-h-${p}`}>{NAMES[p]}</h4>
             {body[p]}
           </section>

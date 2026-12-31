@@ -59,4 +59,13 @@ describe("ShellWalkthrough", () => {
     expect(screen.getByText("Step 7 of 8")).toBeTruthy();
     expect(panel(container, "terminal")!.textContent).toContain("listing it needs root, and you are dev.");
   });
+
+  it("lets the keyboard reach each panel, which can scroll on a phone", () => {
+    const { container } = render(<ShellWalkthrough lesson={lesson} />);
+    for (const name of ["files", "terminal"]) {
+      const p = panel(container, name);
+      if (p) expect(p.tabIndex).toBe(0);
+    }
+    expect(panel(container, "files")).toBeTruthy();
+  });
 });

@@ -29,6 +29,8 @@ function Harness({ initial = recipeRush.start, loads, challenge }: { initial?: L
 
 const current = (): LabDesign => JSON.parse(screen.getByTestId("design").textContent!);
 const box = (id: string) => document.querySelector<HTMLElement>(`.lab-box[data-part="${id}"]`)!;
+/** A box button's name: its one hidden label. */
+const named = (id: string) => box(id).querySelector(".sr-only")?.textContent ?? null;
 const links = () => [...document.querySelectorAll(".lab-wire")].map((w) => w.getAttribute("data-link")).sort();
 
 beforeEach(() => {
@@ -36,6 +38,20 @@ beforeEach(() => {
 });
 
 describe("the Design Lab canvas", () => {
+  it("names each box with one label that starts with its part and says what the box shows", () => {
+    const r = evaluate(recipeRush.start, recipeRush.traffic);
+    if (!r.ok) throw new Error("expected a run");
+    render(<Harness initial={recipeRush.start} loads={r.parts} />);
+    const app = box("app");
+    expect(app.hasAttribute("aria-label")).toBe(false);
+    const label = app.querySelector(".sr-only")!.textContent!;
+    expect(label).toMatch(/^App server, \d+ machines?, /);
+    expect(screen.getByRole("button", { name: label })).toBe(app);
+    // What the box shows is drawn for the eye only, so it isn't read twice.
+    expect(app.querySelector(".lab-tilewrap")!.closest("[aria-hidden=true]")).toBeTruthy();
+    expect(app.querySelector(".lab-box-text")!.closest("[aria-hidden=true]")).toBeTruthy();
+  });
+
   it("draws a box for every part and a wire for every link", () => {
     render(<Harness />);
     expect([...document.querySelectorAll(".lab-box")].map((b) => b.getAttribute("data-part"))).toEqual(["users", "app", "db"]);
@@ -200,9 +216,9 @@ describe("the Design Lab canvas", () => {
     const r = evaluate(d, recipeRush.traffic);
     if (!r.ok) throw new Error("expected a run");
     render(<Harness initial={d} loads={r.parts} />);
-    expect(box("app").getAttribute("aria-label")).toBe("App server, 5 machines, Overloaded: 394% busy · 4 idle");
-    expect(box("db").getAttribute("aria-label")).toBe(`Database, 1 machine, ${box("db").querySelector(".lab-busy")!.textContent}`);
-    expect(box("users").getAttribute("aria-label")).toBe("Users");
+    expect(named("app")).toBe("App server, 5 machines, Overloaded: 394% busy · 4 idle");
+    expect(named("db")).toBe(`Database, 1 machine, ${box("db").querySelector(".lab-busy")!.textContent}`);
+    expect(named("users")).toBe("Users");
   });
 
   it("never shows 100% busy for a part that isn't overloaded", () => {
@@ -257,7 +273,7 @@ describe("the Design Lab canvas", () => {
     render(<Harness initial={setMachines(setShards(recipeRush.start, "db", 3), "db", 2)} />);
     expect(box("db").querySelector(".lab-count")!.textContent).toBe("×6");
     expect(box("db").querySelector(".lab-sub")!.textContent).toBe("3 shards");
-    expect(box("db").getAttribute("aria-label")).toBe("Database, 6 machines in 3 shards");
+    expect(named("db")).toBe("Database, 6 machines in 3 shards");
   });
 
   it("makes the link handle bigger on touch screens", () => {
@@ -310,7 +326,7 @@ describe("the Design Lab canvas", () => {
     fireEvent.click(limit);
     expect(screen.getByRole("button", { name: "Limit each client to 100 a second" }).getAttribute("aria-pressed")).toBe("true");
     expect(box("gateway").textContent).toContain("Limit on");
-    expect(box("gateway").getAttribute("aria-label")).toBe("API gateway, 1 machine, limit on");
+    expect(named("gateway")).toBe("API gateway, 1 machine, limit on");
     expect(current().parts.find((p) => p.id === "gateway")!.limit).toBe(true);
     fireEvent.click(box("app"));
     expect(screen.queryByRole("button", { name: "Circuit breaker on calls to the payment partner" })).toBeNull();
@@ -327,7 +343,7 @@ describe("the Design Lab canvas", () => {
     render(<Harness initial={partnerBreaker.start} challenge={partnerBreaker} />);
     expect(box("partner").textContent).toContain("Takes 2,000 ms");
     expect(box("partner").querySelector(".lab-count")).toBeNull();
-    expect(box("partner").getAttribute("aria-label")).toBe("Payment partner, takes 2,000 ms");
+    expect(named("partner")).toBe("Payment partner, takes 2,000 ms");
     expect(links()).toEqual(["app>db", "app>partner", "users>app"]);
     fireEvent.click(box("partner"));
     const panel = screen.getByRole("region", { name: "Payment partner" });
