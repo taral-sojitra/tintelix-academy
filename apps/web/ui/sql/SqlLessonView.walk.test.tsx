@@ -5,6 +5,7 @@ import type { SqlLesson, SqlStep } from "@tintelix/schema";
 import { vi } from "vitest";
 import type { SqlClient } from "./client";
 import { SqlLessonView } from "./SqlLessonView";
+import { getSqlLesson } from "@tintelix/content";
 
 vi.mock("./QueryEditor", () => ({ QueryEditor: () => <textarea aria-label="SQL query" /> }));
 
@@ -40,7 +41,7 @@ const client = () => ({
 describe("SqlLessonView with a walkthrough", () => {
   it("puts the walkthrough above the tasks and links past it", async () => {
     const c = client();
-    const { container } = render(<SqlLessonView slug="select" makeClient={() => c as unknown as SqlClient} />);
+    const { container } = render(<SqlLessonView lesson={getSqlLesson("select")!} makeClient={() => c as unknown as SqlClient} />);
     expect(screen.getByRole("heading", { name: "Walkthrough" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Skip to tasks" }).getAttribute("href")).toBe("#tasks");
     expect(container.querySelector("#tasks")).not.toBeNull();

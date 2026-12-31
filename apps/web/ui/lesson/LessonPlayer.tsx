@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { components as allComponents, getLesson } from "@tintelix/content";
-import type { Outputs } from "@tintelix/schema";
+import type { Component, Lesson, Outputs } from "@tintelix/schema";
 import { createPlayer, type Player, type Speed } from "@tintelix/stage";
 import { getStore } from "../store";
 import { Icon } from "../Icon";
@@ -24,8 +23,7 @@ interface View {
 }
 
 /** The interactive part of a lesson page: stage, tiles, steps, narrative and controls. */
-export function LessonPlayer({ subject, slug }: { subject: string; slug: string }) {
-  const lesson = getLesson(subject, slug)!;
+export function LessonPlayer({ lesson, components }: { lesson: Lesson; components: Component[] }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const hudRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<Player | null>(null);
@@ -77,7 +75,6 @@ export function LessonPlayer({ subject, slug }: { subject: string; slug: string 
   const last = lesson.steps.length - 1;
   /** The first step that unlocks a control, so a locked panel can say when it opens. */
   const unlockAt = (name: string) => lesson.steps.findIndex((s) => (s.controls ?? []).includes(name));
-  const components = lesson.components.map((id) => allComponents.find((c) => c.id === id)!).filter(Boolean);
 
   return (
     <div className="lesson-grid">
@@ -126,7 +123,7 @@ export function LessonPlayer({ subject, slug }: { subject: string; slug: string 
               <Icon name="arrowRight" />
             </button>
           ) : (
-            <Link className="btn primary" href={`/${subject}/${slug}/cheatsheet`}>
+            <Link className="btn primary" href={`/${lesson.home}/${lesson.slug}/cheatsheet`}>
               Open the cheatsheet
               <Icon name="sheet" />
             </Link>

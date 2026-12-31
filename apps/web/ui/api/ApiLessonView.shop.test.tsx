@@ -56,12 +56,12 @@ describe("a lesson's own shop", () => {
   });
 
   it("checks each lesson's tasks on its own shop, one lesson after the other", async () => {
-    render(<ApiLessonView slug="versioned" open={sandbox} />);
+    render(<ApiLessonView lesson={getApiLesson("versioned")!} open={sandbox} />);
     await sendRequest("GET /v2/products/1");
     await waitFor(() => expect(feedback().textContent).toContain("Task solved"));
     cleanup();
 
-    render(<ApiLessonView slug="what-is-an-api" open={sandbox} />);
+    render(<ApiLessonView lesson={getApiLesson("what-is-an-api")!} open={sandbox} />);
     await sendRequest("GET /v2/products/1");
     await waitFor(() => expect(feedback().textContent).toContain("There's no /v2/products/1 on the shop API."));
   });

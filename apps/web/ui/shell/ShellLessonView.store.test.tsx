@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 import { ShellLessonView } from "./ShellLessonView";
+import { getLinuxLesson } from "@tintelix/content";
 
 /** A store whose saved progress arrives only when the test lets it. */
 let release: (done: string[]) => void = () => undefined;
@@ -20,12 +21,12 @@ const input = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Comma
 
 describe("ShellLessonView and saved progress", () => {
   it("saves the walkthrough step it opens on, so Practice can offer that step's questions", async () => {
-    render(<ShellLessonView slug="file-system" />);
+    render(<ShellLessonView lesson={getLinuxLesson("file-system")!} />);
     await waitFor(() => expect(saveWalkStep).toHaveBeenCalledWith("linux-file-system", 0));
   });
 
   it("leaves the learner on their task once they start typing, however late the saved progress arrives", async () => {
-    render(<ShellLessonView slug="file-system" />);
+    render(<ShellLessonView lesson={getLinuxLesson("file-system")!} />);
     fireEvent.change(input(), { target: { value: "cd /var" } });
     release(["go-to-tmp"]);
     await waitFor(() => expect(screen.getByText("1 of 4 solved")).toBeTruthy());
@@ -34,7 +35,7 @@ describe("ShellLessonView and saved progress", () => {
   });
 
   it("leaves the learner on their task when they type just after the saved progress lands, before it's drawn", async () => {
-    render(<ShellLessonView slug="file-system" />);
+    render(<ShellLessonView lesson={getLinuxLesson("file-system")!} />);
     // The saved place, task 2, is set but not yet drawn when the learner types.
     getProgress.mockClear();
     release(["go-to-tmp"]);
@@ -48,7 +49,7 @@ describe("ShellLessonView and saved progress", () => {
   });
 
   it("opens on the first unsolved task when the learner hasn't started", async () => {
-    render(<ShellLessonView slug="file-system" />);
+    render(<ShellLessonView lesson={getLinuxLesson("file-system")!} />);
     release(["go-to-tmp"]);
     await waitFor(() => expect(screen.getByText("Task 2 of 4")).toBeTruthy());
   });
@@ -58,7 +59,7 @@ describe("ShellLessonView and saved progress", () => {
 
     it("opens the task it names, even when saved progress would pick another", async () => {
       window.history.replaceState(null, "", "/linux/file-system?task=which-linux");
-      render(<ShellLessonView slug="file-system" />);
+      render(<ShellLessonView lesson={getLinuxLesson("file-system")!} />);
       getProgress.mockClear();
       release(["go-to-tmp"]);
       for (let i = 0; i < 50 && !getProgress.mock.calls.length; i++) await Promise.resolve();
@@ -68,14 +69,14 @@ describe("ShellLessonView and saved progress", () => {
 
     it("drops ?task= from the address once it has opened its task", async () => {
       window.history.replaceState(null, "", "/linux/file-system?task=which-linux#x");
-      render(<ShellLessonView slug="file-system" />);
+      render(<ShellLessonView lesson={getLinuxLesson("file-system")!} />);
       await waitFor(() => expect(window.location.search).toBe(""));
       expect(window.location.pathname + window.location.hash).toBe("/linux/file-system#x");
     });
 
     it("ignores a ?task= that names no task", async () => {
       window.history.replaceState(null, "", "/linux/file-system?task=nope");
-      render(<ShellLessonView slug="file-system" />);
+      render(<ShellLessonView lesson={getLinuxLesson("file-system")!} />);
       release(["go-to-tmp"]);
       await waitFor(() => expect(screen.getByText("Task 2 of 4")).toBeTruthy());
     });

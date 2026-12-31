@@ -1,9 +1,9 @@
 "use client";
 
+import type { ApiLesson } from "@tintelix/schema";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { checkApiTask, type ApiChecked } from "@tintelix/api";
-import { getApiLesson } from "@tintelix/content";
 import { getStore } from "../store";
 import { showTasks, takeTaskLink } from "../taskLink";
 import { Icon } from "../Icon";
@@ -27,8 +27,7 @@ function status(box: Sandbox | null, busy: boolean, checked: ApiChecked | null, 
  * An API task lesson: the walkthrough, then the tasks, the request editor and the reply, with feedback beside it.
  * Requests go through the practice API's service worker when it's in control, and are answered in the page when not.
  */
-export function ApiLessonView({ slug, open = openSandbox }: { slug: string; open?: () => Promise<Sandbox> }) {
-  const lesson = getApiLesson(slug)!;
+export function ApiLessonView({ lesson, open = openSandbox }: { lesson: ApiLesson; open?: () => Promise<Sandbox> }) {
   const prefKey = `api-tasks:${lesson.id}`;
   const [box, setBox] = useState<Sandbox | null>(null);
   const [current, setCurrent] = useState(0);
@@ -277,7 +276,7 @@ export function ApiLessonView({ slug, open = openSandbox }: { slug: string; open
                 <Icon name="arrowRight" />
               </button>
             ) : (
-              <Link className="btn primary" href={`/apis/${slug}/cheatsheet`}>
+              <Link className="btn primary" href={`/apis/${lesson.slug}/cheatsheet`}>
                 Open the cheatsheet
                 <Icon name="sheet" />
               </Link>

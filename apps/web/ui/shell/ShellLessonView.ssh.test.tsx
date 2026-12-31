@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 import { ShellLessonView } from "./ShellLessonView";
+import { getLinuxLesson } from "@tintelix/content";
 
 vi.mock("../store", () => ({
   getStore: () => ({ getPref: async () => [], setPref: async () => undefined, saveStep: async () => undefined, saveWalkStep: async () => undefined, getProgress: async () => null }),
@@ -22,7 +23,7 @@ const prompt = () => document.querySelector(".sql-work .term-input")!.textConten
 
 describe("ShellLessonView over ssh", () => {
   it("shows the files of the machine the learner is on, and Ctrl+D logs out", async () => {
-    render(<ShellLessonView slug="file-system" />);
+    render(<ShellLessonView lesson={getLinuxLesson("file-system")!} />);
     await waitFor(() => expect(prompt()).toContain("dev@laptop:~$"));
     expect(names()).toContain("projects/");
     type("ssh shop-server");

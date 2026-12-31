@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 import { ShellLessonView } from "./ShellLessonView";
+import { getLinuxLesson } from "@tintelix/content";
 
 // No saved progress: each test starts on task 1 with nothing solved.
 vi.mock("../store", () => ({
@@ -18,14 +19,14 @@ const taskLog = () => document.querySelector<HTMLElement>(".sql-work .term-log")
 
 describe("ShellLessonView", () => {
   it("shows the walkthrough, then task 1 with its starter at the prompt", async () => {
-    render(<ShellLessonView slug="file-system" />);
+    render(<ShellLessonView lesson={getLinuxLesson("file-system")!} />);
     expect(screen.getByRole("heading", { name: "Walkthrough" })).toBeTruthy();
     expect(screen.getByText("Task 1 of 4")).toBeTruthy();
     await waitFor(() => expect(input().value).toBe("cd /tmp"));
   });
 
   it("checks after every command and solves the task when the output matches", async () => {
-    render(<ShellLessonView slug="file-system" />);
+    render(<ShellLessonView lesson={getLinuxLesson("file-system")!} />);
     await waitFor(() => expect(input().value).toBe("cd /tmp"));
     type("cd /tmp");
     expect(feedback().textContent).toContain("The output isn't the one the task wants.");
@@ -36,7 +37,7 @@ describe("ShellLessonView", () => {
   });
 
   it("shows what should print beside what printed", async () => {
-    render(<ShellLessonView slug="file-system" />);
+    render(<ShellLessonView lesson={getLinuxLesson("file-system")!} />);
     fireEvent.click(screen.getAllByRole("button", { name: /List the programs/ })[0]!);
     await waitFor(() => expect(input().value).toBe("ls /usr"));
     type("ls /usr");
@@ -46,7 +47,7 @@ describe("ShellLessonView", () => {
   });
 
   it("unlocks the solution after a command, and types it at the prompt", async () => {
-    render(<ShellLessonView slug="file-system" />);
+    render(<ShellLessonView lesson={getLinuxLesson("file-system")!} />);
     await waitFor(() => expect(input().value).toBe("cd /tmp"));
     expect(screen.getByRole("button", { name: "Show solution" }).hasAttribute("disabled")).toBe(true);
     type("ls");
@@ -56,7 +57,7 @@ describe("ShellLessonView", () => {
   });
 
   it("starts a task over with Reset, and keeps each task's terminal apart", async () => {
-    render(<ShellLessonView slug="file-system" />);
+    render(<ShellLessonView lesson={getLinuxLesson("file-system")!} />);
     await waitFor(() => expect(input().value).toBe("cd /tmp"));
     type("cd /var");
     expect(document.querySelector(".sql-work .term-input")!.textContent).toContain("dev@shop-server:/var$");
@@ -70,7 +71,7 @@ describe("ShellLessonView", () => {
   });
 
   it("shows > while a heredoc is open and checks only when the command is whole (PR 6)", async () => {
-    render(<ShellLessonView slug="file-system" />);
+    render(<ShellLessonView lesson={getLinuxLesson("file-system")!} />);
     await waitFor(() => expect(input().value).toBe("cd /tmp"));
     type("cat > /tmp/note <<'EOF'");
     expect(document.querySelector(".sql-work .term-input")!.textContent).toContain("> ");
@@ -82,7 +83,7 @@ describe("ShellLessonView", () => {
   });
 
   it("Ctrl+C drops unfinished input and shows ^C (PR 6)", async () => {
-    render(<ShellLessonView slug="file-system" />);
+    render(<ShellLessonView lesson={getLinuxLesson("file-system")!} />);
     await waitFor(() => expect(input().value).toBe("cd /tmp"));
     type("if true");
     fireEvent.keyDown(input(), { key: "c", ctrlKey: true });
@@ -91,7 +92,7 @@ describe("ShellLessonView", () => {
   });
 
   it("Ctrl+C still drops > after Ctrl+L cleared the screen (final review)", async () => {
-    render(<ShellLessonView slug="file-system" />);
+    render(<ShellLessonView lesson={getLinuxLesson("file-system")!} />);
     await waitFor(() => expect(input().value).toBe("cd /tmp"));
     type("if true");
     fireEvent.keyDown(input(), { key: "l", ctrlKey: true });
@@ -100,7 +101,7 @@ describe("ShellLessonView", () => {
   });
 
   it("calls a heredoc's first line unfinished in the breakdown, then explains the whole command (final review)", async () => {
-    render(<ShellLessonView slug="file-system" />);
+    render(<ShellLessonView lesson={getLinuxLesson("file-system")!} />);
     await waitFor(() => expect(input().value).toBe("cd /tmp"));
     const labels = () => [...document.querySelectorAll(".bd-label")].map((e) => e.textContent);
     type("cat > /tmp/note <<'EOF'");
@@ -113,7 +114,7 @@ describe("ShellLessonView", () => {
   });
 
   it("lets the keyboard reach the files view, which can scroll on a phone", async () => {
-    render(<ShellLessonView slug="file-system" />);
+    render(<ShellLessonView lesson={getLinuxLesson("file-system")!} />);
     await screen.findByRole("textbox", { name: "Command" });
     const files = document.querySelector<HTMLElement>(".shell-files")!;
     expect(files.tabIndex).toBe(0);

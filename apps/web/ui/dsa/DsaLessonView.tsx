@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { dsaCode, getDsaLesson } from "@tintelix/content";
+import type { DsaCode } from "@tintelix/content/lessons";
 import { parseListing, runCounts, stepSlice, trace, type Slice } from "@tintelix/dsa";
 import { createStructureScene, type StructureScene } from "@tintelix/stage";
-import type { Frame } from "@tintelix/schema";
+import type { DsaLesson, Frame } from "@tintelix/schema";
 import { getStore } from "../store";
 import { Icon } from "../Icon";
 import { CodePanel, type Lang } from "./CodePanel";
@@ -24,9 +24,7 @@ const SPEEDS = [0.5, 1, 1.5, 2] as const;
 type Source = { kind: "step" } | { kind: "other"; input: Record<string, unknown>; label: string; preset: string | null };
 
 /** A DSA lesson: the structure scene, the code with its running line lit, steps, predictions and inputs (LLD §12). */
-export function DsaLessonView({ slug }: { slug: string }) {
-  const lesson = getDsaLesson(slug)!;
-  const code = dsaCode[slug]!;
+export function DsaLessonView({ lesson, code }: { lesson: DsaLesson; code: DsaCode }) {
   const steps = lesson.steps;
   const [stepIndex, setStepIndex] = useState(0);
   const [source, setSource] = useState<Source>({ kind: "step" });
@@ -268,7 +266,7 @@ export function DsaLessonView({ slug }: { slug: string }) {
               <Icon name="arrowRight" />
             </button>
           ) : (
-            <Link className="btn primary" href={`/dsa/${slug}/cheatsheet`}>
+            <Link className="btn primary" href={`/dsa/${lesson.slug}/cheatsheet`}>
               Open the cheatsheet
               <Icon name="sheet" />
             </Link>

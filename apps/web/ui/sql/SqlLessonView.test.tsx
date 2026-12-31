@@ -37,14 +37,14 @@ function fakeClient() {
 describe("SqlLessonView", () => {
   it("saves the walkthrough step it opens on, so Practice can offer that step's questions", async () => {
     const f = fakeClient();
-    render(<SqlLessonView slug="select" makeClient={f.make} />);
+    render(<SqlLessonView lesson={getSqlLesson("select")!} makeClient={f.make} />);
     const id = getSqlLesson("select")!.id;
     await waitFor(async () => expect((await getStore().getProgress(id))?.walkStep).toBe(0));
   });
 
   it("runs a query pressed during start-up once Postgres is ready", async () => {
     const f = fakeClient();
-    render(<SqlLessonView slug="select" makeClient={f.make} />);
+    render(<SqlLessonView lesson={getSqlLesson("select")!} makeClient={f.make} />);
     await waitFor(() => expect(f.client.replay).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(f.client.check).not.toHaveBeenCalled();
@@ -55,7 +55,7 @@ describe("SqlLessonView", () => {
 
   it("doesn't show an old task's result after switching tasks mid-run", async () => {
     const f = fakeClient();
-    render(<SqlLessonView slug="select" makeClient={f.make} />);
+    render(<SqlLessonView lesson={getSqlLesson("select")!} makeClient={f.make} />);
     await waitFor(() => expect(f.client.replay).toHaveBeenCalledTimes(1));
     await act(async () => f.boot({ supported: false, reason: "started" }));
     fireEvent.click(screen.getByRole("button", { name: "Run" }));

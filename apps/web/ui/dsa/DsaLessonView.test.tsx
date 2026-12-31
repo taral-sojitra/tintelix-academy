@@ -2,13 +2,14 @@
 import "fake-indexeddb/auto";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { DsaLessonView } from "./DsaLessonView";
+import { dsaCode, getDsaLesson } from "@tintelix/content";
 
 const scene = (c: HTMLElement) => c.querySelector<HTMLElement>(".dsa-scene")!;
 const track = (c: HTMLElement, i: number) => c.querySelectorAll<HTMLButtonElement>(".track .st")[i]!;
 
 describe("DsaLessonView", () => {
   it("plays a new step from its start when chosen mid-run, even if the old frame is past the new step's prediction", async () => {
-    const { container } = render(<DsaLessonView slug="hashing" />);
+    const { container } = render(<DsaLessonView lesson={getDsaLesson("hashing")!} code={dsaCode["hashing"]!} />);
     await waitFor(() => expect(scene(container).dataset.ready).toBe("true"));
     // Playback runs on real timers, and the full suite runs in parallel: play at 2× (350 ms a move) and wait generously.
     fireEvent.click(screen.getByRole("button", { name: "Playback speed 1×" }));
@@ -27,7 +28,7 @@ describe("DsaLessonView", () => {
 describe("DsaLessonView input form", () => {
   const fields = (c: HTMLElement) => [...c.querySelectorAll<HTMLInputElement>(".dsa-form input")].map((i) => i.name);
   it("shows only the fields the step's run takes, and runs a custom value with the rest from the preset", async () => {
-    const { container } = render(<DsaLessonView slug="stacks-queues" />);
+    const { container } = render(<DsaLessonView lesson={getDsaLesson("stacks-queues")!} code={dsaCode["stacks-queues"]!} />);
     await waitFor(() => expect(scene(container).dataset.ready).toBe("true"));
     fireEvent.click(track(container, 2));
     expect(fields(container)).toEqual(["s"]);
@@ -45,14 +46,14 @@ describe("DsaLessonView links to a step", () => {
   });
   it("opens at the step the address names, like #spot, instead of the saved one", async () => {
     window.location.hash = "#spot";
-    const { container } = render(<DsaLessonView slug="hashing" />);
+    const { container } = render(<DsaLessonView lesson={getDsaLesson("hashing")!} code={dsaCode["hashing"]!} />);
     await waitFor(() => expect(scene(container).dataset.ready).toBe("true"));
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("When to reach for a map");
   });
 
   it("drops the step from the address once it's open, so a reload goes back to the saved step", async () => {
     window.location.hash = "#spot";
-    const { container } = render(<DsaLessonView slug="hashing" />);
+    const { container } = render(<DsaLessonView lesson={getDsaLesson("hashing")!} code={dsaCode["hashing"]!} />);
     await waitFor(() => expect(scene(container).dataset.ready).toBe("true"));
     expect(window.location.hash).toBe("");
   });
@@ -60,7 +61,7 @@ describe("DsaLessonView links to a step", () => {
 
 describe("DsaLessonView frame note", () => {
   it("stays quiet for screen readers while playing, and speaks when paused", async () => {
-    const { container } = render(<DsaLessonView slug="hashing" />);
+    const { container } = render(<DsaLessonView lesson={getDsaLesson("hashing")!} code={dsaCode["hashing"]!} />);
     await waitFor(() => expect(scene(container).dataset.ready).toBe("true"));
     const note = container.querySelector(".dsa-note")!;
     screen.getByRole("button", { name: "Pause" });
@@ -71,7 +72,7 @@ describe("DsaLessonView frame note", () => {
   });
 
   it("leaves the arrow keys to the code listing when it has focus, so wide code can scroll", async () => {
-    const { container } = render(<DsaLessonView slug="hashing" />);
+    const { container } = render(<DsaLessonView lesson={getDsaLesson("hashing")!} code={dsaCode["hashing"]!} />);
     const heading = () => container.querySelector(".narr h2")!.textContent;
     await waitFor(() => expect(container.querySelector(".dsa-code-body")).toBeTruthy());
     const before = heading();
