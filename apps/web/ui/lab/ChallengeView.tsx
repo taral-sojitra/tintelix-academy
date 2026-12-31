@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { checkGoals, evaluate, PARTS, type LabResult } from "@tintelix/content/lab";
+import { checkGoals, evaluate, PARTS, type GoalCheck, type LabResult } from "@tintelix/content/lab";
 import type { LabChallenge, LabDesign, LabPartKind } from "@tintelix/schema";
 import type { Store } from "@tintelix/store";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../Icon";
 import { getStore } from "../store";
-import { addPart, sameDesign } from "./design";
+import { addPart, sameLayout } from "./design";
 import { useDots } from "./dots";
 import { LabCanvas } from "./LabCanvas";
 import { Palette } from "./Palette";
@@ -25,6 +25,7 @@ interface Props {
 }
 
 const KINDS: LabPartKind[] = ["lb", "app", "cache", "db"];
+const SAVE_DELAY_MS = 300;
 
 /** One Design Lab challenge: the brief, the goals, the canvas, Run load, results and the pass. */
 export function ChallengeView({ challenge, lessons, store: given, reducedMotion }: Props) {
@@ -34,6 +35,8 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
   const [kept, setKept] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
   const [result, setResult] = useState<LabResult | null>(null);
+  /** The goals the last run met, worked out once per run (one machine down re-runs the model). */
+  const [checks, setChecks] = useState<GoalCheck[]>([]);
   const [changed, setChanged] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
@@ -58,7 +61,8 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
         // Edits made while the save was loading win over its design, but never lose its pass.
         setSave((cur) => {
           const merged = { ...cur, passed: cur.passed || s.passed, touched: cur.touched || s.touched };
-          void writeSave(store, challenge.id, merged).catch(() => {});
+          pending.current = merged;
+          setTimeout(flush, 0);
           return merged;
         });
       setReady(true);
@@ -68,7 +72,32 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
     };
   }, [store, challenge]);
 
-  const persist = useCallback((s: LabSave) => void writeSave(store, challenge.id, s).catch(() => {}), [store, challenge.id]);
+  // Saving waits a moment after the last change, so a drag is saved once; leaving the page saves at once.
+  const pending = useRef<LabSave | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flush = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    const s = pending.current;
+    pending.current = null;
+    if (s) void writeSave(store, challenge.id, s).catch(() => {});
+  }, [store, challenge.id]);
+  const persist = useCallback(
+    (s: LabSave, now = false) => {
+      pending.current = s;
+      if (now) return flush();
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(flush, SAVE_DELAY_MS);
+    },
+    [flush],
+  );
+  useEffect(() => {
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, [flush]);
 
   const update = (design: LabDesign) => {
     if (design === save.design) return;
@@ -99,12 +128,14 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
 
   const run = () => {
     const r = evaluate(save.design, challenge.traffic);
-    const passed = save.passed || (r.ok && checkGoals(save.design, challenge.traffic, r, challenge.goals).every((g) => g.met));
+    const met = checkGoals(save.design, challenge.traffic, r, challenge.goals);
+    const passed = save.passed || (r.ok && met.every((g) => g.met));
     const next = { ...save, passed, touched: true };
     edited.current = true;
     setSave(next);
-    persist(next);
+    persist(next, true);
     setResult(r);
+    setChecks(met);
     setChanged(false);
     setProblem(null);
     setRunId((n) => n + 1);
@@ -114,16 +145,17 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
     edited.current = true;
     const next = { design: challenge.start, passed: save.passed, touched: false };
     setSave(next);
-    persist(next);
+    persist(next, true);
     setResult(null);
     setChanged(false);
     setConfirm(false);
     setSelected(null);
+    setProblem(null);
   };
 
   const t = challenge.traffic;
   const usersBox = `${num(t.reads + t.writes)} a second`;
-  const usersPanel = `This challenge: ${num(t.reads)} reads and ${num(t.writes)} writes a second.`;
+  const usersPanel = t.writes ? `This challenge: ${num(t.reads)} reads and ${num(t.writes)} writes a second.` : `This challenge: ${num(t.reads)} reads a second.`;
   const dots = useDots(save.design, result, runId, motion && !!result);
   const part = save.design.parts.find((p) => p.id === selected);
   const reference = useMemo(() => evaluate(challenge.reference, challenge.traffic), [challenge]);
@@ -144,6 +176,8 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
         <ul className="lab-goals" aria-label="Goals">
           <li>Serve every request ({num(t.reads + t.writes)} a second)</li>
           <li>p99 under {challenge.goals.p99Ms} ms</li>
+          {challenge.goals.oneDown && <li>Works with any one machine down</li>}
+          {challenge.goals.freshReads && <li>Every read is fresh</li>}
           <li>At most {challenge.goals.machines} machines</li>
         </ul>
         {!kept && <p className="lab-note">Your design won&apos;t be kept in this browser.</p>}
@@ -180,7 +214,7 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
                 </button>
               </span>
             ) : (
-              <button type="button" className="btn ghost" disabled={sameDesign(save.design, challenge.start)} onClick={() => setConfirm(true)}>
+              <button type="button" className="btn ghost" disabled={sameLayout(save.design, challenge.start)} onClick={() => setConfirm(true)}>
                 Start over
               </button>
             )}
@@ -190,7 +224,7 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
           <div role="status" className="lab-status">
             {result ? (
               <div className="lab-status-box">
-                <Results challenge={challenge} design={save.design} result={result} />
+                <Results challenge={challenge} design={save.design} result={result} checks={checks} />
               </div>
             ) : changed ? (
               <div className="lab-status-box">Changed since the last run</div>
@@ -232,6 +266,18 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
               Each machine is a queue with workers, as in the Queueing lesson: requests arrive at random, and the busier a machine is, the longer they wait. p99 is worked out by sending 20,000 requests through your design, each part&apos;s time drawn from its queue, and taking the
               time 99 in 100 finish within. The same design always gives the same number. It&apos;s time inside your servers: the trip over the internet isn&apos;t counted.
             </p>
+            <p>
+              A database can be split into shards by key. Writes spread evenly across the shards&apos; primaries and reads across the shards; inside a shard, its read replicas share its reads. A database box shows its busiest shard.
+            </p>
+            {challenge.goals.oneDown && (
+              <p>
+                Works with any one machine down: the Lab runs your design again once for each part on the path with one of its machines down, and each run must still serve every request with p99 under the limit. A dead app server behind a load balancer stops getting
+                requests (Health checks lesson); without a balancer, nothing moves users off it. A cache machine takes its share of cached items with it, and those reads fall through to the database. A shard that loses its only machine leaves part of the data
+                with nowhere to go.
+              </p>
+            )}
+            {challenge.goals.freshReads && <p>Every read is fresh: a cache and a read replica can both be a moment behind the primary, so any read through either fails this goal.</p>}
+
           </details>
         </div>
       </div>

@@ -25,4 +25,13 @@ describe("the Design Lab page", () => {
       unmount();
     }
   });
+
+  it("lists the five challenges in module order, with the optional goals on each card, and says three more are on the way", async () => {
+    render(<LabIndex store={openStore(new IDBFactory())} />);
+    const titles = [...document.querySelectorAll(".lab-card-title")].map((t) => t.textContent);
+    expect(titles).toEqual(["Exam results: 10 am", "Payments: a machine dies", "Recipe site: dinner rush", "Delivery tracking", "Wallet: never show an old balance"]);
+    expect(screen.getByRole("link", { name: /Payments: a machine dies/ }).textContent).toContain("3,600 requests a second · p99 under 35 ms · one machine down · at most 8 machines");
+    expect(screen.getByRole("link", { name: /Wallet/ }).textContent).toContain("8,000 requests a second · p99 under 35 ms · fresh reads · at most 9 machines");
+    expect(screen.getByText("Three more are on the way: messaging, services and staying up.")).toBeTruthy();
+  });
 });

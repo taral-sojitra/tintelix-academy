@@ -11,6 +11,9 @@ export const num = (n: number) => Math.round(n).toLocaleString("en-US");
 /** "About 1,600 requests a second per machine" for a part with a capacity. */
 export const capacityLine = (kind: LabPartKind) => `About ${num(PARTS[kind].capacity)} requests a second per machine`;
 
+/** All of a part's machines: a database's are its machines per shard times its shards. */
+export const totalMachines = (p: LabPart) => p.machines * (p.kind === "db" ? (p.shards ?? 1) : 1);
+
 export const linkId = (l: LabLink) => `${l.from}>${l.to}`;
 
 /** A wire leaves the right edge of one box and enters the left edge of the next, at mid-height. */

@@ -4,7 +4,8 @@ import { IDBFactory } from "fake-indexeddb";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { recipeRush } from "@tintelix/content/lab";
+import { deliveryTracking, paymentsFailover, recipeRush, walletFresh } from "@tintelix/content/lab";
+import type { LabChallenge } from "@tintelix/schema";
 import { openStore, type Store } from "@tintelix/store";
 import { addPart, setMachines } from "./design";
 import { ChallengeView } from "./ChallengeView";
@@ -17,7 +18,8 @@ beforeEach(() => {
   store = openStore(new IDBFactory());
 });
 
-const view = (s: Store = store, opts: { reducedMotion?: boolean } = { reducedMotion: true }) => render(<ChallengeView challenge={recipeRush} lessons={LESSONS} store={s} {...opts} />);
+const view = (s: Store = store, opts: { reducedMotion?: boolean } = { reducedMotion: true }, challenge: LabChallenge = recipeRush) => render(<ChallengeView challenge={challenge} lessons={LESSONS} store={s} {...opts} />);
+const viewOf = (challenge: LabChallenge) => view(store, { reducedMotion: true }, challenge);
 const mine = () => screen.getByRole("group", { name: "Your design" });
 const box = (id: string) => mine().querySelector<HTMLElement>(`.lab-box[data-part="${id}"]`)!;
 const boxes = () => [...mine().querySelectorAll(".lab-box")].map((b) => b.getAttribute("data-part"));
@@ -266,5 +268,152 @@ describe("a Design Lab challenge", () => {
     expect(how.textContent).toContain("Load balancer: about 50,000 requests a second per machine, working on 16 at once, 0.32 ms each on average. Components: under 1 ms added. The 50,000 a second and 16 at once are assumed for the Lab.");
     expect(how.textContent).toContain("App server: about 1,600 requests a second per machine, working on 8 at once, 5 ms each on average.");
     expect(how.textContent).toContain("The 10 at once is assumed for the Lab.");
+  });
+
+  it("shows each challenge's goals in the spec's order", async () => {
+    const goals = () => [...screen.getByRole("list", { name: "Goals" }).querySelectorAll("li")].map((li) => li.textContent);
+    const a = viewOf(paymentsFailover);
+    await loaded();
+    expect(goals()).toEqual(["Serve every request (3,600 a second)", "p99 under 35 ms", "Works with any one machine down", "At most 8 machines"]);
+    a.unmount();
+    viewOf(walletFresh);
+    await loaded();
+    expect(goals()).toEqual(["Serve every request (8,000 a second)", "p99 under 35 ms", "Every read is fresh", "At most 9 machines"]);
+  });
+
+  it("reports the first part that breaks with one machine down, word for word", async () => {
+    viewOf(paymentsFailover);
+    await loaded();
+    add("Load balancer");
+    pick("users");
+    sendTo("Load balancer");
+    pick("lb");
+    sendTo("App server");
+    pick("app");
+    for (let i = 0; i < 2; i++) fireEvent.click(screen.getByRole("button", { name: "More app servers" }));
+    run();
+    expect(status()).toContain("✓ Serves 3,600 of 3,600 a second");
+    expect(status()).toContain("✗ With the only load balancer down: users can't get in.");
+    expect(status()).toContain("✓ 5 machines");
+  });
+
+  it("reports stale reads from a cache, word for word", async () => {
+    viewOf(walletFresh);
+    await loaded();
+    add("Cache");
+    pick("app");
+    sendTo("Cache");
+    run();
+    expect(status()).toContain("✗ Some reads come from a cache, which can be a moment behind");
+  });
+
+  it("passes the tracking challenge after adding shards through the panel", async () => {
+    viewOf(deliveryTracking);
+    await loaded();
+    add("Load balancer");
+    pick("users");
+    sendTo("Load balancer");
+    pick("lb");
+    sendTo("App server");
+    pick("app");
+    for (let i = 0; i < 8; i++) fireEvent.click(screen.getByRole("button", { name: "More app servers" }));
+    pick("db");
+    fireEvent.click(screen.getByRole("button", { name: "More shards" }));
+    fireEvent.click(screen.getByRole("button", { name: "More shards" }));
+    run();
+    expect(status()).toContain("✓ 13 machines");
+    expect(screen.getByRole("region", { name: "Passed ✓" })).toBeTruthy();
+  });
+
+  it("explains shards, one machine down and fresh reads under How the numbers work", async () => {
+    const how = () => screen.getByText("How the numbers work").closest("details")!.textContent!;
+    const a = viewOf(paymentsFailover);
+    await loaded();
+    expect(how()).toContain("A database can be split into shards");
+    expect(how()).toContain("Works with any one machine down: the Lab runs your design again");
+    expect(how()).not.toContain("Every read is fresh:");
+    a.unmount();
+    viewOf(walletFresh);
+    await loaded();
+    expect(how()).toContain("Every read is fresh: a cache and a read replica can both be a moment behind the primary");
+    expect(how()).not.toContain("Works with any one machine down:");
+  });
+
+  it("says a challenge with no writes has reads only", async () => {
+    viewOf({ ...walletFresh, traffic: { reads: 6000, writes: 0, hitRate: 0 } });
+    await loaded();
+    pick("users");
+    expect(screen.getByRole("region", { name: "Users" }).textContent).toContain("This challenge: 6,000 reads a second.");
+  });
+
+  it("enables Start over after only moving a box, and clears a refused link's message", async () => {
+    view();
+    await loaded();
+    const startOver = () => screen.getByRole("button", { name: "Start over" }) as HTMLButtonElement;
+    expect(startOver().disabled).toBe(true);
+    pick("app");
+    fireEvent.keyDown(box("app"), { key: "ArrowRight" });
+    expect(startOver().disabled).toBe(false);
+    add("Cache");
+    add("Load balancer");
+    document.elementFromPoint ??= () => null;
+    const spy = vi.spyOn(document, "elementFromPoint").mockReturnValue(box("lb"));
+    const handle = mine().querySelector<HTMLElement>('.lab-handle[data-handle="cache"]')!;
+    act(() => {
+      fireEvent.pointerDown(handle, { pointerId: 1, clientX: 1, clientY: 1, button: 0 });
+      fireEvent.pointerUp(handle, { pointerId: 1, clientX: 1, clientY: 1 });
+    });
+    spy.mockRestore();
+    expect(screen.getByText("A cache can't send to a load balancer.")).toBeTruthy();
+    fireEvent.click(startOver());
+    fireEvent.click(within(document.querySelector<HTMLElement>(".lab-confirm")!).getByRole("button", { name: "Start over" }));
+    expect(screen.queryByText("A cache can't send to a load balancer.")).toBeNull();
+  });
+
+  /** A store that counts the Lab's saves. */
+  const counting = () => {
+    const writes: unknown[] = [];
+    const s: Store = {
+      ...store,
+      setPref: (key: string, value: unknown) => {
+        if (key === labKey("recipe-rush")) writes.push(value);
+        return store.setPref(key, value);
+      },
+    };
+    return { s, writes };
+  };
+
+  it("saves a drag once, after the last move", async () => {
+    const { s, writes } = counting();
+    view(s);
+    await loaded();
+    pick("app");
+    for (let i = 0; i < 5; i++) fireEvent.keyDown(box("app"), { key: "ArrowDown" });
+    expect(writes).toHaveLength(0);
+    await waitFor(() => expect(writes).toHaveLength(1), { timeout: 2000 });
+    await new Promise((r) => setTimeout(r, 400));
+    expect(writes).toHaveLength(1);
+    expect((writes[0] as { design: { parts: { id: string; y: number }[] } }).design.parts.find((p) => p.id === "app")!.y).toBe(recipeRush.start.parts.find((p) => p.id === "app")!.y + 50);
+  });
+
+  it("saves straight away when the page is left during the delay", async () => {
+    const { s, writes } = counting();
+    const page = view(s);
+    await loaded();
+    pick("app");
+    fireEvent.keyDown(box("app"), { key: "ArrowDown" });
+    page.unmount();
+    expect(writes).toHaveLength(1);
+    const again = view(s);
+    await loaded();
+    expect(box("app").style.top).toBe(`${recipeRush.start.parts.find((p) => p.id === "app")!.y + 10}px`);
+    again.unmount();
+    view(s);
+    await loaded();
+    pick("app");
+    fireEvent.keyDown(box("app"), { key: "ArrowDown" });
+    const before = writes.length;
+    window.dispatchEvent(new Event("pagehide"));
+    expect(writes.length).toBe(before + 1);
   });
 });

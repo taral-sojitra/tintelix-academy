@@ -3,7 +3,7 @@
 import { PARTS } from "@tintelix/content/lab";
 import type { LabDesign, LabPart } from "@tintelix/schema";
 import { Icon } from "../Icon";
-import { removePart, setMachines, toggleLink } from "./design";
+import { removePart, setMachines, setShards, toggleLink } from "./design";
 import { capacityLine, KIND_ICON } from "./wires";
 
 interface Props {
@@ -14,7 +14,15 @@ interface Props {
   usersNote?: string;
 }
 
-const dbLine = (n: number) => (n === 1 ? "One machine takes every read and write." : `1 primary for writes, ${n - 1} read replica${n === 2 ? "" : "s"}`);
+const replicas = (n: number) => `${n} read replica${n === 1 ? "" : "s"}`;
+
+/** What a database's machines and shards mean, in the spec's words. */
+function dbLine(machines: number, shards: number): string {
+  if (shards === 1) return machines === 1 ? "One machine takes every read and write." : `1 primary for writes, ${replicas(machines - 1)}`;
+  return machines === 1 ? `${shards} shards, each one machine taking its share of reads and writes` : `${shards} shards, each with 1 primary for writes and ${replicas(machines - 1)}`;
+}
+
+const MAX_SHARDS = 8;
 
 /** The selected part: what it is, how many machines, where it sends requests, and Remove. */
 export function PartPanel({ design, part, onChange, usersNote }: Props) {
@@ -37,7 +45,7 @@ export function PartPanel({ design, part, onChange, usersNote }: Props) {
       <div className="lab-panel-row">
         {part.kind !== "users" && (
           <div className="lab-field">
-            <span className="lab-field-label">Machines</span>
+            <span className="lab-field-label">{part.kind === "db" && (part.shards ?? 1) > 1 ? "Machines per shard" : "Machines"}</span>
             <span className="lab-stepper">
               <button type="button" className="btn sm" aria-label={`Fewer ${info.plural}`} disabled={part.machines <= 1} onClick={() => onChange(setMachines(design, part.id, part.machines - 1))}>
                 −
@@ -47,7 +55,22 @@ export function PartPanel({ design, part, onChange, usersNote }: Props) {
                 +
               </button>
             </span>
-            {part.kind === "db" && <span className="lab-field-note">{dbLine(part.machines)}</span>}
+            {part.kind === "db" && <span className="lab-field-note">{dbLine(part.machines, part.shards ?? 1)}</span>}
+          </div>
+        )}
+        {part.kind === "db" && (
+          <div className="lab-field">
+            <span className="lab-field-label">Shards</span>
+            <span className="lab-stepper">
+              <button type="button" className="btn sm" aria-label="Fewer shards" disabled={(part.shards ?? 1) <= 1} onClick={() => onChange(setShards(design, part.id, (part.shards ?? 1) - 1))}>
+                −
+              </button>
+              <span className="lab-machines">{part.shards ?? 1}</span>
+              <button type="button" className="btn sm" aria-label="More shards" disabled={(part.shards ?? 1) >= MAX_SHARDS} onClick={() => onChange(setShards(design, part.id, (part.shards ?? 1) + 1))}>
+                +
+              </button>
+            </span>
+            <span className="lab-field-note">Split by key: writes and reads spread across them.</span>
           </div>
         )}
         {info.sendsTo.length ? (

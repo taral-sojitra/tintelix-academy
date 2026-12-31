@@ -5,7 +5,7 @@ import type { LabDesign, LabPart } from "@tintelix/schema";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Icon } from "../Icon";
 import { movePart, toggleLink } from "./design";
-import { busyLevel, busyText, KIND_ICON, linkId, outPoint, pathOf, wireOf } from "./wires";
+import { busyLevel, busyText, KIND_ICON, linkId, outPoint, pathOf, totalMachines, wireOf } from "./wires";
 
 export interface Dot {
   key: number;
@@ -126,7 +126,9 @@ export function LabCanvas({ design, selected = null, onSelect, onChange, onProbl
   /** Read as one phrase: "App server, 5 machines, 79% busy". */
   const boxLabel = (p: LabPart) => {
     const load = loads?.[p.id];
-    const machines = p.kind === "users" ? "" : `, ${p.machines} ${p.machines === 1 ? "machine" : "machines"}`;
+    const n = totalMachines(p);
+    const shards = p.kind === "db" && (p.shards ?? 1) > 1 ? ` in ${p.shards} shards` : "";
+    const machines = p.kind === "users" ? "" : `, ${n} ${n === 1 ? "machine" : "machines"}${shards}`;
     return `${PARTS[p.kind].name}${machines}${load ? `, ${busyText(load)}` : ""}`;
   };
 
@@ -140,13 +142,14 @@ export function LabCanvas({ design, selected = null, onSelect, onChange, onProbl
             <Icon name={KIND_ICON[p.kind]} />
           </span>
           {/* How many machines the box stands for, as a badge on its tile so the name has room. */}
-          {p.kind !== "users" && <span className="lab-count">×{p.machines}</span>}
+          {p.kind !== "users" && <span className="lab-count">×{totalMachines(p)}</span>}
         </span>
         <span className="lab-box-text">
           <span className="lab-name">
             <b>{info.name}</b>
           </span>
           {p.kind === "users" && usersNote && <span className="lab-sub">{usersNote}</span>}
+          {p.kind === "db" && (p.shards ?? 1) > 1 && <span className="lab-sub">{p.shards} shards</span>}
           {load && <span className={`lab-busy busy-${load.onPath ? busyLevel(load.busy) : "off"}`}>{busyText(load)}</span>}
         </span>
       </>
