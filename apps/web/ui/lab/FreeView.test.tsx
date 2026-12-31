@@ -374,5 +374,28 @@ describe("free build", () => {
       vi.useRealTimers();
     }
   });
+
+  it("keeps the leftover copy on a back-forward restore while a save is still on its way", async () => {
+    localStorage.clear();
+    let finish!: () => void;
+    const held = { ...store, setPref: <T,>(k: string, v: T) => new Promise<void>((r) => (finish = () => void store.setPref(k, v).then(r))) } as Store;
+    view(fakeLocation(), held);
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: "Every write sends an email" }));
+    window.dispatchEvent(new Event("pagehide"));
+    expect(localStorage.getItem("lab-stash:free")).not.toBeNull();
+    window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+    expect(localStorage.getItem("lab-stash:free")).not.toBeNull();
+    await act(async () => finish());
+    await waitFor(() => expect(localStorage.getItem("lab-stash:free")).toBeNull());
+  });
+
+  it("takes edits once loaded even when nothing can be kept", async () => {
+    view(fakeLocation(), { ...store, available: async () => false } as Store);
+    await loaded();
+    expect(screen.getByText("Your design won't be kept in this browser.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Every write sends an email" }));
+    expect(screen.getByRole("button", { name: "Every write sends an email" }).getAttribute("aria-pressed")).toBe("true");
+  });
 });
 

@@ -82,11 +82,8 @@ describe("share links", () => {
   it("opens links a chat app has changed", () => {
     const want = decodeShare(EXAMPLE);
     expect(decodeShare(EXAMPLE.replace(/~/g, "%7E"))).toEqual(want);
-    expect(decodeShare(`${EXAMPLE}.`)).toEqual(want);
     expect(decodeShare(`${EXAMPLE})`)).toEqual(want);
-    // A design with no links ends in "~", which link finders often leave off.
-    const lonely = "v1~r100w0h0~u.24.174_a1.436.174_d1.680.278~";
-    expect(decodeShare(lonely.slice(0, -1))).toEqual(decodeShare(lonely));
+    expect(decodeShare(`${EXAMPLE},`)).toEqual(want);
     expect(decodeShare("v1~r100w0h0~u.24.174_a1.436.174_d1.680.278~ua")).not.toBeNull();
     // Cut off before its parts, a link still can't be read; a broken %-escape is just unreadable.
     expect(decodeShare("v1~r100w0h0")).toBeNull();
@@ -99,4 +96,20 @@ describe("share links", () => {
     expect(shards("s0")).toBeUndefined();
     expect(shards("s9")).toBe(8);
   });
+
+  it("can't read a link cut off inside its parts, or right after a link's full stop", () => {
+    const code = EXAMPLE;
+    const partsEnd = code.lastIndexOf("~");
+    for (let cut = code.indexOf("~", 3) + 1; cut < partsEnd; cut++) expect(decodeShare(code.slice(0, cut)), code.slice(0, cut)).toBeNull();
+    expect(decodeShare(code.slice(0, code.lastIndexOf(".") + 1))).toBeNull();
+  });
+
+  it("ends a design with no links in a character link finders keep, and still reads the old ending", () => {
+    const lonely = { design: { ...FREE_START, links: [] }, traffic: FREE_TRAFFIC };
+    const code = encodeShare(lonely);
+    expect(code.endsWith("~-")).toBe(true);
+    expect(decodeShare(code)!.design.links).toEqual([]);
+    expect(decodeShare(code.slice(0, -1))).toEqual(decodeShare(code));
+  });
 });
+

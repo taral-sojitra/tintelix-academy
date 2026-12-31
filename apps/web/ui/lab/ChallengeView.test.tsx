@@ -260,6 +260,15 @@ describe("a Design Lab challenge", () => {
     expect(box("cache")).toBeTruthy();
   });
 
+  it("drops a leftover copy when the page comes back from the back-forward cache with nothing waiting", async () => {
+    localStorage.clear();
+    view();
+    await loaded();
+    localStorage.setItem("lab-stash:recipe-rush", JSON.stringify({ design: recipeRush.start, passed: false, touched: true }));
+    window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+    expect(localStorage.getItem("lab-stash:recipe-rush")).toBeNull();
+  });
+
   it("drops the leftover copy when the page comes back from the back-forward cache, but keeps a save still waiting", async () => {
     localStorage.clear();
     let finish!: () => void;
