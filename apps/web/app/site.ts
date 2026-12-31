@@ -7,7 +7,7 @@ export const HOME_TITLE = "Tintelix: system design, DSA, SQL and more, animated"
 export const SITE_LINE = "Interactive, animated lessons in system design, networks, APIs, Linux, microservices, SQL and DSA.";
 const TEMPLATE = "%s · Tintelix";
 /** The site-wide preview card (app/opengraph-image.tsx). */
-const SITE_CARD = "/opengraph-image";
+export const SITE_CARD = "/opengraph-image";
 
 /**
  * The site's own address: Vercel's production address when it builds production (a custom domain is picked up
@@ -39,5 +39,5 @@ export function pageMeta({ title, description, path, ownCard = false }: { title?
   };
 }
 
-/** For an address that names nothing: its own title, and kept out of search results. */
-export const NOT_FOUND: Metadata = { title: "Page not found", robots: { index: false } };
+/** For an address that names nothing: its own title (Next already marks a 404 noindex). */
+export const NOT_FOUND: Metadata = { title: "Page not found" };

@@ -14,14 +14,19 @@ import "@tintelix/theme/theme.css";
 import "@tintelix/stage/stage.css";
 import "./globals.css";
 import { TopBar } from "../ui/TopBar";
-import { HOME_TITLE, pageMeta, SITE_LINE, SITE_URL } from "./site";
+import { HOME_TITLE, SITE_CARD, SITE_NAME, SITE_URL } from "./site";
 import { THEME_SCRIPT } from "../ui/theme";
 
+/**
+ * Site-wide defaults only. Home's own address, description and preview live on Home's page, so a page that forgets
+ * its own metadata gets no canonical (Google uses its address) rather than claiming to be Home.
+ */
 export const metadata: Metadata = {
-  ...pageMeta({ description: SITE_LINE, path: "/" }),
   metadataBase: SITE_URL,
   title: { default: HOME_TITLE, template: "%s · Tintelix" },
-  applicationName: "Tintelix",
+  applicationName: SITE_NAME,
+  openGraph: { siteName: SITE_NAME, type: "website", locale: "en", images: [SITE_CARD] },
+  twitter: { card: "summary_large_image", images: [SITE_CARD] },
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { components, lessonFacts, lessonSummaries, subjects } from "@tintelix/content";
 import { ContinueCard, type ContinueTarget } from "../ui/ContinueCard";
@@ -6,6 +7,9 @@ import { SubjectCard } from "../ui/SubjectCard";
 import { DueCard } from "../ui/practice/DueCard";
 import { practiceIndex } from "../ui/practice/data";
 import "../ui/practice/practice.css";
+import { pageMeta, SITE_LINE } from "./site";
+
+export const metadata: Metadata = pageMeta({ description: SITE_LINE, path: "/" });
 
 export default function Home() {
   const targets: ContinueTarget[] = subjects.flatMap((s) => {

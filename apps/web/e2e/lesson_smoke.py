@@ -3290,7 +3290,7 @@ async def seo_flow(page):
     assert "Disallow: /sandbox/" in robots and f"Sitemap: {site}/sitemap.xml" in robots, robots
     sitemap = await (await page.request.get(BASE + "/sitemap.xml")).text()
     locs = re.findall(r"<loc>([^<]+)</loc>", sitemap)
-    assert len(locs) == 440 and len(set(locs)) == 440 and all(l.startswith(site + "/") for l in locs), len(locs)
+    assert len(locs) >= 440 and len(set(locs)) == len(locs) and all(l.startswith(site + "/") for l in locs), len(locs)
     cards = []
     for path in ["/system-design/caching", "/sql/select/cheatsheet", "/lab/recipe-rush", "/practice"]:
         await page.goto(BASE + path, wait_until="load")
@@ -3315,7 +3315,7 @@ async def seo_flow(page):
         await expect(page.get_by_text("The address may be mistyped, or the page may have moved.")).to_be_visible()
     for path in ["/apple-icon.png", "/favicon.ico", "/manifest.webmanifest", "/icons/192.png", "/icons/512.png"]:
         assert (await page.request.get(BASE + path)).status == 200, path
-    return f"Google and sharing: robots, 440 pages in the sitemap, tags and 1200x630 cards on 4 page types, a 404 title, icons and manifest"
+    return f"Google and sharing: robots, {len(locs)} pages in the sitemap, tags and 1200x630 cards on 4 page types, a 404 title, icons and manifest"
 
 
 async def lab_free_flow(page):

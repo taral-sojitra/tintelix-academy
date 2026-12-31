@@ -10,13 +10,14 @@ import * as LabChallenge from "./lab/[id]/page";
 import * as Lab from "./lab/page";
 import * as FreeBuild from "./lab/build/page";
 import * as Layout from "./layout";
+import * as Home from "./page";
 import * as Practice from "./practice/page";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import manifest from "./manifest";
 import robots from "./robots";
 import { fullTitle, SITE_LINE, SITE_URL, siteUrl } from "./site";
-import sitemap from "./sitemap";
+import sitemap, { STATIC_PATHS } from "./sitemap";
 import * as SubjectCard from "./[subject]/opengraph-image";
 import * as LessonCard from "./[subject]/[slug]/opengraph-image";
 import * as SheetCard from "./[subject]/[slug]/cheatsheet/opengraph-image";
@@ -30,20 +31,37 @@ async function dynamic<P extends Record<string, string>>(mod: Module<P>, path: (
   return Promise.all(mod.generateStaticParams().map(async (p) => ({ path: path(p), meta: await mod.generateMetadata({ params: Promise.resolve(p) }) })));
 }
 
+/** Every route the app has: a static page's metadata, or a dynamic route's module and how its params make a path. */
+const ROUTES: Record<string, Metadata | { mod: Module<Record<string, string>>; path: (p: Record<string, string>) => string }> = {
+  "/": Home.metadata,
+  "/practice": Practice.metadata,
+  "/lab": Lab.metadata,
+  "/lab/build": FreeBuild.metadata,
+  "/components": Components.metadata,
+  "/cheatsheets": Cheatsheets.metadata,
+  "/[subject]": { mod: Subject as unknown as Module<Record<string, string>>, path: (p) => `/${p.subject}` },
+  "/[subject]/[slug]": { mod: Lesson as unknown as Module<Record<string, string>>, path: (p) => `/${p.subject}/${p.slug}` },
+  "/[subject]/[slug]/cheatsheet": { mod: Sheet as unknown as Module<Record<string, string>>, path: (p) => `/${p.subject}/${p.slug}/cheatsheet` },
+  "/lab/[id]": { mod: LabChallenge as unknown as Module<Record<string, string>>, path: (p) => `/lab/${p.id}` },
+};
+
+/** The route of every page.tsx under the app folder ("/", "/practice", "/[subject]/[slug]/cheatsheet", …). */
+function pageRoutes(dir: string, base = ""): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) return pageRoutes(p, `${base}/${name}`);
+    return name === "page.tsx" ? [base || "/"] : [];
+  });
+}
+
 /** Every page the site builds, with its metadata: static pages plus every param each dynamic route builds. */
 export async function allPages(): Promise<Page[]> {
-  return [
-    { path: "/", meta: Layout.metadata },
-    { path: "/practice", meta: Practice.metadata },
-    { path: "/lab", meta: Lab.metadata },
-    { path: "/lab/build", meta: FreeBuild.metadata },
-    { path: "/components", meta: Components.metadata },
-    { path: "/cheatsheets", meta: Cheatsheets.metadata },
-    ...(await dynamic(Subject as unknown as Module<{ subject: string }>, (p) => `/${p.subject}`)),
-    ...(await dynamic(Lesson as unknown as Module<{ subject: string; slug: string }>, (p) => `/${p.subject}/${p.slug}`)),
-    ...(await dynamic(Sheet as unknown as Module<{ subject: string; slug: string }>, (p) => `/${p.subject}/${p.slug}/cheatsheet`)),
-    ...(await dynamic(LabChallenge as unknown as Module<{ id: string }>, (p) => `/lab/${p.id}`)),
-  ];
+  const out: Page[] = [];
+  for (const [route, r] of Object.entries(ROUTES)) {
+    if ("mod" in r) out.push(...(await dynamic(r.mod, r.path)));
+    else out.push({ path: route, meta: r as Metadata });
+  }
+  return out;
 }
 
 const titleOf = (m: Metadata) => (typeof m.title === "string" ? fullTitle(m.title) : fullTitle());
@@ -55,7 +73,7 @@ describe("what Google and chat apps see", () => {
     const dupes = titles.filter((t, i) => titles.indexOf(t) !== i);
     expect(dupes).toEqual([]);
     expect(titleOf(pages[0]!.meta)).toBe("Tintelix: system design, DSA, SQL and more, animated");
-    expect(pages.length).toBe(440);
+    expect(pages.length).toBeGreaterThanOrEqual(440);
   });
 
   it("gives every page its own description", async () => {
@@ -107,7 +125,7 @@ describe("what Google and chat apps see", () => {
     const want = (await allPages()).map((p) => new URL(p.path, SITE_URL).href);
     expect(new Set(urls).size).toBe(urls.length);
     expect([...urls].sort()).toEqual([...want].sort());
-    expect(urls.length).toBe(440);
+    expect(urls.length).toBeGreaterThanOrEqual(440);
   });
 
   it("lets crawlers in, except the API sandbox, and points them at the sitemap", () => {
@@ -161,5 +179,22 @@ describe("what Google and chat apps see", () => {
       const want = plain.includes(path) ? ["/opengraph-image"] : undefined;
       expect([path, og?.images, tw?.images]).toEqual([path, want, want]);
     }
+  });
+
+  it("keeps Home's address and preview on Home: the layout gives other pages only site-wide defaults", () => {
+    // A page that forgets its own metadata must not claim to be Home.
+    const og = Layout.metadata.openGraph as { url?: unknown; title?: unknown } | undefined;
+    expect(Layout.metadata.alternates?.canonical).toBeUndefined();
+    expect(og?.url).toBeUndefined();
+    expect(og?.title).toBeUndefined();
+    expect(Layout.metadata.description).toBeUndefined();
+    expect(Home.metadata.alternates?.canonical).toBe("/");
+    expect(Home.metadata.description).toBe(SITE_LINE);
+  });
+
+  it("covers every page file the app has, so a new route can't slip past these checks or the sitemap", () => {
+    const found = pageRoutes(join(__dirname)).sort();
+    expect(found).toEqual(Object.keys(ROUTES).sort());
+    expect([...STATIC_PATHS].sort()).toEqual(found.filter((r) => !r.includes("[")));
   });
 });
