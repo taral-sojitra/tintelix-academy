@@ -1,4 +1,5 @@
 import { checkContent } from "@tintelix/schema";
+import { fillOutputs } from "@tintelix/schema/format";
 import { components, getLesson, lessonFacts, lessonSummaries, lessons, subjects } from "./index";
 
 describe("content", () => {
@@ -309,5 +310,32 @@ describe("content", () => {
     expect(out.edgeHitPct).toBeLessThan(95);
     expect(out.edgeHitPct).toBeGreaterThan(80);
     expect(slow.text.join(" ")).toContain("{edgeHitPct}");
+  });
+});
+
+describe("wording with a slider at 1", () => {
+  const filled = (subject: string, slug: string, inputs: Record<string, number>, pick: (l: NonNullable<ReturnType<typeof getLesson>>) => string) => {
+    const l = getLesson(subject, slug)!;
+    return fillOutputs(pick(l), l.model.run({ ...l.model.defaults, ...inputs }));
+  };
+  const stepWith = (l: NonNullable<ReturnType<typeof getLesson>>, bit: string) => l.steps.flatMap((s) => s.text).find((t) => t.includes(bit))!;
+
+  it("says 'it is' for one worker in queueing, not 'each is'", () => {
+    const text = filled("system-design", "queueing", { workers: 1 }, (l) => l.controls.workers!.readout);
+    expect(text).not.toMatch(/each is/);
+    expect(text).toMatch(/1\*\* worker on one line, it is/);
+    expect(filled("system-design", "queueing", { workers: 2 }, (l) => l.controls.workers!.readout)).toMatch(/workers on one line, each is/);
+  });
+
+  it("doesn't say one server does 'only 1×' the work of one in scaling", () => {
+    const pick = (l: NonNullable<ReturnType<typeof getLesson>>) => stepWith(l, "the work of one: **{capacity}** a second, {servedPct} served");
+    expect(filled("system-design", "vertical-horizontal-scaling", { nodes: 1 }, pick)).not.toMatch(/only/);
+    expect(filled("system-design", "vertical-horizontal-scaling", { nodes: 8 }, pick)).toMatch(/servers do only \*\*/);
+  });
+
+  it("says one subnet's devices are 'in it', not 'each', in subnetting", () => {
+    const pick = (l: NonNullable<ReturnType<typeof getLesson>>) => stepWith(l, "borrows **{borrowed}**");
+    expect(filled("networks", "subnetting", { subPrefix: 24, mode: 1 }, pick)).toMatch(/1\*\* subnet of \*\*256\*\* addresses, 254 for devices in it\./);
+    expect(filled("networks", "subnetting", { subPrefix: 26, mode: 1 }, pick)).toMatch(/4\*\* subnets of \*\*64\*\* addresses, 62 for devices in each\./);
   });
 });

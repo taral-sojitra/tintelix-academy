@@ -62,7 +62,7 @@ export const scalingSteps: Step[] = [
     short: "Shared parts",
     text: [
       "Real servers share things: a database lock every write waits for, and chatter to keep caches in step. Say {sigmaPct} of the work serializes and each pair of servers costs {kappaPct} in crosstalk.",
-      "Now {nodes} {nodes:server does|servers do} only **{speedup}×** the work of one: **{capacity}** a second, {servedPct} served. Throughput peaks at **{peakNodes}** {peakNodes:server|servers}, {peakCapacity} a second, and beyond that adding servers makes it slower. Try it: go past the peak.",
+      "Now {nodes} {nodes:server does|servers do} {nodes:|only }**{speedup}×** the work of one: **{capacity}** a second, {servedPct} served. Throughput peaks at **{peakNodes}** {peakNodes:server|servers}, {peakCapacity} a second, and beyond that adding servers makes it slower. Try it: go past the peak.",
     ],
     note: { kind: "turn", text: "To go further, remove the shared part: cache the reads, split the data. That is what the coming lessons do." },
     changed: [{ kind: "mod", label: "Speedup", value: "{speedup}×" }],
