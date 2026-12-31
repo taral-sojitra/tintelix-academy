@@ -218,3 +218,28 @@ Preloading `/practice` from another page then fetches only the light component.
 - The fallback box's exact size.
 - The idle-callback timeout. The builder's call: 1500 ms.
 - How the existing view tests get their lesson. The builder's call: import it from the content index in the test.
+
+## Amendments made during the build (31 Dec)
+
+### No Suspense boundary and no "Loading lesson…" placeholder
+
+This supersedes §3's fallback and its copy.
+
+The production build showed that React sends any Suspense boundary larger than about 12.8 KB (`progressiveChunkSize`) as a placeholder plus a hidden copy, which an inline script swaps in, even when the content is ready. Every lesson is larger than that. So the prerendered pages carried "Loading lesson…", and the lesson stayed hidden until that script ran. The spike's lesson was tiny, so the spike didn't show this.
+
+`LessonHost` therefore has no boundary of its own. As a result:
+- **On the server,** rendering waits for the lesson and writes it into the page.
+- **On first load in the browser,** the server HTML stays in place until the lesson file arrives, then hydrates.
+- **Moving between lessons** keeps the current page on screen until the next lesson is ready. Warming (§3) makes that wait close to zero in normal use.
+
+The error state is unchanged.
+
+### A failed file stays failed until "Try again"
+
+This supersedes §3's "a rejected promise is dropped from the cache".
+
+When a failed file was dropped at once, React's render after the rejection asked again and started a fresh download every time. The error never surfaced, and the smoke test saw the same file requested 25 times in 5 s.
+
+Now:
+- A failure stays in the cache until "Try again" clears it (`forgetLessonFile`).
+- Only a failed early fetch (`warmLesson`) clears itself, so opening the lesson still tries once more.
