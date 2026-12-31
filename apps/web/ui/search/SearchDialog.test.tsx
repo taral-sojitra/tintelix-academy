@@ -193,6 +193,58 @@ describe("site search", () => {
     expect(onClose).toHaveBeenCalledWith("open");
   });
 
+  it("keeps the keyboard in the box after a result is opened in a new tab, even though the click focused the link", async () => {
+    render(<SearchDialog onClose={() => {}} loadIndex={ready} />);
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+    type("cach");
+    // A browser moves focus to a link as it's pressed; a modified or middle click then leaves the page as it is.
+    options()[1]!.focus();
+    fireEvent.click(options()[1]!, { ctrlKey: true });
+    expect(document.activeElement).toBe(box());
+    options()[1]!.focus();
+    fireEvent(options()[1]!, new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 }));
+    expect(document.activeElement).toBe(box());
+  });
+
+  it("goes to a place on this page even when the address already ends in it", async () => {
+    nav.pathname = "/system-design/caching";
+    window.history.replaceState(null, "", "/system-design/caching#hit-rate");
+    const onClose = vi.fn();
+    const docs: SearchDoc[] = [{ id: "component:cache", kind: "component", name: "Cache", where: "Components", href: "/system-design/caching#hit-rate", summary: "Keeps hot data close." }];
+    render(<SearchDialog onClose={onClose} loadIndex={() => Promise.resolve(prepareIndex(docs))} />);
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+    const place = document.createElement("section");
+    place.id = "hit-rate";
+    place.scrollIntoView = vi.fn();
+    document.body.append(place);
+    type("cache");
+    fireEvent.keyDown(box(), { key: "Enter" });
+    // The address wouldn't change, so the router wouldn't move: the page scrolls to the place.
+    expect(place.scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledWith("open");
+    expect(fireEvent.click(options()[0]!)).toBe(false);
+    expect(place.scrollIntoView).toHaveBeenCalledTimes(2);
+    expect(push).not.toHaveBeenCalled();
+    // Another place on the page goes through the router as usual.
+    window.history.replaceState(null, "", "/system-design/caching#edges");
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(push).toHaveBeenCalledWith("/system-design/caching#hit-rate");
+    place.remove();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("lets Escape cancel an input method's word without closing the window", async () => {
+    const onClose = vi.fn();
+    render(<SearchDialog onClose={onClose} loadIndex={ready} />);
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+    type("cach");
+    fireEvent.keyDown(box(), { key: "Escape", isComposing: true });
+    fireEvent.keyDown(box(), { key: "Escape", keyCode: 229 });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(box(), { key: "Escape" });
+    expect(onClose).toHaveBeenCalledWith("dismiss");
+  });
+
   it("closes as if dismissed when a result is the page you're on, so focus goes back to the Search button", async () => {
     nav.pathname = "/system-design/caching";
     const onClose = vi.fn();

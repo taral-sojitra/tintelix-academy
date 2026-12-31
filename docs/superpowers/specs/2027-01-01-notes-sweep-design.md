@@ -46,4 +46,4 @@ happened to each, and fix in one PR the ones a learner would notice.
 ## Rulings left to the builder
 
 - Mac Ctrl+K: kept outside text fields (people use it), given to the field inside one.
-- A same-page result counts as "the page you're on" when its path matches and it has no hash, or the same hash.
+- A same-page result counts as "the page you're on" when its path matches and it has no hash. A place on the page (#…) is still somewhere to go; when the address already ends in it, the page scrolls there itself (final review).

@@ -101,17 +101,22 @@ export function SearchDialog({ onClose, loadIndex = preparedIndex }: Props) {
     document.getElementById(`search-hit-${active}`)?.scrollIntoView?.({ block: "nearest" });
   }, [active]);
 
-  /** The page you're on already: its path, with no place on it or the place you're at. */
-  const here = (href: string) => {
+  /** The page you're on already, as a whole. A place on it (#…) is still somewhere to go: you may have scrolled away. */
+  const here = (href: string) => !href.includes("#") && href === pathname;
+
+  /** A place on this page that the address already ends in: the router won't move for it, so the page scrolls there itself. Says whether it did. */
+  const backToPlace = (href: string) => {
     const [path, hash] = href.split("#");
-    return path === pathname && (hash === undefined || `#${hash}` === window.location.hash);
+    if (hash === undefined || path !== pathname || `#${hash}` !== window.location.hash) return false;
+    document.getElementById(decodeURIComponent(hash))?.scrollIntoView({ block: "start" });
+    return true;
   };
 
   const open = (h: Hit) => {
     // Nowhere to go: the window closes as if dismissed, and focus goes back to the Search button.
     if (here(h.href)) return onClose("dismiss");
     onClose("open");
-    router.push(h.href);
+    if (!backToPlace(h.href)) router.push(h.href);
   };
 
   const onKey = (e: React.KeyboardEvent) => {
@@ -132,7 +137,8 @@ export function SearchDialog({ onClose, loadIndex = preparedIndex }: Props) {
   // Esc closes from anywhere in the window, Tab and Shift+Tab stay inside it, and no key reaches the page's own shortcuts behind it.
   const onPanelKey = (e: React.KeyboardEvent) => {
     e.stopPropagation();
-    if (e.key === "Escape") {
+    // Escape while an input method composes cancels its word, not the window.
+    if (e.key === "Escape" && !(e.nativeEvent.isComposing || e.keyCode === 229)) {
       e.preventDefault();
       onClose("dismiss");
       return;
@@ -228,13 +234,21 @@ export function SearchDialog({ onClose, loadIndex = preparedIndex }: Props) {
                 // Results come and go with every key: fetching each page as it appears would spend a phone's data for nothing.
                 prefetch={false}
                 onMouseMove={() => i !== active && setActive(i)}
+                // A middle click opens a new tab here. The press focused the link, so the box takes the keyboard back.
+                onAuxClick={() => input.current?.focus()}
                 onClick={(e) => {
-                  // Opened in a new tab or window: this page and its window stay as they are.
-                  if (elsewhere(e)) return;
+                  // Opened in a new tab or window: this page and its window stay as they are, typing in the box.
+                  if (elsewhere(e)) {
+                    input.current?.focus();
+                    return;
+                  }
                   if (here(h.href)) {
                     e.preventDefault();
                     onClose("dismiss");
-                  } else onClose("open");
+                  } else {
+                    onClose("open");
+                    if (backToPlace(h.href)) e.preventDefault();
+                  }
                 }}
               >
                 <span className="search-where">
