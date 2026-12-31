@@ -84,7 +84,7 @@ export function LessonPlayer({ subject, slug }: { subject: string; slug: string 
       <div className="lesson-main">
         <div ref={hudRef} className="tx-hud" aria-hidden="true" />
         <div className="stage-wrap">
-          <div ref={stageRef} className="stage-host" role="img" aria-label={`Animated diagram: ${step.title}. The step text describes everything it shows.`} />
+          <div ref={stageRef} className="stage-host" role="figure" aria-label={`Animated diagram: ${step.title}. The step text describes everything it shows.`} />
           <div className="stage-ctrls">
             <button type="button" className="ctrl" onClick={() => go(view.stepIndex)} aria-label="Replay this step" title="Replay (R)">
               <Icon name="replay" />

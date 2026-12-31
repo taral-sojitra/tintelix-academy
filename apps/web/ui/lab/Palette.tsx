@@ -20,10 +20,10 @@ interface Props {
 /** The parts a design can add: a click adds one at its usual place, a drag drops it on the canvas. */
 export function Palette({ design, onAdd, parts = DEFAULT_PARTS, traffic }: Props) {
   const kinds = parts.filter((k) => k !== "users" && k !== "partner");
-  const id = useId();
   const drag = useRef<{ kind: LabPartKind; px: number; py: number; moved: boolean } | null>(null);
   /** The button just dragged: the click a browser may send it after the drop isn't a second add. */
   const suppress = useRef<LabPartKind | null>(null);
+  const id = useId();
   const [ghost, setGhost] = useState<{ kind: LabPartKind; x: number; y: number } | null>(null);
 
   const down = (kind: LabPartKind) => (e: PointerEvent<HTMLButtonElement>) => {
@@ -70,7 +70,7 @@ export function Palette({ design, onAdd, parts = DEFAULT_PARTS, traffic }: Props
             key={kind}
             type="button"
             className="lab-add"
-            aria-label={PARTS[kind].name}
+            data-kind={kind}
             aria-describedby={`${id}-${kind}`}
             disabled={there}
             onClick={() => {
@@ -87,7 +87,8 @@ export function Palette({ design, onAdd, parts = DEFAULT_PARTS, traffic }: Props
             </span>
             <span className="lab-add-text">
               <b>{PARTS[kind].name}</b>
-              <span id={`${id}-${kind}`} className="lab-add-note">
+              {/* Read as the button's description, not its name: a voice user says the part's name, which is what the button shows first. */}
+              <span id={`${id}-${kind}`} className="lab-add-note" aria-hidden="true">
                 {there ? "On the canvas" : capacityLine(kind, traffic)}
               </span>
             </span>

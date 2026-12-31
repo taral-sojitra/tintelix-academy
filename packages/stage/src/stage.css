@@ -54,10 +54,11 @@
   padding: 12px 14px; border-radius: 14px; color: var(--node-ink);
   background: var(--node-bg); border: 1px solid var(--node-stroke);
   box-shadow: var(--node-shadow), 0 0 calc(var(--ping, 0) * 16px) color-mix(in srgb, var(--cyan) 45%, transparent);
-  transition: opacity .5s ease, transform .7s cubic-bezier(.34, 1.56, .64, 1), border-color .3s, filter .5s;
+  transition: opacity .5s ease, transform .7s cubic-bezier(.34, 1.56, .64, 1), border-color .3s, filter .5s, visibility 0s;
 }
 .tx-node.dim { opacity: 0.32; filter: saturate(0.5); }
-.tx-node.hidden { opacity: 0; transform: translateY(-30px) scale(0.8); pointer-events: none; }
+/* Hidden from screen readers too, once the fade has finished; it shows at once when it comes back. */
+.tx-node.hidden { opacity: 0; transform: translateY(-30px) scale(0.8); pointer-events: none; visibility: hidden; transition: opacity .5s ease, transform .7s cubic-bezier(.34, 1.56, .64, 1), border-color .3s, filter .5s, visibility 0s linear .5s; }
 .tx-nh { display: flex; gap: 11px; align-items: center; }
 .tx-node b { white-space: nowrap; font-weight: 650; font-size: 15.5px; display: flex; align-items: center; gap: 7px; letter-spacing: -0.01em; }
 .tx-sub { display: block; font-family: var(--mono); font-size: 11.5px; color: var(--node-sub); white-space: nowrap; }
@@ -739,7 +740,7 @@
 .tx-sn-seg.a { background: color-mix(in srgb, var(--cyan) 28%, transparent); color: var(--node-ink); }
 .tx-sn-seg.b { background: color-mix(in srgb, var(--amber) 30%, transparent); color: var(--node-ink); }
 .tx-sn-seg.a.b { background: color-mix(in srgb, var(--green) 30%, transparent); }
-.tx-sn-mark { position: absolute; top: -7px; transform: translateX(-50%); font-style: normal; font-family: var(--mono); font-size: 10px; font-weight: 700; line-height: 14px; padding: 0 4px; border-radius: 4px; color: #fff; }
+.tx-sn-mark { position: absolute; top: -7px; transform: translateX(-50%); font-style: normal; font-family: var(--mono); font-size: 10px; font-weight: 700; line-height: 14px; padding: 0 4px; border-radius: 4px; color: #0d1626; }
 .tx-sn-mark.a { background: var(--cyan); }
 .tx-sn-mark.b { background: var(--amber); top: 19px; }
 .tx-sn-and { margin: 0; font-family: var(--mono); font-size: 11px; color: var(--node-ink); white-space: nowrap; }
@@ -898,6 +899,14 @@
 
 /* ---------- DSA structure scene ---------- */
 .tx-struct { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: center; padding: 28px 24px; min-height: 230px; background: var(--stage); border: 1px solid var(--border); border-radius: var(--radius); }
+/* Inside a structure scene, the light-page colours stand for the diagram's own: in Blueprint the stage is dark,
+   so highlights become dark fills with light text, and small labels use the diagram's label colour. */
+.tx-struct {
+  --primary-soft: var(--node-active); --border: var(--node-visited); --amber-soft: var(--node-queued);
+  --green-soft: var(--node-done); --red-soft: var(--node-bad-soft);
+  --faint: var(--label); --muted: var(--label); --green-ink: var(--node-good); --red-ink: var(--node-bad);
+  --primary-ink: var(--node-accent); --cyan: var(--node-accent-2); --surface: var(--node-bg); --ink: var(--node-ink);
+}
 .tx-struct .ts-main { container-type: inline-size; display: grid; gap: 16px; min-width: 0; }
 .tx-struct .ts-array { --cw: clamp(18px, calc((100cqi - 8px) / var(--n)), 52px); display: grid; gap: 4px; justify-items: start; }
 .tx-struct .ts-name { font: 600 11px/1 var(--mono); color: var(--label); letter-spacing: 0.04em; }

@@ -51,7 +51,6 @@
 .term-pager .t-btn:hover, .term-pager .t-btn:focus-visible { border-color: var(--term-prompt); color: var(--term-prompt); }
 .term-log .term-pager { margin: 2px 0 4px; }
 .term-input-paging { height: 0; overflow: hidden; opacity: 0; }
-.walk-cmd code span { white-space: pre; }
 
 .fv { width: 100%; border-collapse: collapse; font: 400 12px/1.6 var(--mono); }
 .fv thead th { text-align: left; font: 600 11px/1.4 var(--sans); color: var(--muted); padding: 2px 8px 6px; border-bottom: 1px solid var(--border); }
@@ -66,7 +65,7 @@
 .fv-new { background: var(--green-soft); }
 .fv-changed { background: var(--amber-soft); }
 .fv-tag { margin-left: 8px; padding: 0 6px; border-radius: 999px; font: 600 10.5px/1.6 var(--sans); background: var(--surface-2); border: 1px solid var(--border); color: var(--ink-2); }
-.fv-tag.t-here { background: var(--primary); color: #fff; border-color: transparent; }
+.fv-tag.t-here { background: var(--primary-fill); color: #fff; border-color: transparent; }
 .fv-tag.t-new { background: var(--green-ink); color: #fff; border-color: transparent; }
 .fv-tag.t-changed { background: var(--amber-ink); color: #fff; border-color: transparent; }
 .fv-gone { background: var(--red-soft); }

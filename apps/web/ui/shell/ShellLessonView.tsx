@@ -264,7 +264,7 @@ export function ShellLessonView({ slug }: { slug: string }) {
 
         <div className="sql-check">
           <ShellFeedbackCard feedback={session.feedback} onNext={nextIndex >= 0 ? () => pick(nextIndex) : undefined} />
-          <section className="sql-result shell-files" aria-labelledby="files-title">
+          <section className="sql-result shell-files" aria-labelledby="files-title" tabIndex={0}>
             <h3 id="files-title">Files</h3>
             <FileView rows={treeView(session.shell.active(), session.shell.active().fs.changes)} />
           </section>

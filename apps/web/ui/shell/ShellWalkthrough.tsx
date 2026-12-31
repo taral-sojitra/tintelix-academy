@@ -10,6 +10,7 @@ import { Breakdown } from "./Breakdown";
 import { FileView } from "./FileView";
 import { Transcript } from "./Terminal";
 import { recordPrediction } from "../practice/record";
+import { inScrollRegion } from "../keys";
 import { getStore } from "../store";
 
 const TAGS: Record<ShellStep["tag"], string> = { concept: "Concept", command: "Command", predict: "Predict", "watch-out": "Watch out", pattern: "Pattern" };
@@ -64,6 +65,7 @@ export function ShellWalkthrough({ lesson, onStep }: { lesson: ShellLesson; onSt
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
       if (t && t !== document.body && !section.current?.contains(t)) return;
+      if (inScrollRegion(t)) return;
       go(e.key === "ArrowRight" ? at + 1 : at - 1);
       e.preventDefault();
     };
@@ -162,7 +164,7 @@ export function ShellWalkthrough({ lesson, onStep }: { lesson: ShellLesson; onSt
           ))}
         </div>
         {panels.map((p) => (
-          <section key={p} id={`sh-panel-${p}`} data-panel={p} className={`walk-panel${p === current ? " on" : ""}`} aria-labelledby={`sh-h-${p}`}>
+          <section key={p} id={`sh-panel-${p}`} data-panel={p} className={`walk-panel${p === current ? " on" : ""}`} aria-labelledby={`sh-h-${p}`} tabIndex={0}>
             <h4 id={`sh-h-${p}`}>{NAMES[p]}</h4>
             {body[p]}
           </section>

@@ -27,7 +27,7 @@ export function Reply({ response }: { response: HttpResponse }) {
         ))}
       </dl>
       {response.body ? (
-        <pre className="api-body">
+        <pre className="api-body" role="region" aria-label="Reply body" tabIndex={0}>
           <code>{prettyBody(response.body)}</code>
         </pre>
       ) : (

@@ -56,9 +56,9 @@ button.lab-box:active { cursor: grabbing; }
 }
 .lab-sub { font-family: var(--mono); font-size: 11px; color: var(--node-sub); }
 .lab-busy { font-family: var(--mono); font-size: 11px; line-height: 1.2; color: var(--node-sub); }
-.lab-busy.busy-ok { color: var(--green-ink); }
-.lab-busy.busy-warn { color: var(--amber-ink); }
-.lab-busy.busy-high, .lab-busy.busy-over { color: var(--red-ink); font-weight: 600; }
+.lab-busy.busy-ok { color: var(--node-good); }
+.lab-busy.busy-warn { color: var(--node-warn); }
+.lab-busy.busy-high, .lab-busy.busy-over { color: var(--node-bad); font-weight: 600; }
 .lab-box:has(.busy-over) { border-color: var(--red); box-shadow: var(--node-shadow), 0 0 18px color-mix(in srgb, var(--red) 35%, transparent); }
 .lab-handle {
   position: absolute; width: 18px; height: 18px; border-radius: 50%; background: var(--node-bg); border: 2px solid var(--primary);

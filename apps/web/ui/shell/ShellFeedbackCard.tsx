@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { ShellFeedback } from "@tintelix/shell";
 import { Icon } from "../Icon";
 
@@ -5,6 +6,7 @@ const TITLE = { error: "That command failed", output: "Check the output", files:
 
 /** What the last command got right or wrong, in plain words, with what should print beside what printed. */
 export function ShellFeedbackCard({ feedback, onNext }: { feedback: ShellFeedback | null; onNext?: () => void }) {
+  const id = useId();
   if (!feedback)
     return (
       <section className="fb fb-idle" aria-live="polite">
@@ -36,14 +38,14 @@ export function ShellFeedbackCard({ feedback, onNext }: { feedback: ShellFeedbac
       {feedback.want !== undefined && (
         <div className="fb-compare">
           <div>
-            <span className="eyebrow">{feedback.kind === "files" ? "Should contain" : "Should print"}</span>
-            <pre className="api-msg">
+            <span className="eyebrow" id={`${id}-want`}>{feedback.kind === "files" ? "Should contain" : "Should print"}</span>
+            <pre className="api-msg term-out" role="region" aria-labelledby={`${id}-want`} tabIndex={0}>
               <code>{feedback.want || "(nothing)"}</code>
             </pre>
           </div>
           <div>
-            <span className="eyebrow">{feedback.kind === "files" ? "Contains" : "Printed"}</span>
-            <pre className="api-msg">
+            <span className="eyebrow" id={`${id}-got`}>{feedback.kind === "files" ? "Contains" : "Printed"}</span>
+            <pre className="api-msg term-out" role="region" aria-labelledby={`${id}-got`} tabIndex={0}>
               <code>{feedback.got || "(nothing)"}</code>
             </pre>
           </div>

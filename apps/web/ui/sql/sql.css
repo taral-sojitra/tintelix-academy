@@ -6,7 +6,7 @@
 .sql-check { grid-area: check; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
 
 .sql-grid code { font-family: var(--mono); font-size: .9em; padding: 1px 5px; border-radius: 5px; background: var(--surface-2); border: 1px solid var(--border); color: var(--ink); }
-.sql-grid pre { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); overflow-x: auto; font-family: var(--mono); font-size: 13px; line-height: 1.55; }
+.sql-grid pre { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: 13px; line-height: 1.55; }
 .sql-grid pre code { padding: 0; border: 0; background: none; font-size: inherit; }
 
 .sql-syntax { display: grid; gap: 8px; padding: 14px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
@@ -21,7 +21,7 @@
 .sql-tasks li.cur > button { border-color: var(--primary); background: var(--primary-soft); color: var(--ink); }
 .tk-no { width: 24px; height: 24px; border-radius: 99px; display: grid; place-items: center; border: 1px solid var(--border-strong); font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--muted); background: var(--surface); }
 .tk-no svg.i { width: 14px; height: 14px; }
-.sql-tasks li.done .tk-no { background: var(--green); border-color: var(--green); color: #fff; }
+.sql-tasks li.done .tk-no { background: var(--green-ink); border-color: var(--green-ink); color: #fff; }
 .tk-help { display: grid; gap: 8px; margin-top: 8px; }
 .tk-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 .tk-hint { font-size: 13.5px; color: var(--ink-2); padding: 8px 10px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--border); }
@@ -40,7 +40,7 @@
 .sql-clauses li + li::before { content: "→"; color: var(--label); font-size: 12px; margin-right: 4px; }
 .sql-clauses button { font-family: var(--mono); font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; }
 .sql-clauses button.past { color: var(--primary-ink); background: var(--primary-soft); border-color: color-mix(in srgb, var(--primary) 30%, var(--border)); }
-.sql-clauses button.cur { color: #fff; background: var(--primary); border-color: var(--primary); }
+.sql-clauses button.cur { color: #fff; background: var(--primary-fill); border-color: var(--primary-fill); }
 .sql-stage-ctrls { display: flex; gap: 6px; }
 .sql-stage-ctrls .ctrl:disabled { opacity: .4; cursor: not-allowed; }
 .sql-note { font-size: 14px; color: var(--hud-ink); min-height: 1.4em; }
@@ -155,14 +155,16 @@
 .walk-step h3 { margin: 0; font-size: 21px; line-height: 1.3; }
 .walk-body { margin: 0; color: var(--ink-2); font-size: 15px; line-height: 1.55; }
 .walk-body code, .walk-callouts code, .walk-predict code { font-family: var(--mono); font-size: .9em; padding: 1px 5px; border-radius: 5px; background: var(--surface-2); border: 1px solid var(--border); }
-.walk-sql { margin: 0; padding: 10px 0; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); overflow-x: auto; font: 400 13px/1.6 var(--mono); }
-.walk-sql code span { display: block; padding: 0 14px; white-space: pre; }
+.walk-sql { margin: 0; padding: 10px 0; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); white-space: pre-wrap; overflow-wrap: anywhere; font: 400 13px/1.6 var(--mono); }
+.walk-sql code span { display: block; padding: 0 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .walk-sql code span.hl { background: var(--primary-soft); box-shadow: inset 3px 0 0 var(--primary); font-weight: 600; }
 .walk-predict { display: grid; gap: 10px; padding: 14px 16px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg); }
 .walk-predict.ask { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
 .walk-predict .eyebrow { display: inline-flex; align-items: center; gap: 6px; color: var(--primary-ink); }
 .walk-predict .q { margin: 0; font-weight: 600; }
 .walk-predict .opts { display: flex; flex-wrap: wrap; gap: 8px; }
+/* A long answer wraps inside its button, so a prediction never makes the page wider than a phone. */
+.walk-predict .opts .btn { white-space: normal; height: auto; min-height: 32px; padding-top: 6px; padding-bottom: 6px; text-align: left; max-width: 100%; }
 .walk-predict .opts .btn { min-width: 52px; justify-content: center; }
 .walk-predict .opts .btn.ans { border-color: var(--green); color: var(--green-ink); background: var(--green-soft); }
 .walk-predict .opts .btn.miss { border-color: var(--red); color: var(--red-ink); background: var(--red-soft); }
@@ -187,12 +189,12 @@
 .req-ends span { padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); }
 .walk-requests ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .walk-requests li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); }
-.req-no { grid-row: span 2; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--primary); color: #fff; font: 700 12px/1 var(--mono); }
+.req-no { grid-row: span 2; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--primary-fill); color: #fff; font: 700 12px/1 var(--mono); }
 .req-sql { font: 500 12.5px/1.4 var(--mono); overflow-wrap: anywhere; }
 .req-back { font-size: 12.5px; color: var(--green-ink); }
 .req-back::before { content: "← "; }
 .req-count { margin: 0; font: 600 13px/1.3 var(--mono); color: var(--hud-ink); }
-.pin { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 5px; padding: 0 4px; border-radius: 9px; background: var(--primary); color: #fff; font: 700 11px/1 var(--mono); vertical-align: middle; }
+.pin { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 5px; padding: 0 4px; border-radius: 9px; background: var(--primary-fill); color: #fff; font: 700 11px/1 var(--mono); vertical-align: middle; }
 td > .pin:first-child { margin: 0 6px 0 0; }
 .walk-callouts { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .walk-callouts li { display: flex; gap: 8px; align-items: baseline; font-size: 14px; color: var(--ink-2); }

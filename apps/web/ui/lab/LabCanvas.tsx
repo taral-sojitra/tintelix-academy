@@ -143,19 +143,20 @@ export function LabCanvas({ design, selected = null, onSelect, onChange, onDragE
     return `${PARTS[p.kind].name}${machines}${subs}${load ? `, ${busyText(load)}` : ""}`;
   };
 
-  const boxBody = (p: LabPart) => {
+  /** What a box shows. In a button, it is drawn for the eye only: the button's hidden label says it all once. */
+  const boxBody = (p: LabPart, drawnOnly = false) => {
     const info = PARTS[p.kind];
     const load = loads?.[p.id];
     return (
       <>
-        <span className="lab-tilewrap">
+        <span className="lab-tilewrap" aria-hidden={drawnOnly || undefined}>
           <span className={`tx-tile sm k-${p.kind}`}>
             <Icon name={KIND_ICON[p.kind]} />
           </span>
           {/* How many machines the box stands for, as a badge on its tile so the name has room. */}
           {hasMachines(p.kind) && <span className="lab-count">×{totalMachines(p)}</span>}
         </span>
-        <span className="lab-box-text">
+        <span className="lab-box-text" aria-hidden={drawnOnly || undefined}>
           <span className="lab-name">
             <b>{info.name}</b>
           </span>
@@ -204,7 +205,6 @@ export function LabCanvas({ design, selected = null, onSelect, onChange, onDragE
                 data-part={p.id}
                 style={style}
                 aria-pressed={selected === p.id}
-                aria-label={boxLabel(p)}
                 onClick={() => onSelect?.(p.id)}
                 onKeyDown={onKey(p)}
                 onPointerDown={startMove(p)}
@@ -212,7 +212,9 @@ export function LabCanvas({ design, selected = null, onSelect, onChange, onDragE
                 onPointerUp={onUp}
                 onPointerCancel={onCancel}
               >
-                {boxBody(p)}
+                {/* One name that starts with the part, as a voice user would say it; the drawing is for the eye only. */}
+                <span className="sr-only">{boxLabel(p)}</span>
+                {boxBody(p, true)}
               </button>
             );
           })}

@@ -194,8 +194,18 @@ export function SearchDialog({ onClose, loadIndex = preparedIndex }: Props) {
         )}
         <ul id="search-results" className="search-results" role="listbox" aria-label="Results">
           {hits.map((h, i) => (
-            <li key={`${h.doc.id}:${h.href}`} id={`search-hit-${i}`} role="option" aria-selected={i === active} className={i === active ? "on" : undefined} onMouseMove={() => i !== active && setActive(i)}>
-              <Link href={h.href} tabIndex={-1} onClick={() => onClose("open")}>
+            // The link is the option itself: a link inside an option is a control nested in a control.
+            <li key={`${h.doc.id}:${h.href}`} role="none">
+              <Link
+                href={h.href}
+                id={`search-hit-${i}`}
+                role="option"
+                aria-selected={i === active}
+                className={i === active ? "on" : undefined}
+                tabIndex={-1}
+                onMouseMove={() => i !== active && setActive(i)}
+                onClick={() => onClose("open")}
+              >
                 <span className="search-where">
                   {h.label} · {h.doc.where}
                 </span>

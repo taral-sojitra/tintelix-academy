@@ -14,6 +14,7 @@ import { InputPanel } from "./InputPanel";
 import { PatternCard } from "./PatternCard";
 import { PracticeList } from "./PracticeList";
 import { PredictCard } from "./PredictCard";
+import { inScrollRegion } from "../keys";
 import { recordPrediction } from "../practice/record";
 
 const FRAME_MS = 700;
@@ -170,6 +171,7 @@ export function DsaLessonView({ slug }: { slug: string }) {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (e.key.startsWith("Arrow") && inScrollRegion(t)) return;
       if (e.key === "ArrowRight" && !asking) go(stepIndex + 1);
       else if (e.key === "ArrowLeft") go(stepIndex - 1);
       else if (e.key === ",") frameStep(-1);

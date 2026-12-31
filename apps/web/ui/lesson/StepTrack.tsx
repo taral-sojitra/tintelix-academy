@@ -18,7 +18,8 @@ export function StepTrack({ steps, current, onGo }: { steps: Step[]; current: nu
               type="button"
               className={`st${i < current ? " done" : ""}${i === current ? " cur" : ""}`}
               aria-current={i === current ? "step" : undefined}
-              aria-label={`Step ${i + 1}: ${s.title}`}
+              aria-label={`Step ${i + 1}: ${s.short}`}
+              title={s.title}
               onClick={() => onGo(i)}
             >
               <b>

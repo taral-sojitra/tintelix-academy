@@ -69,4 +69,15 @@ describe("DsaLessonView frame note", () => {
     fireEvent.keyDown(window, { key: "," });
     expect(note.getAttribute("aria-live")).toBe("polite");
   });
+
+  it("leaves the arrow keys to the code listing when it has focus, so wide code can scroll", async () => {
+    const { container } = render(<DsaLessonView slug="hashing" />);
+    const heading = () => container.querySelector(".narr h2")!.textContent;
+    await waitFor(() => expect(container.querySelector(".dsa-code-body")).toBeTruthy());
+    const before = heading();
+    const code = screen.getByRole("region", { name: "Code listing" });
+    code.focus();
+    fireEvent.keyDown(code, { key: "ArrowRight" });
+    expect(heading()).toBe(before);
+  });
 });

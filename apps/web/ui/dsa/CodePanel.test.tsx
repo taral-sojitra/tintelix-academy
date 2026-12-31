@@ -62,4 +62,11 @@ describe("CodePanel when the code is shown", () => {
     expect(box.scrollTop).toBe(300);
     rect.mockRestore();
   });
+
+  it("can be reached and scrolled with the keyboard", () => {
+    render(<CodePanel listing={listing(20)} lit={[1]} lang="ts" onLang={() => {}} />);
+    const scroller = screen.getByRole("region", { name: "Code listing" });
+    expect(scroller.tabIndex).toBe(0);
+    expect(scroller.querySelector("ol")).toBeTruthy();
+  });
 });

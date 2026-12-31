@@ -18,6 +18,9 @@ async def lesson_flow(page):
     await page.goto(BASE + "/system-design/caching", wait_until="load")
     await expect(page.get_by_role("heading", level=1)).to_have_text("Survive the flash sale")
     await page.wait_for_selector(STAGE_READY, timeout=10000)
+    # The diagram is a labelled figure (it holds controls, so it can't be an image).
+    await expect(page.get_by_role("figure", name=re.compile("^Animated diagram:"))).to_have_count(1)
+    assert await page.locator(".stage-host[role=img]").count() == 0
     await page.keyboard.press("ArrowRight")
     await page.keyboard.press("ArrowRight")
     await expect(page.locator(".narr h2")).to_have_text("Cache-aside, in slow motion")
@@ -3063,7 +3066,7 @@ async def lab_final_flow(page):
     # Order confirmations: the email goes on a queue for three worker machines.
     await page.get_by_role("link", name=re.compile("Order confirmations")).click()
     await page.wait_for_selector(".lab-ready")
-    palette = await page.get_by_role("group", name="Add a part").get_by_role("button").evaluate_all("bs => bs.map(b => b.getAttribute('aria-label'))")
+    palette = await page.get_by_role("group", name="Add a part").get_by_role("button").evaluate_all("bs => bs.map(b => b.querySelector('b').textContent)")
     assert palette == ["Load balancer", "App server", "Database", "Message queue", "Workers"], palette
     await way_in("Load balancer")
     await box("app").click()
@@ -3160,7 +3163,7 @@ async def site_search_flow(page):
     # A click on the button, a word typed, a click on the result.
     await button.click()
     await box.fill("chmod")
-    await dialog.get_by_role("option").first.get_by_role("link").click()
+    await dialog.get_by_role("option").first.click()
     await page.wait_for_url(BASE + "/linux/chmod")
     await expect(page.get_by_role("heading", level=1)).to_be_visible()
     return "Site search: Ctrl+K opens it with examples, p99 + Enter opens the latency lesson, / opens and Esc closes it, / in the SQL editor stays a slash, and chmod opens the chmod lesson"
@@ -3187,6 +3190,97 @@ async def site_search_phone(page):
     wide = await page.evaluate("document.documentElement.scrollWidth")
     assert wide == 390, f"after search closes the page is {wide} px wide"
     return f"Site search on a phone: the button is an icon, the window fills the 390 x 844 screen, and the page stays 390 px wide"
+
+
+async def components_fit(page):
+    """Components fits the screen: no sideways scroll at phone or desktop width, every card inside, long numbers wrap."""
+    widths = []
+    for w, h in [(390, 844), (1440, 900)]:
+        await page.set_viewport_size({"width": w, "height": h})
+        await page.goto(BASE + "/components", wait_until="load")
+        await expect(page.locator("article.comp").first).to_be_visible()
+        fit = await page.evaluate("""() => ({
+          page: document.documentElement.scrollWidth,
+          cards: Math.max(...[...document.querySelectorAll('article.comp')].map(a => a.getBoundingClientRect().right)),
+        })""")
+        assert fit["page"] == w, f"at {w} px the page is {fit['page']} px wide"
+        assert fit["cards"] <= w, f"at {w} px a card reaches {fit['cards']} px"
+        widths.append(fit["page"])
+        if w == 390:
+            card = page.locator("article#circuit-breaker")
+            inside = await card.evaluate("""(a) => { const r = a.getBoundingClientRect(); return [...a.querySelectorAll('.comp-nums dd')].every(d => d.getBoundingClientRect().right <= r.right + 0.5); }""")
+            assert inside, "a circuit breaker number runs past its card"
+    return f"Components fits: {widths[0]} px on a phone and {widths[1]} px on desktop, every card inside, long numbers wrap"
+
+
+async def linux_walk_phone(page):
+    """Linux walkthroughs on a phone: long commands and long prediction answers wrap, so no step makes the page wider than the screen."""
+    await page.set_viewport_size({"width": 390, "height": 844})
+    worst = {}
+    for slug in ["pipes", "bash-scripting", "network-tools"]:
+        await page.goto(BASE + f"/linux/{slug}", wait_until="load")
+        walk = page.locator(".walk")
+        await expect(walk.locator(".walk-count")).to_contain_text("Step 1 of")
+        total = int((await walk.locator(".walk-count").inner_text()).split(" of ")[1])
+        widths = []
+        for i in range(total):
+            await walk.locator(".walk-dots button").nth(i).click()
+            await expect(walk.locator(".walk-count")).to_contain_text(f"Step {i + 1} of")
+            widths.append(await page.evaluate("document.documentElement.scrollWidth"))
+        worst[slug] = max(widths)
+        assert worst[slug] == 390, f"/linux/{slug}: a step makes the page {worst[slug]} px wide (steps: {widths})"
+    return f"Linux walkthroughs on a phone stay 390 px wide on every step ({worst})"
+
+
+STAGE_CONTRAST_JS = """() => {
+  const parse = (c) => { const m = /rgba?\\(([^)]+)\\)/.exec(c || ''); if (!m) return null; const p = m[1].split(',').map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
+  const lum = ({ r, g, b }) => { const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const bgOf = (el) => { for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c.a > 0.5) return c; } return { r: 255, g: 255, b: 255, a: 1 }; };
+  const faded = (el) => { let o = 1; for (let e = el; e; e = e.parentElement) o *= +getComputedStyle(e).opacity; return o < 0.9; };
+  const out = [];
+  for (const el of document.querySelectorAll('.tx-struct *')) {
+    const text = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join('');
+    if (!text) continue;
+    const cs = getComputedStyle(el);
+    const box = el.getBoundingClientRect();
+    if (cs.visibility === 'hidden' || !box.width || !box.height || faded(el)) continue;
+    let fg, bg;
+    if (el.closest('svg')) {
+      fg = parse(cs.fill);
+      const g = el.parentElement && el.parentElement.closest('g');
+      const shape = g && [...g.children].find((c) => c.tagName === 'rect' || c.tagName === 'circle');
+      bg = shape && cs.paintOrder.indexOf('stroke') !== 0 ? parse(getComputedStyle(shape).fill) : bgOf(el.closest('svg'));
+    } else { fg = parse(cs.color); bg = bgOf(el); }
+    if (!fg || !bg) continue;
+    const size = parseFloat(cs.fontSize), bold = +cs.fontWeight >= 700;
+    const need = size >= 24 || (bold && size >= 18.66) ? 3 : 4.5;
+    const r = ratio(fg, bg);
+    if (r < need) out.push(`${el.tagName.toLowerCase()}.${(el.getAttribute('class') || '').split(' ')[0]} "${text.slice(0, 12)}" ${r.toFixed(2)}:1`);
+  }
+  return out;
+}"""
+
+
+async def dsa_stage_contrast(page):
+    """DSA diagrams in both themes: every piece of text in the structure scene reads at 4.5:1 (3:1 when large) on what's behind it, at every step."""
+    failures = []
+    checked = 0
+    for theme in ["warm", "blueprint"]:
+        await page.goto(BASE + "/", wait_until="load")
+        await page.evaluate(f"localStorage.setItem('tintelix-theme', '{theme}')")
+        for slug in ["arrays-big-o", "hashing", "binary-search", "linked-lists", "binary-trees", "bfs-dfs", "dp-tables", "recursion"]:
+            await page.goto(BASE + f"/dsa/{slug}", wait_until="load")
+            await page.wait_for_selector(".tx-struct", timeout=15000)
+            steps = await page.locator(".track .st").count()
+            for i in range(steps):
+                await page.locator(".track .st").nth(i).click()
+                await page.wait_for_timeout(700)
+                for f in await page.evaluate(STAGE_CONTRAST_JS):
+                    failures.append(f"{theme} /dsa/{slug} step {i + 1}: {f}")
+                checked += 1
+    assert not failures, f"{len(failures)} low-contrast texts, e.g. " + "; ".join(sorted(set(failures))[:12])
+    return f"DSA diagrams read in both themes: {checked} steps checked, no text under 4.5:1"
 
 
 async def lab_free_flow(page):
@@ -3419,15 +3513,22 @@ async def api_walkthrough(page):
     """Lesson 1's walkthrough: the worker takes over, a step's request really goes out, the reply and the page show."""
     sent: list[str] = []
     page.on("request", lambda r: sent.append(f"{r.method} {r.url}") if "/sandbox/api/" in r.url else None)
+    # The reply can arrive before the arrow is pressed (the page may fetch step 2's request early), so collect from the start.
+    replies: list = []
+    page.on("response", lambda r: replies.append(r) if r.url.endswith("/sandbox/api/v1/products") else None)
     await page.goto(BASE + "/apis/what-is-an-api", wait_until="load")
     await expect(page.get_by_role("heading", level=1)).to_have_text("Ask the shop, not its database")
     await page.wait_for_function("navigator.serviceWorker.controller !== null", timeout=10000)
     walk = page.locator(".walk")
     await expect(walk.locator(".walk-count")).to_have_text("Step 1 of 8")
     await expect(walk.locator("[data-panel='api']")).to_contain_text("/v1/customers/{id}/orders")
-    async with page.expect_response(lambda r: r.url.endswith("/sandbox/api/v1/products")) as reply:
-        await page.keyboard.press("ArrowRight")
-    res = await reply.value
+    await page.keyboard.press("ArrowRight")
+    for _ in range(150):
+        if replies:
+            break
+        await page.wait_for_timeout(100)
+    assert replies, "no reply to GET /sandbox/api/v1/products"
+    res = replies[0]
     assert res.status == 200 and res.headers.get("content-type") == "application/json", (res.status, res.headers)
     assert (await res.json())["data"][0]["name"] == "Wireless Earbuds"
     await expect(walk.locator("[data-panel='response'] .api-status")).to_have_text("200 OK", timeout=15000)
@@ -5144,7 +5245,7 @@ async def main() -> None:
     failed = 0
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
-        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_task_cards_flow, api_task_cards_flow, api_task_cards_phone, linux_task_cards_flow, linux_task_cards_phone, sql_task_cards_phone, dsa_pattern_drill_flow, dsa_prediction_cards_flow, dsa_prediction_cards_phone, dsa_bug_card_flow, dsa_bug_card_phone, dsa_guided_card_flow, dsa_guided_card_phone, lab_flow, lab_phone, lab_more_flow, lab_final_flow, lab_free_flow, site_search_flow, site_search_phone, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, ms_module2, ms_module3, ms_module4, ms_module5, ms_module6, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_questions_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow, practice_flow, practice_phone_options, walk_reached_waits, api_practice_flow, linux_practice_flow, sql_practice_flow]:
+        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_task_cards_flow, api_task_cards_flow, api_task_cards_phone, linux_task_cards_flow, linux_task_cards_phone, sql_task_cards_phone, dsa_pattern_drill_flow, dsa_prediction_cards_flow, dsa_prediction_cards_phone, dsa_bug_card_flow, dsa_bug_card_phone, dsa_guided_card_flow, dsa_guided_card_phone, lab_flow, lab_phone, lab_more_flow, lab_final_flow, lab_free_flow, site_search_flow, site_search_phone, components_fit, linux_walk_phone, dsa_stage_contrast, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, ms_module2, ms_module3, ms_module4, ms_module5, ms_module6, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_questions_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow, practice_flow, practice_phone_options, walk_reached_waits, api_practice_flow, linux_practice_flow, sql_practice_flow]:
             ctx = await browser.new_context(viewport={"width": 1440, "height": 900})
             page = await ctx.new_page()
             errors: list[str] = []

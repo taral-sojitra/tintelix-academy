@@ -111,4 +111,11 @@ describe("ShellLessonView", () => {
     type("EOF");
     expect(labels()).toEqual(["command", "redirect", "file", "redirect", "end marker"]);
   });
+
+  it("lets the keyboard reach the files view, which can scroll on a phone", async () => {
+    render(<ShellLessonView slug="file-system" />);
+    await screen.findByRole("textbox", { name: "Command" });
+    const files = document.querySelector<HTMLElement>(".shell-files")!;
+    expect(files.tabIndex).toBe(0);
+  });
 });
