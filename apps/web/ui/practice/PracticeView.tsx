@@ -6,6 +6,7 @@ import type { Store } from "@tintelix/store";
 import { getStore } from "../store";
 import { ANYWAY_LIMIT, loadPractice, nextCardText, type PracticeData, type SessionCard } from "./data";
 import { PRACTICE_HOME } from "./events";
+import { PracticeHeader } from "./PracticeHeader";
 import { ReviewSession } from "./ReviewSession";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -60,10 +61,7 @@ export function PracticeView({ store: given, now: fixed }: { store?: Store; now?
   const empty = data !== null && total === 0 && data.cards.length === 0;
   return (
     <main className="page narrow px-page">
-      <header className="page-head">
-        <h1>Practice</h1>
-        <p className="lead">Questions from your lessons come back just before you&apos;d forget them: wrong ones tomorrow, right ones later.</p>
-      </header>
+      <PracticeHeader />
       {data && !data.available && <p className="px-note">Answers won&apos;t be kept in this browser: its storage is blocked or turned off.</p>}
       {empty && (
         <section className="px-empty">

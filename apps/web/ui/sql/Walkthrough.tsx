@@ -151,7 +151,7 @@ export function Walkthrough({ lesson, client, onStep }: { lesson: SqlLesson; cli
         {step.params && <p className="walk-params">Sent with {step.params.map((v, i) => `$${i + 1} = “${v}”`).join(", ")}</p>}
         {step.predict && <StepPredict key={step.id} predict={step.predict} chosen={answers[step.id]} onPick={(i) => {
               setAnswers((a) => ({ ...a, [step.id]: i }));
-              void recordPrediction(getStore(), lesson.id, step.id, i, i === step.predict!.answer);
+              void recordPrediction(getStore(), lesson, step.id, i, i === step.predict!.answer);
             }} />}
       </div>
       {failed(fetched) && (

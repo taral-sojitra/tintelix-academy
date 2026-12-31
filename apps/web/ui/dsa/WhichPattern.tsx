@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { getDsaLesson, WHICH_PATTERN, WHICH_PATTERN_START, type Answer, type PatternQuestion } from "@tintelix/content";
+import { WHICH_PATTERN, WHICH_PATTERN_START, type Answer, type PatternQuestion } from "@tintelix/content/light";
+import type { PatternEnd } from "./patternEnds";
 import { Icon } from "../Icon";
 import { PatternCard } from "./PatternCard";
 
 const byId = new Map(WHICH_PATTERN.map((q) => [q.id, q]));
 
 /** "Which pattern?": one yes/no question at a time; the answers so far stay on screen and can be changed. */
-export function WhichPattern() {
+export function WhichPattern({ ends }: { ends: Record<string, PatternEnd> }) {
   const [answers, setAnswers] = useState<{ id: string; yes: boolean }[]>([]);
   let at: Answer = WHICH_PATTERN_START;
   for (const a of answers) {
@@ -19,8 +20,8 @@ export function WhichPattern() {
   const answer = (yes: boolean) => setAnswers((xs) => [...xs, { id: at as string, yes }]);
   const done = typeof at !== "string" ? at : null;
   const q = typeof at === "string" ? byId.get(at)! : null;
-  const lesson = done ? getDsaLesson(done.lesson)! : null;
-  const step = lesson?.steps.find((s) => s.id === done!.step);
+  const lesson = done ? ends[done.lesson] : undefined;
+  const step = lesson && done ? lesson.steps[done.step] : undefined;
   return (
     <div className="which">
       {answers.length > 0 && (

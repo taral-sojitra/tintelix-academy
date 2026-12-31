@@ -1,8 +1,8 @@
 "use client";
 
+import type { SqlLesson } from "@tintelix/schema";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getSqlLesson } from "@tintelix/content";
 import type { Checked, Replay } from "@tintelix/sql";
 import { getStore } from "../store";
 import { Icon } from "../Icon";
@@ -23,8 +23,7 @@ import { runStatus } from "./status";
  * The worker does one thing at a time: a run pressed while it's busy or still starting waits its turn, and a
  * task switched to mid-run gets its replay once the run is done.
  */
-export function SqlLessonView({ slug, makeClient = workerClient }: { slug: string; makeClient?: () => SqlClient }) {
-  const lesson = getSqlLesson(slug)!;
+export function SqlLessonView({ lesson, makeClient = workerClient }: { lesson: SqlLesson; makeClient?: () => SqlClient }) {
   const prefKey = `sql-tasks:${lesson.id}`;
   // The walkthrough step reached, kept beside tasks progress: Practice offers the questions on it.
   const saveWalk = useCallback((i: number) => void getStore().saveWalkStep(lesson.id, i), [lesson.id]);
@@ -316,7 +315,7 @@ export function SqlLessonView({ slug, makeClient = workerClient }: { slug: strin
                 <Icon name="arrowRight" />
               </button>
             ) : (
-              <Link className="btn primary" href={`/sql/${slug}/cheatsheet`}>
+              <Link className="btn primary" href={`/sql/${lesson.slug}/cheatsheet`}>
                 Open the cheatsheet
                 <Icon name="sheet" />
               </Link>

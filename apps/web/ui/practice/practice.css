@@ -4,6 +4,10 @@
 
 .px-empty, .px-due, .px-drill, .px-end, .px-duecard { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; padding: 18px 20px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow); }
 .px-empty { display: grid; justify-items: start; }
+/* When Practice's own download doesn't arrive. */
+.px-failed { display: grid; justify-items: start; gap: 8px; padding: 18px 20px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); }
+.px-failed h2 { margin: 0; font-size: 18px; color: var(--ink); }
+.px-failed p { margin: 0; color: var(--muted); }
 .px-empty h2, .px-due h2, .px-end h2, .px-duecard h2 { margin: 0; font-size: 20px; }
 .px-drill h2 { margin: 0; font-size: 17px; }
 .px-empty p, .px-due p, .px-drill p, .px-end p, .px-duecard p { margin: 4px 0 0; color: var(--muted); }

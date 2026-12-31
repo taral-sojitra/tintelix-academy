@@ -1,5 +1,5 @@
 import type { DsaPractice } from "@tintelix/schema";
-import { LEETCODE, leetcodeUrl } from "@tintelix/content";
+import { LEETCODE, leetcodeUrl } from "@tintelix/content/light";
 import { Icon } from "../Icon";
 
 /** The lesson's LeetCode problems, each with a tick the learner sets when they've solved it. */

@@ -3,13 +3,14 @@ import "fake-indexeddb/auto";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { DsaLessonView } from "./DsaLessonView";
 import { getStore } from "../store";
+import { dsaCode, getDsaLesson } from "@tintelix/content";
 
 const scene = (c: HTMLElement) => c.querySelector<HTMLElement>(".dsa-scene")!;
 const track = (c: HTMLElement, i: number) => c.querySelectorAll<HTMLButtonElement>(".track .st")[i]!;
 
 describe("DsaLessonView prediction", () => {
   it("plays on after an answer given the moment the question appears", async () => {
-    const { container } = render(<DsaLessonView slug="hashing" />);
+    const { container } = render(<DsaLessonView lesson={getDsaLesson("hashing")!} code={dsaCode["hashing"]!} />);
     await waitFor(() => expect(scene(container).dataset.ready).toBe("true"));
     // The speed button steps 1×, 1.5×, 2×.
     fireEvent.click(screen.getByRole("button", { name: "Playback speed 1×" }));
@@ -31,7 +32,7 @@ describe("DsaLessonView prediction", () => {
     await waitFor(() => expect(Number(scene(container).dataset.frame)).toBeGreaterThanOrEqual(5), { timeout: 15000 });
   }, 30000);
   it("plays again from the start when Replay is pressed the moment the last move appears", async () => {
-    const { container } = render(<DsaLessonView slug="hashing" />);
+    const { container } = render(<DsaLessonView lesson={getDsaLesson("hashing")!} code={dsaCode["hashing"]!} />);
     await waitFor(() => expect(scene(container).dataset.ready).toBe("true"));
     // The speed button steps 1×, 1.5×, 2×.
     fireEvent.click(screen.getByRole("button", { name: "Playback speed 1×" }));
@@ -54,7 +55,7 @@ describe("DsaLessonView prediction", () => {
 
   it("keeps a picked prediction as a Practice attempt and makes its card", async () => {
     // Two pointers' "inward" step (the third) asks which pointer moves; nothing else in this file answers it.
-    const { container } = render(<DsaLessonView slug="two-pointers" />);
+    const { container } = render(<DsaLessonView lesson={getDsaLesson("two-pointers")!} code={dsaCode["two-pointers"]!} />);
     await waitFor(() => expect(scene(container).dataset.ready).toBe("true"));
     fireEvent.click(track(container, 2));
     const option = await screen.findByRole("button", { name: "hi, left to 8" }, { timeout: 15000 });

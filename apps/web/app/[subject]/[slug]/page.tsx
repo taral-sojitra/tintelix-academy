@@ -2,16 +2,13 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { NOT_FOUND, pageMeta } from "../../site";
 import { notFound } from "next/navigation";
-import { apiLessons, DSA_PAGES, dsaLessons, getApiLesson, getDsaLesson, getLesson, getLinuxLesson, getSqlLesson, getSubject, isDsaPage, lessonFacts, lessonSummaries, lessons, linuxLessons, sqlLessons } from "@tintelix/content";
+import { apiLessons, components, DSA_PAGES, dsaLessons, getApiLesson, getDsaLesson, getLesson, getLinuxLesson, getSqlLesson, getSubject, isDsaPage, lessonFacts, lessonSummaries, lessons, linuxLessons, sqlLessons } from "@tintelix/content";
 import { Icon } from "../../../ui/Icon";
 import { LessonList } from "../../../ui/lesson/LessonList";
-import { LessonPlayer } from "../../../ui/lesson/LessonPlayer";
-import { DsaLessonView } from "../../../ui/dsa/DsaLessonView";
+import { LessonHost } from "../../../ui/lesson/LessonHost";
 import { FiftyTable, PatternsSheet } from "../../../ui/dsa/DsaGuides";
 import { WhichPattern } from "../../../ui/dsa/WhichPattern";
-import { SqlLessonView } from "../../../ui/sql/SqlLessonView";
-import { ApiLessonView } from "../../../ui/api/ApiLessonView";
-import { ShellLessonView } from "../../../ui/shell/ShellLessonView";
+import { patternEnds } from "../../../ui/dsa/patternEnds";
 import "../../../ui/lesson/lesson.css";
 import "../../../ui/sql/sql.css";
 import "../../../ui/dsa/dsa.css";
@@ -42,11 +39,15 @@ export default async function LessonPage({ params }: { params: Params }) {
   const apiLesson = subjectId === "apis" ? getApiLesson(slug) : undefined;
   const linuxLesson = subjectId === "linux" ? getLinuxLesson(slug) : undefined;
   const dsaLesson = subjectId === "dsa" ? getDsaLesson(slug) : undefined;
-  const lesson = sqlLesson ?? apiLesson ?? linuxLesson ?? dsaLesson ?? getLesson(subjectId, slug);
+  const diagram = !sqlLesson && !apiLesson && !linuxLesson && !dsaLesson ? getLesson(subjectId, slug) : undefined;
+  const lesson = sqlLesson ?? apiLesson ?? linuxLesson ?? dsaLesson ?? diagram;
   const subject = getSubject(subjectId);
   if (!lesson || !subject) notFound();
   const all = lessonSummaries(subjectId);
   const me = all.find((l) => l.id === lesson.id)!;
+  const cards = (diagram?.components ?? []).map((id) => components.find((c) => c.id === id)).filter((c) => c !== undefined);
+  const after = all.slice(all.indexOf(me) + 1).find((l) => l.available);
+  const next = after ? { home: after.home, slug: after.slug } : undefined;
   return (
     <div className={`lesson-page${sqlLesson ? " sql-page" : ""}${apiLesson ? " sql-page api-page" : ""}${linuxLesson ? " sql-page api-page shell-page" : ""}${dsaLesson ? " dsa-page" : ""}`}>
       <LessonList subject={subjectId} title={subject.title} lessons={all} current={lesson.id} />
@@ -71,7 +72,7 @@ export default async function LessonPage({ params }: { params: Params }) {
           </div>
           <p className="promise">{lesson.promise}</p>
         </header>
-        {sqlLesson ? <SqlLessonView key={lesson.id} slug={slug} /> : apiLesson ? <ApiLessonView key={lesson.id} slug={slug} /> : linuxLesson ? <ShellLessonView key={lesson.id} slug={slug} /> : dsaLesson ? <DsaLessonView key={lesson.id} slug={slug} /> : <LessonPlayer key={lesson.id} subject={subjectId} slug={slug} />}
+        <LessonHost key={lesson.id} home={lesson.home} slug={lesson.slug} components={cards} next={next} />
       </main>
     </div>
   );
@@ -96,7 +97,7 @@ function DsaGuidePage({ slug }: { slug: (typeof DSA_PAGES)[number]["slug"] }) {
           </div>
           <p className="promise">{page.blurb}</p>
         </header>
-        {slug === "which-pattern" ? <WhichPattern /> : slug === "tintelix-50" ? <FiftyTable /> : <PatternsSheet />}
+        {slug === "which-pattern" ? <WhichPattern ends={patternEnds()} /> : slug === "tintelix-50" ? <FiftyTable /> : <PatternsSheet />}
       </main>
     </div>
   );

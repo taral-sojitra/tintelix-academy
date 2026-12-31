@@ -1,9 +1,9 @@
 "use client";
 
+import type { ShellLesson } from "@tintelix/schema";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { checkShellTask, createShell, explainLine, treeView, type Part, type RunResult, type Shell, type ShellFeedback } from "@tintelix/shell";
-import { getLinuxLesson } from "@tintelix/content";
 import { getStore } from "../store";
 import { showTasks, takeTaskLink } from "../taskLink";
 import { Icon } from "../Icon";
@@ -29,8 +29,7 @@ interface Session {
  * A Linux task lesson: the walkthrough, then the tasks, each with its own practice terminal, checked after every
  * command against a machine that ran the solution, with the files and the last command's parts beside it.
  */
-export function ShellLessonView({ slug }: { slug: string }) {
-  const lesson = getLinuxLesson(slug)!;
+export function ShellLessonView({ lesson }: { lesson: ShellLesson }) {
   const prefKey = `linux-tasks:${lesson.id}`;
   // The walkthrough step reached, kept beside tasks progress: Practice offers the questions on it.
   const saveWalk = useCallback((i: number) => void getStore().saveWalkStep(lesson.id, i), [lesson.id]);
@@ -279,7 +278,7 @@ export function ShellLessonView({ slug }: { slug: string }) {
                 <Icon name="arrowRight" />
               </button>
             ) : (
-              <Link className="btn primary" href={`/linux/${slug}/cheatsheet`}>
+              <Link className="btn primary" href={`/linux/${lesson.slug}/cheatsheet`}>
                 Open the cheatsheet
                 <Icon name="sheet" />
               </Link>

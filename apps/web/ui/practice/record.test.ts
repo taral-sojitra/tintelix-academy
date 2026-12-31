@@ -1,17 +1,23 @@
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
+import { apiLessons, dsaLessons, getDsaLesson, getSqlLesson, learnCards, lessons, lessonSteps, linuxLessons, sqlLessons } from "@tintelix/content";
 import { openStore } from "@tintelix/store";
-import { backfillDsaPredictions, recordPrediction } from "./record";
+import { backfillDsaPredictions } from "./backfill";
+import { recordPrediction } from "./record";
+
+const sqlNull = getSqlLesson("null")!;
+const sqlWhere = getSqlLesson("where")!;
+const dsaHashing = getDsaLesson("hashing")!;
 
 describe("recordPrediction", () => {
   const now = new Date(2026, 11, 27, 10);
 
   it("creates the card on the first answer and only adds attempts after", async () => {
     const store = openStore(new IDBFactory());
-    await recordPrediction(store, "sql-null", "not-mumbai", 2, true, now);
+    await recordPrediction(store, sqlNull, "not-mumbai", 2, true, now);
     const card = await store.getCard("learn:sql-null/not-mumbai");
     expect(card).toMatchObject({ lessonId: "sql-null", subject: "SQL", reps: 1 });
-    await recordPrediction(store, "sql-null", "not-mumbai", 0, false, new Date(2026, 11, 29, 10));
+    await recordPrediction(store, sqlNull, "not-mumbai", 0, false, new Date(2026, 11, 29, 10));
     expect(await store.getCard("learn:sql-null/not-mumbai")).toEqual(card);
     expect((await store.allAttempts()).map((a) => [a.source, a.correct])).toEqual([
       ["predict", true],
@@ -21,9 +27,31 @@ describe("recordPrediction", () => {
 
   it("keeps the attempt but makes no card for a prediction that isn't a card", async () => {
     const store = openStore(new IDBFactory());
-    await recordPrediction(store, "sql-where", "between", 1, true, now);
+    await recordPrediction(store, sqlWhere, "between", 1, true, now);
     expect(await store.allCards()).toEqual([]);
     expect(await store.allAttempts()).toHaveLength(1);
+  });
+
+  it("files every prediction card with the subject and topic it had before", async () => {
+    const store = openStore(new IDBFactory());
+    const all = [...lessons, ...sqlLessons, ...apiLessons, ...linuxLessons, ...dsaLessons];
+    const before = lessonSteps();
+    for (const id of learnCards) {
+      const [lessonId, stepId] = id.split("/") as [string, string];
+      const lesson = all.find((l) => l.id === lessonId)!;
+      await recordPrediction(store, lesson, stepId, 0, true, now);
+      expect(await store.getCard(`learn:${id}`), id).toMatchObject({ lessonId, subject: before.get(lessonId)!.subject, topic: before.get(lessonId)!.topic, level: 1 });
+    }
+    expect((await store.allCards()).length).toBe(learnCards.length);
+  });
+
+  it("files a card under its home subject's title, or the id when the subject is unknown", async () => {
+    const store = openStore(new IDBFactory());
+    await recordPrediction(store, { ...sqlNull, home: "networks" }, "not-mumbai", 2, true, now);
+    expect(await store.getCard("learn:sql-null/not-mumbai")).toMatchObject({ subject: "Computer Networks", topic: sqlNull.topic });
+    const other = openStore(new IDBFactory());
+    await recordPrediction(other, { ...sqlNull, home: "zz" }, "not-mumbai", 2, true, now);
+    expect(await other.getCard("learn:sql-null/not-mumbai")).toMatchObject({ subject: "zz" });
   });
 
   describe("DSA predictions answered before they were cards", () => {
@@ -67,7 +95,7 @@ describe("recordPrediction", () => {
 
     it("leaves a card made in the lesson alone, and adds no second attempt for it", async () => {
       const store = openStore(new IDBFactory());
-      await recordPrediction(store, "dsa-hashing", "buckets", 0, false, now);
+      await recordPrediction(store, dsaHashing, "buckets", 0, false, now);
       const card = await store.getCard("learn:dsa-hashing/buckets");
       await store.setPref("dsa.predict.dsa-hashing", { buckets: 0 });
       await backfillDsaPredictions(store, new Date(2026, 11, 29, 10));

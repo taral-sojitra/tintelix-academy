@@ -3,7 +3,7 @@ import { apiLessons, dsaBugCard, dsaGuidedCard, dsaPredictionCard, learnCards, l
 import { dueToday, mark, mastery, nextDue, schedule, weakest, type SubjectMastery, type TopicMastery } from "@tintelix/practice";
 import type { Answer, ApiTask, Question, ShellLesson, ShellTask, SqlTask } from "@tintelix/schema";
 import type { Store } from "@tintelix/store";
-import { backfillDsaPredictions } from "./record";
+import { backfillDsaPredictions } from "./backfill";
 import { dayKey, freshCards, furthestByLesson, NEW_PREF, readSolved, unlocked, type FreshEntry, type PracticeIndex } from "./due";
 
 /** A SQL lesson task as a card, with what its database needs to run it the way its lesson does. */

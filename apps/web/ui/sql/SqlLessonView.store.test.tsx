@@ -44,14 +44,14 @@ describe("SqlLessonView and saved progress", () => {
   beforeEach(() => getProgress.mockClear());
 
   it("opens on the first unsolved task when the learner hasn't acted", async () => {
-    render(<SqlLessonView slug="select" makeClient={make} />);
+    render(<SqlLessonView lesson={getSqlLesson("select")!} makeClient={make} />);
     // Task 1 was solved on an earlier visit.
     release([lesson.tasks[0]!.id]);
     await waitFor(() => expect(screen.getByText(`Task 2 ${of}`)).toBeTruthy());
   });
 
   it("stays on the task the learner is typing in when saved progress lands after they start", async () => {
-    render(<SqlLessonView slug="select" makeClient={make} />);
+    render(<SqlLessonView lesson={getSqlLesson("select")!} makeClient={make} />);
     const box = screen.getByRole("textbox", { name: "SQL query" }) as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "SELECT name FROM products" } });
     release([lesson.tasks[0]!.id]);
@@ -62,7 +62,7 @@ describe("SqlLessonView and saved progress", () => {
   });
 
   it("stays on the task the learner picked when saved progress lands after", async () => {
-    render(<SqlLessonView slug="select" makeClient={make} />);
+    render(<SqlLessonView lesson={getSqlLesson("select")!} makeClient={make} />);
     const tasks = screen.getByRole("region", { name: /Tasks/ });
     fireEvent.click(tasks.querySelectorAll("li button")[2]!);
     expect(screen.getByText(`Task 3 ${of}`)).toBeTruthy();
@@ -77,7 +77,7 @@ describe("SqlLessonView and saved progress", () => {
 
     it("opens the task it names, even when saved progress would pick another", async () => {
       window.history.replaceState(null, "", `/sql/select?task=${lesson.tasks[2]!.id}`);
-      render(<SqlLessonView slug="select" makeClient={make} />);
+      render(<SqlLessonView lesson={getSqlLesson("select")!} makeClient={make} />);
       release([lesson.tasks[0]!.id]);
       await landed();
       await waitFor(() => expect(screen.getByText(`1 ${of} solved`)).toBeTruthy());
@@ -86,14 +86,14 @@ describe("SqlLessonView and saved progress", () => {
 
     it("drops ?task= from the address once it has opened its task", async () => {
       window.history.replaceState(null, "", `/sql/select?task=${lesson.tasks[2]!.id}#x`);
-      render(<SqlLessonView slug="select" makeClient={make} />);
+      render(<SqlLessonView lesson={getSqlLesson("select")!} makeClient={make} />);
       await waitFor(() => expect(window.location.search).toBe(""));
       expect(window.location.pathname + window.location.hash).toBe("/sql/select#x");
     });
 
     it("ignores a ?task= that names no task", async () => {
       window.history.replaceState(null, "", "/sql/select?task=nope");
-      render(<SqlLessonView slug="select" makeClient={make} />);
+      render(<SqlLessonView lesson={getSqlLesson("select")!} makeClient={make} />);
       release([lesson.tasks[0]!.id]);
       await waitFor(() => expect(screen.getByText(`Task 2 ${of}`)).toBeTruthy());
     });

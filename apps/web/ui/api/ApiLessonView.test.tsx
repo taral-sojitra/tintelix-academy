@@ -5,6 +5,7 @@ import { direct } from "@tintelix/api";
 import { vi } from "vitest";
 import { ApiLessonView } from "./ApiLessonView";
 import type { Sandbox } from "./sandbox";
+import { getApiLesson } from "@tintelix/content";
 
 // CodeMirror needs a real browser; a textarea stands in.
 vi.mock("../sql/QueryEditor", () => ({
@@ -18,14 +19,14 @@ const send = () => fireEvent.click(screen.getByRole("button", { name: "Send" }))
 
 describe("ApiLessonView", () => {
   it("shows the walkthrough, then task 1 with its starter", async () => {
-    render(<ApiLessonView slug="what-is-an-api" open={sandbox()} />);
+    render(<ApiLessonView lesson={getApiLesson("what-is-an-api")!} open={sandbox()} />);
     expect(screen.getByRole("heading", { name: "Walkthrough" })).toBeTruthy();
     expect(screen.getByText("Task 1 of 4")).toBeTruthy();
     await waitFor(() => expect(editor().value).toBe("GET /v1/products/1"));
   });
 
   it("turns away the starter with a diff, and solves the task with the solution", async () => {
-    render(<ApiLessonView slug="what-is-an-api" open={sandbox()} />);
+    render(<ApiLessonView lesson={getApiLesson("what-is-an-api")!} open={sandbox()} />);
     await waitFor(() => expect(screen.getByRole("button", { name: "Send" }).hasAttribute("disabled")).toBe(false));
     send();
     await waitFor(() => expect(feedback().querySelector("h3")!.textContent).toBe("Check the body"));
@@ -40,7 +41,7 @@ describe("ApiLessonView", () => {
   });
 
   it("names a request that doesn't parse", async () => {
-    render(<ApiLessonView slug="what-is-an-api" open={sandbox()} />);
+    render(<ApiLessonView lesson={getApiLesson("what-is-an-api")!} open={sandbox()} />);
     await waitFor(() => expect(editor().value).toBe("GET /v1/products/1"));
     fireEvent.change(editor(), { target: { value: "get /v1/products/5" } });
     send();
@@ -50,7 +51,7 @@ describe("ApiLessonView", () => {
 
   it("re-enables Send and says so when a check throws", async () => {
     const broken = async (): Promise<Sandbox> => ({ send: async () => Promise.reject(new Error("boom")), live: true, dispose: vi.fn() });
-    render(<ApiLessonView slug="what-is-an-api" open={broken} />);
+    render(<ApiLessonView lesson={getApiLesson("what-is-an-api")!} open={broken} />);
     await waitFor(() => expect(screen.getByRole("button", { name: "Send" }).hasAttribute("disabled")).toBe(false));
     send();
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Something went wrong checking that request. Try again."));
@@ -58,12 +59,12 @@ describe("ApiLessonView", () => {
   });
 
   it("says when requests are answered inside the page", async () => {
-    render(<ApiLessonView slug="what-is-an-api" open={sandbox(false)} />);
+    render(<ApiLessonView lesson={getApiLesson("what-is-an-api")!} open={sandbox(false)} />);
     await waitFor(() => expect(screen.getByText(/won't show in the Network tab/)).toBeTruthy());
   });
 
   it("lists the shop's endpoints beside the tasks", () => {
-    render(<ApiLessonView slug="what-is-an-api" open={sandbox()} />);
+    render(<ApiLessonView lesson={getApiLesson("what-is-an-api")!} open={sandbox()} />);
     expect(screen.getAllByText("/v1/customers/{id}/orders", { exact: false }).length).toBeGreaterThan(0);
   });
 });

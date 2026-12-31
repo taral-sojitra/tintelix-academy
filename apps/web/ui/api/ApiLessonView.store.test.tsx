@@ -4,6 +4,7 @@ import { direct } from "@tintelix/api";
 import { vi } from "vitest";
 import { ApiLessonView } from "./ApiLessonView";
 import type { Sandbox } from "./sandbox";
+import { getApiLesson } from "@tintelix/content";
 
 /** A store whose saved progress arrives only when the test lets it. */
 let release: (done: string[]) => void = () => undefined;
@@ -25,12 +26,12 @@ const open = async (): Promise<Sandbox> => ({ send: direct, live: true, dispose:
 
 describe("ApiLessonView and saved progress", () => {
   it("saves the walkthrough step it opens on, so Practice can offer that step's questions", async () => {
-    render(<ApiLessonView slug="what-is-an-api" open={open} />);
+    render(<ApiLessonView lesson={getApiLesson("what-is-an-api")!} open={open} />);
     await waitFor(() => expect(saveWalkStep).toHaveBeenCalledWith("api-what-is-an-api", 0));
   });
 
   it("keeps a task solved before the saved progress arrived", async () => {
-    render(<ApiLessonView slug="what-is-an-api" open={open} />);
+    render(<ApiLessonView lesson={getApiLesson("what-is-an-api")!} open={open} />);
     const send = screen.getByRole("button", { name: "Send" });
     await waitFor(() => expect(send.hasAttribute("disabled")).toBe(false));
     fireEvent.change(screen.getByRole("textbox", { name: "HTTP request" }), { target: { value: "GET /v1/products/5" } });
@@ -43,7 +44,7 @@ describe("ApiLessonView and saved progress", () => {
 
   it("stays on the task the learner sent from when saved progress lands just before the click is drawn", async () => {
     const broken = async (): Promise<Sandbox> => ({ send: async () => Promise.reject(new Error("boom")), live: true, dispose: vi.fn() });
-    render(<ApiLessonView slug="what-is-an-api" open={broken} />);
+    render(<ApiLessonView lesson={getApiLesson("what-is-an-api")!} open={broken} />);
     const send = screen.getByRole("button", { name: "Send" });
     await waitFor(() => expect(send.hasAttribute("disabled")).toBe(false));
     // Task 1 was solved on an earlier visit: the saved place, task 2, is set, but not yet drawn, when Send is clicked.
@@ -57,14 +58,14 @@ describe("ApiLessonView and saved progress", () => {
     expect(screen.getByText("Task 1 of 4")).toBeTruthy();
   });
   it("opens on the first unsolved task when the learner hasn't acted", async () => {
-    render(<ApiLessonView slug="what-is-an-api" open={open} />);
+    render(<ApiLessonView lesson={getApiLesson("what-is-an-api")!} open={open} />);
     // Task 1 was solved on an earlier visit.
     release(["product-five"]);
     await waitFor(() => expect(screen.getByText("Task 2 of 4")).toBeTruthy());
   });
 
   it("stays on the task the learner is typing in when saved progress lands after they start", async () => {
-    render(<ApiLessonView slug="what-is-an-api" open={open} />);
+    render(<ApiLessonView lesson={getApiLesson("what-is-an-api")!} open={open} />);
     const box = screen.getByRole("textbox", { name: "HTTP request" }) as HTMLTextAreaElement;
     await waitFor(() => expect(box.value).toBe("GET /v1/products/1"));
     fireEvent.change(box, { target: { value: "GET /v1/products/5" } });
@@ -83,7 +84,7 @@ describe("ApiLessonView and saved progress", () => {
 
     it("opens the task it names, even when saved progress would pick another", async () => {
       window.history.replaceState(null, "", "/apis/what-is-an-api?task=diyas-orders");
-      render(<ApiLessonView slug="what-is-an-api" open={open} />);
+      render(<ApiLessonView lesson={getApiLesson("what-is-an-api")!} open={open} />);
       getProgress.mockClear();
       release(["product-five"]);
       for (let i = 0; i < 50 && !getProgress.mock.calls.length; i++) await Promise.resolve();
@@ -93,14 +94,14 @@ describe("ApiLessonView and saved progress", () => {
 
     it("drops ?task= from the address once it has opened its task", async () => {
       window.history.replaceState(null, "", "/apis/what-is-an-api?task=diyas-orders#x");
-      render(<ApiLessonView slug="what-is-an-api" open={open} />);
+      render(<ApiLessonView lesson={getApiLesson("what-is-an-api")!} open={open} />);
       await waitFor(() => expect(window.location.search).toBe(""));
       expect(window.location.pathname + window.location.hash).toBe("/apis/what-is-an-api#x");
     });
 
     it("ignores a ?task= that names no task", async () => {
       window.history.replaceState(null, "", "/apis/what-is-an-api?task=nope");
-      render(<ApiLessonView slug="what-is-an-api" open={open} />);
+      render(<ApiLessonView lesson={getApiLesson("what-is-an-api")!} open={open} />);
       release(["product-five"]);
       await waitFor(() => expect(screen.getByText("Task 2 of 4")).toBeTruthy());
     });
