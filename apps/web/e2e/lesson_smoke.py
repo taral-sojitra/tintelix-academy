@@ -2910,8 +2910,8 @@ async def lab_flow(page):
     await expect(box("lb")).to_have_count(1)
     # The canvas's 1 px border puts the drop a pixel up and left of the point aimed at.
     at = await box("lb").evaluate("e => [parseFloat(e.style.left), parseFloat(e.style.top)]")
-    # The box is centred on the drop: 170 × 84, so (315, 70) puts its corner at (230, 28).
-    assert abs(at[0] - 230) <= 2 and abs(at[1] - 28) <= 2, at
+    # The box is centred on the drop: 190 × 84, so (315, 70) puts its corner at (220, 28).
+    assert abs(at[0] - 220) <= 2 and abs(at[1] - 28) <= 2, at
     await palette.get_by_role("button", name="Cache").click()
     await expect(status).to_have_text("Changed since the last run")
     # A box moves where it's dragged, and a link is made by dragging from a handle onto a box.

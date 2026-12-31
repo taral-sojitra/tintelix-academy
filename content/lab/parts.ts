@@ -40,7 +40,7 @@ export const PARTS: Record<LabPartKind, PartInfo> = {
 
 /** The canvas, in world units, and the size of a box on it. */
 export const WORLD = { w: 900, h: 420 };
-export const BOX = { w: 170, h: 84 };
+export const BOX = { w: 190, h: 84 };
 
 /** Where each kind of part goes when it's added with a button. */
 export const SLOTS: Record<LabPartKind, { x: number; y: number }> = {
