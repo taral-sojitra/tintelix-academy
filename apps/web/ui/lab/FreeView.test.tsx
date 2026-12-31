@@ -178,7 +178,7 @@ describe("free build", () => {
     await loaded();
     const ask = screen.getByRole("group", { name: "Shared design" });
     expect(ask.textContent).toContain("Open the shared design? It replaces the one on your canvas.");
-    expect(document.activeElement).toBe(within(ask).getByRole("button", { name: "Open it" }));
+    await waitFor(() => expect(document.activeElement).toBe(within(ask).getByRole("button", { name: "Open it" })));
     expect(kinds()).toEqual(["app", "db", "gateway", "users"]);
     expect(loc.cleared).toBe(1);
     fireEvent.click(within(ask).getByRole("button", { name: "Keep mine" }));
