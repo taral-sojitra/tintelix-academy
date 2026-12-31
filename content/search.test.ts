@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { apiLessons, components, DSA_PAGES, dsaLessons, lessons, lessonSummaries, linuxLessons, sqlLessons, subjects } from "./index";
+import { searchDocs } from "./search";
+import { labChallenges } from "./lab";
+
+const docs = searchDocs();
+const byKind = (k: string) => docs.filter((d) => d.kind === k);
+
+describe("the search index", () => {
+  it("lists every available lesson once, under its home subject, with its cheatsheet", () => {
+    const available = subjects.flatMap((s) => lessonSummaries(s.id).filter((l) => l.available && l.home === s.id).map((l) => ({ ...l, subject: s })));
+    const lessonDocs = byKind("lesson");
+    expect(lessonDocs.length).toBe(available.length);
+    expect(available.length).toBeGreaterThan(200);
+    for (const l of available) {
+      const d = lessonDocs.find((x) => x.href === l.href)!;
+      expect(d, l.href).toBeTruthy();
+      expect(d.name).toBe(l.topic);
+      expect(d.where).toBe(`${l.subject.title} › ${l.module}`);
+      expect(d.sheetHref).toBe(`${l.href}/cheatsheet`);
+      expect(d.sheet!.length, l.href).toBeGreaterThan(0);
+    }
+    const latency = lessonDocs.find((d) => d.href === "/system-design/latency-percentiles")!;
+    expect(latency.subtitle).toBe("The average is lying");
+  });
+
+  it("fills cheatsheet numbers and leaves no placeholder, ** or backtick", () => {
+    for (const d of byKind("lesson"))
+      for (const s of d.sheet!)
+        for (const line of [s.heading, ...s.lines]) {
+          expect(line, d.href).not.toMatch(/\{[A-Za-z][A-Za-z0-9]*(?::[^{}]*)?\}/);
+          expect(line, d.href).not.toContain("**");
+          expect(line, d.href).not.toContain("`");
+        }
+    // A stage lesson's numbers come from its model, as on its cheatsheet page.
+    const withNumbers = byKind("lesson").filter((d) => lessons.some((l) => `/${l.home}/${l.slug}` === d.href && l.cheatsheet.some((c) => c.text.some((t) => /\{[A-Za-z]/.test(t)))));
+    expect(withNumbers.length).toBeGreaterThan(0);
+    for (const d of withNumbers) expect(d.sheet!.flatMap((s) => s.lines).join(" "), d.href).toMatch(/\d/);
+  });
+
+  it("lists the eight challenges and free build, every component card, the DSA guides, the subjects and the main pages", () => {
+    expect(byKind("challenge").map((d) => d.href).sort()).toEqual([...labChallenges.map((c) => `/lab/${c.id}`), "/lab/build"].sort());
+    expect(byKind("component").map((d) => d.name)).toEqual(components.map((c) => c.name));
+    expect(byKind("guide").map((d) => d.href)).toEqual(DSA_PAGES.map((p) => `/dsa/${p.slug}`));
+    expect(byKind("subject").map((d) => d.href)).toEqual(subjects.map((s) => `/${s.id}`));
+    expect(byKind("page").map((d) => d.href)).toEqual(["/practice", "/cheatsheets", "/lab", "/components"]);
+  });
+
+  it("gives every result an href that leads somewhere", () => {
+    const lessonHrefs = new Set([...lessons, ...sqlLessons, ...apiLessons, ...linuxLessons, ...dsaLessons].map((l) => `/${l.home}/${l.slug}`));
+    const cards = new Set(components.map((c) => c.id));
+    for (const d of docs) {
+      const href = d.href;
+      if (d.kind === "lesson") {
+        expect(lessonHrefs.has(href), href).toBe(true);
+        expect(d.sheetHref).toBe(`${href}/cheatsheet`);
+      } else if (d.kind === "component") expect(cards.has(href.replace("/components#", "")), href).toBe(true);
+      else expect(href, href).toMatch(/^\/(practice|cheatsheets|lab|components|lab\/[a-z-]+|dsa\/[a-z0-9-]+|[a-z-]+)$/);
+    }
+  });
+
+  it("keeps ids unique", () => {
+    expect(new Set(docs.map((d) => d.id)).size).toBe(docs.length);
+  });
+});
