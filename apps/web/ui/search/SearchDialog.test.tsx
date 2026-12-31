@@ -219,7 +219,7 @@ describe("site search", () => {
     const flaky = () => (++calls === 1 ? Promise.reject(new Error("offline")) : ready());
     render(<SearchDialog onClose={() => {}} loadIndex={flaky} />);
     expect(await screen.findByText("Search couldn't load. Check your connection and try again.", { selector: ".search-note" })).toBeTruthy();
-    expect(screen.getByRole("status").textContent).toBe("Search couldn't load. Check your connection and try again.");
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Search couldn't load. Check your connection and try again."));
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(document.activeElement).toBe(box());
     await waitFor(() => expect(screen.queryByText(/couldn't load/)).toBeNull());
