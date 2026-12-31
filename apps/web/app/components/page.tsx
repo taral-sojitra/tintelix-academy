@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { pageMeta } from "../site";
 import { components, lessons } from "@tintelix/content";
 import { ComponentBrowser } from "../../ui/ComponentBrowser";
 
-export const metadata: Metadata = { title: "Components" };
+export const metadata: Metadata = pageMeta({ title: "Components", description: "The building blocks lessons use, one card each: what it does, when to reach for it, what bites, and numbers worth remembering.", path: "/components" });
 
 export default function ComponentsPage() {
   const usedIn: Record<string, { href: string; title: string }[]> = {};

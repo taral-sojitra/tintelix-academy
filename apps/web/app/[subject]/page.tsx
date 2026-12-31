@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { NOT_FOUND, pageMeta } from "../site";
 import { DSA_PAGES, getSubject, lessonSummaries, subjects } from "@tintelix/content";
 import { Icon } from "../../ui/Icon";
 
@@ -12,7 +13,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ subject: string }> }): Promise<Metadata> {
   const s = getSubject((await params).subject);
-  return { title: s?.title ?? "Subject" };
+  return s ? pageMeta({ title: s.title, description: s.blurb, path: `/${s.id}`, ownCard: true }) : NOT_FOUND;
 }
 
 export default async function SubjectPage({ params }: { params: Promise<{ subject: string }> }) {

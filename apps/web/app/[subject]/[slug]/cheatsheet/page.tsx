@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { NOT_FOUND, pageMeta } from "../../../site";
 import { notFound } from "next/navigation";
 import { apiLessons, components, dsaCode, dsaLessons, getApiLesson, getDsaLesson, getLesson, getLinuxLesson, getSqlLesson, getSubject, lessonFacts, lessons, linuxLessons, sqlLessons, type LessonFacts } from "@tintelix/content";
 import { cheatsheetCounts, parseListing } from "@tintelix/dsa";
@@ -20,7 +21,9 @@ type Params = Promise<{ subject: string; slug: string }>;
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { subject, slug } = await params;
   const lesson = lessonFacts(subject, slug);
-  return lesson ? { title: `${lesson.topic} cheatsheet` } : {};
+  const s = getSubject(subject);
+  if (!lesson || !s) return NOT_FOUND;
+  return pageMeta({ title: `${lesson.topic} cheatsheet · ${s.title}`, description: `One-page cheatsheet: ${lesson.promise}`, path: `/${subject}/${slug}/cheatsheet`, ownCard: true });
 }
 
 export default async function CheatsheetPage({ params }: { params: Params }) {
