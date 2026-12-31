@@ -113,3 +113,47 @@ describe("Design Lab goals", () => {
     expect(down(slow, { reads: 4300, writes: 300, hitRate: 0 }, 35).detail).toBe("It doesn't hold with every machine up yet, so it can't with one down.");
   });
 });
+
+describe("Design Lab goals for the new parts", () => {
+  const emails = { reads: 2500, writes: 500, hitRate: 0, job: { ms: 40, noun: "email" } };
+  const goals = { p99Ms: 35, machines: 9 };
+  const queued = (workers: number) => d({ lb: 1, app: 3, db: 1, queue: 1, workers }, ["users>lb", "lb>app", "app>db", "app>queue", "queue>workers"]);
+
+  it("adds every job done after p99 when the challenge has a job, with the falling-behind detail", () => {
+    const behind = queued(2);
+    expect(checkGoals(behind, emails, evaluate(behind, emails), goals)).toEqual([
+      { id: "served", met: true },
+      { id: "p99", met: true },
+      { id: "jobs", met: false, detail: "Workers fall behind: 125% busy, so the queue grows without end" },
+      { id: "machines", met: true },
+    ]);
+    const ref = queued(3);
+    expect(checkGoals(ref, emails, evaluate(ref, emails), goals).map((g) => [g.id, g.met])).toEqual([
+      ["served", true],
+      ["p99", true],
+      ["jobs", true],
+      ["machines", true],
+    ]);
+    expect(checkGoals(ref, recipe, evaluate(ref, recipe), { p99Ms: 50, machines: 9 }).some((g) => g.id === "jobs")).toBe(false);
+  });
+
+  it("follows served for a job done inline", () => {
+    const few = d({ lb: 1, app: 2, db: 1 }, LB);
+    expect(checkGoals(few, emails, evaluate(few, emails), goals).find((g) => g.id === "jobs")).toEqual({ id: "jobs", met: false });
+    const many = d({ lb: 1, app: 5, db: 1 }, LB);
+    expect(checkGoals(many, emails, evaluate(many, emails), goals).find((g) => g.id === "jobs")).toEqual({ id: "jobs", met: true });
+  });
+
+  it("treats a gateway like a load balancer with one machine down, and skips the queue and workers", () => {
+    const flood = { reads: 2000, writes: 400, hitRate: 0, flood: 20000 };
+    const gw = (n: number) => {
+      const x = d({ gateway: n, app: 3, db: 2 }, ["users>gateway", "gateway>app", "app>db"]);
+      return { ...x, parts: x.parts.map((p) => (p.kind === "gateway" ? { ...p, limit: true } : p)) };
+    };
+    expect(down(gw(1), { reads: 2000, writes: 400, hitRate: 0 })).toEqual({ met: false, detail: "With the only API gateway down: users can't get in." });
+    expect(down(gw(2), flood)).toEqual({ met: false, detail: "With one API gateway down: API gateway 112% busy." });
+    expect(down(gw(3), flood)).toEqual({ met: true });
+    const q = d({ lb: 2, app: 4, db: 2, queue: 1, workers: 3 }, ["users>lb", "lb>app", "app>db", "app>queue", "queue>workers"]);
+    expect(down(q, emails)).toEqual({ met: true });
+  });
+});

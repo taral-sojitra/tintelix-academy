@@ -2,12 +2,12 @@ import type { LabChallenge, LabDesign, LabPart, LabPartKind, LabTraffic } from "
 import { evaluate, type LabResult } from "./model";
 import { PARTS } from "./parts";
 
-export type GoalId = "served" | "p99" | "oneDown" | "fresh" | "machines";
+export type GoalId = "served" | "p99" | "jobs" | "oneDown" | "fresh" | "machines";
 
 export interface GoalCheck {
   id: GoalId;
   met: boolean;
-  /** Why a "one machine down" or "fresh reads" goal isn't met. */
+  /** Why a "jobs", "one machine down" or "fresh reads" goal isn't met. */
   detail?: string;
 }
 
@@ -38,6 +38,8 @@ const withoutPart = (d: LabDesign, id: string): LabDesign => ({ parts: d.parts.f
 /**
  * "Works with any one machine down": the design runs again once for each part on the request path,
  * with one of its machines down, and each run must still serve everything with p99 under the limit.
+ * An API gateway counts as the front door, like a load balancer. The message queue, workers and the
+ * payment partner aren't checked: no challenge asks for this goal with them.
  */
 export function oneMachineDown(design: LabDesign, traffic: LabTraffic, result: LabResult, p99Ms: number): { met: boolean; detail?: string } {
   if (!result.ok) return { met: false };
@@ -45,17 +47,17 @@ export function oneMachineDown(design: LabDesign, traffic: LabTraffic, result: L
   if (result.served < result.offered - 1e-9 || result.p99 === null || result.p99 >= p99Ms) return { met: false, detail: "It doesn't hold with every machine up yet, so it can't with one down." };
   const on = (kind: LabPartKind) => design.parts.find((p) => p.kind === kind && result.parts[p.id]?.onPath);
   const fail = (detail: string) => ({ met: false, detail });
-  for (const kind of ["lb", "app", "cache", "db"] as const) {
+  for (const kind of ["lb", "gateway", "app", "cache", "db"] as const) {
     const part = on(kind);
     if (!part) continue;
     const only = part.machines === 1;
     const prefix = `With ${only ? "the only" : "one"} ${MACHINE[kind]} down`;
     let run: LabResult;
-    if (kind === "lb") {
+    if (kind === "lb" || kind === "gateway") {
       if (only) return fail(`${prefix}: users can't get in.`);
       run = evaluate(withPart(design, part.id, { machines: part.machines - 1 }), traffic);
     } else if (kind === "app") {
-      if (!on("lb")) return fail("With an app server down: nothing moves users off it without a load balancer.");
+      if (!on("lb") && !on("gateway")) return fail("With an app server down: nothing moves users off it without a load balancer.");
       if (only) return fail(`${prefix}: no app server is left.`);
       run = evaluate(withPart(design, part.id, { machines: part.machines - 1 }), traffic);
     } else if (kind === "cache") {
@@ -89,6 +91,10 @@ export function checkGoals(design: LabDesign, traffic: LabTraffic, result: LabRe
     { id: "served", met: result.served >= result.offered - 1e-9 },
     { id: "p99", met: result.p99 !== null && result.p99 < goals.p99Ms },
   ];
+  if (result.jobs) {
+    const { done, workersBusy } = result.jobs;
+    out.push(done || workersBusy === null ? { id: "jobs", met: done } : { id: "jobs", met: false, detail: `Workers fall behind: ${pct(workersBusy)} busy, so the queue grows without end` });
+  }
   if (goals.oneDown) out.push({ id: "oneDown", ...oneMachineDown(design, traffic, result, goals.p99Ms) });
   if (goals.freshReads) out.push({ id: "fresh", ...freshReads(design, result) });
   out.push({ id: "machines", met: result.machines <= goals.machines });
