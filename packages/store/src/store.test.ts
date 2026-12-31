@@ -200,3 +200,59 @@ describe("Practice's data (version 2)", () => {
     expect(await s.getPrefs([], [])).toEqual([]);
   });
 });
+
+describe("backing up and starting over", () => {
+  const card = { questionId: "q:1", lessonId: "x", subject: "SQL", topic: "t", level: 1, due: "2027-01-01T00:00:00.000Z", stability: 1, difficulty: 5, elapsedDays: 0, scheduledDays: 1, reps: 1, lapses: 0, state: 2, lastReview: "2026-12-30T10:00:00.000Z" };
+  const answer = { questionId: "q:1", source: "practice" as const, answer: 1, correct: true, ms: 900, at: "2026-12-30T10:00:00.000Z", synced: false };
+
+  async function seeded() {
+    const store = fresh();
+    await store.saveStep("sql-select", 2, 5);
+    await store.setPref("sql-tasks:sql-select", ["a"]);
+    await store.addAttempt(answer);
+    await store.putCard(card);
+    return store;
+  }
+
+  it("snapshot reads everything the store holds", async () => {
+    const s = await (await seeded()).snapshot();
+    expect(s.progress).toEqual([expect.objectContaining({ lessonId: "sql-select", furthestStep: 2, lastStep: 2, done: false })]);
+    expect(s.prefs).toEqual([{ key: "sql-tasks:sql-select", value: ["a"] }]);
+    expect(s.attempts).toEqual([answer]);
+    expect(s.cards).toEqual([card]);
+  });
+
+  it("mergeIn combines a backup in, and twice changes nothing more", async () => {
+    const store = await seeded();
+    const backup = { progress: [{ lessonId: "sql-where", furthestStep: 1, lastStep: 1, done: false, updatedAt: "2026-12-31T00:00:00.000Z" }], prefs: [{ key: "sql-tasks:sql-select", value: ["b"] }], attempts: [answer, { ...answer, questionId: "q:2" }], cards: [{ ...card, questionId: "q:2" }] };
+    expect(await store.mergeIn(backup)).toBe(true);
+    const once = await store.snapshot();
+    expect(once.progress.map((p) => p.lessonId).sort()).toEqual(["sql-select", "sql-where"]);
+    expect(once.prefs).toEqual([{ key: "sql-tasks:sql-select", value: ["a", "b"] }]);
+    expect(once.attempts.map((a) => a.questionId)).toEqual(["q:1", "q:2"]);
+    expect(once.cards.map((c) => c.questionId).sort()).toEqual(["q:1", "q:2"]);
+    expect(await store.mergeIn(backup)).toBe(true);
+    expect(await store.snapshot()).toEqual(once);
+  });
+
+  it("mergeIn changes nothing when a write fails", async () => {
+    const store = await seeded();
+    const before = await store.snapshot();
+    const broken = { progress: [{ lessonId: "ok", furthestStep: 1, lastStep: 1, done: false, updatedAt: "x" }, { furthestStep: 1 } as never], prefs: [{ key: "new", value: 1 }], attempts: [{ ...answer, questionId: "q:9" }], cards: [] };
+    expect(await store.mergeIn(broken)).toBe(false);
+    expect(await store.snapshot()).toEqual(before);
+  });
+
+  it("clearAll empties every store", async () => {
+    const store = await seeded();
+    expect(await store.clearAll()).toBe(true);
+    expect(await store.snapshot()).toEqual({ progress: [], prefs: [], attempts: [], cards: [] });
+  });
+
+  it("says false and changes nothing without storage", async () => {
+    const store = openStore(null);
+    expect(await store.mergeIn({ progress: [], prefs: [{ key: "a", value: 1 }], attempts: [], cards: [] })).toBe(false);
+    expect(await store.clearAll()).toBe(false);
+    expect(await store.snapshot()).toEqual({ progress: [], prefs: [], attempts: [], cards: [] });
+  });
+});
