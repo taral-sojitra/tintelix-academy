@@ -47,13 +47,11 @@ describe("share links", () => {
       "#",
       "v1",
       "#v2~r1w1h0~u.24.174~",
-      "v1~r1w1h0~u.24.174",
       "v1~r1w1~u.24.174~",
       "v1~rxw1h0~u.24.174~",
       "v1~r1w1h0~z1.0.0_u.24.174~",
       "v1~r1w1h0~u.24.174_a1.4x.2~",
       "v1~r1w1h0~u.24.174__a1.4.2~",
-      "v1~r1w1h0~u.24.174_a1.4.2~ua.",
       "v1~r1w1h0~u.24.174_a1.4.2~uz",
       "v1~r1w1h0~a1.4.2~",
       "v1~r1w1h0~u.24.174_a1.4.2_a2.4.2~ua",
@@ -66,7 +64,8 @@ describe("share links", () => {
   it("repairs what it can", () => {
     // A link to a part that isn't there goes; partner traffic brings the partner; numbers are clamped.
     const r = decodeShare("v1~r999999w60000h120e5000f500000p99999~u.24.174_a3.436.174_d1.680.278~ua.ad.aq.lc")!;
-    expect(r.design.links).toEqual([{ from: "users", to: "app" }, { from: "app", to: "db" }]);
+    // The partner the traffic brings back comes linked from the app servers.
+    expect(r.design.links).toEqual([{ from: "users", to: "app" }, { from: "app", to: "db" }, { from: "app", to: "partner" }]);
     expect(r.design.parts.find((p) => p.kind === "partner")).toEqual({ id: "partner", kind: "partner", machines: 0, ...SLOTS.partner });
     expect(r.traffic).toEqual({ reads: 100000, writes: 50000, hitRate: 1, job: { ms: 1000, noun: "email" }, flood: 100000, partner: { slowMs: 10000 } });
     // A partner with no partner traffic goes; machines and positions are kept in range.
@@ -78,5 +77,26 @@ describe("share links", () => {
 
   it("clamps traffic into the panel's ranges and rounds the hit rate to a whole percent", () => {
     expect(clampTraffic({ reads: 0.4, writes: -3, hitRate: 0.333 })).toEqual({ reads: 1, writes: 0, hitRate: 0.33 });
+  });
+
+  it("opens links a chat app has changed", () => {
+    const want = decodeShare(EXAMPLE);
+    expect(decodeShare(EXAMPLE.replace(/~/g, "%7E"))).toEqual(want);
+    expect(decodeShare(`${EXAMPLE}.`)).toEqual(want);
+    expect(decodeShare(`${EXAMPLE})`)).toEqual(want);
+    // A design with no links ends in "~", which link finders often leave off.
+    const lonely = "v1~r100w0h0~u.24.174_a1.436.174_d1.680.278~";
+    expect(decodeShare(lonely.slice(0, -1))).toEqual(decodeShare(lonely));
+    expect(decodeShare("v1~r100w0h0~u.24.174_a1.436.174_d1.680.278~ua")).not.toBeNull();
+    // Cut off before its parts, a link still can't be read; a broken %-escape is just unreadable.
+    expect(decodeShare("v1~r100w0h0")).toBeNull();
+    expect(decodeShare("v1~r100w0h0~")).toBeNull();
+    expect(decodeShare("v1%E0%A4~r1w1h0~u.24.174~")).toBeNull();
+  });
+
+  it("clamps shard counts in a link", () => {
+    const shards = (s: string) => decodeShare(`v1~r100w0h0~u.24.174_a1.436.174_d2${s}.680.278~ua.ad`)!.design.parts.find((p) => p.kind === "db")!.shards;
+    expect(shards("s0")).toBeUndefined();
+    expect(shards("s9")).toBe(8);
   });
 });

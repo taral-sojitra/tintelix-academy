@@ -281,4 +281,32 @@ describe("free build", () => {
     fireEvent.click(within(ask).getByRole("button", { name: "Keep mine" }));
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Free build" }));
   });
+
+  it("asks when only the boxes have moved", async () => {
+    const moved = { ...orderEmails.reference, parts: orderEmails.reference.parts.map((p) => (p.kind === "workers" ? { ...p, x: 500, y: 20 } : p)) };
+    await writeFree(store, { design: moved, traffic: orderEmails.traffic });
+    view(fakeLocation(`#${shared}`));
+    await loaded();
+    expect(screen.getByRole("group", { name: "Shared design" })).toBeTruthy();
+  });
+
+  it("doesn't ask when the extras were switched on in another order", async () => {
+    const loc = fakeLocation();
+    view(loc);
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: "One client floods it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Every write sends an email" }));
+    loc.set(`#${encodeShare({ design: FREE_START, traffic: { ...FREE_TRAFFIC, job: { ms: 40, noun: "email" }, flood: 20000 } })}`);
+    act(() => void window.dispatchEvent(new HashChangeEvent("hashchange")));
+    expect(screen.queryByRole("group", { name: "Shared design" })).toBeNull();
+    expect(loc.cleared).toBe(1);
+  });
+
+  it("treats a #v1%7E… address as a share link", async () => {
+    const loc = fakeLocation(`#${shared.replace(/~/g, "%7E")}`);
+    view(loc);
+    await loaded();
+    expect(kinds()).toEqual(["app", "db", "lb", "queue", "users", "workers"]);
+    expect(loc.cleared).toBe(1);
+  });
 });

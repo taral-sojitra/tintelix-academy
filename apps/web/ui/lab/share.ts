@@ -27,11 +27,24 @@ const TRAFFIC = /^r(\d{1,7})w(\d{1,7})h(\d{1,3})(?:e(\d{1,6}))?(?:f(\d{1,7}))?(?
 const PART = /^([ulgacdqwp])(\d{1,2})?(?:s(\d))?(L)?(B)?\.(\d{1,4})\.(\d{1,4})$/;
 const LINK = /^[ulgacdqwp]{2}$/;
 
+/** A link as a chat app may have left it: `%7E` for `~`, and punctuation stuck on the end. */
+function unmangle(hash: string): string | null {
+  let text = hash.startsWith("#") ? hash.slice(1) : hash;
+  try {
+    text = decodeURIComponent(text);
+  } catch {
+    return null;
+  }
+  return text.replace(/[.,;:!?)\]]+$/, "");
+}
+
 /** The design and traffic a link holds, repaired to free build's rules, or null when it can't be read. */
 export function decodeShare(hash: string): FreeState | null {
-  const text = hash.startsWith("#") ? hash.slice(1) : hash;
-  if (text.length > MAX_LENGTH) return null;
-  const m = /^v1~([^~]*)~([^~]*)~([^~]*)$/.exec(text);
+  if (hash.length > MAX_LENGTH * 3) return null;
+  const text = unmangle(hash);
+  if (text === null || text.length > MAX_LENGTH) return null;
+  // The last "~" may be gone when there are no links: link finders often leave a trailing "~" off.
+  const m = /^v1~([^~]*)~([^~]+)(?:~([^~]*))?$/.exec(text);
   if (!m) return null;
   const t = TRAFFIC.exec(m[1]!);
   if (!t) return null;
@@ -52,7 +65,8 @@ export function decodeShare(hash: string): FreeState | null {
       id: kind,
       kind,
       machines: NO_MACHINES.has(kind) ? 0 : (n(p[2]) ?? 1),
-      ...(p[3] !== undefined ? { shards: n(p[3])! } : {}),
+      // Shard counts are clamped like every other number (1 to 8).
+      ...(p[3] !== undefined && n(p[3])! > 1 ? { shards: Math.min(8, n(p[3])!) } : {}),
       ...(p[4] ? { limit: true } : {}),
       ...(p[5] ? { breaker: true } : {}),
       x: n(p[6])!,

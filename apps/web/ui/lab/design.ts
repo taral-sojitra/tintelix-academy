@@ -120,7 +120,8 @@ export function normalise(raw: unknown, fallback: LabDesign, opts: { shards?: bo
   if (new Set(kinds).size !== kinds.length || parsed.data.parts.some((p) => p.id !== p.kind) || !kinds.includes("users")) return fallback;
   const keep = (kind: LabPartKind) => kind === "users" || (kind === "partner" ? (opts.partner ?? !opts.parts) : !opts.parts || opts.parts.includes(kind));
   const parts = parsed.data.parts.filter((p) => keep(p.kind));
-  if (opts.partner && !parts.some((p) => p.kind === "partner")) parts.push({ id: "partner", kind: "partner", machines: 0, ...SLOTS.partner });
+  const restored = !!opts.partner && !parts.some((p) => p.kind === "partner");
+  if (restored) parts.push({ id: "partner", kind: "partner", machines: 0, ...SLOTS.partner });
   let d: LabDesign = {
     parts: parts.map(({ shards, limit, breaker, ...p }) => ({
       ...p,
@@ -135,5 +136,8 @@ export function normalise(raw: unknown, fallback: LabDesign, opts: { shards?: bo
   };
   // Adding the links one by one keeps only the allowed ones between parts still there, and Users' last link.
   for (const l of parsed.data.links) if (!d.links.some((k) => k.from === l.from && k.to === l.to)) d = toggleLink(d, l.from, l.to);
+  // A partner put back comes linked from the app servers, as the challenge starts, so the design runs.
+  const app = d.parts.find((p) => p.kind === "app");
+  if (restored && app) d = toggleLink(d, app.id, "partner");
   return d;
 }

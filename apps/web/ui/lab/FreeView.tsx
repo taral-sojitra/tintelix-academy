@@ -7,9 +7,9 @@ import type { Store } from "@tintelix/store";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../Icon";
 import { getStore } from "../store";
-import { addPart, sameDesign, sameLayout } from "./design";
+import { addPart, sameLayout } from "./design";
 import { useDots } from "./dots";
-import { FREE_PARTS, FREE_START, FREE_TRAFFIC, loadFree, stashFree, writeFree, type FreeState } from "./free";
+import { clampTraffic, FREE_PARTS, FREE_START, FREE_TRAFFIC, loadFree, stashFree, writeFree, type FreeState } from "./free";
 import { HowNumbers } from "./HowNumbers";
 import { LabCanvas } from "./LabCanvas";
 import { Palette } from "./Palette";
@@ -34,8 +34,10 @@ const browserLocation: FreeLocation = {
 };
 
 const START: FreeState = { design: FREE_START, traffic: FREE_TRAFFIC };
-const sameTraffic = (a: FreeState, b: FreeState) => JSON.stringify(a.traffic) === JSON.stringify(b.traffic);
-const sameState = (a: FreeState, b: FreeState) => sameDesign(a.design, b.design) && sameTraffic(a, b);
+/** Traffic compared by value, whatever order the extras were switched on in. */
+const sameTraffic = (a: FreeState, b: FreeState) => JSON.stringify(clampTraffic(a.traffic)) === JSON.stringify(clampTraffic(b.traffic));
+/** The same design with every box in the same place, and the same traffic: a layout counts as part of a design. */
+const sameState = (a: FreeState, b: FreeState) => sameLayout(a.design, b.design) && sameTraffic(a, b);
 
 /** The design with every box at 0,0: the model ignores positions, so moving a box doesn't re-run it. */
 const runKey = (d: LabDesign) => JSON.stringify({ parts: d.parts.map((p) => ({ ...p, x: 0, y: 0 })), links: d.links });
@@ -49,7 +51,7 @@ interface Props {
 type Copy = "idle" | "copied" | "manual";
 
 /** Only an address fragment that looks like a share code is one; others (the skip link's `#main`) are left alone. */
-const SHARE_CODE = /^#?v\d+~/;
+const SHARE_CODE = /^#?v\d+(~|%7E)/i;
 
 /**
  * The canvas with its dots. The dots move every frame, so they live here: only the canvas redraws,
