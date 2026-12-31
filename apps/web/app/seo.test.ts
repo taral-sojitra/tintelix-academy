@@ -12,6 +12,7 @@ import * as FreeBuild from "./lab/build/page";
 import * as Layout from "./layout";
 import * as Home from "./page";
 import * as Practice from "./practice/page";
+import * as Progress from "./progress/page";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import manifest from "./manifest";
@@ -35,6 +36,7 @@ async function dynamic<P extends Record<string, string>>(mod: Module<P>, path: (
 const ROUTES: Record<string, Metadata | { mod: Module<Record<string, string>>; path: (p: Record<string, string>) => string }> = {
   "/": Home.metadata,
   "/practice": Practice.metadata,
+  "/progress": Progress.metadata,
   "/lab": Lab.metadata,
   "/lab/build": FreeBuild.metadata,
   "/components": Components.metadata,
@@ -172,7 +174,7 @@ describe("what Google and chat apps see", () => {
   it("names the site card on pages without a card of their own, and no card on pages with one", async () => {
     // A page's own preview settings replace the inherited ones, so a card-less page must name the site card; a page
     // with its own card file must name none, or the named card would win over its file.
-    const plain = ["/", "/practice", "/lab", "/lab/build", "/components", "/cheatsheets"];
+    const plain: readonly string[] = STATIC_PATHS;
     for (const { path, meta } of await allPages()) {
       const og = meta.openGraph as { images?: unknown } | undefined;
       const tw = meta.twitter as { images?: unknown } | undefined;

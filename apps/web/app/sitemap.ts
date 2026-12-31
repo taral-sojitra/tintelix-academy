@@ -6,7 +6,7 @@ import { generateStaticParams as challengeParams } from "./lab/[id]/page";
 import { SITE_URL } from "./site";
 
 /** The pages with no params. seo.test.ts checks this against every page.tsx in the app, so a new page can't be missed. */
-export const STATIC_PATHS = ["/", "/practice", "/lab", "/lab/build", "/components", "/cheatsheets"] as const;
+export const STATIC_PATHS = ["/", "/practice", "/progress", "/lab", "/lab/build", "/components", "/cheatsheets"] as const;
 
 /** Every page the site builds, from the same lists the pages are built from, so new lessons join on their own. */
 export default function sitemap(): MetadataRoute.Sitemap {

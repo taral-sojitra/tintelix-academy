@@ -1,4 +1,6 @@
 import { wrap, type DBSchema, type IDBPDatabase } from "idb";
+import type { StoreSnapshot } from "./backup";
+import { mergeSnapshots } from "./merge";
 
 export interface LessonProgress {
   lessonId: string;
@@ -60,6 +62,12 @@ export interface Store {
   getCard(id: string): Promise<CardState | null>;
   putCard(c: CardState): Promise<void>;
   allCards(): Promise<CardState[]>;
+  /** Everything the store holds, read at one moment; empty when storage is missing. */
+  snapshot(): Promise<StoreSnapshot>;
+  /** Combines a backup in (see `mergeSnapshots`), all of it or none: false when storage is missing or the write fails. */
+  mergeIn(backup: StoreSnapshot): Promise<boolean>;
+  /** Clears progress, preferences, attempts and cards, all of it or none: false when storage is missing or it fails. */
+  clearAll(): Promise<boolean>;
 }
 
 interface TintelixDB extends DBSchema {
@@ -187,5 +195,76 @@ export function openStore(factory?: IDBFactory | null, opts: { openTimeoutMs?: n
         await d.put("cards", c);
       }),
     allCards: () => safe([], (d) => d.getAll("cards")),
+    snapshot: () =>
+      safe(emptySnapshot(), async (d) => {
+        const tx = d.transaction(STORES, "readonly");
+        const [progress, prefs, attempts, cards] = await Promise.all([tx.objectStore("progress").getAll(), tx.objectStore("prefs").getAll(), tx.objectStore("attempts").getAll(), tx.objectStore("cards").getAll()]);
+        await tx.done;
+        return { progress, prefs, attempts, cards };
+      }),
+    mergeIn: (backup) =>
+      safe(false, async (d) => {
+        const tx = d.transaction(STORES, "readwrite");
+        try {
+          const [progress, prefs, attempts, cards] = await Promise.all([tx.objectStore("progress").getAll(), tx.objectStore("prefs").getAll(), tx.objectStore("attempts").getAll(), tx.objectStore("cards").getAll()]);
+          const merged = mergeSnapshots({ progress, prefs, attempts, cards }, backup);
+          await settled([
+            ...merged.progress.map((p) => () => tx.objectStore("progress").put(p)),
+            ...merged.prefs.map((p) => () => tx.objectStore("prefs").put(p)),
+            ...merged.cards.map((c) => () => tx.objectStore("cards").put(c)),
+            ...merged.attempts.slice(attempts.length).map((a) => () => tx.objectStore("attempts").add(a)),
+          ]);
+          await tx.done;
+          return true;
+        } catch {
+          abort(tx);
+          await tx.done.catch(() => {});
+          return false;
+        }
+      }),
+    clearAll: () =>
+      safe(false, async (d) => {
+        const tx = d.transaction(STORES, "readwrite");
+        try {
+          await settled(STORES.map((name) => () => tx.objectStore(name).clear()));
+          await tx.done;
+          return true;
+        } catch {
+          abort(tx);
+          await tx.done.catch(() => {});
+          return false;
+        }
+      }),
   };
 }
+
+const STORES = ["progress", "prefs", "attempts", "cards"] as const;
+const emptySnapshot = (): StoreSnapshot => ({ progress: [], prefs: [], attempts: [], cards: [] });
+
+/**
+ * Starts each request, waits for all of them, then throws the first failure. A request can also throw as it starts
+ * (a record with no key); then the ones already started are watched too, so none rejects unwatched after a rollback.
+ */
+async function settled(requests: (() => Promise<unknown>)[]): Promise<void> {
+  const started: Promise<unknown>[] = [];
+  try {
+    for (const start of requests) started.push(start());
+  } catch (e) {
+    for (const p of started) p.catch(() => {});
+    throw e;
+  }
+  const failed = (await Promise.allSettled(started)).find((r) => r.status === "rejected");
+  if (failed) throw (failed as PromiseRejectedResult).reason;
+}
+
+/** Rolls back a transaction that is still open; one that already ended has nothing to undo. */
+function abort(tx: { abort(): void }): void {
+  try {
+    tx.abort();
+  } catch {
+    // Already committed or aborted.
+  }
+}
+
+export { BACKUP_VERSION, readBackup, toBackupFile, type BackupProblem, type StoreSnapshot } from "./backup";
+export { mergeSnapshots } from "./merge";

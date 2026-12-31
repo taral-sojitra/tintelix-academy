@@ -14,6 +14,7 @@ import "@tintelix/theme/theme.css";
 import "@tintelix/stage/stage.css";
 import "./globals.css";
 import { TopBar } from "../ui/TopBar";
+import { StoreWatcher } from "../ui/StoreWatcher";
 import { HOME_TITLE, SITE_CARD, SITE_NAME, SITE_URL } from "./site";
 import { THEME_SCRIPT } from "../ui/theme";
 
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </a>
         <TopBar />
         <div id="main">{children}</div>
+        <StoreWatcher />
         <Analytics />
         <SpeedInsights />
       </body>

@@ -16,7 +16,7 @@ const isSheet = (p: string) => p === "/cheatsheets" || p.endsWith("/cheatsheet")
 const isLab = (p: string) => p === "/lab" || p.startsWith("/lab/");
 
 const TABS: Tab[] = [
-  { label: "Learn", icon: "learn", href: "/", match: (p) => p === "/" || (/^\/[a-z-]+(\/[a-z0-9-]+)?$/.test(p) && !p.startsWith("/components") && !p.startsWith("/practice") && !isSheet(p) && !isLab(p)) },
+  { label: "Learn", icon: "learn", href: "/", match: (p) => p === "/" || (/^\/[a-z-]+(\/[a-z0-9-]+)?$/.test(p) && !p.startsWith("/components") && !p.startsWith("/practice") && p !== "/progress" && !isSheet(p) && !isLab(p)) },
   { label: "Practice", icon: "practice", href: "/practice", match: (p) => p.startsWith("/practice") },
   { label: "Design Lab", icon: "lab", href: "/lab", match: isLab },
   { label: "Components", icon: "blocks", href: "/components", match: (p) => p.startsWith("/components") },
