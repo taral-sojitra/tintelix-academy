@@ -15,6 +15,7 @@ import { PartPanel } from "./PartPanel";
 import { HowNumbers } from "./HowNumbers";
 import { Results } from "./Results";
 import { loadSave, stashSave, writeSave, type LabSave } from "./saved";
+import { encodeShare } from "./share";
 import { num } from "./wires";
 
 interface Props {
@@ -272,9 +273,15 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
                   </span>
                 ))}
               </p>
-              <Link className="btn" href="/lab">
-                Back to Design Lab
-              </Link>
+              <p className="lab-passed-actions">
+                {/* A full page load, so free build reads the design from the address. */}
+                <a className="btn" href={`/lab/build#${encodeShare({ design: save.design, traffic: t })}`}>
+                  Try it in free build
+                </a>
+                <Link className="btn ghost" href="/lab">
+                  Back to Design Lab
+                </Link>
+              </p>
             </section>
           )}
           <HowNumbers kinds={kinds} traffic={t} goals={challenge.goals} />
