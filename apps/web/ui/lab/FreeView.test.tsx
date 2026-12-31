@@ -126,7 +126,7 @@ describe("free build", () => {
   });
 
   it("copies a link that opens the same design", async () => {
-    const writeText = vi.fn(async () => {});
+    const writeText = vi.fn(async (_text: string) => {});
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     const a = view();
     await loaded();
