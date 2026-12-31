@@ -1,11 +1,11 @@
 "use client";
 
 import { BOX, linkProblem, PARTS, WORLD, type PartLoad } from "@tintelix/content/lab";
-import type { LabDesign, LabPart } from "@tintelix/schema";
+import type { LabDesign, LabPart, LabTraffic } from "@tintelix/schema";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Icon } from "../Icon";
 import { movePart, toggleLink } from "./design";
-import { busyLevel, busyText, KIND_ICON, linkId, outPoint, pathOf, totalMachines, wireOf } from "./wires";
+import { boxSubs, busyLevel, busyText, hasMachines, KIND_ICON, linkId, outPoint, pathOf, totalMachines, wireOf } from "./wires";
 
 export interface Dot {
   key: number;
@@ -28,6 +28,8 @@ interface Props {
   readOnly?: boolean;
   /** Under Users' name: the traffic. */
   usersNote?: string;
+  /** The challenge's traffic, for the partner's time. */
+  traffic?: LabTraffic;
   label: string;
 }
 
@@ -38,8 +40,8 @@ const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-STEP, 0], ArrowR
 
 type Grab = { kind: "move"; id: string; px: number; py: number; x0: number; y0: number; moved?: boolean } | { kind: "link"; from: string };
 
-/** The design as boxes on a 900 × 420 canvas, with wires between them. */
-export function LabCanvas({ design, selected = null, onSelect, onChange, onDragEnd, onProblem, loads, dots, readOnly = false, usersNote, label }: Props) {
+/** The design as boxes on a 1,120 × 420 canvas, with wires between them. */
+export function LabCanvas({ design, selected = null, onSelect, onChange, onDragEnd, onProblem, loads, dots, readOnly = false, usersNote, traffic, label }: Props) {
   const outer = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const latest = useRef(design);
@@ -132,8 +134,13 @@ export function LabCanvas({ design, selected = null, onSelect, onChange, onDragE
     const load = loads?.[p.id];
     const n = totalMachines(p);
     const shards = p.kind === "db" && (p.shards ?? 1) > 1 ? ` in ${p.shards} shards` : "";
-    const machines = p.kind === "users" ? "" : `, ${n} ${n === 1 ? "machine" : "machines"}${shards}`;
-    return `${PARTS[p.kind].name}${machines}${load ? `, ${busyText(load)}` : ""}`;
+    const machines = hasMachines(p.kind) ? `, ${n} ${n === 1 ? "machine" : "machines"}${shards}` : "";
+    // Shards are already said with the machines.
+    const subs = boxSubs(p, traffic)
+      .filter((x) => !x.endsWith(" shards"))
+      .map((x) => `, ${x[0]!.toLowerCase()}${x.slice(1)}`)
+      .join("");
+    return `${PARTS[p.kind].name}${machines}${subs}${load ? `, ${busyText(load)}` : ""}`;
   };
 
   const boxBody = (p: LabPart) => {
@@ -146,15 +153,19 @@ export function LabCanvas({ design, selected = null, onSelect, onChange, onDragE
             <Icon name={KIND_ICON[p.kind]} />
           </span>
           {/* How many machines the box stands for, as a badge on its tile so the name has room. */}
-          {p.kind !== "users" && <span className="lab-count">×{totalMachines(p)}</span>}
+          {hasMachines(p.kind) && <span className="lab-count">×{totalMachines(p)}</span>}
         </span>
         <span className="lab-box-text">
           <span className="lab-name">
             <b>{info.name}</b>
           </span>
           {p.kind === "users" && usersNote && <span className="lab-sub">{usersNote}</span>}
-          {p.kind === "db" && (p.shards ?? 1) > 1 && <span className="lab-sub">{p.shards} shards</span>}
-          {load && <span className={`lab-busy busy-${load.onPath ? busyLevel(load.busy) : "off"}`}>{busyText(load)}</span>}
+          {boxSubs(p, traffic).map((x) => (
+            <span key={x} className="lab-sub">
+              {x}
+            </span>
+          ))}
+          {load && <span className={`lab-busy busy-${load.onPath && p.kind !== "partner" ? busyLevel(load.busy) : "off"}`}>{busyText(load)}</span>}
         </span>
       </>
     );

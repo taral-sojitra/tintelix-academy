@@ -1,22 +1,25 @@
 "use client";
 
-import { BOX, PARTS } from "@tintelix/content/lab";
-import type { LabDesign, LabPartKind } from "@tintelix/schema";
+import { BOX, DEFAULT_PARTS, PARTS } from "@tintelix/content/lab";
+import type { LabDesign, LabPartKind, LabTraffic } from "@tintelix/schema";
 import { useId, useRef, useState, type PointerEvent } from "react";
 import { Icon } from "../Icon";
 import { hasKind } from "./design";
 import { capacityLine, KIND_ICON } from "./wires";
 
-const KINDS: LabPartKind[] = ["lb", "app", "cache", "db"];
-
 interface Props {
   design: LabDesign;
   /** Adds a part at its usual place, or at `at` (world units) when dropped on the canvas. */
   onAdd: (kind: LabPartKind, at?: { x: number; y: number }) => void;
+  /** The parts the challenge offers, in order. */
+  parts?: LabPartKind[];
+  /** The challenge's traffic: workers' capacity depends on its job. */
+  traffic?: LabTraffic;
 }
 
 /** The parts a design can add: a click adds one at its usual place, a drag drops it on the canvas. */
-export function Palette({ design, onAdd }: Props) {
+export function Palette({ design, onAdd, parts = DEFAULT_PARTS, traffic }: Props) {
+  const kinds = parts.filter((k) => k !== "users" && k !== "partner");
   const id = useId();
   const drag = useRef<{ kind: LabPartKind; px: number; py: number; moved: boolean } | null>(null);
   /** The button just dragged: the click a browser may send it after the drop isn't a second add. */
@@ -60,7 +63,7 @@ export function Palette({ design, onAdd }: Props) {
 
   return (
     <div className="lab-palette" role="group" aria-label="Add a part">
-      {KINDS.map((kind) => {
+      {kinds.map((kind) => {
         const there = hasKind(design, kind);
         return (
           <button
@@ -85,7 +88,7 @@ export function Palette({ design, onAdd }: Props) {
             <span className="lab-add-text">
               <b>{PARTS[kind].name}</b>
               <span id={`${id}-${kind}`} className="lab-add-note">
-                {there ? "On the canvas" : capacityLine(kind)}
+                {there ? "On the canvas" : capacityLine(kind, traffic)}
               </span>
             </span>
           </button>

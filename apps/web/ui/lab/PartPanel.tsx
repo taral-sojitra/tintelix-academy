@@ -1,10 +1,10 @@
 "use client";
 
 import { PARTS } from "@tintelix/content/lab";
-import type { LabDesign, LabPart } from "@tintelix/schema";
+import type { LabDesign, LabPart, LabPartKind, LabTraffic } from "@tintelix/schema";
 import { Icon } from "../Icon";
-import { removePart, setMachines, setShards, toggleLink } from "./design";
-import { capacityLine, KIND_ICON } from "./wires";
+import { removePart, setBreaker, setLimit, setMachines, setShards, toggleLink } from "./design";
+import { capacityLine, hasMachines, KIND_ICON, num } from "./wires";
 
 interface Props {
   design: LabDesign;
@@ -14,7 +14,18 @@ interface Props {
   usersNote?: string;
   /** The challenge offers database shards. */
   shards?: boolean;
+  /** The challenge's traffic: workers' capacity and the partner's time come from it. */
+  traffic?: LabTraffic;
+  /** The challenge has a payment partner, so app servers offer a circuit breaker. */
+  partner?: boolean;
 }
+
+/** Said for a part that sends nowhere. */
+const END: Partial<Record<LabPartKind, string>> = {
+  db: "A database is the end of the line.",
+  workers: "Workers are the end of the line: each job ends with them.",
+  partner: "Not yours to change: your app servers call it, and it answers.",
+};
 
 const replicas = (n: number) => `${n} read replica${n === 1 ? "" : "s"}`;
 
@@ -28,7 +39,7 @@ const MAX_SHARDS = 8;
 const info0 = (p: LabPart) => PARTS[p.kind];
 
 /** The selected part: what it is, how many machines, where it sends requests, and Remove. */
-export function PartPanel({ design, part, onChange, usersNote, shards: offerShards = false }: Props) {
+export function PartPanel({ design, part, onChange, usersNote, shards: offerShards = false, traffic, partner = false }: Props) {
   const perShard = part.kind === "db" && (part.shards ?? 1) > 1;
   const machinesName = perShard ? `${info0(part).plural} per shard` : info0(part).plural;
   const info = PARTS[part.kind];
@@ -44,11 +55,11 @@ export function PartPanel({ design, part, onChange, usersNote, shards: offerShar
         {info.name}
       </h3>
       <p className="lab-panel-about">
-        {info.oneLine} {part.kind === "users" ? usersNote : `${capacityLine(part.kind)}.`}{" "}
+        {info.oneLine} {part.kind === "users" ? usersNote : part.kind === "partner" ? (traffic?.partner ? `Today it takes ${num(traffic.partner.slowMs)} ms to answer.` : "") : `${capacityLine(part.kind, traffic)}.`}{" "}
         <a href={info.about}>About this part</a>
       </p>
       <div className="lab-panel-row">
-        {part.kind !== "users" && (
+        {hasMachines(part.kind) && (
           <div className="lab-field">
             <span className="lab-field-label">{part.kind === "db" && (part.shards ?? 1) > 1 ? "Machines per shard" : "Machines"}</span>
             <span className="lab-stepper">
@@ -78,6 +89,22 @@ export function PartPanel({ design, part, onChange, usersNote, shards: offerShar
             <span className="lab-field-note">Split by key: writes and reads spread across them.</span>
           </div>
         )}
+        {part.kind === "gateway" && (
+          <div className="lab-field">
+            <span className="lab-field-label">Rate limit</span>
+            <button type="button" className={`btn sm lab-toggle${part.limit ? " on" : ""}`} aria-pressed={!!part.limit} onClick={() => onChange(setLimit(design, part.id, !part.limit))}>
+              Limit each client to 100 a second
+            </button>
+          </div>
+        )}
+        {part.kind === "app" && partner && (
+          <div className="lab-field">
+            <span className="lab-field-label">Circuit breaker</span>
+            <button type="button" className={`btn sm lab-toggle${part.breaker ? " on" : ""}`} aria-pressed={!!part.breaker} onClick={() => onChange(setBreaker(design, part.id, !part.breaker))}>
+              Circuit breaker on calls to the payment partner
+            </button>
+          </div>
+        )}
         {info.sendsTo.length ? (
           <div className="lab-field" role="group" aria-label="Sends requests to">
             <span className="lab-field-label" aria-hidden="true">
@@ -96,10 +123,10 @@ export function PartPanel({ design, part, onChange, usersNote, shards: offerShar
             )}
           </div>
         ) : (
-          <p className="lab-field-note">A database is the end of the line.</p>
+          <p className="lab-field-note">{END[part.kind]}</p>
         )}
       </div>
-      {part.kind !== "users" && (
+      {hasMachines(part.kind) && (
         <button type="button" className="btn sm ghost lab-remove" onClick={() => onChange(removePart(design, part.id))}>
           Remove
         </button>

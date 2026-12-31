@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { checkGoals, evaluate, PARTS, type GoalCheck, type LabResult } from "@tintelix/content/lab";
+import { checkGoals, evaluate, offeredParts, PARTS, RATE_LIMIT, type GoalCheck, type LabResult } from "@tintelix/content/lab";
 import type { LabChallenge, LabDesign, LabPartKind } from "@tintelix/schema";
 import type { Store } from "@tintelix/store";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -14,7 +14,7 @@ import { Palette } from "./Palette";
 import { PartPanel } from "./PartPanel";
 import { Results } from "./Results";
 import { loadSave, stashSave, writeSave, type LabSave } from "./saved";
-import { num } from "./wires";
+import { capacityOf, num, unitOf, workMsOf } from "./wires";
 
 interface Props {
   challenge: LabChallenge;
@@ -24,7 +24,6 @@ interface Props {
   reducedMotion?: boolean;
 }
 
-const KINDS: LabPartKind[] = ["lb", "app", "cache", "db"];
 /** What the busiest part of the lesson's design is called: "app servers", or a database's "read replicas" or "primaries". */
 function busiestName(design: LabDesign, busiest: { id: string; which?: "primary" | "replicas" }): string {
   if (busiest.which) return busiest.which === "replicas" ? "read replicas" : "database primaries";
@@ -173,6 +172,7 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
   const dots = useDots(save.design, result, runId, motion && !!result);
   const part = save.design.parts.find((p) => p.id === selected);
   const reference = useMemo(() => evaluate(challenge.reference, challenge.traffic), [challenge]);
+  const kinds = offeredParts(challenge);
 
   return (
     <main ref={root} className={`page lab-page${ready ? " lab-ready" : ""}`}>
@@ -188,8 +188,15 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
           </p>
         ))}
         <ul className="lab-goals" aria-label="Goals">
-          <li>Serve every request ({num(t.reads + t.writes)} a second)</li>
+          <li>
+            {t.flood ? "Serve every normal request" : t.partner ? "Answer every request" : "Serve every request"} ({num(t.reads + t.writes)} a second)
+          </li>
           <li>p99 under {challenge.goals.p99Ms} ms</li>
+          {t.job && (
+            <li>
+              Send every {t.job.noun} ({num(t.writes)} a second)
+            </li>
+          )}
           {challenge.goals.oneDown && <li>Works with any one machine down</li>}
           {challenge.goals.freshReads && <li>Every read is fresh</li>}
           <li>At most {challenge.goals.machines} machines</li>
@@ -198,7 +205,7 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
       </header>
 
       <div className="lab-work">
-        <Palette design={save.design} onAdd={(kind, at) => update(addPart(save.design, kind, at))} />
+        <Palette design={save.design} onAdd={(kind, at) => update(addPart(save.design, kind, at))} parts={kinds} traffic={t} />
         <div className="lab-main">
           <LabCanvas
             design={save.design}
@@ -210,6 +217,7 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
             loads={result?.ok ? result.parts : null}
             dots={dots}
             usersNote={usersBox}
+            traffic={t}
             label="Your design"
           />
           {dots.length > 0 && <p className="lab-caption">Dots show where requests go; the numbers come from the model.</p>}
@@ -234,7 +242,7 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
               </button>
             )}
           </div>
-          {part && <PartPanel design={save.design} part={part} onChange={update} usersNote={usersPanel} shards={challenge.shards === true} />}
+          {part && <PartPanel design={save.design} part={part} onChange={update} usersNote={usersPanel} shards={challenge.shards === true} traffic={t} partner={!!t.partner} />}
           {/* Always in the page, empty until a run, so the first results are announced. */}
           <div role="status" className="lab-status">
             {result ? (
@@ -253,7 +261,7 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
                   ? `The lesson's design: ${reference.p99} ms p99 on ${reference.machines} machines, with ${busiestName(challenge.reference, reference.busiest)} ${Math.round(reference.busiest.busy * 100)}% busy.`
                   : "The lesson's design:"}
               </p>
-              <LabCanvas design={challenge.reference} loads={reference.ok ? reference.parts : null} readOnly usersNote={usersBox} label="The lesson's design" />
+              <LabCanvas design={challenge.reference} loads={reference.ok ? reference.parts : null} readOnly usersNote={usersBox} traffic={t} label="The lesson's design" />
               <p className="lab-lessons">
                 Lessons it uses:{" "}
                 {lessons.map((l, i) => (
@@ -271,11 +279,16 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
           <details className="lab-how">
             <summary>How the numbers work</summary>
             <ul>
-              {KINDS.map((k) => (
+              {kinds.map((k: LabPartKind) => (
                 <li key={k}>
-                  {PARTS[k].name}: about {num(PARTS[k].capacity)} requests a second per machine, working on {PARTS[k].workers} at once, {PARTS[k].workMs} ms each on average. {PARTS[k].source}
+                  {PARTS[k].name}: about {num(capacityOf(k, t))} {unitOf(k, t)} a second per machine, working on {PARTS[k].workers} at once, {workMsOf(k, t)} ms each on average. {PARTS[k].source}
                 </li>
               ))}
+              {t.partner && (
+                <li>
+                  {PARTS.partner.name}: {num(t.partner.slowMs)} ms an answer today, and it isn&apos;t yours, so it has no machines to add. {PARTS.partner.source}
+                </li>
+              )}
             </ul>
             <p>
               Each machine is a queue with workers, as in the Queueing lesson: requests arrive at random, and the busier a machine is, the longer they wait. p99 is worked out by sending 20,000 requests through your design, each part&apos;s time drawn from its queue, and taking the
@@ -292,6 +305,30 @@ export function ChallengeView({ challenge, lessons, store: given, reducedMotion 
               </p>
             )}
             {challenge.goals.freshReads && <p>Every read is fresh: a cache and a read replica can both be a moment behind the primary, so any read through either fails this goal.</p>}
+            {(t.job || t.partner) && (
+              <p>
+                Different work on one app server: a request that waits on something takes longer, and busy counts all of that time. For waiting, the Lab treats each machine as one queue whose work is the average of the mix, and draws each request&apos;s own time around
+                its own average. That&apos;s an approximation, close enough to show the effect.
+              </p>
+            )}
+            {t.job && (
+              <p>
+                Jobs: every order starts a {t.job.ms} ms {t.job.noun}. With App server → Message queue → Workers, the app server hands it to the queue (about 1 ms, counted in p99) and workers send it on their own time, which p99 doesn&apos;t count. Without a queue, the
+                app server sends it before it answers. Workers that fall behind don&apos;t slow requests down, but the queue grows without end.
+              </p>
+            )}
+            {t.flood && (
+              <p>
+                Rate limit: with its limit on, an API gateway lets each client send {RATE_LIMIT} requests a second and turns the rest away at once; turning one away still takes the gateway its usual work. The flooding client&apos;s requests add to every part&apos;s
+                load they reach, but never count toward served or p99.
+              </p>
+            )}
+            {t.partner && (
+              <p>
+                Circuit breaker: while the partner keeps failing, the breaker stops app servers calling it, so a checkout gets the fallback in the app server&apos;s usual {PARTS.app.workMs} ms instead of waiting {num(t.partner.slowMs)} ms. Without it, each checkout
+                holds one of an app server&apos;s 8 workers for the whole wait.
+              </p>
+            )}
 
           </details>
         </div>

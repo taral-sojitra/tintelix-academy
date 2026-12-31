@@ -1,4 +1,4 @@
-import { evaluate, recipeRush } from "@tintelix/content/lab";
+import { apiFlood, evaluate, orderEmails, recipeRush } from "@tintelix/content/lab";
 import { dotRoutes } from "./dots";
 
 describe("Design Lab dots", () => {
@@ -26,5 +26,29 @@ describe("Design Lab dots", () => {
     expect(total).toBeCloseTo(1, 9);
     expect(fail.reduce((s, x) => s + x.weight, 0)).toBeCloseTo(1 - 1600 / 6300, 9);
     expect(routes.filter((x) => x.kind === "read")[0]!.links).toEqual(["users>app", "app>db"]);
+  });
+
+  it("sends jobs from the app servers through the queue to the workers, and stops the refused flood at the gateway", () => {
+    const jobs = dotRoutes(evaluate(orderEmails.reference, orderEmails.traffic));
+    expect(jobs.find((x) => x.kind === "job")).toMatchObject({ links: ["app>queue", "queue>workers"], stopAt: null });
+    expect(jobs.find((x) => x.kind === "write")!.links).toEqual(["users>lb", "lb>app", "app>db"]);
+    expect(jobs.reduce((s, x) => s + x.weight, 0)).toBeCloseTo(1, 9);
+    expect(jobs.find((x) => x.kind === "job")!.weight).toBeCloseTo(500 / 3500, 9);
+    const flood = dotRoutes(evaluate(apiFlood.reference, apiFlood.traffic));
+    const refused = flood.find((x) => x.kind === "fail")!;
+    expect(refused).toMatchObject({ links: ["users>gateway"], stopAt: "gateway" });
+    expect(refused.weight).toBeCloseTo(19900 / 22400, 9);
+    expect(flood.find((x) => x.kind === "flood")!.links).toEqual(["users>gateway", "gateway>app", "app>db"]);
+    expect(flood.reduce((s, x) => s + x.weight, 0)).toBeCloseTo(1, 9);
+  });
+
+  it("stops a failing dot at the end of its wires when the part that failed isn't on them", () => {
+    const r = evaluate(orderEmails.reference, orderEmails.traffic);
+    if (!r.ok) throw new Error(r.problem);
+    const write = r.classes.find((c) => c.kind === "write")!;
+    const broken = { ...r, classes: [{ ...write, servedPerSec: write.perSec / 2, failedAt: "queue" }] };
+    const fail = dotRoutes(broken).find((x) => x.kind === "fail")!;
+    expect(fail.links).toEqual(write.links);
+    expect(fail.stopAt).toBe("db");
   });
 });
