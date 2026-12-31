@@ -1,11 +1,18 @@
-import type { LabChallenge, LabDesign, LabPartKind } from "@tintelix/schema";
-import { SLOTS } from "./parts";
+import type { LabChallenge, LabDesign, LabPart, LabPartKind } from "@tintelix/schema";
+import { DEFAULT_PARTS, SLOTS } from "./parts";
 
-/** A design from machine counts (`db: [shards, machines]` shards it) and links written "from>to", each part at its usual place. */
-function design(machines: Partial<Record<Exclude<LabPartKind, "users" | "db">, number>> & { db?: number | [number, number] }, links: string[]): LabDesign {
+/**
+ * A design from machine counts (`db: [shards, machines]` shards it) and links written "from>to", each
+ * part at its usual place; `set` turns on a part's switches.
+ */
+function design(
+  machines: Partial<Record<Exclude<LabPartKind, "users" | "db">, number>> & { db?: number | [number, number] },
+  links: string[],
+  set: Partial<Record<LabPartKind, Partial<LabPart>>> = {},
+): LabDesign {
   const parts: LabDesign["parts"] = [{ id: "users", kind: "users", machines: 0, ...SLOTS.users }];
   for (const [kind, n] of Object.entries(machines) as [Exclude<LabPartKind, "users">, number | [number, number]][])
-    parts.push(Array.isArray(n) ? { id: kind, kind, machines: n[1], shards: n[0], ...SLOTS[kind] } : { id: kind, kind, machines: n, ...SLOTS[kind] });
+    parts.push({ ...(Array.isArray(n) ? { id: kind, kind, machines: n[1], shards: n[0], ...SLOTS[kind] } : { id: kind, kind, machines: n, ...SLOTS[kind] }), ...set[kind] });
   return { parts, links: links.map((l) => ({ from: l.split(">")[0]!, to: l.split(">")[1]! })) };
 }
 
@@ -98,9 +105,63 @@ export const walletFresh: LabChallenge = {
   lessons: [sd("consistency-models"), sd("replication"), sd("caching"), sd("sharding"), sd("cap-theorem")],
 };
 
-/** In module order: Measuring systems, Scaling out, Speed, Data storage, Consistency. */
-export const labChallenges: LabChallenge[] = [examResults, paymentsFailover, recipeRush, deliveryTracking, walletFresh];
+/** Messaging and reliability: slow work goes on a queue for workers, off the request path. */
+export const orderEmails: LabChallenge = {
+  id: "order-emails",
+  title: "Order confirmations",
+  oneLine: "500 orders a second, each with a confirmation email. Don't make customers wait for it.",
+  brief: [
+    "A shop serves 2,500 page views and takes 500 orders a second.",
+    "Every order sends a confirmation email, and the email provider takes about 40 ms to accept each one. Customers shouldn't wait for it.",
+  ],
+  traffic: { reads: 2500, writes: 500, hitRate: 0, job: { ms: 40, noun: "email" } },
+  goals: { p99Ms: 35, machines: 9 },
+  parts: ["lb", "app", "db", "queue", "workers"],
+  start: START(),
+  reference: design({ lb: 1, app: 3, db: 1, queue: 1, workers: 3 }, ["users>lb", "lb>app", "app>db", "app>queue", "queue>workers"]),
+  lessons: [sd("message-queues"), sd("idempotency"), sd("fan-out")],
+};
+
+/** Services: an API gateway's rate limit turns a flooding client away at the door. */
+export const apiFlood: LabChallenge = {
+  id: "api-flood",
+  title: "Public API: one client floods it",
+  oneLine: "One client's buggy script sends 20,000 requests a second. Keep serving everyone else.",
+  brief: [
+    "A public API serves 2,000 reads and 400 writes a second from thousands of clients.",
+    "Today one client's buggy script sends 20,000 requests a second. Keep serving everyone else.",
+  ],
+  traffic: { reads: 2000, writes: 400, hitRate: 0, flood: 20000 },
+  goals: { p99Ms: 35, machines: 5 },
+  parts: ["lb", "gateway", "app", "db"],
+  start: START(),
+  reference: design({ gateway: 2, app: 2, db: 1 }, ["users>gateway", "gateway>app", "app>db"], { gateway: { limit: true } }),
+  lessons: [sd("api-gateway"), sd("rate-limiting")],
+};
+
+/** Staying up: a circuit breaker stops a slow partner tying up every app server. */
+export const partnerBreaker: LabChallenge = {
+  id: "partner-breaker",
+  title: "Checkout: the partner slows down",
+  oneLine: "The payment partner takes 2 seconds to answer today. Keep the shop up anyway.",
+  brief: [
+    "A shop serves 2,500 page views and 500 checkouts a second. Each checkout calls the payment partner, which usually answers in 50 ms.",
+    "Today it takes 2 seconds and then times out. Keep the shop up: a checkout can say 'payment pending, we'll email you' instead.",
+  ],
+  traffic: { reads: 2500, writes: 500, hitRate: 0, partner: { slowMs: 2000 } },
+  goals: { p99Ms: 35, machines: 5 },
+  parts: ["lb", "app", "db"],
+  start: design({ app: 1, db: 1, partner: 0 }, ["users>app", "app>db", "app>partner"]),
+  reference: design({ lb: 1, app: 3, db: 1, partner: 0 }, ["users>lb", "lb>app", "app>db", "app>partner"], { app: { breaker: true } }),
+  lessons: [sd("retries-and-circuit-breakers"), sd("availability")],
+};
+
+/** In module order: Measuring systems, Scaling out, Speed, Data storage, Consistency, Messaging and reliability, Services, Staying up. */
+export const labChallenges: LabChallenge[] = [examResults, paymentsFailover, recipeRush, deliveryTracking, walletFresh, orderEmails, apiFlood, partnerBreaker];
 
 export function getLabChallenge(id: string): LabChallenge | undefined {
   return labChallenges.find((c) => c.id === id);
 }
+
+/** The parts a challenge's palette offers. */
+export const offeredParts = (c: LabChallenge): LabPartKind[] => c.parts ?? DEFAULT_PARTS;
