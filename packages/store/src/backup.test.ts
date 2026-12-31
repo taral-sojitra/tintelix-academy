@@ -56,6 +56,38 @@ describe("the backup file", () => {
     for (const c of cases) expect(readBackup(file(c)), JSON.stringify(c).slice(0, 60)).toEqual({ ok: false, reason: "damaged" });
   });
 
+  it("calls a preference the site couldn't read damaged", () => {
+    const pref = (key: string, value: unknown) => file({ prefs: [{ key, value }] });
+    const bad: [string, unknown][] = [
+      ["sql-tasks:sql-select", { a: 1 }],
+      ["api-tasks:api-json", "task-1"],
+      ["linux-tasks:linux-grep", [1, 2]],
+      ["dsa.leetcode", { "two-sum": true }],
+      ["dsa.predict.dsa-hashing", "buckets"],
+      ["dsa.predict.dsa-hashing", { buckets: 1.5 }],
+      ["dsa.predict.dsa-hashing", [1]],
+      ["backup.last", "not a date"],
+      ["backup.last", 5],
+      ["practice.new", null],
+      ["practice.new", { day: 3, count: 1 }],
+    ];
+    for (const [key, value] of bad) expect(readBackup(pref(key, value)), `${key} = ${JSON.stringify(value)}`).toEqual({ ok: false, reason: "damaged" });
+    const good: [string, unknown][] = [
+      ["sql-tasks:sql-select", ["a", "b"]],
+      ["dsa.leetcode", []],
+      ["dsa.predict.dsa-hashing", { buckets: 1, "one-pass": 0 }],
+      ["backup.last", "2026-12-30T10:00:00.000Z"],
+      ["practice.new", { day: "2026-12-31", count: 2 }],
+      ["lab:recipe-rush", { anything: "Lab checks its own builds" }],
+      ["dsa.lang", "py"],
+    ];
+    for (const [key, value] of good) expect(readBackup(pref(key, value)).ok, key).toBe(true);
+  });
+
+  it("calls a backup with an unreadable date damaged", () => {
+    expect(readBackup(file({ exportedAt: "not a date" }))).toEqual({ ok: false, reason: "damaged" });
+  });
+
   it("drops unknown fields", () => {
     const read = readBackup(file({ progress: [{ ...snap.progress[1], extra: "x" }], prefs: [{ key: "dsa.lang", value: "py", note: 1 }] }));
     expect(read.ok && read.snapshot.progress[0]).toEqual(snap.progress[1]);

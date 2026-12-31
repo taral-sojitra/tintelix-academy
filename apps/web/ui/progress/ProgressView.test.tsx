@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { openStore, toBackupFile, type Store } from "@tintelix/store";
 import { THEME_KEY } from "../theme";
 import { BACKUP_PREF } from "./backup";
+import { STORE_CHANGED_KEY } from "./changed";
 import { ProgressView } from "./ProgressView";
 
 const NOW = new Date("2026-12-31T17:30:00.000Z");
@@ -64,6 +67,7 @@ describe("Your progress", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Add to this browser" })));
     expect(await screen.findByText("Added. This browser now has 3 lessons and 3 Practice cards.")).toBeTruthy();
     expect([count("Lessons started"), count("Answers")]).toEqual(["3", "5"]);
+    expect(localStorage.getItem(STORE_CHANGED_KEY), "other tabs are told").toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add to this browser" })).toBeNull();
   });
 
@@ -87,11 +91,39 @@ describe("Your progress", () => {
     expect(await store.snapshot()).toEqual(before);
   });
 
+  it("keeps empty result lines where screen readers can find them", () => {
+    // A live region that isn't in the accessibility tree when its text arrives is often not read out.
+    const css = readFileSync(join(import.meta.dirname, "progress.css"), "utf8");
+    for (const rule of css.match(/[^{}]*\.prog-note[^{}]*\{[^}]*\}/g) ?? []) expect(rule, rule).not.toMatch(/display:\s*none|visibility:\s*hidden/);
+  });
+
+  it("moves focus to a picked backup's summary, then back to the file picker after adding", async () => {
+    render(<ProgressView store={openStore(new IDBFactory())} now={() => NOW} storage={noStorage} />);
+    await waitFor(() => expect(count("Lessons started")).toBe("0"));
+    await act(async () => pick(fileOf(toBackupFile(await (await seeded()).snapshot(), NOW))));
+    const summary = await screen.findByText(/^Backup from 31 Dec 2026:/);
+    await waitFor(() => expect(document.activeElement).toBe(summary));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Add to this browser" })));
+    expect(await screen.findByText(/^Added\./)).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByLabelText("Choose a backup file"));
+  });
+
+  it("returns focus to the file picker when a preview is cancelled", async () => {
+    render(<ProgressView store={openStore(new IDBFactory())} now={() => NOW} storage={noStorage} />);
+    await waitFor(() => expect(count("Lessons started")).toBe("0"));
+    const text = toBackupFile(await (await seeded()).snapshot(), NOW);
+    await act(async () => pick(fileOf(text)));
+    await screen.findByText(/^Backup from/);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Cancel" })));
+    expect(document.activeElement).toBe(screen.getByLabelText("Choose a backup file"));
+  });
+
   it("cancelling a preview changes nothing", async () => {
     const store = openStore(new IDBFactory());
     render(<ProgressView store={store} now={() => NOW} storage={noStorage} />);
     await waitFor(() => expect(count("Lessons started")).toBe("0"));
-    await act(async () => pick(fileOf(toBackupFile(await (await seeded()).snapshot(), NOW))));
+    const text = toBackupFile(await (await seeded()).snapshot(), NOW);
+    await act(async () => pick(fileOf(text)));
     await screen.findByText(/^Backup from/);
     await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Cancel" })));
     expect(screen.queryByText(/^Backup from/)).toBeNull();
@@ -149,6 +181,7 @@ describe("Your progress", () => {
     expect(await store.snapshot()).toEqual({ progress: [], prefs: [], attempts: [], cards: [] });
     expect([localStorage.getItem("lab-stash:recipe-rush"), localStorage.getItem("lab-stash:free"), localStorage.getItem(THEME_KEY)]).toEqual([null, null, "blueprint"]);
     expect(count("Lessons started")).toBe("0");
+    expect(localStorage.getItem(STORE_CHANGED_KEY), "other tabs are told").toBeTruthy();
   });
 
   it("explains blocked storage and disables the actions", async () => {

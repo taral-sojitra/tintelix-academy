@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { openStore, readBackup, type StoreSnapshot } from "@tintelix/store";
@@ -45,6 +46,24 @@ describe("the progress page's helpers", () => {
     const read = readBackup(text);
     expect(read.ok && read.snapshot).toEqual(before);
     expect(await store.getPref(BACKUP_PREF, null)).toBe(now.toISOString());
+  });
+
+  it("keeps the file's address for a minute, long enough for Safari to save it", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const revoke = vi.fn();
+    Object.assign(URL, { createObjectURL: vi.fn(() => "blob:x"), revokeObjectURL: revoke });
+    const click = vi.spyOn(HTMLElement.prototype, "click").mockImplementation(() => {});
+    try {
+      await downloadBackup(openStore(new IDBFactory()), new Date(2026, 11, 31));
+      expect(click).toHaveBeenCalled();
+      vi.advanceTimersByTime(40_000);
+      expect(revoke).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(20_000);
+      expect(revoke).toHaveBeenCalledWith("blob:x");
+    } finally {
+      click.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it("asks for a backup only when there's progress and none in 7 days", () => {

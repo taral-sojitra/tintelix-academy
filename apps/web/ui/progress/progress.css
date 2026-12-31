@@ -9,7 +9,9 @@
 .prog-counts dt { font-size: 12.5px; color: var(--muted); }
 .prog-counts dd { margin: 0; font-size: 22px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .prog-acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.prog-note:empty { display: none; }
+/* An empty result line stays in the accessibility tree (so its message is read out when it arrives) but takes no space. */
+.prog-note:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.prog-card { position: relative; }
 .prog-note { font-weight: 500; }
 .prog-file { display: grid; gap: 6px; font-size: 14px; color: var(--ink-2); }
 .prog-file input { font: inherit; max-width: 100%; }

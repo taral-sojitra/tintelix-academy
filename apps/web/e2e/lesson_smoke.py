@@ -3419,6 +3419,55 @@ async def progress_flow(page):
     return "Your progress: download holds the lesson, start over clears it, restore brings it back, a wrong file is refused"
 
 
+PREF_READ = r"""
+async (key) => {
+  const db = await new Promise((res, rej) => { const r = indexedDB.open("tintelix", 2); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const v = await new Promise((res) => { const r = db.transaction("prefs").objectStore("prefs").get(key); r.onsuccess = () => res(r.result ? r.result.value : null); });
+  db.close();
+  return v;
+}
+"""
+
+
+async def progress_tabs_flow(page):
+    """A restore or a start over in one tab reloads a lesson open in another, so its old ticks can't be written back."""
+    lesson = page
+    await lesson.goto(BASE + "/dsa/how-to-solve", wait_until="load")
+    await lesson.wait_for_selector(DSA_READY, timeout=15000)
+    await lesson.locator(".track .st").nth(7).click()
+    await lesson.locator(".dsa-practice input").first.wait_for()
+    await lesson.evaluate("window.__open = 1")
+    prog = await page.context.new_page()
+    await prog.goto(BASE + "/progress", wait_until="load")
+    ticks = ["valid-anagram", "group-anagrams", "top-k-frequent-elements"]
+    backup = {"app": "tintelix", "kind": "progress-backup", "version": 1, "exportedAt": "2026-12-31T00:00:00.000Z", "progress": [], "prefs": [{"key": "dsa.leetcode", "value": ticks}], "attempts": [], "cards": []}
+    await prog.get_by_label("Choose a backup file").set_input_files({"name": "b.json", "mimeType": "application/json", "buffer": json.dumps(backup).encode()})
+    await prog.get_by_role("button", name="Add to this browser").click()
+    await expect(prog.get_by_text(re.compile(r"^Added\."))).to_be_visible()
+    # The lesson tab reloads by itself, then a tick there joins the restored ones instead of replacing them.
+    await lesson.wait_for_function("() => window.__open === undefined", timeout=10000)
+    await lesson.wait_for_selector(DSA_READY, timeout=15000)
+    await lesson.locator(".track .st").nth(7).click()
+    first = lesson.locator(".dsa-practice input").first
+    await first.wait_for()
+    if not await first.is_checked():
+        await first.check()
+    await lesson.wait_for_timeout(500)
+    after_tick = await prog.evaluate(PREF_READ, "dsa.leetcode")
+    assert all(t in after_tick for t in ticks) and len(after_tick) == 4, after_tick
+    # Start over reloads it too: nothing comes back from its memory.
+    await lesson.evaluate("window.__open = 1")
+    await prog.get_by_role("button", name="Start over").click()
+    await prog.get_by_role("button", name="Clear everything").click()
+    await expect(prog.get_by_text("Cleared. This browser is starting fresh.")).to_be_visible()
+    await lesson.wait_for_function("() => window.__open === undefined", timeout=10000)
+    await lesson.wait_for_selector(DSA_READY, timeout=15000)
+    await lesson.wait_for_timeout(500)
+    assert await prog.evaluate(PREF_READ, "dsa.leetcode") is None
+    await prog.close()
+    return "a restore or start over in one tab reloads a lesson open in another; a tick there then joins the restored ones"
+
+
 async def seo_flow(page):
     """What Google and chat apps see: robots, the sitemap, each page's tags and preview card, the 404 title, icons and manifest."""
     site = "https://tintelix-academy.vercel.app"
@@ -5423,7 +5472,7 @@ async def main() -> None:
     failed = 0
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
-        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_task_cards_flow, api_task_cards_flow, api_task_cards_phone, linux_task_cards_flow, linux_task_cards_phone, sql_task_cards_phone, dsa_pattern_drill_flow, dsa_prediction_cards_flow, dsa_prediction_cards_phone, dsa_bug_card_flow, dsa_bug_card_phone, dsa_guided_card_flow, dsa_guided_card_phone, lab_flow, lab_phone, lab_more_flow, lab_final_flow, lab_free_flow, site_search_flow, site_search_phone, components_fit, linux_walk_phone, dsa_stage_contrast, seo_flow, lesson_split_flow, progress_flow, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, ms_module2, ms_module3, ms_module4, ms_module5, ms_module6, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_questions_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow, practice_flow, practice_phone_options, walk_reached_waits, api_practice_flow, linux_practice_flow, sql_practice_flow]:
+        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_task_cards_flow, api_task_cards_flow, api_task_cards_phone, linux_task_cards_flow, linux_task_cards_phone, sql_task_cards_phone, dsa_pattern_drill_flow, dsa_prediction_cards_flow, dsa_prediction_cards_phone, dsa_bug_card_flow, dsa_bug_card_phone, dsa_guided_card_flow, dsa_guided_card_phone, lab_flow, lab_phone, lab_more_flow, lab_final_flow, lab_free_flow, site_search_flow, site_search_phone, components_fit, linux_walk_phone, dsa_stage_contrast, seo_flow, lesson_split_flow, progress_flow, progress_tabs_flow, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, ms_module2, ms_module3, ms_module4, ms_module5, ms_module6, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_questions_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow, practice_flow, practice_phone_options, walk_reached_waits, api_practice_flow, linux_practice_flow, sql_practice_flow]:
             ctx = await browser.new_context(viewport={"width": 1440, "height": 900})
             page = await ctx.new_page()
             errors: list[str] = []

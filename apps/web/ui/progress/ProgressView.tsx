@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "reac
 import { readBackup, type Store, type StoreSnapshot } from "@tintelix/store";
 import { getStore } from "../store";
 import { downloadBackup, progressCounts } from "./backup";
+import { announceStoreChanged } from "./changed";
 
 /** The part of the browser's StorageManager this page uses. */
 type Keeper = { persist?: () => Promise<boolean>; persisted?: () => Promise<boolean> };
@@ -65,6 +66,7 @@ export function ProgressView({ store: given, now = () => new Date(), storage }: 
   const [cleared, setCleared] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const firstConfirm = useRef<HTMLButtonElement>(null);
+  const summary = useRef<HTMLParagraphElement>(null);
   const startOver = useRef<HTMLButtonElement>(null);
 
   const refresh = useCallback(async () => setSnap(await store.snapshot()), [store]);
@@ -87,6 +89,11 @@ export function ProgressView({ store: given, now = () => new Date(), storage }: 
   useEffect(() => {
     if (confirming) firstConfirm.current?.focus();
   }, [confirming]);
+
+  // A picked backup's summary is read out by moving focus to it; the buttons to add it or cancel follow it.
+  useEffect(() => {
+    if (preview) summary.current?.focus();
+  }, [preview]);
 
   const counts = snap ? progressCounts(snap) : null;
   const blocked = available === false;
@@ -123,11 +130,19 @@ export function ProgressView({ store: given, now = () => new Date(), storage }: 
     setPreview(null);
     if (!ok) {
       setRestored("This browser couldn't save it, so nothing was changed.");
+      fileInput.current?.focus();
       return;
     }
+    announceStoreChanged();
     const s = await store.snapshot();
     setSnap(s);
     setRestored(`Added. This browser now has ${plural(s.progress.length, "lesson", "lessons")} and ${plural(s.cards.length, "Practice card", "Practice cards")}.`);
+    fileInput.current?.focus();
+  };
+
+  const cancelPreview = () => {
+    setPreview(null);
+    fileInput.current?.focus();
   };
 
   const keep = async () => {
@@ -143,7 +158,10 @@ export function ProgressView({ store: given, now = () => new Date(), storage }: 
 
   const clear = async () => {
     const ok = await store.clearAll();
-    if (ok) clearLabStashes();
+    if (ok) {
+      clearLabStashes();
+      announceStoreChanged();
+    }
     setConfirming(false);
     setCleared(ok ? "Cleared. This browser is starting fresh." : "This browser couldn't clear it, so nothing was changed.");
     await refresh();
@@ -212,14 +230,14 @@ export function ProgressView({ store: given, now = () => new Date(), storage }: 
         </label>
         {preview && p && (
           <div className="prog-preview">
-            <p>
+            <p ref={summary} tabIndex={-1}>
               Backup from {day(preview.exportedAt)}: {plural(p.started, "lesson", "lessons")}, {plural(p.cards, "Practice card", "Practice cards")}, {plural(p.answers, "answer", "answers")}, {plural(p.builds, "Design Lab build", "Design Lab builds")}.
             </p>
             <div className="prog-acts">
               <button type="button" className="btn primary" onClick={() => void add()}>
                 Add to this browser
               </button>
-              <button type="button" className="btn ghost" onClick={() => setPreview(null)}>
+              <button type="button" className="btn ghost" onClick={cancelPreview}>
                 Cancel
               </button>
             </div>

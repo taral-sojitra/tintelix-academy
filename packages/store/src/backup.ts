@@ -48,8 +48,23 @@ function cardOf(o: unknown): CardState | null {
   return { questionId, lessonId, subject, topic, level, due, stability, difficulty, elapsedDays, scheduledDays, reps, lapses, state, lastReview } as CardState;
 }
 
+const isDate = (v: unknown): v is string => isStr(v) && !Number.isNaN(Date.parse(v));
+
+/**
+ * Whether a preference the site reads back has the shape its reader expects: lists of task or problem ids, maps of
+ * step to chosen option, the daily count of new cards, the last backup's date. Lab builds are checked by Lab as they
+ * load, and anything else is left as it is.
+ */
+function prefShapeOk(key: string, value: unknown): boolean {
+  if (/^(sql|api|linux)-tasks:/.test(key) || key === "dsa.leetcode") return Array.isArray(value) && value.every(isStr);
+  if (key.startsWith("dsa.predict.")) return isObj(value) && Object.values(value).every((v) => Number.isInteger(v));
+  if (key === "backup.last") return isDate(value);
+  if (key === "practice.new") return isObj(value) && isStr(value.day) && isNum(value.count);
+  return true;
+}
+
 function prefOf(o: unknown): { key: string; value: unknown } | null {
-  if (!isObj(o) || !isStr(o.key) || o.key === "" || !("value" in o)) return null;
+  if (!isObj(o) || !isStr(o.key) || o.key === "" || !("value" in o) || !prefShapeOk(o.key, o.value)) return null;
   return { key: o.key, value: o.value };
 }
 
@@ -78,7 +93,7 @@ export function readBackup(text: string): { ok: true; snapshot: StoreSnapshot; e
   }
   if (!isObj(data) || data.app !== "tintelix" || data.kind !== "progress-backup") return { ok: false, reason: "not-backup" };
   if (isNum(data.version) && data.version > BACKUP_VERSION) return { ok: false, reason: "newer" };
-  if (data.version !== BACKUP_VERSION || !isStr(data.exportedAt)) return { ok: false, reason: "damaged" };
+  if (data.version !== BACKUP_VERSION || !isDate(data.exportedAt)) return { ok: false, reason: "damaged" };
   const progress = all(data.progress, progressOf);
   const prefs = all(data.prefs, prefOf);
   const attempts = all(data.attempts, attemptOf);

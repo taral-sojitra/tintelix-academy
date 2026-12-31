@@ -45,8 +45,9 @@ function saveFile(name: string, text: string): void {
   document.body.append(a);
   a.click();
   a.remove();
-  // Some browsers start the download after the click returns; give them a moment before the file's address goes.
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  // Some browsers (Safari on iPhone above all) read the file well after the click returns, so its address is kept
+  // for a minute before it goes.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /** Downloads everything this browser keeps as a backup file, notes when, and returns the file's name. */
