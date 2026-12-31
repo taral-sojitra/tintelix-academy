@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../Icon";
@@ -40,9 +40,16 @@ function Marked({ snippet }: { snippet: Hit["snippet"] }) {
 
 const PLACEHOLDER = "Search lessons, cheatsheets and challenges";
 
+/** A query as it's read out: a long one is cut, so a screen reader doesn't spell out a pasted paragraph. */
+const spoken = (q: string) => (q.length > 60 ? `${q.slice(0, 60)}…` : q);
+
+/** A click that opens the link somewhere else (a new tab or window, or a download), leaving this page as it is. */
+const elsewhere = (e: React.MouseEvent) => e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0;
+
 /** The search window: a box, examples while it's empty, and results that open with Enter or a click. */
 export function SearchDialog({ onClose, loadIndex = preparedIndex }: Props) {
   const router = useRouter();
+  const pathname = usePathname();
   const [index, setIndex] = useState<Prepared | null>(null);
   const [failed, setFailed] = useState(false);
   const [q, setQ] = useState("");
@@ -59,11 +66,16 @@ export function SearchDialog({ onClose, loadIndex = preparedIndex }: Props) {
   useEffect(() => {
     load();
     input.current?.focus();
-    // The page behind stays still while the window is open.
-    const before = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    // The page behind stays still while the window is open. Where hiding its scrollbar would widen the page,
+    // padding takes the scrollbar's place, so nothing behind the window shifts sideways.
+    const body = document.body;
+    const before = { overflow: body.style.overflow, padding: body.style.paddingRight };
+    const bar = document.documentElement.clientWidth > 0 ? window.innerWidth - document.documentElement.clientWidth : 0;
+    if (bar > 0) body.style.paddingRight = `${(parseFloat(getComputedStyle(body).paddingRight) || 0) + bar}px`;
+    body.style.overflow = "hidden";
     return () => {
-      document.body.style.overflow = before;
+      body.style.overflow = before.overflow;
+      body.style.paddingRight = before.padding;
     };
   }, [load]);
 
@@ -81,7 +93,7 @@ export function SearchDialog({ onClose, loadIndex = preparedIndex }: Props) {
       setAnnounce("");
       return;
     }
-    const t = setTimeout(() => setAnnounce(hits.length ? `${hits.length} ${hits.length === 1 ? "result" : "results"}` : `No results for “${query}”`), 300);
+    const t = setTimeout(() => setAnnounce(hits.length ? `${hits.length} ${hits.length === 1 ? "result" : "results"}` : `No results for “${spoken(query)}”`), 300);
     return () => clearTimeout(t);
   }, [hits, index, query, failed]);
 
@@ -89,12 +101,22 @@ export function SearchDialog({ onClose, loadIndex = preparedIndex }: Props) {
     document.getElementById(`search-hit-${active}`)?.scrollIntoView?.({ block: "nearest" });
   }, [active]);
 
+  /** The page you're on already: its path, with no place on it or the place you're at. */
+  const here = (href: string) => {
+    const [path, hash] = href.split("#");
+    return path === pathname && (hash === undefined || `#${hash}` === window.location.hash);
+  };
+
   const open = (h: Hit) => {
+    // Nowhere to go: the window closes as if dismissed, and focus goes back to the Search button.
+    if (here(h.href)) return onClose("dismiss");
     onClose("open");
     router.push(h.href);
   };
 
   const onKey = (e: React.KeyboardEvent) => {
+    // An input method still composing a word owns Enter and the arrows (keyCode 229 for browsers that don't say isComposing).
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === "ArrowDown" && hits.length) {
       e.preventDefault();
       setActive((a) => (a + 1) % hits.length);
@@ -203,8 +225,17 @@ export function SearchDialog({ onClose, loadIndex = preparedIndex }: Props) {
                 aria-selected={i === active}
                 className={i === active ? "on" : undefined}
                 tabIndex={-1}
+                // Results come and go with every key: fetching each page as it appears would spend a phone's data for nothing.
+                prefetch={false}
                 onMouseMove={() => i !== active && setActive(i)}
-                onClick={() => onClose("open")}
+                onClick={(e) => {
+                  // Opened in a new tab or window: this page and its window stay as they are.
+                  if (elsewhere(e)) return;
+                  if (here(h.href)) {
+                    e.preventDefault();
+                    onClose("dismiss");
+                  } else onClose("open");
+                }}
               >
                 <span className="search-where">
                   {h.label} · {h.doc.where}

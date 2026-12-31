@@ -8,7 +8,20 @@ import { SearchButton } from "./SearchButton";
 import { SearchDialog } from "./SearchDialog";
 
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push }) }));
+const nav = vi.hoisted(() => ({ pathname: "/" }));
+vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname, useRouter: () => ({ push }) }));
+// The real link, with the props each result gives it kept for a look.
+const linkProps = vi.hoisted(() => [] as Record<string, unknown>[]);
+vi.mock("next/link", async (importOriginal) => {
+  const { createElement } = await import("react");
+  const real = ((await importOriginal()) as { default: React.ComponentType<Record<string, unknown>> }).default;
+  return {
+    default: (props: Record<string, unknown>) => {
+      linkProps.push(props);
+      return createElement(real, props);
+    },
+  };
+});
 
 const DOCS: SearchDoc[] = [
   { id: "lesson:caching", kind: "lesson", name: "Caching", subtitle: "Survive the flash sale", where: "System Design › Speed", href: "/system-design/caching", summary: "Keep hot data close so the database rests.", sheetHref: "/system-design/caching/cheatsheet", sheet: [{ heading: "Hit rate", lines: ["A 90% hit rate sends one read in ten to the database."] }] },
@@ -20,6 +33,8 @@ const ready = () => Promise.resolve(prepareIndex(DOCS));
 beforeEach(() => {
   push.mockReset();
   forgetIndex();
+  nav.pathname = "/";
+  linkProps.length = 0;
 });
 afterEach(() => {
   cleanup();
@@ -105,6 +120,74 @@ describe("site search", () => {
     expect(push).toHaveBeenCalledWith("/system-design/cdn");
     expect(onClose).toHaveBeenCalledWith("open");
     expect(options()[0]!.getAttribute("href")).toBe("/system-design/caching");
+  });
+
+  it("leaves the window open when a result is opened in a new tab or window", async () => {
+    const onClose = vi.fn();
+    render(<SearchDialog onClose={onClose} loadIndex={ready} />);
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+    type("cach");
+    for (const mod of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }]) fireEvent.click(options()[1]!, mod);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(dialog()).toBeTruthy();
+    fireEvent.click(options()[1]!);
+    expect(onClose).toHaveBeenCalledWith("open");
+  });
+
+  it("closes as if dismissed when a result is the page you're on, so focus goes back to the Search button", async () => {
+    nav.pathname = "/system-design/caching";
+    const onClose = vi.fn();
+    render(<SearchDialog onClose={onClose} loadIndex={ready} />);
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+    type("cach");
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(onClose).toHaveBeenCalledWith("dismiss");
+    expect(push).not.toHaveBeenCalled();
+    onClose.mockReset();
+    expect(fireEvent.click(options()[0]!)).toBe(false);
+    expect(onClose).toHaveBeenCalledWith("dismiss");
+    // Another page still opens as usual.
+    fireEvent.click(options()[1]!);
+    expect(onClose).toHaveBeenLastCalledWith("open");
+  });
+
+  it("doesn't open a result on Enter while an input method is composing", async () => {
+    const onClose = vi.fn();
+    render(<SearchDialog onClose={onClose} loadIndex={ready} />);
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+    type("cach");
+    fireEvent.keyDown(box(), { key: "Enter", isComposing: true });
+    fireEvent.keyDown(box(), { key: "Enter", keyCode: 229 });
+    expect(push).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("doesn't prefetch result pages while you type", async () => {
+    render(<SearchDialog onClose={() => {}} loadIndex={ready} />);
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+    type("cach");
+    expect(linkProps.length).toBeGreaterThan(0);
+    for (const p of linkProps) expect(p.prefetch).toBe(false);
+  });
+
+  it("cuts a very long query in what's announced", async () => {
+    render(<SearchDialog onClose={() => {}} loadIndex={ready} />);
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+    type("z".repeat(300));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe(`No results for “${"z".repeat(60)}…”`));
+  });
+
+  it("pads the page by the scrollbar's width while open, and puts the padding back on close", async () => {
+    const root = document.documentElement;
+    vi.spyOn(root, "clientWidth", "get").mockReturnValue(985);
+    vi.spyOn(window, "innerWidth", "get").mockReturnValue(1000);
+    document.body.style.paddingRight = "4px";
+    const { unmount } = render(<SearchDialog onClose={() => {}} loadIndex={ready} />);
+    expect(document.body.style.overflow).toBe("hidden");
+    expect(document.body.style.paddingRight).toBe("19px");
+    unmount();
+    expect(document.body.style.paddingRight).toBe("4px");
+    document.body.style.paddingRight = "";
   });
 
   it("makes each result one link that is itself the option", async () => {
