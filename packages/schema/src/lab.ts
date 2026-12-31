@@ -9,6 +9,8 @@ export const LabPart = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   kind: LabPartKind,
   machines: z.number().int().min(0),
+  /** A database split by key: how many shards, each with `machines` machines. */
+  shards: z.number().int().min(1).max(8).optional(),
   x: z.number(),
   y: z.number(),
 });
@@ -32,9 +34,18 @@ export const LabChallenge = z.object({
   oneLine: z.string().min(1),
   brief: z.array(z.string().min(1)).min(1),
   traffic: LabTraffic,
-  goals: z.object({ p99Ms: z.number().positive(), machines: z.number().int().positive() }),
+  goals: z.object({
+    p99Ms: z.number().positive(),
+    machines: z.number().int().positive(),
+    /** The design must keep the other goals with any one machine down. */
+    oneDown: z.boolean().optional(),
+    /** No read may come from a cache or a read replica. */
+    freshReads: z.boolean().optional(),
+  }),
   start: LabDesign,
   reference: LabDesign,
   lessons: z.array(z.object({ subject: z.string(), slug: z.string() })).min(1),
+  /** Offers database shards. Only challenges that teach sharding do: elsewhere shards would skip the lesson's idea. */
+  shards: z.boolean().optional(),
 });
 export type LabChallenge = z.infer<typeof LabChallenge>;

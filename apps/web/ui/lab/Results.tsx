@@ -1,4 +1,4 @@
-import { checkGoals, PARTS, type LabResult } from "@tintelix/content/lab";
+import { PARTS, type GoalCheck, type LabResult } from "@tintelix/content/lab";
 import type { LabChallenge, LabDesign } from "@tintelix/schema";
 import { busyPct as pct, num } from "./wires";
 
@@ -10,9 +10,9 @@ function partName(design: LabDesign, id: string, which?: "primary" | "replicas")
 }
 
 /** The goals with ✓ or ✗, then the busiest or overloaded part, or why the design can't run. */
-export function Results({ challenge, design, result }: { challenge: LabChallenge; design: LabDesign; result: LabResult }) {
+export function Results({ design, result, checks }: { challenge: LabChallenge; design: LabDesign; result: LabResult; checks: GoalCheck[] }) {
   if (!result.ok) return <p className="lab-cant">{result.problem}</p>;
-  const [served, p99, machines] = checkGoals(result, challenge.goals);
+  const [served, p99, oneDown, fresh, machines] = (["served", "p99", "oneDown", "fresh", "machines"] as const).map((id) => checks.find((g) => g.id === id));
   const mark = (met: boolean | undefined) => (met ? "✓" : "✗");
   const over = result.overloaded[0];
   const load = over ? result.parts[over]! : null;
@@ -27,6 +27,8 @@ export function Results({ challenge, design, result }: { challenge: LabChallenge
         <li className={p99?.met ? "met" : "unmet"}>
           {mark(p99?.met)} p99: {result.p99 === null ? "climbs without end" : `${result.p99} ms`}
         </li>
+        {oneDown && <li className={oneDown.met ? "met" : "unmet"}>{oneDown.met ? "✓ Works with any one machine down" : `✗ ${oneDown.detail}`}</li>}
+        {fresh && <li className={fresh.met ? "met" : "unmet"}>{fresh.met ? "✓ Every read is fresh" : `✗ ${fresh.detail}`}</li>}
         <li className={machines?.met ? "met" : "unmet"}>
           {mark(machines?.met)} {result.machines} {result.machines === 1 ? "machine" : "machines"}
         </li>

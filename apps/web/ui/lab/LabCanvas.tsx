@@ -5,7 +5,7 @@ import type { LabDesign, LabPart } from "@tintelix/schema";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Icon } from "../Icon";
 import { movePart, toggleLink } from "./design";
-import { busyLevel, busyText, KIND_ICON, linkId, outPoint, pathOf, wireOf } from "./wires";
+import { busyLevel, busyText, KIND_ICON, linkId, outPoint, pathOf, totalMachines, wireOf } from "./wires";
 
 export interface Dot {
   key: number;
@@ -18,7 +18,9 @@ interface Props {
   design: LabDesign;
   selected?: string | null;
   onSelect?: (id: string | null) => void;
-  onChange?: (d: LabDesign) => void;
+  /** `dragging` is true for each move of a box being dragged; `onDragEnd` follows when it's let go. */
+  onChange?: (d: LabDesign, dragging?: boolean) => void;
+  onDragEnd?: () => void;
   /** Why a dragged link isn't allowed. */
   onProblem?: (message: string) => void;
   loads?: Record<string, PartLoad> | null;
@@ -34,10 +36,10 @@ const MIN_SCALE = 0.7;
 const STEP = 10;
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-STEP, 0], ArrowRight: [STEP, 0], ArrowUp: [0, -STEP], ArrowDown: [0, STEP] };
 
-type Grab = { kind: "move"; id: string; px: number; py: number; x0: number; y0: number } | { kind: "link"; from: string };
+type Grab = { kind: "move"; id: string; px: number; py: number; x0: number; y0: number; moved?: boolean } | { kind: "link"; from: string };
 
 /** The design as boxes on a 900 × 420 canvas, with wires between them. */
-export function LabCanvas({ design, selected = null, onSelect, onChange, onProblem, loads, dots, readOnly = false, usersNote, label }: Props) {
+export function LabCanvas({ design, selected = null, onSelect, onChange, onDragEnd, onProblem, loads, dots, readOnly = false, usersNote, label }: Props) {
   const outer = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const latest = useRef(design);
@@ -86,7 +88,8 @@ export function LabCanvas({ design, selected = null, onSelect, onChange, onProbl
       const dx = (e.clientX - g.px) / scale;
       const dy = (e.clientY - g.py) / scale;
       if (Math.abs(dx) + Math.abs(dy) < 3) return;
-      onChange?.(movePart(latest.current, g.id, g.x0 + dx, g.y0 + dy));
+      g.moved = true;
+      onChange?.(movePart(latest.current, g.id, g.x0 + dx, g.y0 + dy), true);
     } else {
       const [x, y] = world(e.clientX, e.clientY);
       setRubber((r) => (r ? { ...r, x2: x, y2: y } : r));
@@ -96,6 +99,7 @@ export function LabCanvas({ design, selected = null, onSelect, onChange, onProbl
     const g = grab.current;
     grab.current = null;
     setRubber(null);
+    if (g?.kind === "move" && g.moved) onDragEnd?.();
     if (g?.kind !== "link") return;
     const hit = document.elementFromPoint(e.clientX, e.clientY);
     const target = hit instanceof Element ? hit.closest<HTMLElement>(".lab-box") : null;
@@ -126,7 +130,9 @@ export function LabCanvas({ design, selected = null, onSelect, onChange, onProbl
   /** Read as one phrase: "App server, 5 machines, 79% busy". */
   const boxLabel = (p: LabPart) => {
     const load = loads?.[p.id];
-    const machines = p.kind === "users" ? "" : `, ${p.machines} ${p.machines === 1 ? "machine" : "machines"}`;
+    const n = totalMachines(p);
+    const shards = p.kind === "db" && (p.shards ?? 1) > 1 ? ` in ${p.shards} shards` : "";
+    const machines = p.kind === "users" ? "" : `, ${n} ${n === 1 ? "machine" : "machines"}${shards}`;
     return `${PARTS[p.kind].name}${machines}${load ? `, ${busyText(load)}` : ""}`;
   };
 
@@ -140,13 +146,14 @@ export function LabCanvas({ design, selected = null, onSelect, onChange, onProbl
             <Icon name={KIND_ICON[p.kind]} />
           </span>
           {/* How many machines the box stands for, as a badge on its tile so the name has room. */}
-          {p.kind !== "users" && <span className="lab-count">×{p.machines}</span>}
+          {p.kind !== "users" && <span className="lab-count">×{totalMachines(p)}</span>}
         </span>
         <span className="lab-box-text">
           <span className="lab-name">
             <b>{info.name}</b>
           </span>
           {p.kind === "users" && usersNote && <span className="lab-sub">{usersNote}</span>}
+          {p.kind === "db" && (p.shards ?? 1) > 1 && <span className="lab-sub">{p.shards} shards</span>}
           {load && <span className={`lab-busy busy-${load.onPath ? busyLevel(load.busy) : "off"}`}>{busyText(load)}</span>}
         </span>
       </>

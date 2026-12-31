@@ -22,24 +22,27 @@ export function LabIndex({ store: given }: { store?: Store } = {}) {
     };
   }, [store]);
   return (
-    <ul className="lab-cards">
-      {labChallenges.map((c) => {
-        const s = status[c.id] ?? "Not started";
-        return (
-          <li key={c.id}>
-            <Link className={`lab-card${s === "Passed ✓" ? " passed" : ""}`} href={`/lab/${c.id}`}>
-              <span className="lab-card-head">
-                <b className="lab-card-title">{c.title}</b>
-                <span className="lab-badge">{s}</span>
-              </span>
-              <span className="lab-card-line">{c.oneLine}</span>
-              <span className="lab-card-goals">
-                {num(c.traffic.reads + c.traffic.writes)} requests a second · p99 under {c.goals.p99Ms} ms · at most {c.goals.machines} machines
-              </span>
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      <ul className="lab-cards">
+        {labChallenges.map((c) => {
+          const s = status[c.id] ?? "Not started";
+          return (
+            <li key={c.id}>
+              <Link className={`lab-card${s === "Passed ✓" ? " passed" : ""}`} href={`/lab/${c.id}`}>
+                <span className="lab-card-head">
+                  <b className="lab-card-title">{c.title}</b>
+                  <span className="lab-badge">{s}</span>
+                </span>
+                <span className="lab-card-line">{c.oneLine}</span>
+                <span className="lab-card-goals">
+                  {[`${num(c.traffic.reads + c.traffic.writes)} requests a second`, `p99 under ${c.goals.p99Ms} ms`, c.goals.oneDown && "one machine down", c.goals.freshReads && "fresh reads", `at most ${c.goals.machines} machines`].filter(Boolean).join(" · ")}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="lab-more">Three more are on the way: messaging, services and staying up.</p>
+    </>
   );
 }

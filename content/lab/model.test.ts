@@ -1,5 +1,5 @@
 import type { LabDesign, LabPartKind } from "@tintelix/schema";
-import { checkGoals, evaluate, sampleMs, type LabResult } from "./model";
+import { evaluate, sampleMs, type LabResult } from "./model";
 import { linkProblem, PARTS, SLOTS } from "./parts";
 
 const traffic = { reads: 6000, writes: 300, hitRate: 0.9 };
@@ -45,6 +45,8 @@ describe("the load model", () => {
     expect(problem(d({ lb: 1, app: 1, db: 1 }, ["users>lb", "app>db"]))).toBe("The load balancer has nowhere to send requests: connect it to app servers.");
     expect(problem(d({ lb: 1, db: 1 }, ["users>lb"]))).toBe("The load balancer has nowhere to send requests: connect it to app servers.");
     expect(problem(d({ app: 1, cache: 1 }, ["users>app", "app>cache"]))).toBe("Writes need a database: connect app servers, or the cache, to a database.");
+    // With no app servers, the balancer's message is the one that shows: the old "Requests need app servers" never could.
+    expect(problem(d({ lb: 1 }, ["users>lb"]))).toBe("The load balancer has nowhere to send requests: connect it to app servers.");
     expect(problem(d({ app: 1, db: 1 }, ["users>app"]))).toBe("Writes need a database: connect app servers, or the cache, to a database.");
   });
 
@@ -118,20 +120,6 @@ describe("the load model", () => {
     expect(r.parts.users).toBeUndefined();
   });
 
-  it("marks the goals", () => {
-    const goals = { p99Ms: 50, machines: 8 };
-    const r = evaluate(REFERENCE, traffic);
-    expect(checkGoals(r, goals)).toEqual([
-      { id: "served", met: true },
-      { id: "p99", met: true },
-      { id: "machines", met: true },
-    ]);
-    const p99 = ok(r).p99!;
-    expect(checkGoals(r, { p99Ms: p99, machines: 8 }).find((g) => g.id === "p99")!.met).toBe(false);
-    expect(checkGoals(evaluate(d({ app: 1, db: 1 }, ["users>app", "app>db"]), traffic), goals).map((g) => g.met)).toEqual([false, false, true]);
-    expect(checkGoals(evaluate(d({ app: 1, db: 1 }, ["app>db"]), traffic), goals)).toEqual([]);
-  });
-
   it("gives only the database a primary and replicas", () => {
     const r = ok(evaluate(d({ lb: 1, app: 5, db: 3 }, ["users>lb", "lb>app", "app>db"]), traffic));
     expect(r.parts.app!.primary).toBeUndefined();
@@ -139,5 +127,41 @@ describe("the load model", () => {
     expect(r.parts.db!.primary).toBeCloseTo(0.06, 6);
     const start = ok(evaluate(d({ app: 1, db: 2 }, ["users>app", "app>db"]), traffic));
     expect(start.parts.app!.primary).toBeUndefined();
+  });
+
+  const sharded = (x: LabDesign, shards: number) => ({ ...x, parts: x.parts.map((p) => (p.kind === "db" ? { ...p, shards } : p)) });
+  const tracking = { reads: 1000, writes: 10000, hitRate: 0.5 };
+
+  it("splits writes across shards' primaries, and reads across each shard's replicas", () => {
+    const one = ok(evaluate(sharded(d({ lb: 1, app: 9, db: 1 }, ["users>lb", "lb>app", "app>db"]), 3), tracking));
+    expect(one.parts.db!.busy).toBeCloseTo(11000 / 3 / 5000, 6);
+    expect(one.parts.db!.primary).toBeUndefined();
+    expect(one.parts.db!.shards).toBe(3);
+    expect(one.machines).toBe(13);
+    const two = ok(evaluate(sharded(d({ lb: 1, app: 9, db: 2 }, ["users>lb", "lb>app", "app>db"]), 3), tracking));
+    expect(two.parts.db!.primary).toBeCloseTo(10000 / 3 / 5000, 6);
+    expect(two.parts.db!.replicas).toBeCloseTo(1000 / 3 / 5000, 6);
+    expect(two.machines).toBe(16);
+    expect(two.p99).not.toBeNull();
+  });
+
+  it("takes one machine from one shard when a database machine is down", () => {
+    const x = sharded(d({ lb: 1, app: 9, db: 2 }, ["users>lb", "lb>app", "app>db"]), 2);
+    const down = ok(evaluate(x, tracking, { dbDown: true }));
+    // The shard left with one machine takes its half of the reads and the writes.
+    expect(down.parts.db!.busy).toBeCloseTo(11000 / 2 / 5000, 6);
+    expect(down.overloaded).toEqual(["db"]);
+    // Only that shard turns requests away: half of the database's requests reach it.
+    expect(down.served).toBeCloseTo(11000 / 2 + 11000 / 2 / ((11000 / 2) / 5000), 6);
+    const up = ok(evaluate(x, tracking));
+    expect(up.parts.db!.primary).toBeCloseTo(5000 / 5000, 6);
+  });
+
+  it("treats a part with no shards as one shard", () => {
+    const plain = ok(evaluate(REFERENCE, traffic));
+    const one = ok(evaluate(sharded(REFERENCE, 1), traffic));
+    expect(one.parts.db!.busy).toBe(plain.parts.db!.busy);
+    expect(one.p99).toBe(plain.p99);
+    expect(one.machines).toBe(plain.machines);
   });
 });

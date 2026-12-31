@@ -4,7 +4,8 @@ import { IDBFactory } from "fake-indexeddb";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { recipeRush } from "@tintelix/content/lab";
+import { deliveryTracking, paymentsFailover, recipeRush, walletFresh } from "@tintelix/content/lab";
+import type { LabChallenge } from "@tintelix/schema";
 import { openStore, type Store } from "@tintelix/store";
 import { addPart, setMachines } from "./design";
 import { ChallengeView } from "./ChallengeView";
@@ -17,7 +18,8 @@ beforeEach(() => {
   store = openStore(new IDBFactory());
 });
 
-const view = (s: Store = store, opts: { reducedMotion?: boolean } = { reducedMotion: true }) => render(<ChallengeView challenge={recipeRush} lessons={LESSONS} store={s} {...opts} />);
+const view = (s: Store = store, opts: { reducedMotion?: boolean } = { reducedMotion: true }, challenge: LabChallenge = recipeRush) => render(<ChallengeView challenge={challenge} lessons={LESSONS} store={s} {...opts} />);
+const viewOf = (challenge: LabChallenge) => view(store, { reducedMotion: true }, challenge);
 const mine = () => screen.getByRole("group", { name: "Your design" });
 const box = (id: string) => mine().querySelector<HTMLElement>(`.lab-box[data-part="${id}"]`)!;
 const boxes = () => [...mine().querySelectorAll(".lab-box")].map((b) => b.getAttribute("data-part"));
@@ -266,5 +268,185 @@ describe("a Design Lab challenge", () => {
     expect(how.textContent).toContain("Load balancer: about 50,000 requests a second per machine, working on 16 at once, 0.32 ms each on average. Components: under 1 ms added. The 50,000 a second and 16 at once are assumed for the Lab.");
     expect(how.textContent).toContain("App server: about 1,600 requests a second per machine, working on 8 at once, 5 ms each on average.");
     expect(how.textContent).toContain("The 10 at once is assumed for the Lab.");
+  });
+
+  it("shows each challenge's goals in the spec's order", async () => {
+    const goals = () => [...screen.getByRole("list", { name: "Goals" }).querySelectorAll("li")].map((li) => li.textContent);
+    const a = viewOf(paymentsFailover);
+    await loaded();
+    expect(goals()).toEqual(["Serve every request (3,600 a second)", "p99 under 35 ms", "Works with any one machine down", "At most 8 machines"]);
+    a.unmount();
+    viewOf(walletFresh);
+    await loaded();
+    expect(goals()).toEqual(["Serve every request (8,000 a second)", "p99 under 35 ms", "Every read is fresh", "At most 9 machines"]);
+  });
+
+  it("reports the first part that breaks with one machine down, word for word", async () => {
+    viewOf(paymentsFailover);
+    await loaded();
+    add("Load balancer");
+    pick("users");
+    sendTo("Load balancer");
+    pick("lb");
+    sendTo("App server");
+    pick("app");
+    for (let i = 0; i < 2; i++) fireEvent.click(screen.getByRole("button", { name: "More app servers" }));
+    run();
+    expect(status()).toContain("✓ Serves 3,600 of 3,600 a second");
+    expect(status()).toContain("✗ With the only load balancer down: users can't get in.");
+    expect(status()).toContain("✓ 5 machines");
+  });
+
+  it("reports stale reads from a cache, word for word", async () => {
+    viewOf(walletFresh);
+    await loaded();
+    add("Cache");
+    pick("app");
+    sendTo("Cache");
+    run();
+    expect(status()).toContain("✗ Some reads come from a cache, which can be a moment behind");
+  });
+
+  it("passes the tracking challenge after adding shards through the panel", async () => {
+    viewOf(deliveryTracking);
+    await loaded();
+    add("Load balancer");
+    pick("users");
+    sendTo("Load balancer");
+    pick("lb");
+    sendTo("App server");
+    pick("app");
+    for (let i = 0; i < 8; i++) fireEvent.click(screen.getByRole("button", { name: "More app servers" }));
+    pick("db");
+    fireEvent.click(screen.getByRole("button", { name: "More shards" }));
+    fireEvent.click(screen.getByRole("button", { name: "More shards" }));
+    run();
+    expect(status()).toContain("✓ 13 machines");
+    expect(screen.getByRole("region", { name: "Passed ✓" })).toBeTruthy();
+  });
+
+  it("explains shards, one machine down and fresh reads under How the numbers work", async () => {
+    const how = () => screen.getByText("How the numbers work").closest("details")!.textContent!;
+    const a = viewOf(paymentsFailover);
+    await loaded();
+    expect(how()).toContain("A database can be split into shards");
+    expect(how()).toContain("Works with any one machine down: the Lab runs your design again");
+    expect(how()).not.toContain("Every read is fresh:");
+    a.unmount();
+    viewOf(walletFresh);
+    await loaded();
+    expect(how()).toContain("Every read is fresh: a cache and a read replica can both be a moment behind the primary");
+    expect(how()).not.toContain("Works with any one machine down:");
+  });
+
+  it("says a challenge with no writes has reads only", async () => {
+    viewOf({ ...walletFresh, traffic: { reads: 6000, writes: 0, hitRate: 0 } });
+    await loaded();
+    pick("users");
+    expect(screen.getByRole("region", { name: "Users" }).textContent).toContain("This challenge: 6,000 reads a second.");
+  });
+
+  it("enables Start over after only moving a box, and clears a refused link's message", async () => {
+    view();
+    await loaded();
+    const startOver = () => screen.getByRole("button", { name: "Start over" }) as HTMLButtonElement;
+    expect(startOver().disabled).toBe(true);
+    pick("app");
+    fireEvent.keyDown(box("app"), { key: "ArrowRight" });
+    expect(startOver().disabled).toBe(false);
+    add("Cache");
+    add("Load balancer");
+    document.elementFromPoint ??= () => null;
+    const spy = vi.spyOn(document, "elementFromPoint").mockReturnValue(box("lb"));
+    const handle = mine().querySelector<HTMLElement>('.lab-handle[data-handle="cache"]')!;
+    act(() => {
+      fireEvent.pointerDown(handle, { pointerId: 1, clientX: 1, clientY: 1, button: 0 });
+      fireEvent.pointerUp(handle, { pointerId: 1, clientX: 1, clientY: 1 });
+    });
+    spy.mockRestore();
+    expect(screen.getByText("A cache can't send to a load balancer.")).toBeTruthy();
+    fireEvent.click(startOver());
+    fireEvent.click(within(document.querySelector<HTMLElement>(".lab-confirm")!).getByRole("button", { name: "Start over" }));
+    expect(screen.queryByText("A cache can't send to a load balancer.")).toBeNull();
+  });
+
+  /** A store that counts the Lab's saves. */
+  const counting = () => {
+    const writes: unknown[] = [];
+    const s: Store = {
+      ...store,
+      setPref: (key: string, value: unknown) => {
+        if (key === labKey("recipe-rush")) writes.push(value);
+        return store.setPref(key, value);
+      },
+    };
+    return { s, writes };
+  };
+
+  it("saves a keyboard move at once", async () => {
+    const { s, writes } = counting();
+    view(s);
+    await loaded();
+    pick("app");
+    fireEvent.keyDown(box("app"), { key: "ArrowDown" });
+    expect(writes).toHaveLength(1);
+    expect((writes[0] as { design: { parts: { id: string; y: number }[] } }).design.parts.find((p) => p.id === "app")!.y).toBe(recipeRush.start.parts.find((p) => p.id === "app")!.y + 10);
+  });
+
+  it("saves a drag once, when it ends, and a drag in progress when the page is left", async () => {
+    const { s, writes } = counting();
+    const page = view(s);
+    await loaded();
+    const app = box("app");
+    act(() => {
+      fireEvent.pointerDown(app, { pointerId: 1, clientX: 100, clientY: 100, button: 0 });
+      for (let i = 1; i <= 5; i++) fireEvent.pointerMove(app, { pointerId: 1, clientX: 100, clientY: 100 + i * 10 });
+    });
+    expect(writes).toHaveLength(0);
+    act(() => {
+      fireEvent.pointerUp(app, { pointerId: 1, clientX: 100, clientY: 150 });
+    });
+    expect(writes).toHaveLength(1);
+    act(() => {
+      fireEvent.pointerDown(box("app"), { pointerId: 2, clientX: 100, clientY: 150, button: 0 });
+      fireEvent.pointerMove(box("app"), { pointerId: 2, clientX: 100, clientY: 170 });
+    });
+    expect(writes).toHaveLength(1);
+    page.unmount();
+    expect(writes).toHaveLength(2);
+  });
+
+  it("offers no shards on Recipe rush, and keeps none from an old save", async () => {
+    await store.setPref(labKey("recipe-rush"), { design: { ...recipeRush.start, parts: recipeRush.start.parts.map((p) => (p.kind === "db" ? { ...p, shards: 2 } : p)) }, passed: false, touched: true });
+    view();
+    await loaded();
+    pick("db");
+    expect(screen.queryByRole("button", { name: "More shards" })).toBeNull();
+    expect(box("db").querySelector(".lab-sub")).toBeNull();
+  });
+
+  it("names the read replicas, not every database machine, in the lesson's design summary", async () => {
+    await store.setPref(labKey("payments-failover"), { design: paymentsFailover.start, passed: true, touched: true });
+    viewOf(paymentsFailover);
+    await loaded();
+    expect(screen.getByRole("region", { name: "Passed ✓" }).textContent).toMatch(/with (app servers \d+%|read replicas \d+%) busy/);
+    expect(screen.getByRole("region", { name: "Passed ✓" }).textContent).not.toContain("database machines");
+  });
+
+  it("keeps a change whose save hasn't finished when the page is left, through a reload", async () => {
+    // A save that never finishes, as when a reload throws the page away mid-write.
+    const stuck: Store = { ...store, setPref: () => new Promise<void>(() => {}) };
+    localStorage.clear();
+    const page = view(stuck);
+    await loaded();
+    pick("app");
+    fireEvent.keyDown(box("app"), { key: "ArrowDown" });
+    window.dispatchEvent(new Event("pagehide"));
+    page.unmount();
+    view(store);
+    await waitFor(() => expect(box("app").style.top).toBe(`${recipeRush.start.parts.find((p) => p.id === "app")!.y + 10}px`));
+    // The kept copy is used once and then lives in the store like any save.
+    await waitFor(async () => expect(((await store.getPref<{ design: { parts: { id: string; y: number }[] } } | null>(labKey("recipe-rush"), null))?.design.parts.find((p) => p.id === "app")?.y)).toBe(recipeRush.start.parts.find((p) => p.id === "app")!.y + 10));
+    expect(localStorage.length).toBe(0);
   });
 });

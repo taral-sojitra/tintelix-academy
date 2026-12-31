@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { evaluate, recipeRush, type PartLoad } from "@tintelix/content/lab";
 import type { LabDesign } from "@tintelix/schema";
-import { addPart, setMachines, toggleLink } from "./design";
+import { addPart, setMachines, setShards, toggleLink } from "./design";
 import { LabCanvas } from "./LabCanvas";
 import { Palette } from "./Palette";
 import { PartPanel } from "./PartPanel";
@@ -18,7 +20,7 @@ function Harness({ initial = recipeRush.start, loads }: { initial?: LabDesign; l
     <>
       <Palette design={design} onAdd={(kind, at) => setDesign((d) => addPart(d, kind, at))} />
       <LabCanvas design={design} selected={selected} onSelect={setSelected} onChange={setDesign} onProblem={(m) => problems.push(m)} loads={loads} label="Your design" />
-      {part && <PartPanel design={design} part={part} onChange={setDesign} />}
+      {part && <PartPanel design={design} part={part} onChange={setDesign} shards />}
       <output data-testid="design">{JSON.stringify(design)}</output>
     </>
   );
@@ -228,5 +230,47 @@ describe("the Design Lab canvas", () => {
     });
     spy.mockRestore();
     expect(current().parts.some((p) => p.kind === "cache")).toBe(false);
+  });
+
+  it("steps a database's shards, with the spec's line for one machine and for more per shard", () => {
+    render(<Harness />);
+    fireEvent.click(box("db"));
+    const panel = () => screen.getByRole("region", { name: "Database" });
+    expect((screen.getByRole("button", { name: "Fewer shards" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(panel().textContent).toContain("Machines");
+    fireEvent.click(screen.getByRole("button", { name: "More shards" }));
+    fireEvent.click(screen.getByRole("button", { name: "More shards" }));
+    expect(current().parts.find((p) => p.id === "db")!.shards).toBe(3);
+    expect(panel().textContent).toContain("Machines per shard");
+    expect(panel().textContent).toContain("3 shards, each one machine taking its share of reads and writes");
+    fireEvent.click(screen.getByRole("button", { name: "More database machines per shard" }));
+    expect(panel().textContent).toContain("3 shards, each with 1 primary for writes and 1 read replica");
+    fireEvent.click(screen.getByRole("button", { name: "More database machines per shard" }));
+    expect(panel().textContent).toContain("3 shards, each with 1 primary for writes and 2 read replicas");
+    for (let i = 0; i < 9; i++) fireEvent.click(screen.getByRole("button", { name: "More shards" }));
+    expect(current().parts.find((p) => p.id === "db")!.shards).toBe(8);
+    expect((screen.getByRole("button", { name: "More shards" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('shows a sharded database\'s total machines on its badge and "3 shards" under its name', () => {
+    render(<Harness initial={setMachines(setShards(recipeRush.start, "db", 3), "db", 2)} />);
+    expect(box("db").querySelector(".lab-count")!.textContent).toBe("×6");
+    expect(box("db").querySelector(".lab-sub")!.textContent).toBe("3 shards");
+    expect(box("db").getAttribute("aria-label")).toBe("Database, 6 machines in 3 shards");
+  });
+
+  it("makes the link handle bigger on touch screens", () => {
+    const css = readFileSync(join(__dirname, "lab.css"), "utf8");
+    expect(css).toMatch(/@media \(pointer: coarse\)\s*\{[^}]*\.lab-handle\s*\{[^}]*width:\s*26px;\s*height:\s*26px/);
+  });
+
+  it("offers no shards on a challenge that doesn't teach them, and names per-shard machines for screen readers", () => {
+    const { unmount } = render(<PartPanel design={recipeRush.start} part={recipeRush.start.parts.find((p) => p.id === "db")!} onChange={() => {}} />);
+    expect(screen.queryByRole("button", { name: "More shards" })).toBeNull();
+    unmount();
+    const d = setShards(recipeRush.start, "db", 3);
+    render(<PartPanel design={d} part={d.parts.find((p) => p.id === "db")!} onChange={() => {}} shards />);
+    expect(screen.getByRole("button", { name: "More database machines per shard" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Fewer database machines per shard" })).toBeTruthy();
   });
 });

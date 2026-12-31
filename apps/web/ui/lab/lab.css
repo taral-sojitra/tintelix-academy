@@ -43,7 +43,7 @@
 button.lab-box { cursor: grab; }
 button.lab-box:active { cursor: grabbing; }
 .lab-box.on { border-color: var(--primary); box-shadow: var(--node-shadow), 0 0 0 3px color-mix(in srgb, var(--primary) 30%, transparent); }
-.lab-box-text { display: grid; gap: 3px; min-width: 0; }
+.lab-box-text { display: grid; gap: 2px; min-width: 0; }
 .lab-name { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .lab-name b { font-weight: 650; font-size: 15px; letter-spacing: -0.01em; }
 .lab-tilewrap { position: relative; flex: none; }
@@ -52,7 +52,7 @@ button.lab-box:active { cursor: grabbing; }
   font-family: var(--mono); font-size: 10.5px; font-weight: 600; line-height: 1.35; color: var(--node-bg); background: var(--node-ink);
 }
 .lab-sub { font-family: var(--mono); font-size: 11px; color: var(--node-sub); }
-.lab-busy { font-family: var(--mono); font-size: 11px; line-height: 1.25; color: var(--node-sub); }
+.lab-busy { font-family: var(--mono); font-size: 11px; line-height: 1.2; color: var(--node-sub); }
 .lab-busy.busy-ok { color: var(--green-ink); }
 .lab-busy.busy-warn { color: var(--amber-ink); }
 .lab-busy.busy-high, .lab-busy.busy-over { color: var(--red-ink); font-weight: 600; }
@@ -62,6 +62,10 @@ button.lab-box:active { cursor: grabbing; }
   cursor: crosshair; touch-action: none; z-index: 2;
 }
 .lab-handle::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--primary); }
+/* A finger needs a bigger target; the extra 8 px is centred on the same spot. */
+@media (pointer: coarse) {
+  .lab-handle { width: 26px; height: 26px; transform: translate(-4px, -4px); }
+}
 
 /* Under the canvas */
 .lab-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

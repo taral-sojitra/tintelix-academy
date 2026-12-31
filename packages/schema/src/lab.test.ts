@@ -31,4 +31,14 @@ describe("Lab schemas", () => {
     expect(LabChallenge.safeParse(challenge).success).toBe(true);
     expect(LabChallenge.safeParse({ ...challenge, traffic: { ...challenge.traffic, hitRate: 1.5 } }).success).toBe(false);
   });
+
+  it("accepts shards from 1 to 8 and the two new goals, and rejects 0 or 9 shards", () => {
+    const db = { id: "db", kind: "db", machines: 1, x: 0, y: 0 };
+    expect(LabDesign.safeParse({ parts: [{ ...db, shards: 3 }], links: [] }).success).toBe(true);
+    expect(LabDesign.safeParse({ parts: [{ ...db, shards: 0 }], links: [] }).success).toBe(false);
+    expect(LabDesign.safeParse({ parts: [{ ...db, shards: 9 }], links: [] }).success).toBe(false);
+    const goals = LabChallenge.shape.goals;
+    expect(goals.safeParse({ p99Ms: 35, machines: 8, oneDown: true, freshReads: true }).success).toBe(true);
+    expect(goals.safeParse({ p99Ms: 35, machines: 8 }).success).toBe(true);
+  });
 });
