@@ -1,5 +1,5 @@
 import { PARTS, type GoalCheck, type LabResult } from "@tintelix/content/lab";
-import type { LabChallenge, LabDesign } from "@tintelix/schema";
+import type { LabDesign, LabTraffic } from "@tintelix/schema";
 import { busyPct as pct, num } from "./wires";
 
 /** A part's name for the results, with which half of a database it means. */
@@ -11,20 +11,39 @@ function partName(design: LabDesign, id: string, which?: "primary" | "replicas")
 
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
-/** The goals with ✓ or ✗, then the busiest or overloaded part, or why the design can't run. */
-export function Results({ challenge, design, result, checks }: { challenge: LabChallenge; design: LabDesign; result: LabResult; checks: GoalCheck[] }) {
+type Ok = Extract<LabResult, { ok: true }>;
+
+/** "Serves 2,200 of 2,200 a second": only normal requests with a flood; with a partner, some checkouts may be answered with the fallback. */
+function servedLine(result: Ok, t: LabTraffic): string {
+  if (t.flood) return `Serves ${num(result.served)} of ${num(result.offered)} normal requests a second`;
+  if (t.partner) return `Answers ${num(result.served)} of ${num(result.offered)} a second${result.fallback > 0 ? ` (${num(result.fallback)} with the fallback)` : ""}`;
+  return `Serves ${num(result.served)} of ${num(result.offered)} a second`;
+}
+
+const p99Text = (result: Ok) => (result.p99 === null ? "climbs without end" : `${result.p99} ms`);
+const machinesText = (n: number) => `${n} ${n === 1 ? "machine" : "machines"}`;
+
+/** One line for a screen reader after a change: "Serves 2,200 of 2,200 a second, p99 27 ms, 3 machines", or why the design can't run. */
+export function summaryLine(result: LabResult, t: LabTraffic): string {
+  if (!result.ok) return result.problem;
+  return `${servedLine(result, t)}, p99 ${p99Text(result)}, ${machinesText(result.machines)}`;
+}
+
+/**
+ * The goals with ✓ or ✗ (or, with no goals, the same measurements unmarked), then the busiest or
+ * overloaded part, or why the design can't run.
+ */
+export function Results({ traffic: t, design, result, checks }: { traffic: LabTraffic; design: LabDesign; result: LabResult; checks?: GoalCheck[] }) {
   if (!result.ok) return <p className="lab-cant">{result.problem}</p>;
-  const [served, p99, jobs, oneDown, fresh, machines] = (["served", "p99", "jobs", "oneDown", "fresh", "machines"] as const).map((id) => checks.find((g) => g.id === id));
-  const t = challenge.traffic;
-  // With a flood, only normal requests count; with a partner, some checkouts may be answered with the fallback.
-  const servedLine = t.flood
-    ? `Serves ${num(result.served)} of ${num(result.offered)} normal requests a second`
-    : t.partner
-      ? `Answers ${num(result.served)} of ${num(result.offered)} a second${result.fallback > 0 ? ` (${num(result.fallback)} with the fallback)` : ""}`
-      : `Serves ${num(result.served)} of ${num(result.offered)} a second`;
+  const check = (id: GoalCheck["id"]) => checks?.find((g) => g.id === id);
+  const [served, p99, jobs, oneDown, fresh, machines] = (["served", "p99", "jobs", "oneDown", "fresh", "machines"] as const).map(check);
   const flood = result.flood;
   const noun = result.jobs?.noun ?? "job";
-  const mark = (met: boolean | undefined) => (met ? "✓" : "✗");
+  // Measurements carry a mark only when there are goals to meet.
+  const mark = (met: boolean | undefined) => (checks ? (met ? "✓ " : "✗ ") : "");
+  const cls = (met: boolean | undefined) => (checks ? (met ? "met" : "unmet") : "measure");
+  const jobsLine = (j: NonNullable<Ok["jobs"]>) =>
+    j.done ? `Every ${noun} is sent (${num(j.perSec)} a second)` : j.workersBusy !== null && j.workersBusy >= 1 ? `Workers fall behind: ${pct(j.workersBusy)} busy, so the queue grows without end` : `Not every ${noun} is sent: some orders fail`;
   const over = result.overloaded[0];
   const load = over ? result.parts[over]! : null;
   const busiest = result.busiest;
@@ -32,21 +51,24 @@ export function Results({ challenge, design, result, checks }: { challenge: LabC
   return (
     <div className="lab-results">
       <ul className="lab-goal-results">
-        <li className={served?.met ? "met" : "unmet"}>
-          {mark(served?.met)} {servedLine}
+        <li className={cls(served?.met)}>
+          {mark(served?.met)}
+          {servedLine(result, t)}
         </li>
-        <li className={p99?.met ? "met" : "unmet"}>
-          {mark(p99?.met)} p99: {result.p99 === null ? "climbs without end" : `${result.p99} ms`}
+        <li className={cls(p99?.met)}>
+          {mark(p99?.met)}p99: {p99Text(result)}
         </li>
-        {jobs && result.jobs && (
-          <li className={jobs.met ? "met" : "unmet"}>
-            {jobs.met ? `✓ Every ${noun} is sent (${num(result.jobs.perSec)} a second)` : jobs.detail ? `✗ ${jobs.detail}` : `✗ Not every ${noun} is sent: some orders fail`}
+        {result.jobs && (!checks || jobs) && (
+          <li className={cls(jobs?.met)}>
+            {mark(jobs?.met)}
+            {jobs?.detail ?? jobsLine(result.jobs)}
           </li>
         )}
         {oneDown && <li className={oneDown.met ? "met" : "unmet"}>{oneDown.met ? "✓ Works with any one machine down" : `✗ ${oneDown.detail}`}</li>}
         {fresh && <li className={fresh.met ? "met" : "unmet"}>{fresh.met ? "✓ Every read is fresh" : `✗ ${fresh.detail}`}</li>}
-        <li className={machines?.met ? "met" : "unmet"}>
-          {mark(machines?.met)} {result.machines} {result.machines === 1 ? "machine" : "machines"}
+        <li className={cls(machines?.met)}>
+          {mark(machines?.met)}
+          {machinesText(result.machines)}
         </li>
       </ul>
       {flood && (

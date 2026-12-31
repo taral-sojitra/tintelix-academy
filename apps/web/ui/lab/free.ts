@@ -21,6 +21,14 @@ export const FREE_START: LabDesign = {
 
 export const FREE_TRAFFIC: LabTraffic = { reads: 2000, writes: 200, hitRate: 0.8 };
 
+/** The traffic panel's steps. */
+export const READS = [100, 200, 300, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6000, 8000, 10000, 15000, 20000, 30000, 50000];
+export const WRITES = [0, 10, 50, 100, 200, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 5000, 10000, 20000];
+export const HIT_PCT = Array.from({ length: 21 }, (_, i) => i * 5);
+export const EMAIL_MS = [5, 10, 20, 40, 80, 100, 200];
+export const FLOOD = [1000, 2000, 5000, 10000, 20000, 50000];
+export const PARTNER_MS = [50, 100, 200, 500, 1000, 2000, 5000];
+
 /** Where each extra starts when it's switched on. */
 export const EXTRA_START = { emailMs: 40, flood: 20000, partnerMs: 2000 };
 
