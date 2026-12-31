@@ -1,7 +1,7 @@
 import { apiFlood, orderEmails, partnerBreaker, recipeRush, SLOTS, WORLD, BOX } from "@tintelix/content/lab";
 import type { LabDesign } from "@tintelix/schema";
 import { loadSave } from "./saved";
-import { addPart, hasKind, movePart, normalise, removePart, sameDesign, sameLayout, setBreaker, setLimit, setMachines, setShards, toggleLink } from "./design";
+import { addPart, hasKind, movePart, normalise, removePart, sameDesign, sameLayout, setBreaker, setLimit, setMachines, setPartner, setShards, toggleLink } from "./design";
 
 const start = recipeRush.start;
 const linkIds = (d: LabDesign) => d.links.map((l) => `${l.from}>${l.to}`).sort();
@@ -178,5 +178,20 @@ describe("editing a Design Lab design", () => {
     const onPartner = await loadSave(store, partnerBreaker);
     expect(onPartner.design.parts.map((p) => p.kind).sort()).toEqual(["app", "db", "lb", "partner", "users"]);
     expect((await loadSave(store, orderEmails)).design).toEqual(orderEmails.reference);
+  });
+
+  it("setPartner adds the partner and its link from app servers, and removes both with the breaker", () => {
+    const on = setPartner(start, true);
+    expect(part(on, "partner")).toEqual({ id: "partner", kind: "partner", machines: 0, ...SLOTS.partner });
+    expect(linkIds(on)).toContain("app>partner");
+    expect(setPartner(on, true)).toBe(on);
+    const noApp = setPartner(removePart(start, "app"), true);
+    expect(part(noApp, "partner")).toBeTruthy();
+    expect(noApp.links.some((l) => l.to === "partner")).toBe(false);
+    const off = setPartner(setBreaker(on, "app", true), false);
+    expect(part(off, "partner")).toBeUndefined();
+    expect(off.links.some((l) => l.to === "partner")).toBe(false);
+    expect("breaker" in part(off, "app")!).toBe(false);
+    expect(setPartner(start, false)).toBe(start);
   });
 });

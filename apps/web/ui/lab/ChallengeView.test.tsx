@@ -10,6 +10,7 @@ import { openStore, type Store } from "@tintelix/store";
 import { addPart, setLimit, setMachines } from "./design";
 import { ChallengeView } from "./ChallengeView";
 import { labKey } from "./saved";
+import { decodeShare } from "./share";
 
 const LESSONS = [{ href: "/system-design/caching", title: "Survive the flash sale" }];
 let store: Store;
@@ -592,5 +593,18 @@ describe("a Design Lab challenge", () => {
     run();
     expect(status()).toContain("The flooding client got 17,857 a second; 2,143 a second were refused.");
     expect(status()).not.toContain("all reached the app servers");
+  });
+
+  it("offers \"Try it in free build\" after a pass, carrying the design and the challenge's traffic", async () => {
+    const a = viewOf(apiFlood);
+    await loaded();
+    expect(screen.queryByRole("link", { name: "Try it in free build" })).toBeNull();
+    a.unmount();
+    await store.setPref(labKey("api-flood"), { design: apiFlood.reference, passed: true, touched: true });
+    viewOf(apiFlood);
+    await waitFor(() => expect(screen.getByRole("link", { name: "Try it in free build" })).toBeTruthy());
+    const href = screen.getByRole("link", { name: "Try it in free build" }).getAttribute("href")!;
+    expect(href.startsWith("/lab/build#v1~")).toBe(true);
+    expect(decodeShare(href.slice(href.indexOf("#")))).toEqual({ design: apiFlood.reference, traffic: apiFlood.traffic });
   });
 });

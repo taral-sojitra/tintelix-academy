@@ -8,7 +8,7 @@ import { getStore } from "../store";
 import { labStatus, loadSave, type LabStatus } from "./saved";
 import { num } from "./wires";
 
-/** Every challenge as a card, with its status in this browser. */
+/** Free build, then every challenge as a card with its status in this browser. */
 export function LabIndex({ store: given }: { store?: Store } = {}) {
   const store = given ?? getStore();
   const [status, setStatus] = useState<Record<string, LabStatus>>({});
@@ -22,7 +22,14 @@ export function LabIndex({ store: given }: { store?: Store } = {}) {
     };
   }, [store]);
   return (
-    <ul className="lab-cards">
+    <>
+      <Link className="lab-card lab-free-card" href="/lab/build">
+        <span className="lab-card-head">
+          <b className="lab-free-title">Free build</b>
+        </span>
+        <span className="lab-card-line">Every part, your own traffic, numbers that change as you build.</span>
+      </Link>
+      <ul className="lab-cards">
         {labChallenges.map((c) => {
           const s = status[c.id] ?? "Not started";
           return (
@@ -40,6 +47,7 @@ export function LabIndex({ store: given }: { store?: Store } = {}) {
             </li>
           );
         })}
-    </ul>
+      </ul>
+    </>
   );
 }

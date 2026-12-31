@@ -45,4 +45,14 @@ describe("the Design Lab page", () => {
     expect(screen.getByRole("link", { name: /Wallet/ }).textContent).toContain("8,000 requests a second · p99 under 35 ms · fresh reads · at most 9 machines");
     expect(screen.queryByText(/on the way/)).toBeNull();
   });
+
+  it("puts a Free build card above the challenges", async () => {
+    render(<LabIndex store={openStore(new IDBFactory())} />);
+    const card = screen.getByRole("link", { name: /Free build/ });
+    expect(card.getAttribute("href")).toBe("/lab/build");
+    expect(card.textContent).toContain("Every part, your own traffic, numbers that change as you build.");
+    const first = screen.getByRole("link", { name: /Exam results/ });
+    expect(card.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.querySelector(".lab-badge")).toBeNull();
+  });
 });

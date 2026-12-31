@@ -3121,6 +3121,86 @@ async def lab_final_flow(page):
     return "Design Lab, the last three: eight cards; Order confirmations fails p99 without a queue, falls behind on 2 workers and passes on 3; Public API lets the flood through until the gateway's limit is on, then passes; Checkout is 4,229% busy until the breaker answers 500 with the fallback"
 
 
+async def lab_free_flow(page):
+    """Design Lab's free build: numbers react, a copied link opens the same design elsewhere, a different design is asked about, and a passed challenge carries over."""
+    await page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=BASE)
+    await page.goto(BASE + "/lab", wait_until="load")
+    await page.get_by_role("link", name=re.compile("Free build")).click()
+    await page.wait_for_selector(".lab-ready")
+    results = page.get_by_role("region", name="Results")
+    await expect(results).to_contain_text("Overloaded: App server")
+    assert await page.get_by_role("button", name="Run load").count() == 0
+
+    def helpers(pg):
+        canvas = pg.get_by_role("group", name="Your design")
+        box = lambda kind: canvas.locator(f'.lab-box[data-part="{kind}"]')
+        sends = lambda: pg.get_by_role("group", name="Sends requests to")
+        add = lambda name: pg.get_by_role("group", name="Add a part").get_by_role("button", name=name).click()
+        return canvas, box, sends, add
+
+    canvas, box, sends, add = helpers(page)
+    await add("Load balancer")
+    await box("users").click()
+    await sends().get_by_role("button", name="Load balancer").click()
+    await box("lb").click()
+    await sends().get_by_role("button", name="App server").click()
+    await box("app").click()
+    await page.get_by_role("button", name="More app servers").click()
+    await expect(results).to_contain_text("Serves 2,200 of 2,200 a second")
+    await page.get_by_role("button", name="Every write sends an email").click()
+    await expect(results).to_contain_text("email")
+    await page.get_by_role("button", name="Copy link").click()
+    manual = page.get_by_role("textbox", name="Copy this link")
+    await expect(page.get_by_text("Link copied").or_(manual)).to_be_visible()
+    url = await manual.input_value() if await manual.count() else await page.evaluate("navigator.clipboard.readText()")
+    assert url.startswith(BASE + "/lab/build#v1~r2000w200h80e40~"), url
+
+    # A fresh browser opens the link straight away and takes it off the address.
+    other = await page.context.browser.new_context(viewport={"width": 1440, "height": 900})
+    p2 = await other.new_page()
+    await p2.goto(url, wait_until="load")
+    await p2.wait_for_selector(".lab-ready")
+    _, box2, _, _ = helpers(p2)
+    await expect(box2("lb")).to_be_visible()
+    await expect(p2.get_by_role("button", name="Every write sends an email")).to_have_attribute("aria-pressed", "true")
+    await expect(p2).to_have_url(re.compile(r"/lab/build$"))
+    # With a different design of its own, it asks; "Keep mine" keeps it, and a reload doesn't ask again.
+    await p2.get_by_role("button", name="Start over").click()
+    await p2.locator(".lab-confirm").get_by_role("button", name="Start over").click()
+    await expect(box2("lb")).to_have_count(0)
+    await p2.goto(url, wait_until="load")
+    await p2.wait_for_selector(".lab-ready")
+    ask = p2.get_by_role("group", name="Shared design")
+    await expect(ask).to_contain_text("Open the shared design? It replaces the one on your canvas.")
+    await ask.get_by_role("button", name="Keep mine").click()
+    await expect(box2("lb")).to_have_count(0)
+    await p2.reload(wait_until="load")
+    await p2.wait_for_selector(".lab-ready")
+    assert await p2.get_by_role("group", name="Shared design").count() == 0
+    await other.close()
+
+    # A passed challenge carries its design and traffic over.
+    await page.goto(BASE + "/lab/partner-breaker", wait_until="load")
+    await page.wait_for_selector(".lab-ready")
+    await add("Load balancer")
+    await box("users").click()
+    await sends().get_by_role("button", name="Load balancer").click()
+    await box("lb").click()
+    await sends().get_by_role("button", name="App server").click()
+    await box("app").click()
+    for _ in range(2):
+        await page.get_by_role("button", name="More app servers").click()
+    await page.get_by_role("button", name="Circuit breaker on calls to the payment partner").click()
+    await page.get_by_role("button", name="Run load").click()
+    await page.get_by_role("link", name="Try it in free build").click()
+    await page.wait_for_selector(".lab-ready")
+    await page.get_by_role("group", name="Shared design").get_by_role("button", name="Open it").click()
+    await expect(box("partner")).to_be_visible()
+    await expect(page.get_by_role("button", name="Writes call a payment partner")).to_have_attribute("aria-pressed", "true")
+    await expect(results).to_contain_text("(500 with the fallback)")
+    return "Free build: numbers react with no Run button; a copied link opens the same design in a fresh browser and leaves the address; a different design is asked about and kept on \"Keep mine\", with no question after a reload; a passed Checkout opens in free build with its partner and breaker"
+
+
 async def dsa_prediction_cards_flow(page):
     """A DSA prediction answered in its lesson comes back as a card on its paused frame, the code covered until answered."""
     await _dsa_prediction_card(page, phone=False)
@@ -4996,7 +5076,7 @@ async def main() -> None:
     failed = 0
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path="/usr/bin/google-chrome")
-        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_task_cards_flow, api_task_cards_flow, api_task_cards_phone, linux_task_cards_flow, linux_task_cards_phone, sql_task_cards_phone, dsa_pattern_drill_flow, dsa_prediction_cards_flow, dsa_prediction_cards_phone, dsa_bug_card_flow, dsa_bug_card_phone, dsa_guided_card_flow, dsa_guided_card_phone, lab_flow, lab_phone, lab_more_flow, lab_final_flow, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, ms_module2, ms_module3, ms_module4, ms_module5, ms_module6, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_questions_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow, practice_flow, practice_phone_options, walk_reached_waits, api_practice_flow, linux_practice_flow, sql_practice_flow]:
+        for check in [lesson_flow, chart_matches_model, unknown_lesson_404, cheatsheet_numbers, light_pages_skip_engine, cdn_flow, cdn_resume_old_price, cdn_cheatsheet, lesson_switch, latency_flow, latency_cheatsheet, home_start_here, vercel_scripts, lesson_switch_latency, queueing_flow, queueing_cheatsheet, availability_flow, estimation_flow, scaling_flow, lb_flow, proxy_flow, health_flow, session_flow, data_flow, index_flow, repl_flow, shard_flow, ring_flow, bloom_flow, upload_flow, cap_flow, timeline_flow, txn_flow, mq_flow, idem_flow, limit_flow, fanout_flow, gateway_flow, micro_flow, retry_flow, leader_flow, region_flow, method_flow, url_flow, ids_flow, kv_flow, limiter_flow, crawl_flow, search_flow, suggest_flow, notify_flow, feed_flow, chat_flow, nearby_flow, friends_flow, ride_flow, maps_flow, video_flow, sync_flow, objects_flow, email_flow, mqd_flow, metrics_flow, clicks_flow, board_flow, rag_flow, hotel_flow, orders_flow, payment_flow, wallet_flow, exchange_flow, subject_page, sql_subject, sql_walkthrough, sql_meter, sql_report, sql_rewind, sql_beyond_replay, sql_lanes, sql_plan, sql_real_apps, sql_designing, sql_flow, sql_task_cards_flow, api_task_cards_flow, api_task_cards_phone, linux_task_cards_flow, linux_task_cards_phone, sql_task_cards_phone, dsa_pattern_drill_flow, dsa_prediction_cards_flow, dsa_prediction_cards_phone, dsa_bug_card_flow, dsa_bug_card_phone, dsa_guided_card_flow, dsa_guided_card_phone, lab_flow, lab_phone, lab_more_flow, lab_final_flow, lab_free_flow, sql_timeout, sql_cheatsheet, sql_lessons, api_subject, api_walkthrough, api_tasks, api_module1, api_module2, api_module3, api_module4, api_module5, linux_subject, linux_walkthrough, linux_tasks, linux_module1, linux_module2, linux_module3, linux_module4, linux_module5, linux_module6, net_flow, net_tcpip_flow, net_ip_flow, net_subnet_flow, net_arp_flow, net_dhcp_flow, net_tcpudp_flow, net_handshake_flow, net_ports_flow, net_dns_flow, net_http_flow, net_tls_flow, net_switch_flow, net_routing_flow, net_nat_flow, net_firewall_flow, net_vpn_flow, net_latency_flow, net_bandwidth_flow, ms_subject, ms_module1, ms_module2, ms_module3, ms_module4, ms_module5, ms_module6, dsa_subject, dsa_intro_flow, dsa_practice_flow, dsa_questions_flow, dsa_arrays_flow, dsa_strings_flow, dsa_hashing_flow, dsa_two_pointers_flow, dsa_window_flow, dsa_binary_flow, dsa_recursion_flow, dsa_backtracking_flow, dsa_lists_flow, dsa_stacks_flow, dsa_trees_flow, dsa_bst_flow, dsa_heaps_flow, dsa_tries_flow, dsa_islands_flow, dsa_topo_flow, dsa_dijkstra_flow, dsa_union_flow, dsa_dp1d_flow, dsa_dp_tables_flow, dsa_greedy_flow, dsa_guides_flow, dsa_spotting_flow, dsa_ladder_flow, practice_flow, practice_phone_options, walk_reached_waits, api_practice_flow, linux_practice_flow, sql_practice_flow]:
             ctx = await browser.new_context(viewport={"width": 1440, "height": 900})
             page = await ctx.new_page()
             errors: list[str] = []

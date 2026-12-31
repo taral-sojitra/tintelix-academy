@@ -51,7 +51,8 @@ interface Live {
 }
 
 /** Dots along the wires for five seconds after a run; none when `active` is false. */
-export function useDots(design: LabDesign, result: LabResult | null, runId: number, active: boolean): Dot[] {
+/** Dots for a run, sent for `forMs` (a few seconds after a challenge run; without end in free build). */
+export function useDots(design: LabDesign, result: LabResult | null, runId: number, active: boolean, forMs = RUN_MS): Dot[] {
   const [dots, setDots] = useState<Dot[]>([]);
   useEffect(() => {
     if (!active || !result?.ok) {
@@ -77,7 +78,7 @@ export function useDots(design: LabDesign, result: LabResult | null, runId: numb
       if (start < 0) start = last = now;
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      if (now - start < RUN_MS) {
+      if (now - start < forMs) {
         owed += dt * PER_SEC;
         for (; owed >= 1; owed--) {
           const r = pick();
@@ -103,13 +104,13 @@ export function useDots(design: LabDesign, result: LabResult | null, runId: numb
           return { key: d.key, x, y, kind: d.route.kind };
         }),
       );
-      if (now - start < RUN_MS || live.length) frame = requestAnimationFrame(tick);
+      if (now - start < forMs || live.length) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
       setDots([]);
     };
-  }, [design, result, runId, active]);
+  }, [design, result, runId, active, forMs]);
   return dots;
 }

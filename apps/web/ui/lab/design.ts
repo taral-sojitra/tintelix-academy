@@ -59,6 +59,23 @@ export const setLimit = (d: LabDesign, id: string, on: boolean) => setSwitch(d, 
 /** App servers' circuit breaker on calls to the payment partner. */
 export const setBreaker = (d: LabDesign, id: string, on: boolean) => setSwitch(d, id, "app", "breaker", on);
 
+/**
+ * Puts the payment partner on the canvas, at its slot and linked from the app servers if they're there;
+ * or takes it away with its links and the app servers' breaker.
+ */
+export function setPartner(d: LabDesign, on: boolean): LabDesign {
+  const there = hasKind(d, "partner");
+  if (on === there) return d;
+  if (on) {
+    const withPartner: LabDesign = { ...d, parts: [...d.parts, { id: "partner", kind: "partner", machines: 0, ...SLOTS.partner }] };
+    const app = d.parts.find((p) => p.kind === "app");
+    return app ? toggleLink(withPartner, app.id, "partner") : withPartner;
+  }
+  const partner = d.parts.find((p) => p.kind === "partner")!;
+  const off: LabDesign = { parts: d.parts.filter((p) => p !== partner), links: d.links.filter((l) => l.from !== partner.id && l.to !== partner.id) };
+  return off.parts.reduce((x, p) => (p.kind === "app" ? setBreaker(x, p.id, false) : x), off);
+}
+
 /** Turns a link off when it's there, on when the rules allow it. Users send to one place only. */
 export function toggleLink(d: LabDesign, from: string, to: string): LabDesign {
   if (d.links.some((l) => l.from === from && l.to === to)) return { ...d, links: d.links.filter((l) => !(l.from === from && l.to === to)) };
