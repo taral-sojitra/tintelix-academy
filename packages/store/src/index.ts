@@ -189,3 +189,6 @@ export function openStore(factory?: IDBFactory | null, opts: { openTimeoutMs?: n
     allCards: () => safe([], (d) => d.getAll("cards")),
   };
 }
+
+export { BACKUP_VERSION, readBackup, toBackupFile, type BackupProblem, type StoreSnapshot } from "./backup";
+export { mergeSnapshots } from "./merge";
