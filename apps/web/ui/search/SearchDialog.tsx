@@ -5,12 +5,24 @@ import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../Icon";
-import { EXAMPLES, search, type Hit, type Prepared } from "./match";
+import type { SearchDoc } from "@tintelix/content/search";
+import { fetchDocs, LOAD_FAILED } from "./index-cache";
+import { EXAMPLES, prepareIndex, search, type Hit, type Prepared } from "./match";
 import "./search.css";
 
 interface Props {
   onClose: (why: "dismiss" | "open") => void;
-  loadIndex: () => Promise<Prepared>;
+  /** The site's index by default; tests pass their own. */
+  loadIndex?: () => Promise<Prepared>;
+}
+
+// The index is prepared once per fetch, so reopening the window doesn't redo the work.
+let prepared: { docs: SearchDoc[]; index: Prepared } | null = null;
+function preparedIndex(): Promise<Prepared> {
+  return fetchDocs().then((docs) => {
+    if (prepared?.docs !== docs) prepared = { docs, index: prepareIndex(docs) };
+    return prepared.index;
+  });
 }
 
 /** A snippet with its matched words in <mark>. */
@@ -29,7 +41,7 @@ function Marked({ snippet }: { snippet: Hit["snippet"] }) {
 const PLACEHOLDER = "Search lessons, cheatsheets and challenges";
 
 /** The search window: a box, examples while it's empty, and results that open with Enter or a click. */
-export function SearchDialog({ onClose, loadIndex }: Props) {
+export function SearchDialog({ onClose, loadIndex = preparedIndex }: Props) {
   const router = useRouter();
   const [index, setIndex] = useState<Prepared | null>(null);
   const [failed, setFailed] = useState(false);
@@ -61,13 +73,17 @@ export function SearchDialog({ onClose, loadIndex }: Props) {
 
   // The count is said once typing pauses, not on every key.
   useEffect(() => {
+    if (failed) {
+      setAnnounce(LOAD_FAILED);
+      return;
+    }
     if (!index || !query) {
       setAnnounce("");
       return;
     }
     const t = setTimeout(() => setAnnounce(hits.length ? `${hits.length} ${hits.length === 1 ? "result" : "results"}` : `No results for “${query}”`), 300);
     return () => clearTimeout(t);
-  }, [hits, index, query]);
+  }, [hits, index, query, failed]);
 
   useEffect(() => {
     document.getElementById(`search-hit-${active}`)?.scrollIntoView?.({ block: "nearest" });
@@ -79,10 +95,7 @@ export function SearchDialog({ onClose, loadIndex }: Props) {
   };
 
   const onKey = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      onClose("dismiss");
-    } else if (e.key === "ArrowDown" && hits.length) {
+    if (e.key === "ArrowDown" && hits.length) {
       e.preventDefault();
       setActive((a) => (a + 1) % hits.length);
     } else if (e.key === "ArrowUp" && hits.length) {
@@ -94,8 +107,14 @@ export function SearchDialog({ onClose, loadIndex }: Props) {
     }
   };
 
-  // Tab and Shift+Tab stay inside the window.
-  const trap = (e: React.KeyboardEvent) => {
+  // Esc closes from anywhere in the window, Tab and Shift+Tab stay inside it, and no key reaches the page's own shortcuts behind it.
+  const onPanelKey = (e: React.KeyboardEvent) => {
+    e.stopPropagation();
+    if (e.key === "Escape") {
+      e.preventDefault();
+      onClose("dismiss");
+      return;
+    }
     if (e.key !== "Tab" || !panel.current) return;
     const items = [...panel.current.querySelectorAll<HTMLElement>("input, button:not([disabled])")];
     if (!items.length) return;
@@ -113,7 +132,7 @@ export function SearchDialog({ onClose, loadIndex }: Props) {
   // Drawn at the end of <body>: the top bar's blur makes it a containing block, so a window inside it would be trapped in the bar.
   return createPortal(
     <div className="search-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose("dismiss")}>
-      <div ref={panel} className="search-dialog" role="dialog" aria-modal="true" aria-label="Search" onKeyDown={trap}>
+      <div ref={panel} className="search-dialog" role="dialog" aria-modal="true" aria-label="Search" onKeyDown={onPanelKey}>
         <div className="search-field">
           <Icon name="search" />
           <input
@@ -138,8 +157,16 @@ export function SearchDialog({ onClose, loadIndex }: Props) {
         </div>
         {failed ? (
           <p className="search-note">
-            Search couldn&apos;t load. Check your connection and try again.{" "}
-            <button type="button" className="btn sm" onClick={load}>
+            {LOAD_FAILED}{" "}
+            <button
+              type="button"
+              className="btn sm"
+              onClick={() => {
+                // The button goes as soon as loading starts again; focus stays in the window, on the box.
+                input.current?.focus();
+                load();
+              }}
+            >
               Try again
             </button>
           </p>

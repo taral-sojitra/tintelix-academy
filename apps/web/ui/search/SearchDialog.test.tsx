@@ -3,7 +3,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SearchDoc } from "@tintelix/content/search";
 import { prepareIndex } from "./match";
-import { SearchButton, forgetIndex } from "./SearchButton";
+import { fetchDocs, forgetIndex } from "./index-cache";
+import { SearchButton } from "./SearchButton";
 import { SearchDialog } from "./SearchDialog";
 
 const push = vi.fn();
@@ -30,7 +31,7 @@ const box = () => screen.getByRole("combobox", { name: "Search lessons, cheatshe
 const type = (q: string) => fireEvent.change(box(), { target: { value: q } });
 const options = () => screen.queryAllByRole("option");
 const mockFetch = () => {
-  const f = vi.fn(async () => new Response(JSON.stringify(DOCS), { status: 200, headers: { "content-type": "application/json" } }));
+  const f = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify(DOCS), { status: 200, headers: { "content-type": "application/json" } }));
   vi.stubGlobal("fetch", f);
   return f;
 };
@@ -142,6 +143,33 @@ describe("site search", () => {
     expect(document.activeElement).toBe(button);
   });
 
+  it("closes on Esc from any button in the window, not only the box", async () => {
+    const onClose = vi.fn();
+    render(<SearchDialog onClose={onClose} loadIndex={ready} />);
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+    for (const name of ["Close", "Kafka"]) {
+      const b = screen.getByRole("button", { name });
+      b.focus();
+      fireEvent.keyDown(b, { key: "Escape" });
+    }
+    expect(onClose.mock.calls).toEqual([["dismiss"], ["dismiss"]]);
+  });
+
+  it("keeps keys pressed in the window from reaching the page behind it", async () => {
+    const page = vi.fn();
+    window.addEventListener("keydown", page);
+    try {
+      render(<SearchDialog onClose={() => {}} loadIndex={ready} />);
+      await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+      fireEvent.keyDown(screen.getByRole("button", { name: "Close" }), { key: "ArrowRight" });
+      fireEvent.keyDown(screen.getByRole("button", { name: "Kafka" }), { key: "r" });
+      fireEvent.keyDown(box(), { key: "ArrowLeft" });
+      expect(page).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener("keydown", page);
+    }
+  });
+
   it("keeps Tab inside the window", async () => {
     render(<SearchDialog onClose={() => {}} loadIndex={ready} />);
     await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
@@ -164,15 +192,36 @@ describe("site search", () => {
       fireEvent.keyDown(box(), { key: "Escape" });
     }
     expect(f).toHaveBeenCalledTimes(1);
-    expect(f).toHaveBeenCalledWith("/search-index.json");
+    expect(f.mock.calls[0]![0]).toBe("/search-index.json");
+  });
+
+  it("gives up on an index that hasn't arrived in 15 seconds, and fetches again next time", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = vi.fn(() => new Promise<Response>(() => {}));
+      vi.stubGlobal("fetch", f);
+      const first = fetchDocs();
+      const settled = vi.fn();
+      first.catch(settled);
+      await vi.advanceTimersByTimeAsync(14_900);
+      expect(settled).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(settled).toHaveBeenCalled();
+      void fetchDocs().catch(() => {});
+      expect(f).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("says when the index can't load, and tries again", async () => {
     let calls = 0;
     const flaky = () => (++calls === 1 ? Promise.reject(new Error("offline")) : ready());
     render(<SearchDialog onClose={() => {}} loadIndex={flaky} />);
-    expect(await screen.findByText("Search couldn't load. Check your connection and try again.")).toBeTruthy();
+    expect(await screen.findByText("Search couldn't load. Check your connection and try again.", { selector: ".search-note" })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Search couldn't load. Check your connection and try again.");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(document.activeElement).toBe(box());
     await waitFor(() => expect(screen.queryByText(/couldn't load/)).toBeNull());
     type("cach");
     expect(options().length).toBe(2);
