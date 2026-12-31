@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const lesson = lessonFacts(subject, slug);
   const s = getSubject(subject);
   if (!lesson || !s) return NOT_FOUND;
-  return pageMeta({ title: `${lesson.topic} cheatsheet · ${s.title}`, description: lesson.promise, path: `/${subject}/${slug}/cheatsheet`, ownCard: true });
+  return pageMeta({ title: `${lesson.topic} cheatsheet · ${s.title}`, description: `One-page cheatsheet: ${lesson.promise}`, path: `/${subject}/${slug}/cheatsheet`, ownCard: true });
 }
 
 export default async function CheatsheetPage({ params }: { params: Params }) {

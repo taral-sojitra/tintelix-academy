@@ -64,6 +64,9 @@ describe("what Google and chat apps see", () => {
     const generic = pages.filter((p) => p.path !== "/" && p.meta.description === SITE_LINE).map((p) => p.path);
     expect(missing).toEqual([]);
     expect(generic).toEqual([]);
+    // Google prefers each page's own line: a cheatsheet doesn't repeat its lesson's word for word.
+    const descs = pages.map((p) => String(p.meta.description));
+    expect(descs.filter((d, i) => descs.indexOf(d) !== i)).toEqual([]);
   });
 
   it("names each page's own address as canonical, and the preview's", async () => {
